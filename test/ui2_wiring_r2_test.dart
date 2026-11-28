@@ -290,7 +290,8 @@ void main() {
     // a first run and gets the first-run words.
     testWidgets('a genuine first run keeps its own card', (t) async {
       await t.pumpWidget(frame(const HomeData(dayId: '2026-05-20')));
-      expect(find.text('No nights scored yet'), findsOneWidget);
+      expect(find.text('CONNECT A DEVICE'), findsOneWidget);
+      expect(find.text('No nights scored yet'), findsNothing);
     });
 
     // A bare day during a live workout is missing COMPUTE, not data: the

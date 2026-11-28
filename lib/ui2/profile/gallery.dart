@@ -62,6 +62,7 @@ import '../onboarding/welcome.dart'
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
 import '../screens/calibration.dart';
+import '../screens/home/home_connect.dart' show ConnectDeviceCard;
 import '../screens/health_tab.dart'
     show HealthMonitorCard, JournalCard, LocusAgeCard, StressCard;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
@@ -2099,6 +2100,7 @@ Map<String, Widget> _stateCases() => {
       'calibration_strip':
           CalibrationStrip(const Calibration(nights: 8, days: 8).milestones[4]),
       'calibration_ring': const CalibrationRing(nights: 1, total: 14),
+      'connect_device_card': const ConnectDeviceCard(),
       'calibration_card':
           const CalibrationCard(Calibration(nights: 1, days: 1, slept: true)),
       'night_pips': const NightPips(nights: 1, total: 14),

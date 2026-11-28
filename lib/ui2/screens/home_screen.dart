@@ -51,6 +51,7 @@ import 'health_monitor.dart'
 import '../../compute/energy_reserve.dart';
 import 'home/home_energy.dart';
 import 'home/home_card_deck.dart';
+import 'home/home_connect.dart';
 import 'home/home_cards.dart';
 import 'home/home_insights.dart';
 import 'behavior_insights.dart' show BehaviorInsightsData, BehaviorInsightsScreen;
@@ -139,6 +140,17 @@ VoidCallback? syncOf(BuildContext c) {
     return app.syncNow;
   } catch (_) {
     return null;
+  }
+}
+
+/// Whether a band or any other device is paired; false with no AppState
+/// above us (a golden), which reads as a first run.
+bool anyDeviceOf(BuildContext c) {
+  try {
+    final app = c.read<AppState>();
+    return app.isPaired || app.sensors.isNotEmpty;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -450,14 +462,17 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final phase = _phaseStatusCard(c, l, firstRun: d.heldOverNight == null);
     if (phase != null) return phase;
 
+    // A first run: nothing to sync without a device, and with one the
+    // calibration card below already says to wear it tonight.
+    if (d.heldOverNight == null) {
+      return anyDeviceOf(c)
+          ? const SizedBox.shrink()
+          : const ConnectDeviceCard();
+    }
     final sync = syncOf(c);
     return StatusCard(
-      d.heldOverNight == null
-          ? (l?.homeNothingDerivedTitle ?? 'No nights scored yet')
-          : (l?.homeNothingTodayTitle ?? 'Nothing recorded for today'),
-      d.heldOverNight == null
-          ? (l?.homeNothingDerivedBody ?? 'Wear the band tonight and open the app in the morning.')
-          : (l?.homeNothingTodayBody(prettyDay(d.heldOverNight, l)) ??
+      l?.homeNothingTodayTitle ?? 'Nothing recorded for today',
+      (l?.homeNothingTodayBody(prettyDay(d.heldOverNight, l)) ??
               'The last night this app scored was '
                   '${prettyDay(d.heldOverNight, l)}. Nothing has reached it since.'),
       fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
@@ -839,14 +854,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           Builder(builder: (c) {
             final phase = _phaseStatusCard(c, l);
             if (phase != null) return phase;
-            final sync = syncOf(c);
-            return StatusCard(
-              l?.homeNothingDerivedTitle ?? 'No nights scored yet',
-              l?.homeNothingDerivedBody ?? 'Wear the band tonight and open the app in the morning.',
-              fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
-              icon: LucideIcons.watch,
-              onFix: sync == null ? null : () => _tapSync(sync),
-            );
+            return anyDeviceOf(c)
+                ? const SizedBox.shrink()
+                : const ConnectDeviceCard();
           }),
         if (!_loading && !_failed && widget.data == null) ...[
           const SizedBox(height: S.x3),
