@@ -29,13 +29,19 @@ class HcSetupMotion extends StatefulWidget {
 class _HcSetupMotionState extends State<HcSetupMotion>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: Motion.setupLoop);
+      AnimationController(vsync: this, duration: Motion.setupLoop)
+        ..addStatusListener((s) {
+          // Round again, for as long as motion is on.
+          if (s == AnimationStatus.completed && mounted && Motion.enabled(context)) {
+            _c.forward(from: 0);
+          }
+        });
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (Motion.enabled(context)) {
-      if (!_c.isAnimating) _c.repeat();
+      if (!_c.isAnimating) _c.forward(from: 0);
     } else {
       _c.stop();
       _c.value = .92;
