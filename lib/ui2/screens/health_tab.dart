@@ -672,7 +672,7 @@ class StressCard extends StatelessWidget {
         pill: pill,
         chart: CustomPaint(
           painter: _StressLine(
-            last == null || d == null ? const [] : d.scores.sublist(0, last + 1),
+            last == null || d == null ? const [] : d.line.sublist(0, last + 1),
           ),
         ),
       ),

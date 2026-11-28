@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/stress_monitor.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
@@ -148,12 +149,18 @@ void main() {
     final d = await src.load(today);
     // The night began at 23:00 the evening before, an hour ahead of midnight.
     for (final m in [30, 200, 380]) {
-      expect(d.scores[m], night.curve[night.curveLead + 60 + m], reason: '$m');
+      expect(d.line[m], night.curve[night.curveLead + 60 + m], reason: '$m');
     }
     // Its first hour is on yesterday: shaded there, and the same readings.
     final y = await src.load(shiftDay(today, -1));
-    expect(y.scores[23 * 60 + 30], night.curve[night.curveLead + 30]);
+    expect(y.line[23 * 60 + 30], night.curve[night.curveLead + 30]);
     expect(y.sleep.last, (23 * 60, 1440));
+    // Drawn, never counted: the figures stay on the waking baseline.
+    final input = StressDayInput.fromTimeline(
+        today, await _Repo().getDayTimeline(today));
+    expect(d.scores, stressScores(input, d.baseline!));
+    expect(d.minutes, stressMinutes(d.scores));
+    expect(d.line, isNot(d.scores));
   });
 
   test('the 30-day axis squeezes the stress levels no day reaches', () {

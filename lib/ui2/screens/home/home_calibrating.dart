@@ -49,7 +49,7 @@ class HomeStressCard extends StatelessWidget {
     final has = d != null && last != null;
     final end = has ? last : (past ? 1439 : at.hour * 60 + at.minute);
     final values = has
-        ? d.scores.sublist(0, end + 1)
+        ? d.line.sublist(0, end + 1)
         : List<double?>.filled(end + 1, null);
     final score = has ? d.scores[end] : null;
     String clock(int m) => formatClockMinute(m);
