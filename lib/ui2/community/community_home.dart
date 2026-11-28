@@ -72,7 +72,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (_svc.ready && _loadedOnce && !_svc.signedIn) {
       return Scaffold(
         backgroundColor: p.bg,
-        body: _CommunityIntro(onDone: _reload),
+        body: _CommunityIntro(onDone: _reload, tab: widget.tab),
       );
     }
     return Scaffold(

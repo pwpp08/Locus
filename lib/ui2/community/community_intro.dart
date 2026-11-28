@@ -26,7 +26,10 @@ const _slides = [
 
 class _CommunityIntro extends StatefulWidget {
   final VoidCallback onDone;
-  const _CommunityIntro({required this.onDone});
+
+  /// Shown as a tab, over the tab bar's room.
+  final bool tab;
+  const _CommunityIntro({required this.onDone, this.tab = false});
 
   @override
   State<_CommunityIntro> createState() => _CommunityIntroState();
@@ -78,7 +81,7 @@ class _CommunityIntroState extends State<_CommunityIntro> {
         controller: _pages,
         itemCount: _slides.length,
         onPageChanged: (i) => setState(() => _at = i),
-        itemBuilder: (c, i) => _SlidePage(_slides[i]),
+        itemBuilder: (c, i) => _SlidePage(_slides[i], tab: widget.tab),
       ),
       SafeArea(
         child: Padding(
@@ -100,7 +103,7 @@ class _CommunityIntroState extends State<_CommunityIntro> {
       ),
       Positioned(
         right: S.gutter,
-        bottom: S.navClear(c),
+        bottom: _foot(c, widget.tab),
         child: Row(children: [
           Text(
             (_at == 0 ? 'Get started' : last ? 'Done' : 'Next').toUpperCase(),
@@ -120,9 +123,16 @@ class _CommunityIntroState extends State<_CommunityIntro> {
   }
 }
 
+/// The step row's distance from the screen's foot: just above the tab bar
+/// on the tab, just above the home indicator when opened on its own.
+double _foot(BuildContext c, bool tab) => tab
+    ? MediaQuery.paddingOf(c).bottom + S.x4 + S.navBar + S.x2
+    : MediaQuery.paddingOf(c).bottom + S.x6;
+
 class _SlidePage extends StatelessWidget {
   final _Slide s;
-  const _SlidePage(this.s);
+  final bool tab;
+  const _SlidePage(this.s, {this.tab = false});
 
   @override
   Widget build(BuildContext c) {
@@ -149,7 +159,7 @@ class _SlidePage extends StatelessWidget {
       Positioned(
         left: S.gutter,
         right: S.gutter,
-        bottom: S.navClear(c) + S.x16 + S.x4,
+        bottom: _foot(c, tab) + S.x16 + S.x4,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s.title, style: F.t2.copyWith(color: p.ink)),
           const SizedBox(height: S.x3),
