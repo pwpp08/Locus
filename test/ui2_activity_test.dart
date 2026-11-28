@@ -186,6 +186,15 @@ void main() {
       }
     });
 
+    test("another app's name for an activity finds it", () {
+      expect(activityByName('track & field')?.name, 'Track and field');
+      expect(activityByName('Track & Field')?.name, 'Track and field');
+      expect(activityByName('soccer')?.name, 'Football');
+      expect(activityByName('Functional Fitness')?.name, 'Functional');
+      expect(activityByName('running')?.name, 'Running');
+      expect(activityByName('underwater basket weaving'), isNull);
+    });
+
     test('every activity carries a physiologically plausible MET, or none',
         () {
       for (final a in allActivities) {

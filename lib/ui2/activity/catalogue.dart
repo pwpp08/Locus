@@ -194,6 +194,9 @@ const activityLibrary = <ActGroup>[
   ]),
   ActGroup('Athletics', LucideIcons.medal, [
     Activity('Sprinting', ActIcons.sprint, C.dialStrain, Track.interval, 23.0),
+    // Compendium 15733, "track and field (e.g., high jump, long jump, triple
+    // jump, javelin, pole vault)". WHOOP's own sport of that name lands here.
+    Activity('Track and field', ActIcons.sprint, C.dialStrain, Track.duration, 6.0),
     Activity('Track intervals', ActIcons.timer, C.dialStrain, Track.interval, 11.8),
     Activity(
         'Cross country', ActIcons.nordicWalking, C.dialStrain, Track.distance, 9.0,
@@ -357,11 +360,44 @@ final Map<String, Activity> _byKey = {
   for (final a in allActivities) a.typeKey: a,
 };
 
-/// Resolve a stored `sessions.type` (or a display name) back to its entry.
+/// Other apps' names for an activity the catalogue has under its own name,
+/// keyed like [Activity.typeKey]: an imported WHOOP or Strava workout stores
+/// the name its app used ("track & field", "soccer"). Only true synonyms;
+/// a sport the catalogue lacks stays unknown.
+const Map<String, String> _importedNames = {
+  'soccer': 'football',
+  'weightlifting': 'weight_training',
+  'functional_fitness': 'functional',
+  'spin': 'indoor_bike',
+  'hiking/rucking': 'hiking',
+  'rucking': 'hiking',
+  'horseback_riding': 'horse_riding',
+  'rock_climbing': 'climbing',
+  'paddleboarding': 'paddleboard',
+  'stairmaster': 'stair_climber',
+  'jumping_rope': 'jump_rope',
+  'dance': 'dancing',
+  'ice_skating': 'skating',
+  'run': 'running',
+  'walk': 'walking',
+  'ride': 'cycling',
+  'swim': 'swimming',
+  'hike': 'hiking',
+};
+
+/// Resolve a stored `sessions.type` (or a display name) back to its entry,
+/// another app's name for it included ([_importedNames]; "&" reads "and").
 /// Null for a type this build does not know — the caller renders the row with
 /// what it has rather than guessing an icon and a MET.
-Activity? activityByName(String? type) =>
-    type == null ? null : _byKey[type.toLowerCase().replaceAll(' ', '_')];
+Activity? activityByName(String? type) {
+  if (type == null) return null;
+  final k = type
+      .trim()
+      .toLowerCase()
+      .replaceAll('&', ' and ')
+      .replaceAll(RegExp(r'\s+'), '_');
+  return _byKey[k] ?? _byKey[_importedNames[k]];
+}
 
 // ── EXERCISES ──────────────────────────────────────────────────────────────
 // The strength catalogue. The hand-written list keeps the strength_set keys
