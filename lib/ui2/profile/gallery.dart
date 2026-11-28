@@ -66,6 +66,7 @@ import '../screens/health_tab.dart'
     show HealthMonitorCard, JournalCard, LocusAgeCard, StressCard;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
 import 'device_settings.dart' show BandArt;
+import 'hc_connect.dart';
 import '../onboarding/what_to_expect.dart' show NightWheel;
 import '../ui2.dart';
 import 'devices.dart';
@@ -791,6 +792,9 @@ Map<String, Widget> _chartCases() {
       ]),
     ),
     'setup_guide': SetupGuideCard(kSetupGuides['oura']!),
+    'route_choice': RouteChoice(
+        app: 'Oura', chosen: DeviceRoute.healthConnect, onChoose: (_) {}),
+    'hc_connect': const HcConnectCard('com.ouraring.oura'),
     'import_hub': SizedBox(
       height: 560,
       child: ImportHubView(

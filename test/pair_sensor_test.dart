@@ -25,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/ui2/profile/hc_connect.dart';
 import 'package:openstrap_edge/ui2/profile/pair_sensor.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -177,6 +178,38 @@ void main() {
       expect(find.text('Paired'), findsOneWidget);
       expect(find.text('R02_1234'), findsOneWidget);
       expect(find.text('FORGET THIS SENSOR'), findsOneWidget);
+    });
+  });
+
+  group('a device whose app writes to Health Connect', () {
+    PairSensorView view(DeviceRoute? r) => PairSensorView(
+          entryLabel: 'Oura Ring',
+          adapterId: 'oura',
+          hcPackage: 'com.ouraring.oura',
+          route: r,
+          onRoute: (_) {},
+        );
+
+    testWidgets('asks which way first, with no default', (t) async {
+      await _pump(t, view(null));
+      expect(layoutFaults, isEmpty);
+      expect(find.text('Keep the Oura app'), findsOneWidget);
+      expect(find.text('Locus only'), findsOneWidget);
+      expect(find.text('FIND MY DEVICE'), findsNothing);
+      expect(find.text('CONNECT'), findsNothing);
+    });
+
+    testWidgets('Health Connect shows its steps and Connect', (t) async {
+      await _pump(t, view(DeviceRoute.healthConnect));
+      expect(layoutFaults, isEmpty);
+      expect(find.text('CONNECT'), findsOneWidget);
+      expect(find.text('FIND MY DEVICE'), findsNothing);
+    });
+
+    testWidgets('Bluetooth shows the guide and the search', (t) async {
+      await _pump(t, view(DeviceRoute.bluetooth));
+      expect(find.text('FIND MY DEVICE'), findsOneWidget);
+      expect(find.text('CONNECT'), findsNothing);
     });
   });
 

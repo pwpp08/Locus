@@ -1,15 +1,17 @@
-// The Fitbit Air, through Health Connect: no Bluetooth step, only what to set
-// up in the app that owns the watch and where the numbers then appear.
+// The Fitbit Air, through Health Connect: no Bluetooth step. Google Health
+// owns the Air and writes what it measures to Health Connect; Locus reads that
+// back as a wearable of its own (`health/hc_wearable.dart`).
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../l10n/display_text.dart';
-import '../../state/app_state.dart';
 import '../screens/watch_compare_screen.dart' show WatchCompareScreen;
 import '../ui2.dart';
+import 'hc_connect.dart';
 import 'profile.dart';
-import 'setup_guide.dart';
+
+/// The package the Air's app writes to Health Connect under.
+const String kFitbitAirPackage = 'com.fitbit.FitbitMobile';
 
 class HealthConnectGuideScreen extends StatelessWidget {
   const HealthConnectGuideScreen({super.key});
@@ -30,17 +32,12 @@ class HealthConnectGuideScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
-                SetupGuideCard(kSetupGuides['fitbit_air']!),
+                const HcConnectCard(kFitbitAirPackage),
                 const SizedBox(height: S.x4),
                 BigButton(uiText(c, 'Open watch comparison'),
-                    icon: LucideIcons.chartLine,
-                    color: C.dialStrain,
-                    onTap: () => goto(c, const WatchCompareScreen())),
-                const SizedBox(height: S.x3),
-                BigButton(uiText(c, 'Open Health Connect'),
                     soft: true,
-                    icon: LucideIcons.heartPulse,
-                    onTap: () => c.read<AppState>().openHealthConnect()),
+                    icon: LucideIcons.chartLine,
+                    onTap: () => goto(c, const WatchCompareScreen())),
               ],
             ),
           ),

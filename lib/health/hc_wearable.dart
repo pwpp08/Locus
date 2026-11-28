@@ -51,6 +51,7 @@ const Map<String, String> kHcAppFor = {
   'helio': 'com.huami.watch.hmwatchmanager',
   'ultrahuman': 'com.ultrahuman.android',
   'miband234': 'com.xiaomi.hm.health',
+  'fitbit_air': 'com.fitbit.FitbitMobile',
 };
 
 /// What people call the apps that write wearable data.
@@ -60,7 +61,7 @@ const Map<String, String> kHcAppNames = {
   'com.huami.watch.hmwatchmanager': 'Zepp',
   'com.ultrahuman.android': 'Ultrahuman',
   'com.xiaomi.hm.health': 'Zepp Life',
-  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.fitbit.FitbitMobile': 'Google Health',
   'com.google.android.apps.fitness': 'Google Fit',
   'com.sec.android.app.shealth': 'Samsung Health',
   'fi.polar.polarflow': 'Polar Flow',

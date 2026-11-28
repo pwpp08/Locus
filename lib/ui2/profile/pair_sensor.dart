@@ -64,6 +64,8 @@ import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import '../../health/hc_wearable.dart' show HcWearable, hcAppName, kHcAppFor;
+import 'hc_connect.dart';
 import 'helio_key.dart' show HelioKeyCard;
 import 'profile.dart';
 import 'setup_guide.dart';
@@ -326,10 +328,17 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     if (mounted) await _load();
   }
 
+  /// Bluetooth or Health Connect, for a device whose app writes there; null
+  /// until the user picks.
+  DeviceRoute? _route;
+
   @override
   Widget build(BuildContext c) => PairSensorView(
     entryLabel: uiText(c, widget.entry.label),
     adapterId: widget.entry.id,
+    hcPackage: HcWearable.available ? kHcAppFor[widget.entry.id] : null,
+    route: _route,
+    onRoute: (r) => setState(() => _route = r),
     candidates: _found,
     scanning: _scanning,
     heldBack: _heldBack,
@@ -368,6 +377,12 @@ class PairSensorView extends StatelessWidget {
   /// A card of the device's own, drawn under its setup guide (the Helio's key).
   final Widget? extra;
 
+  /// The package the device's own app writes to Health Connect under, when
+  /// that route is open: the user picks it or Bluetooth ([RouteChoice]).
+  final String? hcPackage;
+  final DeviceRoute? route;
+  final ValueChanged<DeviceRoute>? onRoute;
+
   final VoidCallback? onScan;
   final void Function(BandCandidate)? onPick;
   final void Function(String id)? onForget;
@@ -384,6 +399,9 @@ class PairSensorView extends StatelessWidget {
     this.busyRemoteId,
     this.keyController,
     this.extra,
+    this.hcPackage,
+    this.route,
+    this.onRoute,
     this.onScan,
     this.onPick,
     this.onForget,
@@ -408,6 +426,14 @@ class PairSensorView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
                 if (paired != null) ..._pairedSection(c, paired!),
+                if (hcPackage != null)
+                  RouteChoice(
+                      app: hcAppName(hcPackage!),
+                      chosen: route,
+                      onChoose: onRoute),
+                if (hcPackage != null && route == DeviceRoute.healthConnect)
+                  HcConnectCard(hcPackage!)
+                else if (hcPackage == null || route == DeviceRoute.bluetooth) ...[
                 if (setupGuideFor(adapterId) case final g?) SetupGuideCard(g),
                 ?extra,
                 Section(
@@ -523,6 +549,7 @@ class PairSensorView extends StatelessWidget {
                       icon: LucideIcons.searchX,
                     ),
                   ),
+                ],
               ],
             ),
           ),
