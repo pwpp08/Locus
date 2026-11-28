@@ -72,6 +72,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
         body: _CommunityIntro(onDone: _reload, tab: widget.tab),
       );
     }
+    // The doors sit [CM.doorInset] further in than everything else, as on
+    // the reference.
+    Widget door(Widget w) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: CM.doorInset),
+        child: w);
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -82,67 +87,77 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 onRefresh: _reload,
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(
-                      S.x5, S.x4, S.x5, S.navClear(c)),
+                      CM.page, S.x4, CM.page, S.navClear(c)),
                   children: [
                     _header(c),
-                    const SizedBox(height: S.x6),
-                    _GlowCard(
-                      icon: const Glyph.group(color: AC.onGlow),
+                    const SizedBox(height: S.x5),
+                    door(_GlowCard(
+                      icon: const Glyph.group(size: I.xl, color: AC.onGlow),
                       title: 'Create a Locus team',
                       sub: 'Your people. A little more motivation.',
                       label: 'Create team',
                       onTap: () => go(c, const _CreateTeamFlow()),
-                    ),
-                    const SizedBox(height: S.x3),
-                    _GlowCard(
+                    )),
+                    const SizedBox(height: CM.gap),
+                    door(_GlowCard(
                       rim: true,
                       icon: Icon(LucideIcons.plus, size: I.lg, color: p.ink2),
                       title: 'Join your friends',
                       sub: 'Enter a team invite code',
                       label: 'Enter code',
                       onTap: () => go(c, const _JoinByCodeScreen()),
-                    ),
-                    const SizedBox(height: S.x8),
-                    Text('Teams',
-                        style: F.t1.copyWith(
-                            color: p.ink, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: S.x3),
+                    )),
+                    const SizedBox(height: S.x6),
+                    Row(children: [
+                      Expanded(
+                          child: Text('Teams',
+                              style: CM.section.copyWith(color: p.ink))),
+                      _RoundButton(
+                        size: CM.dots,
+                        icon: LucideIcons.ellipsis,
+                        label: 'More teams',
+                        outline: true,
+                        onTap: () => go(c, const _ExploreTeamsScreen()),
+                      ),
+                    ]),
                     ..._myTeams(c),
-                    const SizedBox(height: S.x8),
-                    _GlowCard(
+                    const SizedBox(height: S.x5),
+                    door(_GlowCard(
                       rim: true,
-                      icon: Glyph.group(size: I.lg, color: p.ink2),
+                      icon: Glyph.group(size: I.xl, color: p.ink2),
                       title: 'Humans',
                       sub: 'Your followers and who you follow',
                       label: 'Humans',
                       badge: _svc.requests.length + _svc.invites.length,
                       onTap: () => go(c, const _HumansScreen()),
-                    ),
+                    )),
                     const SizedBox(height: S.x6),
                     _OutlinePill('Discover more',
                         label: 'Discover more teams',
                         onTap: () => go(c, const _ExploreTeamsScreen())),
-                    const SizedBox(height: S.x6),
+                    const SizedBox(height: S.x4 + S.half),
                     _outlineRow(
                       c,
+                      height: CM.privacy,
                       label: 'Privacy',
                       onTap: () => go(c, const _PrivacyScreen()),
                       child: Row(children: [
-                        Glyph.group(size: I.lg, color: p.ink2),
-                        const SizedBox(width: S.x4),
+                        Glyph.group(size: I.md, color: p.ink2),
+                        const SizedBox(width: S.x3 + S.half),
                         Expanded(
                           child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('Public profile & privacy',
-                                    style: F.head.copyWith(color: p.ink)),
+                                    style: CM.name.copyWith(color: p.ink)),
                                 const SizedBox(height: S.half),
                                 Text('Sharing scores with teammates',
-                                    style: F.body.copyWith(color: p.ink3)),
+                                    style: CM.line.copyWith(color: p.ink3)),
                               ]),
                         ),
                         Icon(LucideIcons.chevronRight,
-                            size: I.lg, color: p.ink3),
+                            size: I.md, color: p.ink3),
                       ]),
                     ),
                   ],
@@ -171,18 +186,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
         child: Text('Build Your Community',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: F.t1.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+            style: CM.title.copyWith(color: p.ink)),
       ),
       const SizedBox(width: S.x3),
-      Pressable(
-        onTap: () => go(c, const _SearchMembersScreen()),
-        semanticLabel: 'Search members',
-        child: Container(
-          width: S.tap,
-          height: S.tap,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
-          child: Icon(LucideIcons.search, size: I.md, color: p.ink),
+      Padding(
+        padding: const EdgeInsets.only(right: S.half),
+        child: _RoundButton(
+          size: CM.search,
+          icon: LucideIcons.search,
+          label: 'Search members',
+          onTap: () => go(c, const _SearchMembersScreen()),
         ),
       ),
     ]);
@@ -193,34 +206,36 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final teams = _svc.teams;
     return [
       Row(children: [
-        Expanded(child: _label(c, 'My teams', color: p.ink3)),
+        Expanded(
+            child: Text('MY TEAMS', style: CM.caps.copyWith(color: p.ink3))),
         if (teams.isNotEmpty)
           Pressable(
             onTap: () => _rankSheet(c),
             semanticLabel: 'Choose how ranks show',
             child: Container(
-              height: S.x10,
-              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              height: CM.pill,
+              padding: const EdgeInsets.symmetric(horizontal: S.x3),
               decoration: BoxDecoration(
                 borderRadius: R.rPill,
-                border: Border.all(color: p.line, width: S.hair),
+                border: Border.all(color: _rim(c), width: S.hair),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                _label(c, _rankTitle),
+                Text(_rankTitle.toUpperCase(),
+                    style: CM.caps.copyWith(color: p.ink, letterSpacing: .6)),
                 const SizedBox(width: S.x2),
-                Icon(LucideIcons.chevronDown, size: I.md, color: p.ink),
+                Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink),
               ]),
             ),
           ),
       ]),
-      const SizedBox(height: S.x3),
+      const SizedBox(height: S.x1),
       if (teams.isEmpty)
         Text('Not in a team yet. Create one, or join with a code.',
-            style: F.body.copyWith(color: p.ink3))
+            style: CM.line.copyWith(color: p.ink3))
       else
         for (final t in teams) ...[
           _TeamRow(t, rank: _ranks[t.id], onTap: () => _open(c, t)),
-          if (t != teams.last) const SizedBox(height: S.x3),
+          if (t != teams.last) const SizedBox(height: CM.gap),
         ],
     ];
   }
@@ -278,9 +293,53 @@ Widget _actionRow(BuildContext c, Object icon, String text, VoidCallback onTap) 
   );
 }
 
+/// The hairline of the rows, pill and buttons: fainter than [P.line], as the
+/// reference's is.
+Color _rim(BuildContext c) => P.of(c).line.withValues(alpha: .6);
+
+/// A round icon button: filled (search) or in a hairline (more teams).
+class _RoundButton extends StatelessWidget {
+  final double size;
+  final IconData icon;
+  final String label;
+  final bool outline;
+  final VoidCallback onTap;
+  const _RoundButton(
+      {required this.size,
+      required this.icon,
+      required this.label,
+      required this.onTap,
+      this.outline = false});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: outline ? null : p.card,
+              shape: BoxShape.circle,
+              border: outline ? Border.all(color: _rim(c), width: S.hair) : null,
+            ),
+            child: Icon(icon, size: I.md, color: p.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A door on the pastel band: filled with it (create a team), or [rim] — a
 /// dark card inside a thin band of it (join, humans). An icon, a caps title
-/// and a line (the reference's create and join cards).
+/// and a line, [CM.door] tall (the reference's create and join cards).
 class _GlowCard extends StatelessWidget {
   final Widget icon;
   final String title, sub, label;
@@ -303,23 +362,25 @@ class _GlowCard extends StatelessWidget {
     final ink2 = rim ? p.ink3 : AC.onGlow2;
     const band = LinearGradient(colors: AC.glow, stops: AC.glowStops);
     final body = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3 + S.half),
+      padding: const EdgeInsets.symmetric(horizontal: S.x4),
       child: Row(children: [
-        SizedBox(width: I.lg, child: Center(child: icon)),
-        const SizedBox(width: S.x4),
+        SizedBox(width: S.x6 + S.x1, child: Center(child: icon)),
+        const SizedBox(width: S.x4 + S.half),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(
-                    color: ink, fontWeight: FontWeight.w800, letterSpacing: 2)),
-            const SizedBox(height: S.half),
-            Text(sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(color: ink2, letterSpacing: .4)),
-          ]),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CM.doorCaps.copyWith(color: ink)),
+                const SizedBox(height: S.half),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CM.line.copyWith(color: ink2)),
+              ]),
         ),
         if (badge > 0) Pill('$badge', C.dialStrain),
       ]),
@@ -328,6 +389,7 @@ class _GlowCard extends StatelessWidget {
       onTap: onTap,
       semanticLabel: label,
       child: Container(
+        height: CM.door,
         padding: rim ? const EdgeInsets.all(S.half) : EdgeInsets.zero,
         decoration: const BoxDecoration(gradient: band, borderRadius: R.rXl),
         child: rim
@@ -357,13 +419,14 @@ class _OutlinePill extends StatelessWidget {
       onTap: onTap,
       semanticLabel: label,
       child: Container(
-        height: S.x12,
+        height: CM.button,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: R.rPill,
-          border: Border.all(color: p.line, width: S.hair),
+          border: Border.all(color: _rim(c), width: S.hair),
         ),
-        child: _label(c, text),
+        child: Text(text.toUpperCase(),
+            style: CM.doorCaps.copyWith(color: p.ink, letterSpacing: 1.6)),
       ),
     );
   }
@@ -371,15 +434,20 @@ class _OutlinePill extends StatelessWidget {
 
 /// A row on the page ground inside a hairline: my teams, privacy.
 Widget _outlineRow(BuildContext c,
-        {required Widget child, required String label, VoidCallback? onTap}) =>
+        {required Widget child,
+        required String label,
+        double height = CM.door,
+        VoidCallback? onTap}) =>
     Pressable(
       onTap: onTap,
       semanticLabel: label,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x4),
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: S.x4),
         decoration: BoxDecoration(
+          color: Color.alphaBlend(P.of(c).card.withValues(alpha: .3), P.of(c).bg),
           borderRadius: R.rXl,
-          border: Border.all(color: P.of(c).line, width: S.hair),
+          border: Border.all(color: _rim(c), width: S.hair),
         ),
         child: child,
       ),
@@ -531,32 +599,42 @@ class _TeamRow extends StatelessWidget {
       onTap: onTap,
       label: team.name,
       child: Row(children: [
-        TeamLogo(team.logo, size: S.x12 + S.x1),
-        const SizedBox(width: S.x4),
+        TeamLogo(team.logo, size: CM.avatar),
+        const SizedBox(width: S.x3 + S.half),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(team.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: F.head.copyWith(color: p.ink)),
-            const SizedBox(height: S.half),
-            Text(
-                '${groupThousands(members, compact: true)} '
-                '${members == 1 ? 'member' : 'members'}',
-                style: F.body.copyWith(color: p.ink3)),
-          ]),
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(team.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CM.name.copyWith(color: p.ink)),
+                const SizedBox(height: S.half),
+                Text(
+                    '${groupThousands(members, compact: true)} '
+                    '${members == 1 ? 'member' : 'members'}',
+                    style: CM.line.copyWith(color: p.ink3)),
+              ]),
         ),
         if (team.unread > 0) ...[
           Pill('${team.unread > 99 ? '99+' : team.unread} new', C.dialStrain),
           const SizedBox(width: S.x2),
         ],
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(ranked ? ordinal(r!.rank!) : '\u2014',
-              style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-          const SizedBox(height: S.half),
-          Text(ranked ? 'of ${groupThousands(r!.of, compact: true)}' : 'Not ranked',
-              style: F.body.copyWith(color: p.ink3)),
-        ]),
+        Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(ranked ? ordinal(r!.rank!) : '\u2014',
+                  style: CM.name.copyWith(
+                      color: p.ink, fontWeight: FontWeight.w800)),
+              const SizedBox(height: S.half),
+              Text(
+                  ranked
+                      ? 'of ${groupThousands(r!.of, compact: true)}'
+                      : 'Not ranked',
+                  style: CM.line.copyWith(color: p.ink3)),
+            ]),
       ]),
     );
   }

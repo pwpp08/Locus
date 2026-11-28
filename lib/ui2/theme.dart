@@ -707,6 +707,67 @@ class F {
 /// [P]'s. A card is a veil of
 /// white over the page, which is why it darkens toward the foot of the screen.
 /// Locus Age: the blob's tones by how the age compares, and the page's type.
+/// Community's sizes, measured off its reference (a 402 pt wide phone): the
+/// page title, the section title, the spaced caps on its doors, rows and
+/// pills, and the boxes themselves.
+class CM {
+  static const title = TextStyle(
+      fontFamily: F.family,
+      fontSize: 25,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.4);
+  static const section = TextStyle(
+      fontFamily: F.family,
+      fontSize: 20,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.3);
+
+  /// A door's caps title (CREATE A TEAM).
+  static const doorCaps = TextStyle(
+      fontFamily: F.family,
+      fontSize: 11,
+      height: 1.3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 2.2);
+
+  /// The small caps: MY TEAMS, the rank pill, DISCOVER MORE.
+  static const caps = TextStyle(
+      fontFamily: F.family,
+      fontSize: 10,
+      height: 1.3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6);
+
+  /// A door's line and a row's second line.
+  static const line = TextStyle(
+      fontFamily: F.family,
+      fontSize: 11.5,
+      height: 1.3,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0);
+
+  /// A row's name.
+  static const name = TextStyle(
+      fontFamily: F.family,
+      fontSize: 15,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -.1);
+
+  static const page = 16.0; // the rows' margin
+  static const doorInset = 4.0; // the doors sit this much further in
+  static const door = 62.0; // a door's and a team row's height
+  static const gap = 10.0; // between doors, between rows
+  static const pill = 28.0; // the rank pill
+  static const button = 44.0; // DISCOVER MORE
+  static const privacy = 60.0;
+  static const avatar = 36.0;
+  static const dots = 38.0;
+  static const search = 44.0;
+}
+
 class AC {
   static const page = Color(0xFF07090B);
   static const card = Color(0xFF1C2024);
