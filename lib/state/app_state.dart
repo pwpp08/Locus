@@ -108,6 +108,7 @@ import '../notify/notification_prefs.dart';
 import '../gestures/gesture_settings.dart';
 import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
+import '../health/hc_wearable.dart' show HcWearable;
 import '../health/phone_pedometer.dart';
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
@@ -2098,6 +2099,9 @@ class AppState extends ChangeNotifier {
   /// is closed — we just re-assert that schedule here (cheap, idempotent, picks up
   /// any prefs change), then run the data-driven foreground nudges.
   Future<void> runCadenceChecks() async {
+    // A ring or watch read through Health Connect has no link to sync it.
+    unawaited(HcWearable.readAll().catchError(
+        (Object e) => _log('[hc] wearable read skipped: $e')));
     try {
       if (!isPaired) return;
       await _ensureRemindersScheduled();

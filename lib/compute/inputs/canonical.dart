@@ -425,6 +425,7 @@ Future<Substrate> wearableSubstrate(
     kGarminFamily ||
     kHelioFamily ||
     kPebbleFamily ||
+    kHealthConnectFamily ||
     kMiBandFamily => sparseHrSubstrate(wearable.$2, wearable.$1, from, to),
     kUltrahumanFamily => ultrahumanSubstrate(wearable.$1, from, to),
     kColmiFamily => colmiSubstrate(wearable.$1, from, to),
@@ -650,6 +651,7 @@ Future<Map<String, int>> wearableRecTsMaxByDay(
       kPebbleFamily ||
       kMiBandFamily ||
       kUltrahumanFamily ||
+      kHealthConnectFamily ||
       kColmiFamily => sparseHrRecTsMaxByDay(wearable.$2, wearable.$1),
       kOuraFamily => ouraRecTsMaxByDay(wearable.$1),
       _ => Future.value(const <String, int>{}),
@@ -1164,7 +1166,9 @@ void tagEnvelopes(Map? clinical, String? family) {
 /// [adapterId]'s column of the metric x device table, or null for a device
 /// with none (every band, sensor and scale).
 Map<String, Cell>? columnFor(String? adapterId) => switch (adapterId) {
-  kGarminFamily || kHelioFamily => kGarminColumn,
+  // Through Health Connect: heart rate and the app's staged nights, no
+  // beats or temperature, as a Garmin's.
+  kGarminFamily || kHelioFamily || kHealthConnectFamily => kGarminColumn,
   kPebbleFamily => kPebbleColumn,
   kMiBandFamily => kMiBandColumn,
   kUltrahumanFamily => kUltrahumanColumn,

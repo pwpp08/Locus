@@ -1287,6 +1287,8 @@ const Map<String, Map<InputSignal, Duration>> kAdapterSignals =
 /// [adapterId]'s [DeviceCategory], or null for an id this build has no
 /// entry for.
 DeviceCategory? categoryOf(String? adapterId) {
+  // Not a Bluetooth device: a wearable read back out of Health Connect.
+  if (adapterId == 'health_connect') return DeviceCategory.wearable;
   for (final e in kBandRegistry) {
     if (e.id == adapterId) return e.category;
   }

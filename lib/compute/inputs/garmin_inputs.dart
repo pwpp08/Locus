@@ -30,6 +30,10 @@ import 'ultrahuman_inputs.dart';
 const String kGarminFamily = 'garmin';
 const String kHelioFamily = 'helio';
 
+/// A ring or watch read back out of Health Connect (`health/hc_wearable.dart`):
+/// whatever its own app wrote, at the cadence it wrote it.
+const String kHealthConnectFamily = 'health_connect';
+
 /// The widest gap, in seconds, between two readings still taken as one 1 Hz
 /// run (a strap's seconds laid over a wearable's day): a dropped second or
 /// two. A reading further off is a wearable's own and stands for its minutes.
@@ -50,6 +54,7 @@ const Map<String, int> kHrCadenceSec = {
   kUltrahumanFamily: 300,
   kColmiFamily: 300,
   kOuraFamily: 300,
+  kHealthConnectFamily: 300,
 };
 
 /// The method family behind every number derived from [family]'s data: the
@@ -67,6 +72,7 @@ const Map<String, String> kMethodFamily = {
   kUltrahumanFamily: 'hr_5min',
   kColmiFamily: 'hr_5min',
   kOuraFamily: 'hr_5min',
+  kHealthConnectFamily: 'hr_5min',
 };
 
 /// The wearable families: every one with a column ([kHrCadenceSec]), never
