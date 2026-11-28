@@ -15,7 +15,7 @@ import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'device_settings.dart' show BandArt;
-import 'settings.dart' show settingsPage;
+import 'settings.dart' show settingsGround;
 
 /// Signal at which the ring is empty, and at which it is full (dBm).
 const double kFindFarDbm = -95, kFindNearDbm = -45;
@@ -114,8 +114,22 @@ class FindBandView extends StatelessWidget {
         : uiText(c,
             'Walk around with your phone. The ring fills as the band gets '
             'nearer. Buzz it to hear where it is.');
-    return settingsPage(c, uiText(c, 'Find my band'), [
-      const SizedBox(height: S.x8),
+    // The ring and its words in the middle of the room under the title, the
+    // button pinned at the foot, where a thumb finds it.
+    return settingsGround(
+      c,
+      Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: S.x4),
+          child: NavBar(uiText(c, 'Find my band')),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: ST.margin),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
       Center(
         child: SizedBox.square(
           dimension: S.x16 * 3,
@@ -154,9 +168,17 @@ class FindBandView extends StatelessWidget {
       Text(about,
           textAlign: TextAlign.center,
           style: F.body.copyWith(color: p.ink2, height: 1.4)),
-      const SizedBox(height: S.x8),
-      BigButton(uiText(c, 'Buzz my band'),
-          icon: LucideIcons.vibrate, onTap: onBuzz),
-    ]);
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              ST.margin, S.x4, ST.margin, S.x6),
+          child: BigButton(uiText(c, 'Buzz my band'),
+              icon: LucideIcons.vibrate, onTap: onBuzz),
+        ),
+      ]),
+    );
   }
 }
