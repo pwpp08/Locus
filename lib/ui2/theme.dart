@@ -738,7 +738,10 @@ class AC {
 
   static const blobGlow = Color(0x38000000);
   /// The tone's strength under the specks: a haze, not a solid band.
-  static const blobHaze = Color(0xB3000000);
+  static const blobHaze = Color(0x80000000);
+
+  /// The light just inside the rim: soft, as the reference's thin edge is.
+  static const blobRimGlow = Color(0x73000000);
   static const blobCore = Color(0xFF040506);
   static const blobCore86 = Color(0xDB040506);
   static const blobCore40 = Color(0x66040506);

@@ -281,7 +281,7 @@ class LocusBlobPainter extends CustomPainter {
           AC.blobCore86,
           AC.blobCore40,
           AC.blobCore0,
-        ], const [0, .62, .80, .94, 1]),
+        ], const [0, .5, .7, .9, 1]),
     );
     canvas.drawPath(
       path,
@@ -289,6 +289,7 @@ class LocusBlobPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = radius * .06
         ..shader = tone
+        ..color = AC.blobRimGlow
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * .04),
     );
     _dots(canvas, c);
@@ -303,8 +304,8 @@ class LocusBlobPainter extends CustomPainter {
           Offset(c.dx, c.dy - radius),
           Offset(c.dx, c.dy + radius),
           [
-            Color.lerp(top, AC.blobSpeck, .35)!.withValues(alpha: .9),
-            Color.lerp(bottom, AC.blobSpeck, .35)!.withValues(alpha: .9),
+            Color.lerp(top, AC.blobSpeck, .2)!.withValues(alpha: .55),
+            Color.lerp(bottom, AC.blobSpeck, .2)!.withValues(alpha: .55),
           ],
         ),
     );
@@ -341,7 +342,7 @@ class LocusBlobPainter extends CustomPainter {
         ..strokeWidth = const [1.7, 2.9, 4.8][size] * scale
         ..maskFilter =
             size == 2 ? MaskFilter.blur(BlurStyle.normal, 1.2 * scale) : null
-        ..color = Color.lerp(tone, AC.blobSpeck, .28)!
+        ..color = Color.lerp(tone, AC.blobSpeck, .15)!
             .withValues(alpha: i.isOdd ? 1 : .6);
       canvas.drawRawPoints(
           ui.PointMode.points, Float32List.fromList(points[i]), paint);
