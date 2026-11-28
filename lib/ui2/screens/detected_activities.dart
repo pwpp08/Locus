@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/display_text.dart';
 import '../../models/activity_suggestion.dart';
 import '../../compute/manual_session.dart'
     show ManualWindowErrorMessage, ManualWindowException;
@@ -340,9 +341,18 @@ class ActivityProposalCard extends StatefulWidget {
     this.onEdit,
     this.onDiscard,
     this.hr,
+    this.bare = false,
+    this.editLabel,
+    this.confirmLabel,
   });
   final ActivitySuggestion suggestion;
   final bool highlighted;
+
+  /// Inside a sheet: no card of its own, and the sheet's title names it.
+  final bool bare;
+
+  /// The middle and the filled answer's words, when not Edit and Confirm.
+  final String? editLabel, confirmLabel;
 
   /// Confirms the window as it stands on the card: what the detector found, or
   /// where the person moved its lines to.
@@ -387,12 +397,11 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
     final minutes = math.max(0, (_end - _start) ~/ 60);
     final when = '${material.formatMediumDate(start)} · ${clock(start)} – '
         '${sameDay ? '' : '${material.formatMediumDate(end)} '}${clock(end)}';
-    return Surface(
-      child: Column(
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // The title, with the nap's length on the right; when it was, under.
-          Row(
+          if (!widget.bare) Row(
             children: [
               Icon(LucideIcons.moon, color: p.ink2, size: I.md),
               const SizedBox(width: S.x2),
@@ -414,11 +423,13 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
               ),
             ],
           ),
-          const SizedBox(height: S.half),
+          if (!widget.bare) const SizedBox(height: S.half),
           Padding(
-            padding: const EdgeInsets.only(left: I.md + S.x2),
+            padding: EdgeInsets.only(left: widget.bare ? 0 : I.md + S.x2),
             child: Text(
-              when,
+              widget.bare
+                  ? '$when · ${l?.activityLengthMinutes(minutes) ?? '$minutes min'}'
+                  : when,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: F.cap.copyWith(color: p.ink3),
@@ -465,7 +476,7 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
               Expanded(
                 flex: 3,
                 child: BigButton(
-                  l?.activityEdit ?? 'Edit',
+                  widget.editLabel ?? l?.activityEdit ?? 'Edit',
                   compact: true,
                   fill: true,
                   soft: true,
@@ -476,7 +487,7 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
               Expanded(
                 flex: 5,
                 child: BigButton(
-                  l?.activityConfirm ?? 'Confirm',
+                  widget.confirmLabel ?? l?.activityConfirm ?? 'Confirm',
                   compact: true,
                   fill: true,
                   onTap: widget.onConfirm == null
@@ -487,145 +498,96 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
             ],
           ),
         ],
-      ),
-    );
+      );
+    return widget.bare ? body : Surface(child: body);
   }
 }
 
-/// Home's banner for a nap the detector found: the first proposal itself, with
-/// its heart rate and its three answers, so most of them are settled without
-/// leaving Home; the rest are one tap away. [pendingCount] (the gallery, tests)
-/// draws the plain summary card instead of reading the database.
-class DetectedActivitiesCard extends StatefulWidget {
-  const DetectedActivitiesCard({super.key, this.pendingCount});
-  final int? pendingCount;
-  @override
-  State<DetectedActivitiesCard> createState() => _DetectedActivitiesCardState();
+/// A nap the band found, tapped in My Day: its window on the heart rate and
+/// the three answers, in a sheet. True when it was answered and My Day should
+/// read again.
+Future<bool> reviewDetectedNap(BuildContext c, ActivitySuggestion s) async {
+  final done = await AppSheet.show<bool>(
+    c,
+    title: uiText(c, 'Did you nap?'),
+    child: _NapReview(s),
+  );
+  return done ?? false;
 }
 
-class _DetectedActivitiesCardState extends State<DetectedActivitiesCard>
-    with RevisionReload {
-  List<ActivitySuggestion>? _items;
-  bool _failed = false;
-  bool _busy = false;
+class _NapReview extends StatefulWidget {
+  const _NapReview(this.s);
+  final ActivitySuggestion s;
+  @override
+  State<_NapReview> createState() => _NapReviewState();
+}
+
+class _NapReviewState extends State<_NapReview> {
+  var _busy = false;
   String? _error;
 
-  @override
-  void initState() {
-    super.initState();
-    reload();
-  }
-
-  @override
-  void reload() {
-    if (!_busy) _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      if (widget.pendingCount != null) return;
-      final repo = repoOf(context);
-      if (repo == null) return;
-      final items = [
-        for (final s in await repo.pendingActivities())
-          if (s.kind == ActivityKind.nap) s,
-      ];
-      if (mounted) {
-        setState(() {
-          _items = items;
-          _failed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    }
-  }
-
-  /// Confirms [s] at the window its card shows; the detected one stays null,
-  /// so an untouched card confirms exactly as it did before it could be edited.
-  Future<void> _confirm(ActivitySuggestion s, int a, int b) => _act(s,
-      start: a == s.startTs ? null : a, end: b == s.endTs ? null : b);
-
-  Future<void> _act(ActivitySuggestion s,
-      {bool discard = false, int? start, int? end}) async {
+  Future<void> _act({bool discard = false, int? start, int? end}) async {
     final repo = repoOf(context);
     if (_busy || repo == null) return;
     setState(() => (_busy = true, _error = null));
-    String? error;
+    final s = widget.s;
     try {
+      // The window can have moved since My Day was drawn: answer the
+      // revision the store holds now.
+      final latest = (await repo.pendingActivities())
+              .where((p) => p.id == s.id)
+              .firstOrNull ??
+          s;
       if (discard) {
-        await repo.discardActivity(s);
+        await repo.discardActivity(latest);
       } else {
-        await repo.confirmActivity(s, startTs: start, endTs: end);
+        await repo.confirmActivity(latest,
+            startTs: start == s.startTs ? null : start,
+            endTs: end == s.endTs ? null : end);
       }
     } catch (e) {
-      error = e.toString();
+      if (mounted) setState(() => (_busy = false, _error = e.toString()));
+      return;
     }
     if (!mounted) return;
-    setState(() => _busy = false);
     bumpInsights(context);
-    await _load();
-    if (mounted && error != null) setState(() => _error = error);
+    Navigator.of(context).pop(true);
   }
 
-  Future<void> _edit(ActivitySuggestion s) async {
-    final r = await editNapWindow(context, s);
-    if (r != null && mounted) await _act(s, start: r.$1, end: r.$2);
+  Future<void> _change() async {
+    final r = await editNapWindow(context, widget.s,
+        save: uiText(context, 'Save'));
+    if (r != null && mounted) await _act(start: r.$1, end: r.$2);
   }
 
   @override
   Widget build(BuildContext c) {
-    final l = AppLocalizations.of(c);
-    final given = widget.pendingCount;
-    // A failed load is not "nothing", so that still shows, with the retry.
-    if (given != null || _failed) {
-      final n = given ?? 0;
-      if (!_failed && n <= 0) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(bottom: S.x3),
-        child: ActionCard(
-          l?.activityReviewTitle ?? 'Detected activities',
-          _failed
-              ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
-              : (l?.activityPending(n) ?? '$n to review'),
-          l?.activityReview ?? 'Review',
-          LucideIcons.radar,
-          C.dialStrain,
-          onTap: () => go(c, const DetectedActivitiesScreen()),
-        ),
-      );
-    }
-    final items = _items;
-    if (items == null || items.isEmpty) return const SizedBox.shrink();
-    final first = items.first;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: S.x3),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         ActivityProposalCard(
-          suggestion: first,
-          onConfirm: _busy ? null : (a, b) => _confirm(first, a, b),
-          onEdit: _busy ? null : () => _edit(first),
-          onDiscard: _busy ? null : () => _act(first, discard: true),
+          suggestion: widget.s,
+          bare: true,
+          editLabel: uiText(c, 'Change duration'),
+          confirmLabel: uiText(c, 'Save'),
+          onDiscard: _busy ? null : () => _act(discard: true),
+          onEdit: _busy ? null : _change,
+          onConfirm: _busy ? null : (a, b) => _act(start: a, end: b),
         ),
         if (_error != null) ...[
           const SizedBox(height: S.x2),
           Text(_error!, style: F.cap.copyWith(color: C.strainDown)),
         ],
-        if (items.length > 1)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextAction(
-                '${items.length - 1} more to review',
-                () => go(c, const DetectedActivitiesScreen())),
-          ),
-      ]),
+      ],
     );
   }
 }
 
 /// A detected nap's times, on the heart rate: the window editor seeded with
 /// the proposal. Epoch seconds, or null when it was left.
-Future<(int, int)?> editNapWindow(BuildContext c, ActivitySuggestion s) async {
+Future<(int, int)?> editNapWindow(BuildContext c, ActivitySuggestion s,
+    {String? save}) async {
   final l = AppLocalizations.of(c);
   final r = await openWindowEditor(
     c,
@@ -633,7 +595,7 @@ Future<(int, int)?> editNapWindow(BuildContext c, ActivitySuggestion s) async {
     title: l?.activityEditNap ?? 'Edit nap',
     start: DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000),
     end: DateTime.fromMillisecondsSinceEpoch(s.endTs * 1000),
-    save: l?.activitySaveConfirm ?? 'Save and confirm',
+    save: save ?? l?.activitySaveConfirm ?? 'Save and confirm',
   );
   if (r == null) return null;
   return (

@@ -540,8 +540,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     try {
       detected = [
         for (final s in await repo.pendingActivities())
-          if (s.kind == ActivityKind.workout &&
-              dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000)) ==
+          if (dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000)) ==
                   day)
             s,
       ];
@@ -811,7 +810,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         _header(c, null),
         const SizedBox(height: S.x5),
         const SizedBox(height: S.x3),
-        const DetectedActivitiesCard(),
         if (_loading)
           // The mark drawing itself while the day is read (a long first read
           // after an update runs the migrations and the re-derive).
@@ -996,7 +994,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // A past day has no cards or monitors under its dials, so the dials'
       // own foot is gap enough before what follows.
       if (isToday) const SizedBox(height: S.x3),
-      const DetectedActivitiesCard(),
 
       _SectionHead(
         'My Day',
@@ -1073,7 +1070,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         naps: _naps,
         detected: _detected,
         onDetected: (s) async {
-          if (await identifyDetected(c, s) && mounted) _load();
+          final answer = s.kind == ActivityKind.nap
+              ? reviewDetectedNap(c, s)
+              : identifyDetected(c, s);
+          if (await answer && mounted) _load();
         },
         onExpand: () => go(
             c,

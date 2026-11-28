@@ -142,10 +142,60 @@ void main() {
     expect(repo.items, hasLength(2));
   });
 
-  testWidgets('home card stays up when the count fails to load', (t) async {
-    await pump(t, fail: true, home: const Scaffold(body: DetectedActivitiesCard()));
-    expect(find.text('Detected activities'), findsOneWidget);
-    expect(find.text('Could not load activities. Try again.'), findsOneWidget);
+  group('a detected nap', () {
+    testWidgets('waits in My Day as Nap?', (t) async {
+      ActivitySuggestion? tapped;
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(
+          body: HomeMyDay(
+            day: '2026-08-19',
+            night: const {},
+            sessions: const [],
+            detected: [proposal('nap', ActivityKind.nap)],
+            onDetected: (s) => tapped = s,
+            onExpand: () {},
+            onSleep: () {},
+            onSession: (_) {},
+            onAdd: () {},
+          ),
+        ),
+      ));
+      expect(find.text('NAP?'), findsOneWidget);
+      await t.tap(find.text('NAP?'));
+      expect(tapped?.id, 'nap');
+    });
+
+    Widget opener() => Scaffold(
+          body: Builder(
+            builder: (c) => Center(
+              child: TextAction('open', () {
+                reviewDetectedNap(c, proposal('nap', ActivityKind.nap));
+              }),
+            ),
+          ),
+        );
+
+    testWidgets('the pop-up saves it', (t) async {
+      final repo = await pump(t, home: opener());
+      await t.tap(find.text('OPEN'));
+      await t.pumpAndSettle();
+      expect(find.text('NOT A NAP'), findsOneWidget);
+      expect(find.text('CHANGE DURATION'), findsOneWidget);
+      await t.tap(find.text('SAVE'));
+      await t.pumpAndSettle();
+      expect(repo.items.single.id, 'workout');
+      expect(find.text('SAVE'), findsNothing);
+    });
+
+    testWidgets('the pop-up throws it away', (t) async {
+      final repo = await pump(t, home: opener());
+      await t.tap(find.text('OPEN'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('NOT A NAP'));
+      await t.pumpAndSettle();
+      expect(repo.items.single.id, 'workout');
+    });
   });
 
   group('a detected workout', () {

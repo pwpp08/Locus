@@ -176,17 +176,22 @@ class HomeMyDay extends StatelessWidget {
       ));
     }
     for (final s in detected) {
-      // The detector's guess, asked rather than told: "Running?".
-      final guess = activityByName(s.sport);
+      // The detector's guess, asked rather than told: "Running?", "Nap?".
+      final nap = s.kind == ActivityKind.nap;
+      final guess = nap ? null : activityByName(s.sport);
       items.add((
         start: s.startTs,
         widget: HomeActivityRow(
-          color: C.blockSession,
-          icon: guess?.icon ?? kUnknownActivityIcon,
+          color: nap ? C.dialSleep : C.blockSession,
+          icon: nap ? LucideIcons.sun : guess?.icon ?? kUnknownActivityIcon,
           // No strain yet: that is scored when it is named. Its length is
           // what is known.
           value: hMinutes(s.durationMin),
-          name: guess == null ? 'Activity' : '${guess.name}?',
+          name: nap
+              ? 'Nap?'
+              : guess == null
+                  ? 'Activity'
+                  : '${guess.name}?',
           start: s.startTs,
           end: s.endTs,
           day: day,
