@@ -295,6 +295,9 @@ String? _zoneText(Object? raw) {
   }
 }
 
+/// The sweep's metrics that are totals still counting through today.
+const kSweepRunningTotals = {'strain', 'steps'};
+
 /// The metrics the sweep looks at, keyed by the name [LocalRepository.getChart]
 /// speaks (it maps those onto series keys itself). Deliberately short: every
 /// one of these is a number the user already has a screen for, so a finding
@@ -369,6 +372,7 @@ Future<List<SweepSeries>> collectSweepSeries(
         decimals: m.dp,
         today: todayValue,
         history: history,
+        running: kSweepRunningTotals.contains(e.key),
       ));
     } catch (_) {/* a series we cannot read is a series with no finding */}
   }

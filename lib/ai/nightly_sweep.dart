@@ -43,6 +43,11 @@ class SweepSeries {
   /// `getChart`'s `algo_breaks`).
   final List<double> history;
 
+  /// A total that keeps counting until midnight (steps, strain). While the
+  /// day is running a low one is only an early hour, so only a high one is
+  /// news.
+  final bool running;
+
   const SweepSeries({
     required this.key,
     required this.label,
@@ -50,6 +55,7 @@ class SweepSeries {
     required this.history,
     this.unit = '',
     this.decimals = 0,
+    this.running = false,
   });
 }
 
@@ -140,6 +146,7 @@ List<SweepFinding> sweepFindings(List<SweepSeries> series) {
     if (z.abs() < (extreme ? kSweepExtremeZ : kSweepZ)) continue;
 
     final high = z > 0;
+    if (s.running && !high) continue;
     final usual = 'usually ${_fmt(_percentile(sorted, .1), s)}'
         '–${_fmt(_percentile(sorted, .9), s)}';
     final where = extreme

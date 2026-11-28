@@ -26,6 +26,19 @@ void main() {
       expect(sweepFindings([_rhr(54, _steady(54, 60))]), isEmpty);
     });
 
+    test('a running total is never low while the day is running', () {
+      // 140 steps at noon against full days of 7–12k was sent as a finding.
+      SweepSeries steps(double today) => SweepSeries(
+            key: 'steps',
+            label: 'steps',
+            today: today,
+            history: [for (var i = 0; i < 30; i++) 9000.0 + i * 100],
+            running: true,
+          );
+      expect(sweepFindings([steps(140)]), isEmpty);
+      expect(sweepFindings([steps(30000)]), hasLength(1));
+    });
+
     test('a new user has no baseline, so nothing is unusual yet', () {
       // Thirteen days is not a "usual" to be unusual against, and the honest
       // output of not knowing is not a hedged guess — it is nothing.
