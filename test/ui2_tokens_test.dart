@@ -321,6 +321,8 @@ const _notComponents = {
   'HelioKeyCard', 'ZeppSignInScreen',
   // Find my band: whole pages (a Scaffold); find_band_test renders the view
   'FindBandScreen', 'FindBandView',
+  // loops forever, so a settle never ends; its frame (HcSetupFrame) is in it
+  'HcSetupMotion',
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'OnboardingPage',

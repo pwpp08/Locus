@@ -1901,6 +1901,9 @@ class Motion {
   /// roll reads as a smooth run of taps and not a buzz.
   static const tickGap = Duration(milliseconds: 80);
 
+  /// One pass of the Health Connect setup animation ([HcSetupMotion]).
+  static const setupLoop = Duration(milliseconds: 7000);
+
   /// The session clock. A live workout counts REAL seconds, so this is the one
   /// duration that must NOT pass through [motion] — reduced motion silences
   /// animation, it does not stop time. It lives here because theme.dart is the
