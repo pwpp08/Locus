@@ -5137,6 +5137,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The band's signal strength in dBm (Find my band), null when it is not
+  /// connected.
+  Future<int?> bandRssi() async => isConnected ? engine.readRssi() : null;
+
   /// The UI's "Cancel-all": DISABLE_ALARM on the band, and clear the whole
   /// weekly schedule — not just the currently-armed instant — so nothing left
   /// in `alarm_schedule` can silently re-arm this on the next connect/sync.

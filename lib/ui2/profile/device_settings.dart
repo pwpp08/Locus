@@ -45,6 +45,7 @@ import 'devices.dart'
         confirmForgetBand,
         liveSources,
         renameBand;
+import 'find_band.dart' show FindBandScreen;
 import 'gestures.dart' show BandGestures;
 import 'profile.dart';
 
@@ -158,6 +159,7 @@ class _DeviceSettingsState extends State<DeviceSettings> {
       onUnpair: paired ? () => confirmForgetBand(c, app, name) : null,
       onOtherDevices: () => goto(c, const MyDevices()),
       onBuzzes: () => goto(c, const BandNotifications()),
+      onFind: paired ? () => goto(c, const FindBandScreen()) : null,
       onDoubleTap: () => goto(c, const BandGestures()),
       onCompare: () => goto(c, const WatchCompareScreen()),
       onBattery: () => goto(c, const BatteryDetailScreen()),
@@ -193,6 +195,7 @@ class DeviceSettingsView extends StatefulWidget {
       onUnpair,
       onOtherDevices,
       onBuzzes,
+      onFind,
       onDoubleTap,
       onCompare,
       onBattery;
@@ -221,6 +224,7 @@ class DeviceSettingsView extends StatefulWidget {
     this.onUnpair,
     this.onOtherDevices,
     this.onBuzzes,
+    this.onFind,
     this.onDoubleTap,
     this.onCompare,
     this.onBattery,
@@ -727,6 +731,15 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
               'one is trusted first.',
           w.onOtherDevices,
         ),
+        if (w.paired)
+          _item(
+            p,
+            LucideIcons.radar,
+            'Find my band',
+            'How near your band is, from its Bluetooth signal, and a buzz to '
+                'hear it by.',
+            w.onFind,
+          ),
         if (w.buzzes)
           _item(
             p,

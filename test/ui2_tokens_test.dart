@@ -319,6 +319,8 @@ const _notComponents = {
   'HealthConnectGuideScreen',
   // the Helio key card (reads the keychain) and the Zepp sign-in route (a WebView)
   'HelioKeyCard', 'ZeppSignInScreen',
+  // Find my band: polls the live link's signal (its view is in the gallery)
+  'FindBandScreen',
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'OnboardingPage',

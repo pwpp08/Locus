@@ -2629,6 +2629,18 @@ class BleEngine {
 
   bool get offloadActive => _offloadActive;
 
+  /// The connected band's signal strength in dBm, for Find my band. Null off
+  /// the link or when the read fails: a read is a radio round trip and may.
+  Future<int?> readRssi() async {
+    final s = _session;
+    if (s == null || !isConnected) return null;
+    try {
+      return await s.device.readRssi();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// True once this connection's history hit the terminal `Stuck` boundary
   ///: a burst failed validation
   /// [kBurstValidationAttemptLimit] times and the abort went out. Nothing may
