@@ -414,16 +414,18 @@ void main() {
     await run(t, 'home', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await shot(t, '02_home');
+      await tap(t, 'Daily strain rank');
+      await shot(t, '03_rank_display');
+      await t.pumpWidget(_app(const CommunityScreen(tab: true)));
+      await settle(t);
       await t.drag(find.byType(Scrollable).first, const Offset(0, -700));
       await shot(t, '02_home_scrolled');
-      await tap(t, 'Choose how ranks show');
-      await shot(t, '03_rank_display');
     });
 
     await run(t, 'join', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Enter code');
+      await tap(t, 'Join your friends');
       await shot(t, '10_join_code');
       await t.enterText(find.byType(EditableText).first, 'OFF1CE');
       await settle(t, 2);
@@ -436,7 +438,7 @@ void main() {
     await run(t, 'create', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Create team');
+      await tap(t, 'Create a Locus team');
       await shot(t, '20_create_name');
       await t.enterText(find.byType(EditableText).first, 'Night Owls');
       await settle(t, 2);
@@ -521,7 +523,8 @@ void main() {
     await run(t, 'search', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Search members');
+      await t.tap(find.byIcon(LucideIcons.search).first);
+      await settle(t, 6);
       await t.enterText(find.byType(EditableText).first, 'an');
       await t.pump(const Duration(seconds: 1));
       await shot(t, '44_search_members');
@@ -530,7 +533,7 @@ void main() {
     await run(t, 'privacy', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Privacy');
+      await tap(t, 'Public profile & privacy');
       await shot(t, '50_privacy');
       await t.drag(find.byType(Scrollable).first, const Offset(0, -700));
       await shot(t, '51_privacy_scrolled');
@@ -541,7 +544,7 @@ void main() {
     await run(t, 'explore', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Search for teams');
+      await tap(t, 'Discover more');
       await shot(t, '60_explore_teams');
     });
   });

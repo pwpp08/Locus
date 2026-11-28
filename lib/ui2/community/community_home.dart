@@ -15,7 +15,6 @@ class CommunityScreen extends StatefulWidget {
 }
 
 class _CommunityScreenState extends State<CommunityScreen> {
-  List<TeamPreview> _recommended = const [];
   Map<String, ({int? rank, int of})> _ranks = const {};
   bool _loadedOnce = false;
 
@@ -52,12 +51,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
     }
     await _svc.refresh();
     try {
-      final rec = await _svc.publicTeams(limit: 10);
       final (from, to) = _rankPeriod.window(DateTime.now());
       final ranks = await _svc.myRanks(_rankMetric, from, to);
       if (!mounted) return;
       setState(() {
-        _recommended = [for (final t in rec) if (!t.joined) t];
         _ranks = ranks;
       });
     } catch (e) {
@@ -79,143 +76,152 @@ class _CommunityScreenState extends State<CommunityScreen> {
       backgroundColor: p.bg,
       body: SafeArea(
         bottom: false,
-        child: Column(children: [
-          _topBar(c),
-          Expanded(
-            child: !_loadedOnce
-                ? const Center(child: CircularProgressIndicator.adaptive())
-                : RefreshIndicator.adaptive(
-                    onRefresh: _reload,
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                          S.gutter, S.x4, S.gutter, S.navClear(c)),
-                      children: [
-                        _FindHumansCard(
-                            onSearch: () => go(c, const _SearchMembersScreen())),
-                        const SizedBox(height: S.x8),
-                        Divider(color: p.line, height: S.hair),
-                        const SizedBox(height: S.x6),
-                        ..._myTeams(c),
-                        const SizedBox(height: S.x6),
-                        Divider(color: p.line, height: S.hair),
-                        const SizedBox(height: S.x6),
-                        _HumansRow(onTap: () => go(c, const _HumansScreen())),
-                        const SizedBox(height: S.x6),
-                        Divider(color: p.line, height: S.hair),
-                        const SizedBox(height: S.x6),
-                        ..._recommendedRow(c),
-                      ],
+        child: !_loadedOnce
+            ? const Center(child: CircularProgressIndicator.adaptive())
+            : RefreshIndicator.adaptive(
+                onRefresh: _reload,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      S.x5, S.x4, S.x5, S.navClear(c)),
+                  children: [
+                    _header(c),
+                    const SizedBox(height: S.x6),
+                    _GlowCard(
+                      icon: const Glyph.group(color: AC.onGlow),
+                      title: 'Create a Locus team',
+                      sub: 'Your people. A little more motivation.',
+                      label: 'Create team',
+                      onTap: () => go(c, const _CreateTeamFlow()),
                     ),
-                  ),
-          ),
-        ]),
+                    const SizedBox(height: S.x3),
+                    _GlowCard(
+                      rim: true,
+                      icon: Icon(LucideIcons.plus, size: I.lg, color: p.ink2),
+                      title: 'Join your friends',
+                      sub: 'Enter a team invite code',
+                      label: 'Enter code',
+                      onTap: () => go(c, const _JoinByCodeScreen()),
+                    ),
+                    const SizedBox(height: S.x8),
+                    Text('Teams',
+                        style: F.t1.copyWith(
+                            color: p.ink, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: S.x3),
+                    ..._myTeams(c),
+                    const SizedBox(height: S.x8),
+                    _GlowCard(
+                      rim: true,
+                      icon: Glyph.group(size: I.lg, color: p.ink2),
+                      title: 'Humans',
+                      sub: 'Your followers and who you follow',
+                      label: 'Humans',
+                      badge: _svc.requests.length + _svc.invites.length,
+                      onTap: () => go(c, const _HumansScreen()),
+                    ),
+                    const SizedBox(height: S.x6),
+                    _OutlinePill('Discover more',
+                        label: 'Discover more teams',
+                        onTap: () => go(c, const _ExploreTeamsScreen())),
+                    const SizedBox(height: S.x6),
+                    _outlineRow(
+                      c,
+                      label: 'Privacy',
+                      onTap: () => go(c, const _PrivacyScreen()),
+                      child: Row(children: [
+                        Glyph.group(size: I.lg, color: p.ink2),
+                        const SizedBox(width: S.x4),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Public profile & privacy',
+                                    style: F.head.copyWith(color: p.ink)),
+                                const SizedBox(height: S.half),
+                                Text('Sharing scores with teammates',
+                                    style: F.body.copyWith(color: p.ink3)),
+                              ]),
+                        ),
+                        Icon(LucideIcons.chevronRight,
+                            size: I.lg, color: p.ink3),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
 
-  Widget _topBar(BuildContext c) {
+  /// The page's title, a back arrow when pushed, and the round search button.
+  Widget _header(BuildContext c) {
     final p = P.of(c);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: S.x3),
-      child: SizedBox(
-        height: S.x16,
-        child: Row(children: [
-          if (!widget.tab)
-            Pressable(
-              onTap: () => Navigator.maybePop(c),
-              semanticLabel: 'Back',
-              child: SizedBox.square(
-                  dimension: S.x12,
-                  child: Icon(LucideIcons.chevronLeft, size: I.xl, color: p.ink)),
-            ),
-          Pressable(
-            onTap: () => go(c, const _PrivacyScreen()),
-            semanticLabel: 'Privacy',
-            child: SizedBox.square(
-              dimension: S.x12,
-              child: Stack(alignment: Alignment.center, children: [
-                Icon(LucideIcons.eye, size: I.xl, color: p.ink),
-                Positioned(
-                  right: S.x1,
-                  bottom: S.x2,
-                  child: Container(
-                    decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle),
-                    child: Icon(LucideIcons.settings, size: I.sm, color: p.ink),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-          Expanded(
-            child: Text('COMMUNITY',
-                textAlign: TextAlign.center,
-                style: F.caps.copyWith(
-                    color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 2)),
-          ),
-          if (!widget.tab) const SizedBox(width: S.x12),
-          Pressable(
-            onTap: () => go(c, const _SearchMembersScreen()),
-            semanticLabel: 'Search members',
-            child: SizedBox.square(
-                dimension: S.x12,
-                child: Icon(LucideIcons.search, size: I.xl, color: p.ink)),
-          ),
-        ]),
+    return Row(children: [
+      if (!widget.tab)
+        Pressable(
+          onTap: () => Navigator.maybePop(c),
+          semanticLabel: 'Back',
+          child: SizedBox.square(
+              dimension: S.tap,
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(LucideIcons.chevronLeft,
+                      size: I.xl, color: p.ink))),
+        ),
+      Expanded(
+        child: Text('Build Your Community',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: F.t1.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
       ),
-    );
+      const SizedBox(width: S.x3),
+      Pressable(
+        onTap: () => go(c, const _SearchMembersScreen()),
+        semanticLabel: 'Search members',
+        child: Container(
+          width: S.tap,
+          height: S.tap,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.card, shape: BoxShape.circle),
+          child: Icon(LucideIcons.search, size: I.md, color: p.ink),
+        ),
+      ),
+    ]);
   }
 
   List<Widget> _myTeams(BuildContext c) {
     final p = P.of(c);
     final teams = _svc.teams;
     return [
-      if (teams.isEmpty) ...[
-        _label(c, 'Getting started', color: p.ink3),
-        const SizedBox(height: S.x3),
-        _actionRow(c, const Glyph.groupSearch(color: C.white), 'Enter invite code',
-            () => go(c, const _JoinByCodeScreen())),
-        const SizedBox(height: S.x2),
-        _actionRow(c, LucideIcons.circlePlus, 'Create team',
-            () => go(c, const _CreateTeamFlow())),
-      ] else ...[
-        Pressable(
-          onTap: () => _rankSheet(c),
-          semanticLabel: 'Choose how ranks show',
-          child: SizedBox(
-            height: S.tap,
-            child: Row(children: [
-              Expanded(child: _label(c, 'My teams', color: p.ink3)),
-              _label(c, _rankTitle),
-              const SizedBox(width: S.x1),
-              Icon(LucideIcons.chevronDown, size: I.md, color: p.ink),
-            ]),
+      Row(children: [
+        Expanded(child: _label(c, 'My teams', color: p.ink3)),
+        if (teams.isNotEmpty)
+          Pressable(
+            onTap: () => _rankSheet(c),
+            semanticLabel: 'Choose how ranks show',
+            child: Container(
+              height: S.x10,
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              decoration: BoxDecoration(
+                borderRadius: R.rPill,
+                border: Border.all(color: p.line, width: S.hair),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                _label(c, _rankTitle),
+                const SizedBox(width: S.x2),
+                Icon(LucideIcons.chevronDown, size: I.md, color: p.ink),
+              ]),
+            ),
           ),
-        ),
-        const SizedBox(height: S.x2),
+      ]),
+      const SizedBox(height: S.x3),
+      if (teams.isEmpty)
+        Text('Not in a team yet. Create one, or join with a code.',
+            style: F.body.copyWith(color: p.ink3))
+      else
         for (final t in teams) ...[
           _TeamRow(t, rank: _ranks[t.id], onTap: () => _open(c, t)),
-          const SizedBox(height: S.x3),
+          if (t != teams.last) const SizedBox(height: S.x3),
         ],
-        Row(children: [
-          Expanded(
-            child: BigButton('Enter code',
-                mark: GlyphKind.groupSearch,
-                soft: true,
-                compact: true,
-                fill: true,
-                onTap: () => go(c, const _JoinByCodeScreen())),
-          ),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: BigButton('Create team',
-                icon: LucideIcons.circlePlus,
-                soft: true,
-                compact: true,
-                fill: true,
-                onTap: () => go(c, const _CreateTeamFlow())),
-          ),
-        ]),
-      ],
     ];
   }
 
@@ -251,43 +257,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
     await _reload();
   }
 
-  List<Widget> _recommendedRow(BuildContext c) {
-    final p = P.of(c);
-    return [
-      Row(children: [
-        Expanded(child: _label(c, 'Recommended teams', color: p.ink3)),
-        Pressable(
-          onTap: () => go(c, const _ExploreTeamsScreen()),
-          semanticLabel: 'View all teams',
-          child: SizedBox(
-            height: S.tap,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _label(c, 'View all'),
-              const SizedBox(width: S.x2),
-              Icon(LucideIcons.arrowRight, size: I.md, color: p.ink),
-            ]),
-          ),
-        ),
-      ]),
-      const SizedBox(height: S.x3),
-      SizedBox(
-        height: S.x16 * 3.4,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          children: [
-            for (final t in _recommended) ...[
-              _TeamCard(t, onTap: () => go(c, _TeamDetailsScreen(teamId: t.id))),
-              const SizedBox(width: S.x3),
-            ],
-            _DiscoverCard(onTap: () => go(c, const _ExploreTeamsScreen())),
-          ],
-        ),
-      ),
-    ];
-  }
 }
 
+/// An action as a card row: an icon (from the set, or one of our glyphs) and
+/// its caps label.
 Widget _actionRow(BuildContext c, Object icon, String text, VoidCallback onTap) {
   final p = P.of(c);
   return _cardRow(
@@ -296,7 +269,6 @@ Widget _actionRow(BuildContext c, Object icon, String text, VoidCallback onTap) 
     label: text,
     padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x5),
     child: Row(children: [
-      // An icon from the set, or one of our own glyphs (drawn in the row's grey).
       icon is Glyph
           ? Glyph(icon.kind, size: I.lg, color: p.ink3)
           : Icon(icon as IconData, size: I.lg, color: p.ink3),
@@ -305,6 +277,113 @@ Widget _actionRow(BuildContext c, Object icon, String text, VoidCallback onTap) 
     ]),
   );
 }
+
+/// A door on the pastel band: filled with it (create a team), or [rim] — a
+/// dark card inside a thin band of it (join, humans). An icon, a caps title
+/// and a line (the reference's create and join cards).
+class _GlowCard extends StatelessWidget {
+  final Widget icon;
+  final String title, sub, label;
+  final bool rim;
+  final int badge;
+  final VoidCallback onTap;
+  const _GlowCard(
+      {required this.icon,
+      required this.title,
+      required this.sub,
+      required this.label,
+      required this.onTap,
+      this.rim = false,
+      this.badge = 0});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final ink = rim ? p.ink : AC.onGlow;
+    final ink2 = rim ? p.ink3 : AC.onGlow2;
+    const band = LinearGradient(colors: AC.glow, stops: AC.glowStops);
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3 + S.half),
+      child: Row(children: [
+        SizedBox(width: I.lg, child: Center(child: icon)),
+        const SizedBox(width: S.x4),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.body.copyWith(
+                    color: ink, fontWeight: FontWeight.w800, letterSpacing: 2)),
+            const SizedBox(height: S.half),
+            Text(sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.body.copyWith(color: ink2, letterSpacing: .4)),
+          ]),
+        ),
+        if (badge > 0) Pill('$badge', C.dialStrain),
+      ]),
+    );
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Container(
+        padding: rim ? const EdgeInsets.all(S.half) : EdgeInsets.zero,
+        decoration: const BoxDecoration(gradient: band, borderRadius: R.rXl),
+        child: rim
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color.alphaBlend(p.card.withValues(alpha: .3), p.bg),
+                  borderRadius: BorderRadius.circular(R.xl - S.half),
+                ),
+                child: body,
+              )
+            : body,
+      ),
+    );
+  }
+}
+
+/// A whole-width pill drawn in a hairline (DISCOVER MORE).
+class _OutlinePill extends StatelessWidget {
+  final String text, label;
+  final VoidCallback onTap;
+  const _OutlinePill(this.text, {required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Container(
+        height: S.x12,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: R.rPill,
+          border: Border.all(color: p.line, width: S.hair),
+        ),
+        child: _label(c, text),
+      ),
+    );
+  }
+}
+
+/// A row on the page ground inside a hairline: my teams, privacy.
+Widget _outlineRow(BuildContext c,
+        {required Widget child, required String label, VoidCallback? onTap}) =>
+    Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x4),
+        decoration: BoxDecoration(
+          borderRadius: R.rXl,
+          border: Border.all(color: P.of(c).line, width: S.hair),
+        ),
+        child: child,
+      ),
+    );
 
 /// "Find your humans": the way into following people (humans_1).
 class _FindHumansCard extends StatelessWidget {
@@ -434,7 +513,7 @@ class _Sparks extends CustomPainter {
   bool shouldRepaint(_Sparks o) => o.color != color;
 }
 
-/// One of my teams: logo, name, and my rank in it (or its size).
+/// One of my teams: logo, name and size, and my rank in it.
 class _TeamRow extends StatelessWidget {
   final CommunityTeam team;
   final ({int? rank, int of})? rank;
@@ -445,33 +524,38 @@ class _TeamRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final r = rank;
-    final (String big, String small) = r?.rank != null
-        ? (ordinal(r!.rank!), 'of ${groupThousands(r.of, compact: true)}')
-        : (
-            groupThousands(team.members ?? 0, compact: true),
-            team.members == 1 ? 'Member' : 'Members',
-          );
-    return _cardRow(
+    final ranked = r?.rank != null;
+    final members = team.members ?? 0;
+    return _outlineRow(
       c,
       onTap: onTap,
       label: team.name,
       child: Row(children: [
-        TeamLogo(team.logo, size: S.x12),
+        TeamLogo(team.logo, size: S.x12 + S.x1),
         const SizedBox(width: S.x4),
         Expanded(
-          child: Text(team.name.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: F.body.copyWith(
-                  color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(team.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.head.copyWith(color: p.ink)),
+            const SizedBox(height: S.half),
+            Text(
+                '${groupThousands(members, compact: true)} '
+                '${members == 1 ? 'member' : 'members'}',
+                style: F.body.copyWith(color: p.ink3)),
+          ]),
         ),
         if (team.unread > 0) ...[
           Pill('${team.unread > 99 ? '99+' : team.unread} new', C.dialStrain),
           const SizedBox(width: S.x2),
         ],
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(big, style: F.head.copyWith(color: p.ink)),
-          Text(small, style: F.cap.copyWith(color: p.ink3)),
+          Text(ranked ? ordinal(r!.rank!) : '\u2014',
+              style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+          const SizedBox(height: S.half),
+          Text(ranked ? 'of ${groupThousands(r!.of, compact: true)}' : 'Not ranked',
+              style: F.body.copyWith(color: p.ink3)),
         ]),
       ]),
     );
@@ -524,63 +608,6 @@ class _TeamCard extends StatelessWidget {
           ),
         ]),
       ),
-    );
-  }
-}
-
-class _DiscoverCard extends StatelessWidget {
-  final VoidCallback onTap;
-  const _DiscoverCard({required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: 'Discover more teams',
-      child: Container(
-        width: S.x16 * 2.9,
-        decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Glyph.fileSearch(size: I.hero, color: p.ink3),
-          const SizedBox(height: S.x4),
-          Text('DISCOVER\nMORE',
-              textAlign: TextAlign.center,
-              style: F.head.copyWith(
-                  color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
-        ]),
-      ),
-    );
-  }
-}
-
-/// The Humans door: people I follow and who follow me.
-class _HumansRow extends StatelessWidget {
-  final VoidCallback onTap;
-  const _HumansRow({required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final n = _svc.requests.length + _svc.invites.length;
-    return _cardRow(
-      c,
-      onTap: onTap,
-      label: 'Humans',
-      padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x5),
-      child: Row(children: [
-        Glyph.group(size: I.xl, color: p.ink3),
-        const SizedBox(width: S.x5),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _label(c, 'Humans'),
-            const SizedBox(height: S.half),
-            Text('Manage your followers and who you are following',
-                style: F.body.copyWith(color: p.ink2)),
-          ]),
-        ),
-        if (n > 0) Pill('$n', C.dialStrain),
-      ]),
     );
   }
 }

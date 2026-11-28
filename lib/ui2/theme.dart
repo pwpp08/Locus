@@ -748,6 +748,18 @@ class AC {
   static const blobCore0 = Color(0x00040506);
   static const blobSpeck = Color(0xFFEFFFFA);
 
+  // Community's pastel band, left to right (sage, sea-glass, sand, lilac),
+  // sampled off the reference's create-a-team card; the join and humans
+  // cards wear it as their rim. Dark ink on it.
+  static const glowSage = Color(0xFFBCC3B1);
+  static const glowSea = Color(0xFFC6E3DF);
+  static const glowSand = Color(0xFFD5C5B6);
+  static const glowLilac = Color(0xFFBAACBD);
+  static const glow = [glowSage, glowSea, glowSand, glowLilac];
+  static const glowStops = [0.0, .35, .7, 1.0];
+  static const onGlow = Color(0xFF0B1013);
+  static const onGlow2 = Color(0xFF2F2A24);
+
   // A bar segment's coloured edge and the wash under it, sampled off the
   // reference: full amber and green at the far ends, dim by the target.
   static const segAmber = Color(0xFFFFA824);
