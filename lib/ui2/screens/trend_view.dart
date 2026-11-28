@@ -1317,8 +1317,10 @@ class DashboardRows extends StatelessWidget {
     }
     return Column(
       children: [
+        // The reference's rhythm, measured off its screenshot: 64 pt rows
+        // 12 pt apart.
         for (var i = 0; i < shown.length; i++) ...[
-          if (i > 0) const SizedBox(height: S.x2),
+          if (i > 0) const SizedBox(height: S.x3),
           shown[i],
         ],
       ],
@@ -1327,10 +1329,27 @@ class DashboardRows extends StatelessWidget {
 
   static const _triangle = S.x2;
 
-  Widget _row(BuildContext c, P p, TrendMetric m) {
+  /// From a figure to its arrow.
+  static const _toArrow = S.x1;
+
+  /// Hours vs. needed's row on Home: the night's sleep need, as the
+  /// reference's dashboard shows it. A rising need is the worse way.
+  static const _sleepNeeded = TrendMetric(
+    'hvn_hours',
+    'Sleep needed',
+    TrendGroup.sleep,
+    LucideIcons.clock3,
+    TrendFmt.hmm,
+    unit: 'hr',
+    higherBetter: false,
+  );
+
+  Widget _row(BuildContext c, P p, TrendMetric shown) {
+    final need = shown.id == 'hvn_hours' ? layers[shown.id]?.first : null;
+    final m = need == null ? shown : _sleepNeeded;
     final h = trendHeadline(
       m,
-      daily[m.id] ?? const {},
+      need ?? daily[m.id] ?? const {},
       today: today,
       firstDay: firstDay,
     );
@@ -1341,14 +1360,11 @@ class DashboardRows extends StatelessWidget {
       semanticLabel:
           '$title. ${trendFormat(m, h.value)}'
           '${h.against == null ? '' : ', against ${trendFormat(m, h.against)}'}',
-      pad: const EdgeInsets.symmetric(
-        horizontal: S.x4,
-        vertical: S.x2 + S.half,
-      ),
+      pad: const EdgeInsets.fromLTRB(S.x3, S.x3, S.x4 + S.half, S.x2 + S.half),
       child: Row(
         children: [
           Icon(m.icon, size: I.md, color: p.ink3),
-          const SizedBox(width: S.x3),
+          const SizedBox(width: S.x2),
           Expanded(
             child: Text(
               title.toUpperCase(),
@@ -1363,7 +1379,10 @@ class DashboardRows extends StatelessWidget {
           if (m.absent != null || h.value == null)
             BoldChevron(left: false, color: p.ink, height: S.x4)
           else
-          Column(
+          Padding(
+            // The figure sits a touch low in the reference's row.
+            padding: const EdgeInsets.only(top: S.x1),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Row(
@@ -1379,7 +1398,7 @@ class DashboardRows extends StatelessWidget {
                   // A number with no arrow beside it ends at the middle of where the
                   // arrows sit, so the figures of every card line up on one edge.
                   if (dir != null) ...[
-                    const SizedBox(width: S.x2),
+                    const SizedBox(width: _toArrow),
                     DeltaTriangle(
                       up: h.value! > h.against!,
                       color: dir,
@@ -1392,7 +1411,7 @@ class DashboardRows extends StatelessWidget {
               if (h.against != null && m.absent == null)
                 Padding(
                   padding: EdgeInsets.only(
-                    right: dir == null ? _triangle / 2 : _triangle + S.x2,
+                    right: dir == null ? _triangle / 2 : _triangle + _toArrow,
                   ),
                   child: Text(
                     trendFormat(m, h.against),
@@ -1402,6 +1421,7 @@ class DashboardRows extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
           ),
         ],
       ),
@@ -2208,8 +2228,10 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       value = trendFormat(m, avg);
     }
 
+    // Hours vs. needed carries a chip on each of its two figures instead.
     final chip =
         !isDay &&
+            m.kind != TrendKind.dual &&
             sel == null &&
             avg != null &&
             prev != null &&
@@ -2257,14 +2279,14 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         rows: [
           (
             value: at(0),
-            unit: 'hr',
+            unit: '',
             name: 'Avg. need',
             color: C.optimal,
             chip: chipFor(0),
           ),
           (
             value: at(1),
-            unit: 'hr',
+            unit: '',
             name: 'Avg. hours',
             color: C.dialSleep,
             chip: chipFor(1),
@@ -3462,7 +3484,7 @@ class _MultiReadout extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (r.value != '--') ...[
+                if (r.value != '--' && r.unit.isNotEmpty) ...[
                   const SizedBox(width: S.x1),
                   Text(
                     r.unit,
@@ -3798,8 +3820,10 @@ class _DeltaChip extends StatelessWidget {
     final diff = avg - prev;
     // A signed measure (a shortfall in hours) has no meaningful percentage:
     // its change is stated in its own units.
+    // Hours vs. needed's two lines are need and hours, never below zero: a
+    // percentage reads as the reference's chip does.
     final String text;
-    if (m.signed || prev == 0) {
+    if ((m.signed && m.kind != TrendKind.dual) || prev == 0) {
       text = trendFormat(m, diff.abs());
     } else {
       text = '${(diff / prev.abs() * 100).abs().round()}%';
@@ -3843,12 +3867,9 @@ class _DeltaChip extends StatelessWidget {
             ),
             const SizedBox(width: S.x1),
           ],
-          // The figure whole; what it is against gives way first.
+          // The figure alone: "vs. prior week" made the chip wider than the
+          // figure and shrank the row. The window is the pager's.
           Text(text, maxLines: 1, style: ink),
-          Flexible(
-            child: Text(' vs. $past',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: ink),
-          ),
         ],
       ),
     ),

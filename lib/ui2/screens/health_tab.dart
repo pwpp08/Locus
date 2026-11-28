@@ -596,7 +596,7 @@ class HealthMonitorCard extends StatelessWidget {
                     ? HT.mint
                     : held.isEmpty
                         ? HM.noneChip
-                        : C.poor,
+                        : HT.bad,
                 borderRadius: HT.rSquare,
               ),
               child: Icon(
@@ -606,7 +606,12 @@ class HealthMonitorCard extends StatelessWidget {
                         ? LucideIcons.minus
                         : LucideIcons.triangleAlert,
                 size: HT.check,
-                color: held.isEmpty ? HM.dash : HT.foot,
+                // Out of range: the vitals' own muted square, not a solid one.
+                color: allIn
+                    ? HT.foot
+                    : held.isEmpty
+                        ? HM.dash
+                        : C.poor,
               ),
             ),
             const SizedBox(width: S.x2 + S.hair),
