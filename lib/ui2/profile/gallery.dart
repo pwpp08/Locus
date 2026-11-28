@@ -66,7 +66,6 @@ import '../screens/health_tab.dart'
     show HealthMonitorCard, JournalCard, LocusAgeCard, StressCard;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
 import 'device_settings.dart' show BandArt;
-import 'find_band.dart';
 import '../onboarding/what_to_expect.dart' show NightWheel;
 import '../ui2.dart';
 import 'devices.dart';
@@ -1294,8 +1293,6 @@ Map<String, Widget> extraCases() => {
       // read as one: a day with naps, a judged day that had none (a MEASURED
       // zero, so it says None rather than a dash), and a day nothing could be
       // said about at all.
-      'find_band_near': FindBandView(dbm: -58, onBuzz: () {}),
-      'find_band_out': const FindBandView(connected: false),
       'activity_proposal_nap': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'nap-fixture', kind: ActivityKind.nap,
           startTs: 1787157000, endTs: 1787160600, revision: 0,
