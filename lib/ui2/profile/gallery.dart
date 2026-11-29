@@ -798,6 +798,8 @@ Map<String, Widget> _chartCases() {
     'route_choice': RouteChoice(
         app: 'Oura', chosen: DeviceRoute.healthConnect, onChoose: (_) {}),
     'hc_connect': const HcConnectCard('com.ouraring.oura'),
+    'hc_setup_motion':
+        const HcSetupMotion(app: 'Oura', device: DeviceKind.ring),
     'hc_setup_frame': const HcSetupFrame(app: 'Oura', t: .5),
     'import_hub': SizedBox(
       height: 560,

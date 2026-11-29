@@ -324,8 +324,6 @@ const _notComponents = {
   // the travel plan: whole pages (a Scaffold); travel_plan_test renders the
   // view
   'TravelPlanScreen', 'TravelPlanView',
-  // loops forever, so a settle never ends; its frame (HcSetupFrame) is in it
-  'HcSetupMotion',
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'OnboardingPage',

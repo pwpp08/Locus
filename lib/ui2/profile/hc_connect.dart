@@ -14,6 +14,7 @@ import '../../health/hc_wearable.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import 'hc_motion.dart';
 
 /// How a device reaches Locus.
 enum DeviceRoute { healthConnect, bluetooth }
@@ -96,7 +97,8 @@ class HcConnectCard extends StatefulWidget {
   /// The package the device's app writes under.
   final String package;
 
-  /// Drawn above the steps: the setup animation.
+  /// Drawn above the steps in place of the setup animation ([HcSetupMotion],
+  /// with the device's own look).
   final Widget? motion;
   const HcConnectCard(this.package, {super.key, this.motion});
 
@@ -159,10 +161,9 @@ class _HcConnectCardState extends State<HcConnectCard> {
       uiText(c, 'Through Health Connect'),
       Surface(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.motion != null) ...[
-            widget.motion!,
-            const SizedBox(height: S.x4),
-          ],
+          widget.motion ??
+              HcSetupMotion(app: app, device: hcDeviceKind(widget.package)),
+          const SizedBox(height: S.x4),
           for (var n = 0; n < steps.length; n++)
             Padding(
               padding: EdgeInsets.only(top: n == 0 ? 0 : S.x3),
@@ -183,7 +184,6 @@ class _HcConnectCardState extends State<HcConnectCard> {
           BigButton(
             _done != null ? uiText(c, 'Read again') : uiText(c, 'Connect'),
             icon: LucideIcons.heartPulse,
-            color: C.dialStrain,
             busy: _busy,
             onTap: _busy ? null : () => _connect(),
           ),
@@ -224,3 +224,12 @@ class _HcConnectCardState extends State<HcConnectCard> {
     );
   }
 }
+
+/// What a device whose app writes under [pkg] looks like, for the setup
+/// picture: a ring, a band, a chest strap, else a smartwatch.
+DeviceKind hcDeviceKind(String pkg) => switch (pkg) {
+      'com.ouraring.oura' || 'com.ultrahuman.android' => DeviceKind.ring,
+      'com.fitbit.FitbitMobile' || 'com.xiaomi.hm.health' => DeviceKind.band,
+      'fi.polar.polarflow' => DeviceKind.strap,
+      _ => DeviceKind.watch,
+    };

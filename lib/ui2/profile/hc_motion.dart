@@ -1,4 +1,4 @@
-// The Health Connect setup as a short loop: the device's app shares into
+// The Health Connect setup as a short loop, played three times: the device's app shares into
 // Health Connect, Locus is allowed to read, the data flows through and Locus
 // takes it in. Three tiles, two links, one caption that follows along.
 //
@@ -30,14 +30,24 @@ class HcSetupMotion extends StatefulWidget {
   State<HcSetupMotion> createState() => _HcSetupMotionState();
 }
 
+/// Rounds the loop plays before it rests on its last frame: enough to be
+/// read, and a page left open does not animate for ever.
+const kSetupLoopRounds = 3;
+
+/// The phase the loop rests on: every step done, the picture still in.
+const double kSetupRestPhase = .92;
+
 class _HcSetupMotionState extends State<HcSetupMotion>
     with SingleTickerProviderStateMixin {
+  var _rounds = 0;
   late final AnimationController _c =
       AnimationController(vsync: this, duration: Motion.setupLoop)
         ..addStatusListener((s) {
-          // Round again, for as long as motion is on.
-          if (s == AnimationStatus.completed && mounted && Motion.enabled(context)) {
+          if (s != AnimationStatus.completed || !mounted) return;
+          if (++_rounds < kSetupLoopRounds && Motion.enabled(context)) {
             _c.forward(from: 0);
+          } else {
+            _c.value = kSetupRestPhase;
           }
         });
 
@@ -48,7 +58,7 @@ class _HcSetupMotionState extends State<HcSetupMotion>
       if (!_c.isAnimating) _c.forward(from: 0);
     } else {
       _c.stop();
-      _c.value = .92;
+      _c.value = kSetupRestPhase;
     }
   }
 
