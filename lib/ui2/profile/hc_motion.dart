@@ -102,22 +102,55 @@ class HcSetupFrame extends StatelessWidget {
       'Locus works it out',
     ];
 
-    Widget tile(Widget glyph, String name, double lit, {double? toggle}) =>
+    // A step's tick, once what it started has reached the next tile.
+    final done1 = _span(t, .38, .44), done2 = _span(t, .74, .80);
+
+    Widget tile(Widget glyph, String name, double lit,
+            {double? toggle, double done = 0}) =>
         SizedBox(
           width: S.x16 + S.x8,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: S.x16,
-              height: S.x16,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Color.lerp(p.card2, C.dialStrain.withValues(alpha: .22), lit),
-                borderRadius: R.rLg,
-                border: Border.all(
-                    color: Color.lerp(p.line, C.dialStrain, lit)!, width: S.hair),
+            Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: S.x16,
+                height: S.x16,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                      p.card2, C.dialStrain.withValues(alpha: .22), lit),
+                  borderRadius: R.rLg,
+                  border: Border.all(
+                      color: Color.lerp(p.line, C.dialStrain, lit)!,
+                      width: S.hair),
+                  // The tile being worked on glows a little.
+                  boxShadow: [
+                    BoxShadow(
+                        color: C.dialStrain.withValues(alpha: .35 * lit),
+                        blurRadius: S.x4),
+                  ],
+                ),
+                child: glyph,
               ),
-              child: glyph,
-            ),
+              if (done > 0)
+                Positioned(
+                  right: -S.x1,
+                  top: -S.x1,
+                  child: Transform.scale(
+                    scale: done,
+                    child: Container(
+                      width: S.x5,
+                      height: S.x5,
+                      decoration: BoxDecoration(
+                        color: C.dialStrain,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.bg, width: S.half),
+                      ),
+                      child: const Icon(LucideIcons.check,
+                          size: S.x3, color: C.white),
+                    ),
+                  ),
+                ),
+            ]),
             const SizedBox(height: S.x2),
             Text(name,
                 maxLines: 1,
@@ -147,10 +180,10 @@ class HcSetupFrame extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               tile(DeviceIcon(device, size: I.xl, color: p.ink), app, lit1,
-                  toggle: share),
+                  toggle: share, done: done1),
               tile(Icon(LucideIcons.heartPulse, size: I.xl, color: p.ink),
                   uiText(c, 'Health Connect'), lit2,
-                  toggle: allow),
+                  toggle: allow, done: done2),
               tile(
                   SizedBox.square(
                     dimension: S.x10,
@@ -241,6 +274,19 @@ class _Links extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(x0 + S.x2, y), Offset(xm1 - S.x2, y), stroke);
     canvas.drawLine(Offset(xm2 + S.x2, y), Offset(x3 - S.x2, y), stroke);
+    // What has passed along a link stays lit behind the dots.
+    final lit = Paint()
+      ..color = dot
+      ..strokeWidth = S.half
+      ..strokeCap = StrokeCap.round;
+    void fill(double from, double to, double f) {
+      if (f <= 0) return;
+      canvas.drawLine(Offset(from, y),
+          Offset(from + (to - from) * f.clamp(0.0, 1.0), y), lit);
+    }
+
+    fill(x0 + S.x2, xm1 - S.x2, flow1);
+    fill(xm2 + S.x2, x3 - S.x2, flow2);
     void dots(double from, double to, double f) {
       if (f <= 0 || f >= 1) return;
       final paint = Paint()..color = dot;

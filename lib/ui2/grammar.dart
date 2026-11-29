@@ -1731,16 +1731,21 @@ class StatusCard extends StatelessWidget {
       container: true,
       // With a button the button speaks for the fix; the card says the rest.
       label: button ? '${uiText(c, what)}. ${presentationText(l, why)}' : said,
-      child: CustomPaint(
-        // ABSENCE READS AS AN OUTLINE: a dashed hairline around the plain
-        // card, where a measurement would be a filled surface. Foreground, or
-        // the card's own fill would paint over it.
-        foregroundPainter: _DashedOutline(p.ink3),
-        // A flat Surface (no shadow, no hairline) under the dashed outline:
-        // still a Surface, so it has the card's shape and padding.
-        child: Surface(
-          elevation: 0,
-          child: Column(
+      // The settings cards' ground: lit along the top edge, no outline. (It
+      // was a dashed outline once; that read as a different design system.)
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(S.x5),
+        decoration: const BoxDecoration(
+          borderRadius: ST.r,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [ST.lit, ST.face, ST.face],
+            stops: [0, .05, 1],
+          ),
+        ),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ExcludeSemantics(
@@ -1786,34 +1791,10 @@ class StatusCard extends StatelessWidget {
                 ),
               ],
             ],
-          ),
         ),
       ),
     );
   }
-}
-
-/// A 1 px dashed outline on the [R.xl] card shape — [StatusCard]'s border.
-class _DashedOutline extends CustomPainter {
-  final Color color;
-  _DashedOutline(this.color);
-
-  @override
-  void paint(Canvas cv, Size s) {
-    final path = Path()..addRRect(R.rXl.toRRect(Offset.zero & s).deflate(.5));
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = color;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += S.x2) {
-        cv.drawPath(m.extractPath(d, d + S.x1), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedOutline o) => o.color != color;
 }
 
 /// A small circular icon chip: [icon] on a quiet round ground, the leading

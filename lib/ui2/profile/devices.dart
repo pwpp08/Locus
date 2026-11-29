@@ -95,7 +95,7 @@ import '../screens/battery_detail_screen.dart';
 import '../screens/home_screen.dart' show syncedThroughLine;
 import '../ui2.dart';
 import 'profile.dart';
-import 'settings.dart' show backToRoot;
+import 'settings.dart' show backToRoot, settingsGround;
 import 'source_plan.dart' show SourcePlanScreen;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
 
@@ -1460,10 +1460,9 @@ class MyDevicesView extends StatelessWidget {
     // whose phone was measuring nothing that "the phone counts steps".
     final phoneCounting = sources.any((s) => !s.isBand && s.connected);
     final l = AppLocalizations.of(c);
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
+    return settingsGround(
+        c,
+        Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.devicesMySources ?? 'My sources'),
@@ -1599,9 +1598,7 @@ class MyDevicesView extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
+        ));
   }
 }
 

@@ -61,14 +61,14 @@ void main() {
               _supported({DeviceAction.ringPhone, DeviceAction.torch}));
 
       expect(layoutFaults, isEmpty);
-      expect(find.text('Ring my phone'), findsOneWidget);
-      expect(find.text('Flashlight'), findsOneWidget);
-      expect(find.text('Log water'), findsOneWidget);
-      expect(find.text('Do nothing'), findsOneWidget);
+      expect(find.text('RING MY PHONE'), findsOneWidget);
+      expect(find.text('FLASHLIGHT'), findsOneWidget);
+      expect(find.text('LOG WATER'), findsOneWidget);
+      expect(find.text('DO NOTHING'), findsOneWidget);
       // Not offerable on iOS, so not drawn.
-      expect(find.text('Volume up'), findsNothing);
-      expect(find.text('Broadcast to Tasker'), findsNothing);
-      expect(find.text('Play / pause music'), findsNothing);
+      expect(find.text('VOLUME UP'), findsNothing);
+      expect(find.text('BROADCAST TO TASKER'), findsNothing);
+      expect(find.text('PLAY / PAUSE MUSIC'), findsNothing);
     });
 
     testWidgets('an Android phone gets the full native list', (t) async {
@@ -92,7 +92,8 @@ void main() {
         'Broadcast to Tasker',
         'Log water',
       ]) {
-        expect(find.text(label), findsOneWidget, reason: label);
+        // Rows set their names in capitals.
+        expect(find.text(label.toUpperCase()), findsOneWidget, reason: label);
       }
       // No "why is this missing" note when nothing is missing.
       expect(find.textContaining('could not reach the system'), findsNothing);
@@ -104,11 +105,11 @@ void main() {
       await _pump(t, supported: _supported({}));
 
       expect(layoutFaults, isEmpty);
-      expect(find.text('Ring my phone'), findsNothing);
-      expect(find.text('Flashlight'), findsNothing);
+      expect(find.text('RING MY PHONE'), findsNothing);
+      expect(find.text('FLASHLIGHT'), findsNothing);
       // In-app actions act on our own data, so they are unaffected.
-      expect(find.text('Log water'), findsOneWidget);
-      expect(find.text('Mark a moment'), findsOneWidget);
+      expect(find.text('LOG WATER'), findsOneWidget);
+      expect(find.text('MARK A MOMENT'), findsOneWidget);
       expect(find.textContaining('could not reach the system'), findsOneWidget);
       // Absence explains itself; it is never a bare dash.
       expect(find.text('—'), findsNothing);
@@ -120,11 +121,11 @@ void main() {
           supported: _supported({DeviceAction.ringPhone}),
           onPick: (a) => picked = a);
 
-      await t.tap(find.text('Log water'));
+      await t.tap(find.text('LOG WATER'));
       await t.pumpAndSettle();
       expect(picked, DeviceAction.logWater);
 
-      await t.tap(find.text('Ring my phone'));
+      await t.tap(find.text('RING MY PHONE'));
       await t.pumpAndSettle();
       expect(picked, DeviceAction.ringPhone);
     });

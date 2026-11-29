@@ -31,6 +31,7 @@ import '../../notify/notification_relay.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'profile.dart' show SetRow, settingsGroup;
+import 'settings.dart' show settingsGround;
 
 /// One row's worth of the picker.
 class RelayApp {
@@ -139,12 +140,10 @@ class BandNotificationsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
+    return settingsGround(
+        c,
+        Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.bandNotifNavTitle ?? 'Band notifications',
@@ -242,9 +241,7 @@ class BandNotificationsView extends StatelessWidget {
               ],
             ),
           ),
-        ]),
-      ),
-    );
+        ]));
   }
 }
 

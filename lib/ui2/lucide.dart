@@ -45,6 +45,7 @@ class LucideIcons {
   static const IconData bluetoothConnected = base.LucideIcons.bluetoothConnected300;
   static const IconData bluetoothOff = base.LucideIcons.bluetoothOff300;
   static const IconData bluetoothSearching = base.LucideIcons.bluetoothSearching300;
+  static const IconData bookmark = base.LucideIcons.bookmark300;
   static const IconData bookOpen = base.LucideIcons.bookOpen300;
   static const IconData boxes = base.LucideIcons.boxes300;
   static const IconData brain = base.LucideIcons.brain300;
@@ -109,6 +110,7 @@ class LucideIcons {
   static const IconData fileWarning = base.LucideIcons.fileWarning300;
   static const IconData flag = base.LucideIcons.flag300;
   static const IconData flame = base.LucideIcons.flame300;
+  static const IconData flashlight = base.LucideIcons.flashlight300;
   static const IconData flaskConical = base.LucideIcons.flaskConical300;
   static const IconData folder = base.LucideIcons.folder300;
   static const IconData folderClosed = base.LucideIcons.folderClosed300;
@@ -185,6 +187,7 @@ class LucideIcons {
   static const IconData plusCircle = base.LucideIcons.plusCircle300;
   static const IconData power = base.LucideIcons.power300;
   static const IconData rabbit = base.LucideIcons.rabbit300;
+  static const IconData skipBack = base.LucideIcons.skipBack300;
   static const IconData turtle = base.LucideIcons.turtle300;
   static const IconData radar = base.LucideIcons.radar300;
   static const IconData radio = base.LucideIcons.radio300;
@@ -247,6 +250,8 @@ class LucideIcons {
   static const IconData utensils = base.LucideIcons.utensils300;
   static const IconData vibrate = base.LucideIcons.vibrate300;
   static const IconData volleyball = base.LucideIcons.volleyball300;
+  static const IconData volume1 = base.LucideIcons.volume1300;
+  static const IconData volume2 = base.LucideIcons.volume2300;
   static const IconData watch = base.LucideIcons.watch300;
   static const IconData waves = base.LucideIcons.waves300;
   static const IconData weight = base.LucideIcons.weight300;

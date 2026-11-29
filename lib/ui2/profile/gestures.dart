@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'profile.dart';
+import 'settings.dart' show settingsGround;
 
 class BandGestures extends StatelessWidget {
   const BandGestures({super.key});
@@ -71,10 +72,9 @@ class BandGesturesView extends StatelessWidget {
     ];
     final noPhoneActions = !offered.any((a) => a.isNative);
 
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
+    return settingsGround(
+        c,
+        Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.gesturesNavTitle ?? 'Double-tap'),
@@ -117,13 +117,12 @@ class BandGesturesView extends StatelessWidget {
               ],
             ),
           ),
-        ]),
-      ),
-    );
+        ]));
   }
 }
 
-/// One choice. Label, what it does, and a tick when it is the live mapping.
+/// One choice: a settings row with what it does under the name, and a tick
+/// when it is the live mapping.
 class _ActionRow extends StatelessWidget {
   final DeviceAction action;
   final bool selected;
@@ -135,32 +134,33 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: '${action.localizedLabel(c)}. ${action.localizedBlurb(c)}'
-          '${selected ? (l?.settingsSelectedSuffix ?? ' Selected.') : ''}',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x3),
-        child: Row(children: [
-          // THE ROW RULE (see SetRow): exactly one flexible child, so every
-          // tick in the list lands on the same right edge. Two would split the
-          // width by ratio instead.
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(action.localizedLabel(c),
-                  style: F.body.copyWith(
-                      color: selected ? p.on(C.dialSleep) : p.ink,
-                      fontWeight: selected ? FontWeight.w600 : null)),
-              Text(action.localizedBlurb(c),
-                  style: F.over.copyWith(color: p.ink3)),
-            ]),
-          ),
-          const SizedBox(width: S.x2),
-          Icon(selected ? LucideIcons.check : LucideIcons.circle,
-              size: I.sm, color: selected ? p.on(C.dialSleep) : p.line),
-        ]),
+    return Semantics(
+      selected: selected,
+      label: selected ? (l?.settingsSelectedSuffix ?? ' Selected.') : null,
+      child: SetRow(
+        _iconOf(action),
+        C.dialSleep,
+        action.localizedLabel(c),
+        sub: action.localizedBlurb(c),
+        trailing: Icon(selected ? LucideIcons.check : LucideIcons.circle,
+            size: I.sm, color: selected ? p.ink : p.line),
+        onTap: onTap,
       ),
     );
   }
 }
+
+IconData _iconOf(DeviceAction a) => switch (a) {
+      DeviceAction.none => LucideIcons.circleSlash,
+      DeviceAction.mediaPlayPause => LucideIcons.play,
+      DeviceAction.mediaNext => LucideIcons.skipForward,
+      DeviceAction.mediaPrev => LucideIcons.skipBack,
+      DeviceAction.volumeUp => LucideIcons.volume2,
+      DeviceAction.volumeDown => LucideIcons.volume1,
+      DeviceAction.ringPhone => LucideIcons.bellRing,
+      DeviceAction.torch => LucideIcons.flashlight,
+      DeviceAction.markMoment => LucideIcons.bookmark,
+      DeviceAction.workoutToggle => LucideIcons.dumbbell,
+      DeviceAction.logWater => LucideIcons.glassWater,
+      DeviceAction.broadcastToTasker => LucideIcons.zap,
+    };

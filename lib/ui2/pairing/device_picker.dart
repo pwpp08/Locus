@@ -47,12 +47,13 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../onboarding/pairing.dart' show PairingScreen;
 import '../onboarding/welcome.dart' show OnboardingLink;
-import '../screens/dial_parts.dart' show kDialGround, kDialMargin;
+import '../screens/dial_parts.dart' show kDialMargin;
 import '../ui2.dart';
 import '../profile/devices.dart' show kPairableSensors, sensorIcon;
 import '../profile/health_connect_guide.dart' show HealthConnectGuideScreen;
 import '../profile/pair_sensor.dart' show PairSensorScreen;
 import '../profile/profile.dart' show SetRow;
+import '../profile/settings.dart' show settingsGround;
 
 class DevicePickerScreen extends StatefulWidget {
   /// Walk past pairing entirely. Non-null only at true first-run onboarding
@@ -347,12 +348,9 @@ class DevicePickerView extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final busy = busyRemoteId != null;
-    return Scaffold(
-      backgroundColor: DC.bgFoot,
-      body: DecoratedBox(
-        decoration: kDialGround,
-        child: SafeArea(
-        child: Column(children: [
+    return settingsGround(
+        c,
+        Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: kDialMargin),
             child: NavBar(title),
@@ -457,10 +455,7 @@ class DevicePickerView extends StatelessWidget {
               ),
             ),
           ],
-        ),
-        ),
-      ),
-    );
+        ));
   }
 }
 

@@ -70,6 +70,7 @@ import 'helio_key.dart' show HelioKeyCard;
 import 'profile.dart';
 import 'setup_guide.dart';
 import 'wearable_numbers.dart' show WearableUnlocks;
+import 'settings.dart' show settingsGround;
 
 /// A sensor this phone already has a `device` row for.
 typedef PairedSensor = ({String id, String? label});
@@ -412,10 +413,9 @@ class PairSensorView extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final busy = busyRemoteId != null;
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
+    return settingsGround(
+        c,
+        Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.pairSensorAddASensor ?? 'Add a sensor',
@@ -502,7 +502,6 @@ class PairSensorView extends StatelessWidget {
                             : (l?.pairSensorSearchForSensors ??
                                 'Search for sensors')),
                     icon: LucideIcons.bluetooth,
-                    color: C.dialStrain,
                     onTap: scanning || busy ? null : onScan,
                   ),
                 ],
@@ -553,9 +552,7 @@ class PairSensorView extends StatelessWidget {
               ],
             ),
           ),
-        ]),
-      ),
-    );
+        ]));
   }
 
   /// The key the device already holds, if the user has it. Optional, and says
