@@ -45,6 +45,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../data/live_coverage_policy.dart' show CoverageSpan;
 import '../data/step_calibration.dart';
 import '../state/prefs.dart' show Prefs;
+import '../state/travel_store.dart' show TravelStore;
 import 'accepted_naps.dart' show napsOutsideRecording;
 
 import '../ble/adapters/signals.dart';
@@ -6666,7 +6667,8 @@ class DerivationEngine {
   Future<bool> _runCrossDay(Profile profile) async {
     try {
       final reviewRevision = await LocalDb.activityReviewRevision();
-      final days = await _crossDayInputDays();
+      final days = markTravelDays(
+          await _crossDayInputDays(), TravelStore.protectedRanges());
       if (days.length < 3) {
         _log('crossday: only ${days.length} usable day(s) — skip');
         return true;
@@ -6969,6 +6971,21 @@ class DerivationEngine {
   /// One `day_result` row as a cross-day input record, with the per-day
   /// masks the rollup needs. Static and pure so it runs in the isolate.
   @visibleForTesting
+  /// [days] with the nights a travel plan moved marked `travel`, which Sleep
+  /// Consistency leaves out ([TravelStore.protectedRanges]). Copies the rows
+  /// it marks; the cached artifact is not touched.
+  @visibleForTesting
+  static List<Map<String, dynamic>> markTravelDays(
+      List<Map<String, dynamic>> days, List<(String, String)> ranges) {
+    if (ranges.isEmpty) return days;
+    return [
+      for (final d in days)
+        d['date'] is String && TravelStore.protects(d['date'] as String, ranges)
+            ? {...d, 'travel': true}
+            : d,
+    ];
+  }
+
   static Map<String, dynamic>? crossDayInputRecord(
     Map<String, dynamic> row,
     Map<String, dynamic> payload, {

@@ -28,6 +28,7 @@ import '../profile/alarm.dart' show AlarmArmState, AlarmScreen;
 import '../ui2.dart';
 import 'alarm_mode_sheet.dart';
 import 'home_screen.dart' show alarmArmOfContext, clock, go, repoOf;
+import 'travel_plan_screen.dart' show TravelLink;
 
 /// Tonight's sleep need, its parts, and the time in bed that covers it.
 class SleepPlan {
@@ -684,7 +685,9 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                   onWake: () => _pickWake(wake),
                   onInBed: () => showSleepRecommendation(c, plan),
                 ),
-                const Spacer(flex: 2),
+                const Spacer(flex: 1),
+                const Center(child: TravelLink()),
+                const Spacer(flex: 1),
               ]),
                   ),
                 ),

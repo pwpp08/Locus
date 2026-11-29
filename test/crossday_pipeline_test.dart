@@ -9,6 +9,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/crossday_pipeline.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart'
+    show DerivationEngine;
 
 /// Build a synthetic oldest-first day series anchored on a fixed calendar date
 /// so the free/work weekday split is deterministic.
@@ -706,6 +708,45 @@ void _wiredFamilies() {
     // The newest night is the same number the coach block publishes.
     expect(nights[days.last['date']]!['sleep_performance'],
         ((out['sleep_coach'] as Map)['performance'] as Map)['value']['pct']);
+  });
+
+  test('a night the travel plan moved costs no consistency', () {
+    final days = _synthDays(30);
+    for (final d in days) {
+      d['efficiency'] = 92.0;
+    }
+    days.last['is_today'] = true;
+    // The night before last six hours late: what a plan flying west asks for.
+    final moved = days[days.length - 2];
+    final shifted = [
+      for (final d in days)
+        identical(d, moved)
+            ? {
+                ...d,
+                'onset_sec': (d['onset_sec'] as num) + 6 * 3600,
+                'wake_sec': (d['wake_sec'] as num) + 6 * 3600,
+              }
+            : d,
+    ];
+    final date = moved['date'] as String;
+    (double?, double?) scored(List<Map<String, dynamic>> ds) {
+      final nights = <String, Map<String, double?>>{};
+      buildCrossDayBundle(ds, const {}, nightSeries: nights);
+      return (
+        nights[date]!['sleep_consistency'],
+        nights[ds.last['date']]!['sleep_consistency'],
+      );
+    }
+
+    final marked = DerivationEngine.markTravelDays(shifted, [(date, date)]);
+    final (hitNight, hitAfter) = scored(shifted);
+    final (sparedNight, sparedAfter) = scored(marked);
+    // Unmarked, the late night is scored and drags the next one down; marked,
+    // it is not scored and the next night is not compared against it.
+    expect(hitNight, isNotNull);
+    expect(sparedNight, isNull);
+    expect(sparedAfter!, greaterThan(hitAfter!));
+    expect(marked.first, same(shifted.first)); // unmarked rows untouched
   });
 
   group('TS-12 — overreaching as two facts', () {

@@ -44,6 +44,7 @@ import '../activity/exercise_image.dart';
 import '../activity/live.dart';
 import '../activity/live_map.dart';
 import '../screens/plus_menu.dart';
+import '../screens/travel_plan_screen.dart' show TravelLink;
 import '../screens/coach_a2ui_view.dart';
 import '../screens/coach_history_sheet.dart';
 import '../screens/coach_parts.dart';
@@ -2101,6 +2102,7 @@ Map<String, Widget> _stateCases() => {
           CalibrationStrip(const Calibration(nights: 8, days: 8).milestones[4]),
       'calibration_ring': const CalibrationRing(nights: 1, total: 14),
       'connect_device_card': const ConnectDeviceCard(),
+      'travel_link': const TravelLink(),
       'device_icons': Row(mainAxisSize: MainAxisSize.min, children: [
         for (final k in DeviceKind.values)
           Padding(

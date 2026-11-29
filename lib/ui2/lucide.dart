@@ -87,6 +87,7 @@ class LucideIcons {
   static const IconData cloudOff = base.LucideIcons.cloudOff300;
   static const IconData cloudUpload = base.LucideIcons.cloudUpload300;
   static const IconData code = base.LucideIcons.code300;
+  static const IconData coffee = base.LucideIcons.coffee300;
   static const IconData columns2 = base.LucideIcons.columns2300;
   static const IconData copy = base.LucideIcons.copy300;
   static const IconData cpu = base.LucideIcons.cpu300;
@@ -115,6 +116,7 @@ class LucideIcons {
   static const IconData frown = base.LucideIcons.frown300;
   static const IconData gauge = base.LucideIcons.gauge300;
   static const IconData gitCompareArrows = base.LucideIcons.gitCompareArrows300;
+  static const IconData glasses = base.LucideIcons.glasses300;
   static const IconData glassWater = base.LucideIcons.glassWater300;
   static const IconData graduationCap = base.LucideIcons.graduationCap300;
   static const IconData gripVertical = base.LucideIcons.gripVertical300;
@@ -177,6 +179,7 @@ class LucideIcons {
   static const IconData personStanding = base.LucideIcons.personStanding300;
   static const IconData pill = base.LucideIcons.pill300;
   static const IconData pin = base.LucideIcons.pin300;
+  static const IconData plane = base.LucideIcons.plane300;
   static const IconData play = base.LucideIcons.play300;
   static const IconData plus = base.LucideIcons.plus300;
   static const IconData plusCircle = base.LucideIcons.plusCircle300;

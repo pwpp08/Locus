@@ -373,7 +373,10 @@ Map<String, dynamic> buildCrossDayBundle(
       : null;
   final lastTstMin = _todayNum(days, 'tst_min');
   // WHOOP Sleep Consistency: the newest nights' onset and wake clock times.
+  // A night the travel plan moved (`travel`) is left out: following the plan
+  // must not cost consistency.
   ({double onset, double wake})? windowOf(Map<String, dynamic> d) {
+    if (d['travel'] == true) return null;
     final on = d['onset_sec'], off = d['wake_sec'];
     if (on is! num || off is! num || off - on < 3 * 3600) return null;
     final onset = _localTodMin(on.toInt());
@@ -388,6 +391,7 @@ Map<String, dynamic> buildCrossDayBundle(
   final windows = [for (final d in days) ?windowOf(d)];
   final consistency = days.isNotEmpty &&
           days.last['is_today'] == true &&
+          days.last['travel'] != true &&
           days.last['onset_sec'] is num
       ? newestConsistency(windows)
       : null;
@@ -429,7 +433,9 @@ Map<String, dynamic> buildCrossDayBundle(
       if (windowOf(d) case final w?) seen.add(w);
       final date = d['date'];
       if (date is! String) continue;
-      final c = d['onset_sec'] is num ? newestConsistency(seen) : null;
+      final c = d['onset_sec'] is num && d['travel'] != true
+          ? newestConsistency(seen)
+          : null;
       nightSeries[date] = {
         'sleep_last_need_min': chain[i].needMin,
         'sleep_consistency': c,
