@@ -1,14 +1,15 @@
 // The devices' own icons: a band for a band, a ring for a ring, a smartwatch
 // for a watch, a chest strap for a heart-rate sensor. The icon set has only
-// an analogue watch, so these are drawn here from open icon sets, on the same
-// 24 pt grid (licences: Material Symbols, Apache-2.0; IconOven, Hugeicons and
-// UIX, MIT).
+// an analogue watch, so these are drawn here: the band is Home's strap
+// ([StrapIcon]) closed, the others come from open icon sets on the same 24 pt
+// grid (IconOven, Hugeicons and UIX, all MIT).
 //
 // [DeviceGlyph] is a const value a row or card takes in place of an
 // [IconData]; [iconOf] draws either.
 
 import 'package:flutter/material.dart';
 
+import 'marks.dart' show StrapIcon;
 import 'theme.dart';
 
 /// What a device looks like.
@@ -58,24 +59,37 @@ class DeviceIcon extends StatelessWidget {
   const DeviceIcon(this.kind, {super.key, this.size = I.lg, this.color});
 
   @override
-  Widget build(BuildContext c) => ExcludeSemantics(
+  Widget build(BuildContext c) {
+    final ink = color ?? IconTheme.of(c).color ?? P.of(c).ink;
+    // The band is the strap from Home's header, its loop drawn whole. Its box
+    // keeps room on the right for the header's badge, so it is nudged back to
+    // sit in the middle.
+    if (kind == DeviceKind.band) {
+      final h = size * .9;
+      return ExcludeSemantics(
         child: SizedBox.square(
           dimension: size,
-          child: CustomPaint(
-            painter: _DevicePainter(
-                kind, color ?? IconTheme.of(c).color ?? P.of(c).ink),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(h * 29 / 495, 0),
+              // The icon set's 1.5 on a 24 grid, at this size.
+              child: StrapIcon(
+                  color: ink, height: h, closed: true, stroke: size * 1.5 / 24),
+            ),
           ),
         ),
       );
+    }
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(painter: _DevicePainter(kind, ink)),
+      ),
+    );
+  }
 }
 
 // The source paths, as published (24 × 24).
-const _band = 'm9.846 21l-.988-3.34q-.394-.227-.626-.627T8 16.134V7.866q0-.504'
-    '.241-.904q.242-.4.636-.627L9.847 3h4.307l.938 3.31q.42.232.664.632t.244'
-    '.923v8.27q0 .523-.241.923q-.242.4-.661.632L14.154 21zm.725-1h2.833l.55'
-    '-2.02h-3.952zm-.763-3.02h4.384q.349 0 .578-.229t.23-.578V7.827q0-.348-'
-    '.23-.578t-.578-.23H9.808q-.348 0-.578.23T9 7.827v8.346q0 .348.23.578t'
-    '.578.23m.213-10.962h3.913L13.404 4H10.57z';
 const _ringArc = 'M9 4.5a4.25 4.25 0 0 1 6 0';
 const _watchStraps = 'M8 7.5s.897-1.572 1.062-3.48c.077-.888.115-1.332.364-'
     '1.588c.25-.256.551-.29 1.153-.357C10.977 2.031 11.451 2 12 2s1.023.03 '
@@ -108,8 +122,7 @@ class _DevicePainter extends CustomPainter {
       ..color = color;
     switch (kind) {
       case DeviceKind.band:
-        canvas.drawPath(
-            _p(_band)..fillType = PathFillType.nonZero, Paint()..color = color);
+        break; // drawn by [StrapIcon]
       case DeviceKind.ring:
         canvas.drawCircle(const Offset(12, 14), 7.25, line);
         canvas.drawCircle(const Offset(12, 14), 4.5, line);

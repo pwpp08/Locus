@@ -673,7 +673,21 @@ class StrapIcon extends StatelessWidget {
   /// arrow's box, so a [SyncArrowMark] fills it and a dot centres in it.
   final Widget? badge;
 
-  const StrapIcon({super.key, required this.color, this.height = 38, this.badge});
+  /// The loop drawn whole: its right side runs on up into the strap's top,
+  /// where the gap for a [badge] would be. The device icon for a band.
+  final bool closed;
+
+  /// The line's weight in points; null keeps the drawing's own (22 in its
+  /// 495-high grid).
+  final double? stroke;
+
+  const StrapIcon(
+      {super.key,
+      required this.color,
+      this.height = 38,
+      this.badge,
+      this.closed = false,
+      this.stroke});
 
   // The drawing's own grid: the loop in 375 x 495, the arrow beside it.
   static const _w = 430.0, _h = 495.0;
@@ -689,7 +703,10 @@ class StrapIcon extends StatelessWidget {
         width: _w * k,
         height: height,
         child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(child: CustomPaint(painter: _StrapPaint(color, k))),
+          Positioned.fill(
+              child: CustomPaint(
+                  painter: _StrapPaint(
+                      color, k, closed, stroke == null ? 22 : stroke! / k))),
           if (badge != null)
             Positioned(
               left: 290 * k,
@@ -707,7 +724,9 @@ class StrapIcon extends StatelessWidget {
 class _StrapPaint extends CustomPainter {
   final Color color;
   final double k;
-  _StrapPaint(this.color, this.k);
+  final bool closed;
+  final double width;
+  _StrapPaint(this.color, this.k, this.closed, this.width);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -715,15 +734,25 @@ class _StrapPaint extends CustomPainter {
     final line = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 22
+      ..strokeWidth = width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     Offset o(double x, double y) => Offset(x - 105, y - 115);
+    // Closed, the right side starts up at the beak and comes down to where
+    // the open loop ends.
+    final loop = Path();
+    if (closed) {
+      loop
+        ..moveTo(o(408, 130).dx, o(408, 130).dy)
+        ..cubicTo(o(455, 165).dx, o(455, 165).dy, o(478, 260).dx,
+            o(478, 260).dy, o(478, 368).dx, o(478, 368).dy);
+    } else {
+      loop.moveTo(o(478, 368).dx, o(478, 368).dy);
+    }
     // The loop, from the open end at the right round the foot, up the left,
     // along the top to the strap's beak, and down its thickness to the hook.
     canvas.drawPath(
-        Path()
-          ..moveTo(o(478, 368).dx, o(478, 368).dy)
+        loop
           ..cubicTo(o(480, 470).dx, o(480, 470).dy, o(440, 590).dx,
               o(440, 590).dy, o(375, 607).dx, o(375, 607).dy)
           ..lineTo(o(225, 607).dx, o(225, 607).dy)
@@ -749,7 +778,11 @@ class _StrapPaint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StrapPaint old) => old.color != color || old.k != k;
+  bool shouldRepaint(_StrapPaint old) =>
+      old.color != color ||
+      old.k != k ||
+      old.closed != closed ||
+      old.width != width;
 }
 
 /// The sync arrow: an up arrow with a flat-cut shaft, in the orange of a
