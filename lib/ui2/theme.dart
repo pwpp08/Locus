@@ -1158,6 +1158,18 @@ class ST {
       F.over.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0);
   static final head =
       F.caps.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.6);
+
+  /// What a row does, said under its card in grey, as the reference's
+  /// Advanced tab does ("Pair a device" over its line).
+  static const noteInk = Color(0xFF909799);
+  static final note = F.cap.copyWith(color: noteInk, height: 1.4);
+}
+
+/// The reference's info strip: a blue-tinted ground, an "i" and the words in
+/// the same blue. Sampled off its Trend view and Pairing mode screens.
+class IB {
+  static const ground = Color(0xFF2B3D49);
+  static const ink = Color(0xFF71B2E3);
 }
 
 /// ── DEVICE SETTINGS ── measured off its reference screenshot, scaled to

@@ -52,7 +52,7 @@ import '../ui2.dart';
 import '../profile/devices.dart' show kPairableSensors, sensorIcon;
 import '../profile/health_connect_guide.dart' show HealthConnectGuideScreen;
 import '../profile/pair_sensor.dart' show PairSensorScreen;
-import '../profile/profile.dart' show SetRow;
+import '../profile/profile.dart' show SetRow, settingsGroup;
 import '../profile/settings.dart' show settingsGround;
 
 class DevicePickerScreen extends StatefulWidget {
@@ -390,61 +390,34 @@ class DevicePickerView extends StatelessWidget {
                     icon: LucideIcons.circleAlert,
                   ),
                 ],
+                  // The reference's list: a small caps heading, one card per
+                  // device kind with its name alone, a chevron for a door.
                   if (onFitbitAir != null)
-                    Section(
-                      uiText(c, 'Through Health Connect'),
-                      Surface(
-                        pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                        child: _sensorRow(
-                          icon: DeviceGlyph.band,
-                          color: C.dialStrain,
-                          title: uiText(c, 'Fitbit Air'),
-                          sub: uiText(c,
+                    settingsGroup(c, uiText(c, 'Through Health Connect'), [
+                      SetRow(DeviceGlyph.band, C.dialStrain,
+                          uiText(c, 'Fitbit Air'),
+                          spoken: uiText(c,
                               'Read from Google Health, shown beside your numbers. No Bluetooth pairing.'),
-                          onTap: busy ? null : onFitbitAir,
-                        ),
-                      ),
-                    ),
+                          trailing: _chevron(p),
+                          onTap: busy ? null : onFitbitAir),
+                    ]),
                   if (categories.isNotEmpty)
-                    Section(
-                      l?.devicePickerBrowseByCategory ?? 'Browse by category',
-                      Surface(
-                        pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < categories.length; i++) ...[
-                              _sensorRow(
-                                icon: categories[i].icon,
-                                color: C.dialStrain,
-                                title: uiText(c, categories[i].entry.label),
-                                sub: uiText(c, categories[i].blurb),
-                            onTap: busy
-                                ? null
-                                : () => onOpenEntry?.call(categories[i].entry),
-                          ),
-                          if (i < categories.length - 1)
-                            Divider(
-                                color: p.line, height: 1, indent: S.x8 + S.x3),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: S.x5),
-                Surface(
-                  color: p.card2,
-                  child: Row(children: [
-                    Icon(LucideIcons.shieldCheck, size: I.md, color: p.on(C.dialStrain)),
-                    const SizedBox(width: S.x3),
-                    Expanded(
-                      child: Text(
-                        l?.devicePickerPrivacyNote ??
-                            'Everything stays on this phone. Nothing is sent '
-                                'anywhere unless you choose to export it.',
-                        style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                      ),
-                    ),
-                  ]),
+                    settingsGroup(
+                        c, l?.devicePickerBrowseByCategory ?? 'Browse by category', [
+                      for (final e in categories)
+                        SetRow(e.icon, C.dialStrain, uiText(c, e.entry.label),
+                            spoken: uiText(c, e.blurb),
+                            trailing: _chevron(p),
+                            onTap: busy ? null : () => onOpenEntry?.call(e.entry)),
+                    ]),
+                  const SizedBox(height: S.x8),
+                // A footnote, centred and grey, as the reference sets one.
+                Text(
+                  l?.devicePickerPrivacyNote ??
+                      'Everything stays on this phone. Nothing is sent '
+                          'anywhere unless you choose to export it.',
+                  textAlign: TextAlign.center,
+                  style: ST.note,
                 ),
                 if (onSkip != null) ...[
                   const SizedBox(height: S.x5),
@@ -622,3 +595,5 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
 @visibleForTesting
 String debugCategoryBlurb(BuildContext c, BandEntry e) =>
     deviceCategoryBlurb(AppLocalizations.of(c), e);
+
+Widget _chevron(P p) => Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3);

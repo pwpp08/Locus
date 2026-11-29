@@ -113,6 +113,9 @@ void main() {
       await t.tap(find.text('BACKUP FOLDER'));
       await t.pumpAndSettle();
       expect(app.backupFolder?.name, 'Backups');
+      // Below the fold once rows carry their line under the card.
+      await t.scrollUntilVisible(find.textContaining('No folder picker'), 300,
+          scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('No folder picker'), findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),

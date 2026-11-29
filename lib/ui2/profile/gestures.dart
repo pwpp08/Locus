@@ -61,7 +61,6 @@ class BandGesturesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
     // Enum order, filtered to this phone: nothing first (it is the default and
     // the way back out), then the in-app actions, then whatever the OS offered.
@@ -83,14 +82,13 @@ class BandGesturesView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
-                Section(
-                  l?.gesturesSectionTitle ?? 'Tap the band twice',
-                  Surface(
-                    child: Text(
-                      l?.gesturesSectionBody ??
-                          'Works only while the app is connected. A tap the band saved while your phone was away is ignored, so it never fires hours late.',
-                      style: F.body.copyWith(color: p.ink2, height: 1.4),
-                    ),
+                // The page's intro, in grey under the title.
+                Padding(
+                  padding: const EdgeInsets.only(top: S.x2),
+                  child: Text(
+                    l?.gesturesSectionBody ??
+                        'Works only while the app is connected. A tap the band saved while your phone was away is ignored, so it never fires hours late.',
+                    style: ST.note,
                   ),
                 ),
                 settingsGroup(c, l?.gesturesItDoesTitle ?? 'It does', [
@@ -102,16 +100,11 @@ class BandGesturesView extends StatelessWidget {
                     ),
                 ]),
                 if (noPhoneActions) ...[
-                  const SizedBox(height: S.x5),
-                  Section(
+                  const SizedBox(height: S.x6),
+                  StatusCard(
                     l?.gesturesNoPhoneActionsTitle ?? 'Nothing on the phone?',
-                    Surface(
-                      child: Text(
-                        l?.gesturesNoPhoneActionsBody ??
-                            'Ring my phone and flashlight are missing because the app could not reach the system to ask what’s allowed. Reopen the app and come back.',
-                        style: F.body.copyWith(color: p.ink2, height: 1.4),
-                      ),
-                    ),
+                    l?.gesturesNoPhoneActionsBody ??
+                        'Ring my phone and flashlight are missing because the app could not reach the system to ask what’s allowed. Reopen the app and come back.',
                   ),
                 ],
               ],
@@ -134,14 +127,16 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    // A choice is its name alone, as the reference's choices are; what it
+    // does is read out with it.
     return Semantics(
       selected: selected,
-      label: selected ? (l?.settingsSelectedSuffix ?? ' Selected.') : null,
       child: SetRow(
         _iconOf(action),
         C.dialSleep,
         action.localizedLabel(c),
-        sub: action.localizedBlurb(c),
+        spoken: '${action.localizedBlurb(c)}'
+            '${selected ? (l?.settingsSelectedSuffix ?? ' Selected.') : ''}',
         trailing: Icon(selected ? LucideIcons.check : LucideIcons.circle,
             size: I.sm, color: selected ? p.ink : p.line),
         onTap: onTap,

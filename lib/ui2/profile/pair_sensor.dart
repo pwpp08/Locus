@@ -436,15 +436,13 @@ class PairSensorView extends StatelessWidget {
                 else if (hcPackage == null || route == DeviceRoute.bluetooth) ...[
                 if (setupGuideFor(adapterId) case final g?) SetupGuideCard(g),
                 ?extra,
-                Section(
-                  paired == null
-                      ? (l?.pairSensorWhatThisAdds ?? 'What this adds')
-                      : (l?.pairSensorPairAnother ?? 'Pair another'),
-                  Surface(
-                    // Worded per kind of device: a watch or ring does feed
-                    // numbers (behind its flag, R6), a strap only a workout,
-                    // and a Coros watch neither (no workout arms it).
-                    child: Text(
+                // The page's intro, in grey under the title as the reference
+                // sets one. Worded per kind of device: a watch or ring does
+                // feed numbers (behind its flag, R6), a strap only a workout,
+                // and a Coros watch neither (no workout arms it).
+                Padding(
+                  padding: const EdgeInsets.only(top: S.x2, bottom: S.x6),
+                  child: Text(
                       withIosUninstallWarning(
                           c,
                       switch (categoryOf(adapterId)) {
@@ -463,9 +461,8 @@ class PairSensorView extends StatelessWidget {
                                 'checked against the hardware; until then it '
                                 'records nothing.',
                       }),
-                      style: F.cap.copyWith(color: p.ink3, height: 1.5),
+                      style: ST.note,
                     ),
-                  ),
                 ),
                 if (adapterId != null) WearableUnlocks(adapterId!),
                 if (keyController != null) ...[

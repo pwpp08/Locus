@@ -1558,14 +1558,13 @@ class MyDevicesView extends StatelessWidget {
                 // someone with no band at all is exactly who benefits most
                 // from being able to pair one.
                 if (onAddSensor != null)
-                  Surface(
-                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                    child: SetRow(LucideIcons.plus, C.optimal,
+                  settingsGroup(c, '', [
+                    SetRow(LucideIcons.plus, C.optimal,
                         l?.devicesAddASensor ?? 'Add a sensor',
                         sub: l?.devicesAddASensorSub ??
                             'A heart-rate strap or a ring, alongside the band',
                         onTap: onAddSensor),
-                  ),
+                  ]),
                 if (onSourcePlan != null &&
                     sources.any((s) =>
                         s.deviceId != null &&

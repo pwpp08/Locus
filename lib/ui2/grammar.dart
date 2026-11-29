@@ -1467,11 +1467,7 @@ class _Cta extends StatelessWidget {
   final String label;
   final Color color;
 
-  /// The arrow is the promise that this goes somewhere. A `StatusCard` whose
-  /// fix is advice ("Wear the band overnight") has nothing to tap, so it gets
-  /// the emphasis without the arrow — 60% of cards were drawing a dead link.
-  final bool arrow;
-  const _Cta(this.label, this.color, {this.arrow = true});
+  const _Cta(this.label, this.color);
 
   @override
   Widget build(BuildContext c) => Row(
@@ -1483,10 +1479,8 @@ class _Cta extends StatelessWidget {
           style: F.caps.copyWith(color: color),
         ),
       ),
-      if (arrow) ...[
-        const SizedBox(width: S.x2),
-        Icon(LucideIcons.chevronRight, size: I.sm, color: color),
-      ],
+      const SizedBox(width: S.x2),
+      Icon(LucideIcons.chevronRight, size: I.sm, color: color),
     ],
   );
 }
@@ -1719,7 +1713,6 @@ class StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
     // An action button is a promise, so the fix is a BUTTON only when it can
     // be pressed. Advice with nothing behind it stays text, without an arrow.
@@ -1731,67 +1724,58 @@ class StatusCard extends StatelessWidget {
       container: true,
       // With a button the button speaks for the fix; the card says the rest.
       label: button ? '${uiText(c, what)}. ${presentationText(l, why)}' : said,
-      // The settings cards' ground: lit along the top edge, no outline. (It
-      // was a dashed outline once; that read as a different design system.)
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(S.x5),
-        decoration: const BoxDecoration(
-          borderRadius: ST.r,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [ST.lit, ST.face, ST.face],
-            stops: [0, .05, 1],
+      // The reference's info strip: blue-tinted, an "i", the words in blue.
+      // What is missing leads in bold, why follows; the fix is the strip's
+      // second action under it, an outlined pill.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: S.x4, vertical: S.x4),
+            decoration: const BoxDecoration(color: IB.ground, borderRadius: ST.r),
+            child: ExcludeSemantics(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: S.x6,
+                  child: leading ??
+                      Text('i',
+                          textAlign: TextAlign.center,
+                          style: F.body.copyWith(
+                              color: IB.ink, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: S.x3),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(uiText(c, what),
+                            style: F.cap.copyWith(
+                                color: IB.ink,
+                                fontWeight: FontWeight.w700,
+                                height: 1.4)),
+                        if (why.isNotEmpty)
+                          Text(presentationText(l, why),
+                              style: F.cap.copyWith(color: IB.ink, height: 1.4)),
+                        // Advice with nothing to press: blue caps, as the
+                        // reference's "Not seeing the blue light?".
+                        if (fix.isNotEmpty && !button) ...[
+                          const SizedBox(height: S.x2),
+                          Text(presentationText(l, fix).toUpperCase(),
+                              style: F.caps.copyWith(
+                                  color: IB.ink, fontWeight: FontWeight.w700)),
+                        ],
+                      ]),
+                ),
+              ]),
+            ),
           ),
-        ),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Row(
-                  children: [
-                    leading == null
-                        ? IconChip(icon, C.slate, neutral: true)
-                        : SizedBox.square(
-                            dimension: S.x8, child: Center(child: leading)),
-                    const SizedBox(width: S.x3),
-                    Expanded(
-                      child: Text(
-                        uiText(c, what),
-                        style: F.body.copyWith(
-                          color: p.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // A card may be a title and an action with no body. That is the
-              // minimal-text ideal, not a broken card — what it must never be
-              // is a title alone, which is why `fix` and `why` cannot both be
-              // empty at the call sites that matter.
-              if (why.isNotEmpty) ...[
-                const SizedBox(height: S.x2),
-                ExcludeSemantics(
-                  child: Text(
-                    presentationText(l, why),
-                    style: F.cap.copyWith(color: p.ink2, height: 1.5),
-                  ),
-                ),
-              ],
-              if (button) ...[
-                const SizedBox(height: S.x4),
-                BigButton(presentationText(l, fix), soft: true, onTap: onFix),
-              ] else if (fix.isNotEmpty) ...[
-                const SizedBox(height: S.x3),
-                ExcludeSemantics(
-                  child: _Cta(presentationText(l, fix), p.ink, arrow: false),
-                ),
-              ],
-            ],
-        ),
+          if (button) ...[
+            const SizedBox(height: S.x4),
+            BigButton(presentationText(l, fix), outline: true, onTap: onFix),
+          ],
+        ],
       ),
     );
   }
@@ -2832,6 +2816,10 @@ class BigButton extends StatelessWidget {
 
   /// One of our own [Glyph]s in place of [icon].
   final GlyphKind? mark;
+
+  /// The reference's second action ("Retry", "Need help?", "Got it"): no
+  /// fill, a white rim, white caps.
+  final bool outline;
   final VoidCallback? onTap;
 
   const BigButton(
@@ -2848,6 +2836,7 @@ class BigButton extends StatelessWidget {
     this.round = false,
     this.compact = false,
     this.fill = false,
+    this.outline = false,
   });
 
   @override
@@ -2858,6 +2847,7 @@ class BigButton extends StatelessWidget {
     final primary = hue == null || hue == C.optimal || hue == C.volt || hue == C.white;
     final faint = p.ink.withValues(alpha: .09);
     final (Color ground, Color ink) = switch (tone) {
+      _ when outline => (const Color(0x00000000), p.ink),
       ButtonTone.inverse => (p.inverse, p.onInverse),
       ButtonTone.danger => (C.danger, C.white),
       _ when soft => (faint, p.ink),
@@ -2903,7 +2893,9 @@ class BigButton extends StatelessWidget {
             : const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x3),
         alignment: compact && !fill ? null : Alignment.center,
         decoration: BoxDecoration(
-            color: ground, borderRadius: compact ? R.rMd : R.rPill),
+            color: ground,
+            borderRadius: compact ? R.rMd : R.rPill,
+            border: outline ? Border.all(color: p.ink, width: S.half) : null),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

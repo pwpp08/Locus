@@ -140,7 +140,7 @@ void main() {
 
   group('categories are plain text and a generic glyph, never a fetched brand asset',
       () {
-    testWidgets('every category renders its label and blurb as plain text',
+    testWidgets('every category renders its label as plain text, its blurb read out',
         (t) async {
       await _pump(
           t,
@@ -149,7 +149,9 @@ void main() {
             (entry: kOura, blurb: 'Reads the ring directly.', icon: LucideIcons.circleDot),
           ]));
       expect(find.text(kWhoopGen4.label.toUpperCase()), findsOneWidget);
-      expect(find.text('WHOOP 4 or 5.'), findsOneWidget);
+      // The reference's list rows carry the name alone; the blurb is read
+      // out with it.
+      expect(find.bySemanticsLabel(RegExp('WHOOP 4 or 5')), findsOneWidget);
       expect(find.text(kOura.label.toUpperCase()), findsOneWidget);
       // No Image/Icon.network/asset-backed logo widget anywhere on the
       // screen — every glyph here is a LucideIcons constant, compiled into

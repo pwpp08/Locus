@@ -60,6 +60,9 @@ class SetRow extends StatelessWidget {
   /// Kept so existing call sites compile; rows are not tinted by domain.
   final Color color;
   final String title, sub, value;
+
+  /// A line read out with the title but drawn elsewhere (under the card).
+  final String spoken;
   final bool danger;
   final VoidCallback? onTap;
 
@@ -91,6 +94,7 @@ class SetRow extends StatelessWidget {
     this.switchValue,
     this.keepCase = false,
     this.onTap,
+    this.spoken = '',
   }) : glyph = null;
 
   const SetRow.brand(
@@ -105,7 +109,23 @@ class SetRow extends StatelessWidget {
   })  : icon = null,
         trailing = null,
         switchValue = null,
-        keepCase = false;
+        keepCase = false,
+        spoken = '';
+
+  /// This row with its line taken off, for a group that sets the line under
+  /// the card. The line still reads in its semantics.
+  SetRow withoutSub() => SetRow(
+        icon!,
+        color,
+        title,
+        value: value,
+        danger: danger,
+        trailing: trailing,
+        switchValue: switchValue,
+        keepCase: keepCase,
+        onTap: onTap,
+        spoken: sub,
+      );
 
   @override
   Widget build(BuildContext c) {
@@ -115,7 +135,11 @@ class SetRow extends StatelessWidget {
     final sw = switchValue;
     return Pressable(
       onTap: onTap,
-      semanticLabel: sub.isEmpty ? title : '$title. $sub',
+      semanticLabel: sub.isNotEmpty
+          ? '$title. $sub'
+          : spoken.isNotEmpty
+              ? '$title. $spoken'
+              : title,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: ST.rowH),
         child: Padding(
@@ -225,11 +249,26 @@ class _SetDropdownState extends State<SetDropdown> {
 Widget settingsGroup(BuildContext c, String title, List<Widget> rows) =>
     _group(c, title, [
       for (final r in rows)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: ST.inset),
-          decoration: moreCard(P.of(c)),
-          child: r,
-        ),
+        // A row's line is said under its card, as the reference does, so the
+        // card holds the name alone.
+        if (r is SetRow && r.sub.isNotEmpty && r.icon != null)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: ST.inset),
+              decoration: moreCard(P.of(c)),
+              child: r.withoutSub(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(ST.inset, S.x3, ST.inset, S.x2),
+              child: ExcludeSemantics(child: Text(r.sub, style: ST.note)),
+            ),
+          ])
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: ST.inset),
+            decoration: moreCard(P.of(c)),
+            child: r,
+          ),
     ]);
 
 Widget _group(BuildContext c, String title, List<Widget> rows) => Padding(

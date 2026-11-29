@@ -400,5 +400,11 @@ void _expectCardPainted(WidgetTester t) {
   // …and the tab's first card is laid out with a real height. An ErrorWidget
   // has no `Surface` under it at all, so this fails before the walk above even
   // gets a chance to — which is the belt to that braces.
-  expect(t.getSize(find.byType(Surface).first).height, greaterThan(0));
+  expect(
+      t
+          .getSize(find
+              .byWidgetPredicate((w) => w is Surface || w is StatusCard)
+              .first)
+          .height,
+      greaterThan(0));
 }

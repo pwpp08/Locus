@@ -230,12 +230,15 @@ class BandNotificationsView extends StatelessWidget {
                     else
                       _AppPicker(apps, onApp: onApp),
                   ],
-                  const SizedBox(height: S.x4),
-                  StatusCard(
-                    l?.bandNotifOneBuzzTitle ?? 'One buzz, not a stream',
-                    l?.bandNotifOneBuzzBody ??
-                        'Repeats from one app within four seconds are ignored. Ongoing notifications (music, downloads) never buzz, and nothing buzzes while disconnected.',
-                    icon: LucideIcons.waves,
+                  // How it behaves, as the page's footnote.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        ST.inset, S.x6, ST.inset, 0),
+                    child: Text(
+                      l?.bandNotifOneBuzzBody ??
+                          'Repeats from one app within four seconds are ignored. Ongoing notifications (music, downloads) never buzz, and nothing buzzes while disconnected.',
+                      style: ST.note,
+                    ),
                   ),
                 ],
               ],
