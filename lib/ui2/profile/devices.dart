@@ -791,7 +791,7 @@ const Set<String> kOwnerConfirmedBandIds = {'gen4', 'gen5'};
 /// is owed the difference.
 class NotYet {
   final String name, reason, permanence;
-  final IconData icon;
+  final Object icon;
   const NotYet(this.name, this.reason, this.permanence, this.icon);
 }
 
@@ -805,7 +805,7 @@ const List<NotYet> kNotYet = [
     'Screenless, no subscription, worn around the clock, with beat-to-beat '
         'intervals the vendor documents. Nobody has written the driver.',
     'Planned',
-    LucideIcons.watch,
+    DeviceGlyph.band,
   ),
   NotYet(
     'Fitbit, Withings, Xiaomi and Zepp bands',
@@ -835,7 +835,9 @@ class HealthSource {
   /// blank has no measurement quality to rank. Filing it under the phone's
   /// rung would have told someone their ring was reporting steps.
   final SourceTier? tier;
-  final IconData icon;
+
+  /// An [IconData] or a [DeviceGlyph].
+  final Object icon;
   final bool connected;
 
   /// Records are landing right now. Narrower than [connected] — an idle link
@@ -936,17 +938,14 @@ class HealthSource {
   );
 }
 
-/// The glyph for a paired sensor. A ring is not a chest strap and the row is
-/// the only place a user can tell two paired sensors apart at a glance.
-IconData sensorIcon(String? adapterId) => switch (adapterId) {
-      'oura' || 'colmi' => LucideIcons.circleDot,
-      'polar_pmd' => LucideIcons.activity,
-      'coros' => LucideIcons.timer,
-      'ultrahuman' => LucideIcons.circle,
+/// The icon for a paired sensor: a band, a ring, a smartwatch or a chest
+/// strap by what it is ([deviceKindOf]); a scale and a thermometer keep
+/// theirs. A ring is not a chest strap and the row is the only place a user
+/// can tell two paired sensors apart at a glance.
+Object sensorIcon(String? adapterId) => switch (adapterId) {
       'thermometer' => LucideIcons.thermometer,
       'miscale_bc' || 'miscale2' => LucideIcons.scale,
-      'garmin' || 'miband234' || 'pebble' || 'helio' => LucideIcons.watch,
-      _ => LucideIcons.heartPulse,
+      _ => DeviceGlyph(deviceKindOf(adapterId) ?? DeviceKind.strap),
     };
 
 /// The tier named by a `device.tier` column, or null when the column is blank
@@ -984,7 +983,7 @@ List<HealthSource> liveSources(AppState app,
             'wrist optical',
           ].join(' · '),
           tier: SourceTier.wristOptical,
-          icon: LucideIcons.watch,
+          icon: DeviceGlyph.band,
           connected: app.isConnected,
           syncing: app.syncingNow,
           batteryPct: app.device.batteryPct,
@@ -1527,7 +1526,7 @@ class MyDevicesView extends StatelessWidget {
                                 'so every metric in the app will abstain rather '
                                 'than estimate.'),
                     fix: l?.devicesPairABand ?? 'Pair a band',
-                    icon: LucideIcons.watch,
+                    icon: DeviceGlyph.band,
                     onFix: onPair,
                   ),
                   if (sources.isNotEmpty) const SizedBox(height: S.x3),
@@ -1715,7 +1714,7 @@ class SourceRow extends StatelessWidget {
           height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
-          child: Icon(s.icon, size: I.lg, color: p.ink2),
+          child: iconOf(s.icon, size: I.lg, color: p.ink2),
         ),
           const SizedBox(width: S.x3),
           Expanded(
@@ -2561,7 +2560,7 @@ class DeviceDetailView extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: const BoxDecoration(
                             color: DS.disc, shape: BoxShape.circle),
-                        child: Icon(s.icon, size: I.xl, color: p.ink),
+                        child: iconOf(s.icon, size: I.xl, color: p.ink),
                       ),
                     ),
                     const SizedBox(height: S.x5),

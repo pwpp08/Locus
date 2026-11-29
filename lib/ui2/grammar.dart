@@ -52,6 +52,7 @@ import 'charts.dart';
 import 'glyphs.dart';
 import 'marks.dart';
 import 'scroll_hint.dart';
+import 'device_icons.dart';
 import 'theme.dart';
 import 'trend.dart';
 
@@ -913,7 +914,7 @@ class ProgressCard extends StatelessWidget {
               Row(
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: I.md, color: p.ink3),
+                    iconOf(icon!, size: I.md, color: p.ink3),
                     const SizedBox(width: S.x2),
                   ],
                   Expanded(
@@ -1652,7 +1653,8 @@ String _clock(int epochSec) {
 /// Never an error, never a bare dash, never a zero.
 class StatusCard extends StatelessWidget {
   final String what, why, fix;
-  final IconData icon;
+  /// An [IconData] or a [DeviceGlyph].
+  final Object icon;
   final VoidCallback? onFix;
 
   /// Replaces the [icon] glyph — a small spinner in place of a static icon is
@@ -1818,12 +1820,13 @@ class _DashedOutline extends CustomPainter {
 /// mark of cards and rows. [neutral] draws it in muted ink instead of the
 /// accent — the absent and status cases, where colour would claim a value.
 class IconChip extends StatelessWidget {
-  final IconData? icon;
+  /// An [IconData] or a [DeviceGlyph]; null for the coach's mark.
+  final Object? icon;
   final Color color;
   final Color? ground;
   final bool neutral;
 
-  const IconChip(IconData this.icon, this.color,
+  const IconChip(Object this.icon, this.color,
       {super.key, this.ground, this.neutral = false});
 
   /// The coach's mark ([CoachMark]) in the chip.
@@ -1842,7 +1845,7 @@ class IconChip extends StatelessWidget {
           BoxDecoration(shape: BoxShape.circle, color: ground ?? p.card2),
       child: icon == null
           ? CoachMark(size: I.sm, color: neutral ? p.ink2 : p.on(color))
-          : Icon(icon, size: I.sm, color: neutral ? p.ink2 : p.on(color)),
+          : iconOf(icon!, size: I.sm, color: neutral ? p.ink2 : p.on(color)),
     );
   }
 }
@@ -2004,7 +2007,8 @@ String _trendWord(Trend? t) => switch (t) {
 
 /// A metric in a list: name → value → trend.
 class MetricRow extends StatelessWidget {
-  final IconData icon;
+  /// An [IconData] or a [DeviceGlyph].
+  final Object icon;
   final Color color;
   final String name, sub, value, unit;
 
@@ -2125,7 +2129,7 @@ class MetricRow extends StatelessWidget {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, size: I.md, color: p.ink3),
+                  iconOf(icon, size: I.md, color: p.ink3),
                   const SizedBox(width: S.x3),
                   Expanded(
                     child: Column(
@@ -2160,7 +2164,7 @@ class MetricRow extends StatelessWidget {
             // readings that did not read as a column.
             : Row(
                 children: [
-                  Icon(icon, size: I.md, color: p.ink3),
+                  iconOf(icon, size: I.md, color: p.ink3),
                   const SizedBox(width: S.x3),
                   Expanded(child: title),
                   const SizedBox(width: S.x2),

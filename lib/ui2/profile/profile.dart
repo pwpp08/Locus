@@ -54,7 +54,8 @@ TextStyle setRowTitle(P p) => ST.title.copyWith(color: p.ink);
 /// on the right, a value or a switch. A door has nothing there, as on the
 /// reference: the row itself is the door.
 class SetRow extends StatelessWidget {
-  final IconData? icon;
+  /// An [IconData] or a [DeviceGlyph].
+  final Object? icon;
 
   /// Kept so existing call sites compile; rows are not tinted by domain.
   final Color color;
@@ -79,7 +80,7 @@ class SetRow extends StatelessWidget {
   final Widget Function(Color tint)? glyph;
 
   const SetRow(
-    IconData this.icon,
+    Object this.icon,
     this.color,
     this.title, {
     super.key,
@@ -126,7 +127,7 @@ class SetRow extends StatelessWidget {
                 child: Center(
                   child: glyph != null
                       ? glyph!(mark)
-                      : Icon(icon, size: I.lg, color: mark),
+                      : iconOf(icon!, size: I.lg, color: mark),
                 ),
               ),
               const SizedBox(width: S.x5),
@@ -254,7 +255,8 @@ Widget _group(BuildContext c, String title, List<Widget> rows) => Padding(
 /// spaced caps, a line under it when the name needs one, and at most a short
 /// value on the right. Measured off the reference ([ST]).
 class MoreRow extends StatelessWidget {
-  final IconData? icon;
+  /// An [IconData] or a [DeviceGlyph].
+  final Object? icon;
 
   /// A brand mark in place of [icon], drawn at the glyph's size and tint.
   final Widget Function(Color tint, double size)? glyph;
@@ -269,7 +271,7 @@ class MoreRow extends StatelessWidget {
   /// row does, as on a [SetRow].
   final bool? switchValue;
 
-  const MoreRow(IconData this.icon, this.title,
+  const MoreRow(Object this.icon, this.title,
       {super.key,
       this.badge,
       this.sub = '',
@@ -293,7 +295,7 @@ class MoreRow extends StatelessWidget {
     const ink = ST.glyph;
     Widget mark = glyph != null
         ? glyph!(ink, I.lg)
-        : Icon(icon, size: I.lg, color: ink);
+        : iconOf(icon!, size: I.lg, color: ink);
     if (badge != null) {
       mark = SizedBox.square(
         dimension: I.lg + S.x1,

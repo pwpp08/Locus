@@ -20,7 +20,11 @@ double _span(double t, double a, double b) =>
 class HcSetupMotion extends StatefulWidget {
   /// The device's own app ("Oura").
   final String app;
-  const HcSetupMotion({super.key, required this.app});
+
+  /// What the device is, drawn on its tile.
+  final DeviceKind device;
+  const HcSetupMotion(
+      {super.key, required this.app, this.device = DeviceKind.watch});
 
   @override
   State<HcSetupMotion> createState() => _HcSetupMotionState();
@@ -57,7 +61,8 @@ class _HcSetupMotionState extends State<HcSetupMotion>
   @override
   Widget build(BuildContext c) => AnimatedBuilder(
         animation: _c,
-        builder: (_, _) => HcSetupFrame(app: widget.app, t: _c.value),
+        builder: (_, _) =>
+            HcSetupFrame(app: widget.app, device: widget.device, t: _c.value),
       );
 }
 
@@ -65,7 +70,12 @@ class _HcSetupMotionState extends State<HcSetupMotion>
 class HcSetupFrame extends StatelessWidget {
   final String app;
   final double t;
-  const HcSetupFrame({super.key, required this.app, required this.t});
+  final DeviceKind device;
+  const HcSetupFrame(
+      {super.key,
+      required this.app,
+      required this.t,
+      this.device = DeviceKind.watch});
 
   @override
   Widget build(BuildContext c) {
@@ -136,7 +146,7 @@ class HcSetupFrame extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              tile(Icon(LucideIcons.watch, size: I.xl, color: p.ink), app, lit1,
+              tile(DeviceIcon(device, size: I.xl, color: p.ink), app, lit1,
                   toggle: share),
               tile(Icon(LucideIcons.heartPulse, size: I.xl, color: p.ink),
                   uiText(c, 'Health Connect'), lit2,

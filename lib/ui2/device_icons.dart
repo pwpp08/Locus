@@ -1,0 +1,227 @@
+// The devices' own icons: a band for a band, a ring for a ring, a smartwatch
+// for a watch, a chest strap for a heart-rate sensor. The icon set has only
+// an analogue watch, so these are drawn here from open icon sets, on the same
+// 24 pt grid (licences: Material Symbols, Apache-2.0; IconOven, Hugeicons and
+// UIX, MIT).
+//
+// [DeviceGlyph] is a const value a row or card takes in place of an
+// [IconData]; [iconOf] draws either.
+
+import 'package:flutter/material.dart';
+
+import 'theme.dart';
+
+/// What a device looks like.
+enum DeviceKind { band, ring, watch, strap }
+
+/// A device's look by registry id; null for one that is not worn (a scale, a
+/// thermometer), which keeps its own icon.
+DeviceKind? deviceKindOf(String? adapterId) => switch (adapterId) {
+      'gen4' || 'gen5' || 'helio' || 'miband234' || 'fitbit_air' =>
+        DeviceKind.band,
+      'oura' || 'ultrahuman' || 'colmi' => DeviceKind.ring,
+      'garmin' || 'coros' || 'pebble' => DeviceKind.watch,
+      'polar_pmd' || 'ble_hrs' => DeviceKind.strap,
+      _ => null,
+    };
+
+/// A device icon, as a value: pass it wherever an icon is taken.
+@immutable
+class DeviceGlyph {
+  final DeviceKind kind;
+  const DeviceGlyph(this.kind);
+
+  static const band = DeviceGlyph(DeviceKind.band);
+  static const ring = DeviceGlyph(DeviceKind.ring);
+  static const watch = DeviceGlyph(DeviceKind.watch);
+  static const strap = DeviceGlyph(DeviceKind.strap);
+
+  @override
+  bool operator ==(Object other) => other is DeviceGlyph && other.kind == kind;
+  @override
+  int get hashCode => kind.hashCode;
+}
+
+/// [icon] — an [IconData] or a [DeviceGlyph] — drawn at [size] in [color].
+Widget iconOf(Object icon, {double size = I.lg, Color? color}) =>
+    switch (icon) {
+      DeviceGlyph(:final kind) => DeviceIcon(kind, size: size, color: color),
+      IconData() => Icon(icon, size: size, color: color),
+      _ => throw ArgumentError.value(icon, 'icon', 'not an icon'),
+    };
+
+/// One device's icon.
+class DeviceIcon extends StatelessWidget {
+  final DeviceKind kind;
+  final double size;
+  final Color? color;
+  const DeviceIcon(this.kind, {super.key, this.size = I.lg, this.color});
+
+  @override
+  Widget build(BuildContext c) => ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            painter: _DevicePainter(
+                kind, color ?? IconTheme.of(c).color ?? P.of(c).ink),
+          ),
+        ),
+      );
+}
+
+// The source paths, as published (24 × 24).
+const _band = 'm9.846 21l-.988-3.34q-.394-.227-.626-.627T8 16.134V7.866q0-.504'
+    '.241-.904q.242-.4.636-.627L9.847 3h4.307l.938 3.31q.42.232.664.632t.244'
+    '.923v8.27q0 .523-.241.923q-.242.4-.661.632L14.154 21zm.725-1h2.833l.55'
+    '-2.02h-3.952zm-.763-3.02h4.384q.349 0 .578-.229t.23-.578V7.827q0-.348-'
+    '.23-.578t-.578-.23H9.808q-.348 0-.578.23T9 7.827v8.346q0 .348.23.578t'
+    '.578.23m.213-10.962h3.913L13.404 4H10.57z';
+const _ringArc = 'M9 4.5a4.25 4.25 0 0 1 6 0';
+const _watchStraps = 'M8 7.5s.897-1.572 1.062-3.48c.077-.888.115-1.332.364-'
+    '1.588c.25-.256.551-.29 1.153-.357C10.977 2.031 11.451 2 12 2s1.023.03 '
+    '1.42.075c.603.068.904.101 1.154.357s.287.7.364 1.588C15.103 5.928 16 7.5 '
+    '16 7.5m0 9s-.897 1.572-1.062 3.48c-.077.888-.115 1.332-.364 1.588c-.25'
+    '.256-.551.29-1.153.357c-.398.044-.872.075-1.421.075s-1.023-.03-1.42-.075'
+    'c-.603-.068-.904-.101-1.154-.357s-.287-.7-.364-1.588C8.897 18.072 8 16.5 '
+    '8 16.5';
+const _strapBody = 'M9.875 6.5h4.25a4.375 4.375 0 0 1 4.375 4.375v2.25a4.375 '
+    '4.375 0 0 1-4.375 4.375h-4.25A4.375 4.375 0 0 1 5.5 13.125v-2.25A4.375 '
+    '4.375 0 0 1 9.875 6.5M8.5 2.5v4m7-4v4m-7 11v4m7-4v4';
+const _strapPulse = 'M8.5 12h2l1.25-2.5l1.25 5l1.25-2.5h1.25';
+
+final _cache = <String, Path>{};
+Path _p(String d) => _cache[d] ??= svgPath(d);
+
+class _DevicePainter extends CustomPainter {
+  final DeviceKind kind;
+  final Color color;
+  const _DevicePainter(this.kind, this.color);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    canvas.scale(s.width / 24);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color;
+    switch (kind) {
+      case DeviceKind.band:
+        canvas.drawPath(
+            _p(_band)..fillType = PathFillType.nonZero, Paint()..color = color);
+      case DeviceKind.ring:
+        canvas.drawCircle(const Offset(12, 14), 7.25, line);
+        canvas.drawCircle(const Offset(12, 14), 4.5, line);
+        canvas.drawPath(_p(_ringArc), line);
+      case DeviceKind.watch:
+        canvas.drawCircle(const Offset(12, 12), 6, line);
+        canvas.drawPath(_p(_watchStraps), line);
+      case DeviceKind.strap:
+        canvas.drawPath(_p(_strapBody), line);
+        canvas.drawPath(_p(_strapPulse), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DevicePainter o) => o.kind != kind || o.color != color;
+}
+
+/// An SVG path's `d` as a [Path]: M L H V C S Q T A Z, absolute and relative.
+@visibleForTesting
+Path svgPath(String d) {
+  final path = Path();
+  final tokens = RegExp(r'[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?')
+      .allMatches(d)
+      .map((m) => m[0]!)
+      .toList();
+  var i = 0;
+  var cmd = '';
+  var cur = Offset.zero, start = Offset.zero;
+  Offset? lastCtrl; // the last C/S or Q/T control point, for the reflections
+  var lastKind = '';
+  bool isCmd(String t) => RegExp(r'^[A-Za-z]$').hasMatch(t);
+  double n() => double.parse(tokens[i++]);
+  // A flag in an arc may run into the next number ("0 01" is 0, 0, 1).
+  bool flag() {
+    final t = tokens[i];
+    if (t.length > 1 && (t[0] == '0' || t[0] == '1') && !t.contains('.')) {
+      tokens[i] = t.substring(1);
+      return t[0] == '1';
+    }
+    i++;
+    return t == '1';
+  }
+
+  while (i < tokens.length) {
+    if (isCmd(tokens[i])) cmd = tokens[i++];
+    final rel = cmd == cmd.toLowerCase();
+    Offset pt(double x, double y) => rel ? cur + Offset(x, y) : Offset(x, y);
+    switch (cmd.toUpperCase()) {
+      case 'M':
+        cur = pt(n(), n());
+        start = cur;
+        path.moveTo(cur.dx, cur.dy);
+        cmd = rel ? 'l' : 'L'; // further pairs are lines
+        lastKind = '';
+      case 'L':
+        cur = pt(n(), n());
+        path.lineTo(cur.dx, cur.dy);
+        lastKind = '';
+      case 'H':
+        final x = n();
+        cur = Offset(rel ? cur.dx + x : x, cur.dy);
+        path.lineTo(cur.dx, cur.dy);
+        lastKind = '';
+      case 'V':
+        final y = n();
+        cur = Offset(cur.dx, rel ? cur.dy + y : y);
+        path.lineTo(cur.dx, cur.dy);
+        lastKind = '';
+      case 'C':
+        final c1 = pt(n(), n()), c2 = pt(n(), n()), e = pt(n(), n());
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+        lastCtrl = c2;
+        cur = e;
+        lastKind = 'C';
+      case 'S':
+        final c1 = lastKind == 'C' ? cur * 2 - lastCtrl! : cur;
+        final c2 = pt(n(), n()), e = pt(n(), n());
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+        lastCtrl = c2;
+        cur = e;
+        lastKind = 'C';
+      case 'Q':
+        final q = pt(n(), n()), e = pt(n(), n());
+        path.quadraticBezierTo(q.dx, q.dy, e.dx, e.dy);
+        lastCtrl = q;
+        cur = e;
+        lastKind = 'Q';
+      case 'T':
+        final q = lastKind == 'Q' ? cur * 2 - lastCtrl! : cur;
+        final e = pt(n(), n());
+        path.quadraticBezierTo(q.dx, q.dy, e.dx, e.dy);
+        lastCtrl = q;
+        cur = e;
+        lastKind = 'Q';
+      case 'A':
+        final rx = n(), ry = n(), rot = n();
+        final large = flag(), sweep = flag();
+        final e = pt(n(), n());
+        path.arcToPoint(e,
+            radius: Radius.elliptical(rx, ry),
+            rotation: rot,
+            largeArc: large,
+            clockwise: sweep);
+        cur = e;
+        lastKind = '';
+      case 'Z':
+        path.close();
+        cur = start;
+        lastKind = '';
+      default:
+        i++;
+    }
+  }
+  return path;
+}

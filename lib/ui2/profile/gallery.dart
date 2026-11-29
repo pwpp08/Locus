@@ -2101,6 +2101,12 @@ Map<String, Widget> _stateCases() => {
           CalibrationStrip(const Calibration(nights: 8, days: 8).milestones[4]),
       'calibration_ring': const CalibrationRing(nights: 1, total: 14),
       'connect_device_card': const ConnectDeviceCard(),
+      'device_icons': Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final k in DeviceKind.values)
+          Padding(
+              padding: const EdgeInsets.all(S.x2),
+              child: DeviceIcon(k, color: C.white)),
+      ]),
       'calibration_card':
           const CalibrationCard(Calibration(nights: 1, days: 1, slept: true)),
       'night_pips': const NightPips(nights: 1, total: 14),

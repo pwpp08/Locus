@@ -8,6 +8,7 @@
 export 'app_shell.dart';
 export 'charts.dart';
 export 'date_picker.dart';
+export 'device_icons.dart';
 
 export 'glyphs.dart';
 export 'grammar.dart';

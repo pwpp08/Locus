@@ -476,7 +476,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               'The last night this app scored was '
                   '${prettyDay(d.heldOverNight, l)}. Nothing has reached it since.'),
       fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
-      icon: LucideIcons.watch,
+      icon: DeviceGlyph.band,
       onFix: sync == null ? null : () => _tapSync(sync),
     );
   }

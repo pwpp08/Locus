@@ -5,7 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_edge/ui2/lucide.dart';
+import 'package:openstrap_edge/ui2/device_icons.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/adapters/signals.dart';
 import 'package:openstrap_edge/ble/session_link.dart';
@@ -18,7 +18,7 @@ void main() {
     expect(kBandRegistry.map((e) => e.id), isNot(contains(_removed)));
     expect(bandLabelFor(_removed), isNull,
         reason: 'the sources list falls back to "Not supported"');
-    expect(sensorIcon(_removed), LucideIcons.heartPulse);
+    expect(sensorIcon(_removed), DeviceGlyph.strap);
     expect(declaredSignals(_removed), isEmpty);
     expect(SessionLink.forId(_removed), isNull, reason: 'nothing syncs it');
   });

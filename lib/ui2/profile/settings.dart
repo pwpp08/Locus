@@ -759,7 +759,7 @@ class NotificationSettingsView extends StatelessWidget {
                             remindersEnabled: !prefs.remindersEnabled))),
                   ]),
                   settingsGroup(c, 'Band and alarm', [
-                    SetRow(LucideIcons.watch, C.strainDown,
+                    SetRow(DeviceGlyph.band, C.strainDown,
                         l?.settingsBandAlertsRowTitle ?? 'Band alerts',
                         sub: l?.settingsBandAlertsRowSub ??
                             'Flat battery, on the charger, gone quiet',

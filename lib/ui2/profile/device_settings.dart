@@ -646,7 +646,7 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
   /// One action: its card, and a line under it saying what it does.
   Widget _item(
     P p,
-    IconData icon,
+    Object icon,
     String title,
     String about,
     VoidCallback? onTap, {
@@ -664,10 +664,10 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
 
   Widget _advanced(BuildContext c, P p) {
     final w = widget;
-    Widget fact(IconData icon, String label, String value) => Expanded(
+    Widget fact(Object icon, String label, String value) => Expanded(
       child: Column(
         children: [
-          Icon(icon, size: I.xl, color: p.ink3),
+          iconOf(icon, size: I.xl, color: p.ink3),
           const SizedBox(height: S.x3),
           Text(
             label,
@@ -695,7 +695,7 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
           Row(
             children: [
               if (w.serial != null)
-                fact(LucideIcons.watch, 'DEVICE ID', w.serial!),
+                fact(DeviceGlyph.band, 'DEVICE ID', w.serial!),
               if (w.firmware != null)
                 fact(LucideIcons.cpu, 'FIRMWARE', w.firmware!),
             ],
@@ -704,7 +704,7 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
         ],
         _item(
           p,
-          LucideIcons.watch,
+          DeviceGlyph.band,
           w.paired ? 'Pair another band' : 'Pair a band',
           w.paired
               ? 'Pair a different band with Locus. The band paired now is '
@@ -716,7 +716,7 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
         if (w.paired)
           _item(
             p,
-            LucideIcons.watch,
+            DeviceGlyph.band,
             'Unpair band',
             'Forget your band in Locus. It stops syncing until you pair it '
                 'again; everything already saved on this phone stays.',

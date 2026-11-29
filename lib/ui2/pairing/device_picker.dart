@@ -286,13 +286,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
     );
   }
 
-  static IconData _categoryIcon(BandEntry e) =>
-      e.isFramed ? LucideIcons.watch : sensorIcon(e.id);
+  static Object _categoryIcon(BandEntry e) => sensorIcon(e.id);
 }
 
 /// A sensor's row: its Lucide glyph in a chip, the type and its line.
 Widget _sensorRow({
-  required IconData icon,
+  required Object icon,
   required Color color,
   required String title,
   String sub = '',
@@ -312,7 +311,7 @@ class DevicePickerView extends StatelessWidget {
   final String? problem;
   final String? busyRemoteId;
 
-  final List<({BandEntry entry, String blurb, IconData icon})> categories;
+  final List<({BandEntry entry, String blurb, Object icon})> categories;
 
   final VoidCallback? onScan;
   final void Function(BandCandidate)? onPickNearby;
@@ -399,7 +398,7 @@ class DevicePickerView extends StatelessWidget {
                       Surface(
                         pad: const EdgeInsets.symmetric(horizontal: S.x4),
                         child: _sensorRow(
-                          icon: LucideIcons.watch,
+                          icon: DeviceGlyph.band,
                           color: C.dialStrain,
                           title: uiText(c, 'Fitbit Air'),
                           sub: uiText(c,

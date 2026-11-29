@@ -83,12 +83,16 @@ void main() {
           ]));
       expect(find.text('OURA RING'), findsOneWidget);
       expect(find.text('POLAR H10'), findsOneWidget);
-      // sensorIcon('oura') => circleDot, everything else => heartPulse — the
-      // whole point of stamping `entryId` onto a mixed-type scan result. The
-      // rows are icon rows: no drawn device art.
+      // sensorIcon('oura') => a ring, a heart-rate sensor => a chest strap —
+      // the whole point of stamping `entryId` onto a mixed-type scan result.
+      // The rows are icon rows: no drawn device art.
       expect(find.byType(SvgPicture), findsNothing);
-      expect(find.byIcon(LucideIcons.circleDot), findsOneWidget);
-      expect(find.byIcon(LucideIcons.heartPulse), findsOneWidget);
+      bool drawn(DeviceKind k) => find
+          .byWidgetPredicate((w) => w is DeviceIcon && w.kind == k)
+          .evaluate()
+          .isNotEmpty;
+      expect(drawn(DeviceKind.ring), isTrue);
+      expect(drawn(DeviceKind.strap), isTrue);
     });
 
     testWidgets('an unnamed candidate shows its remote-id tail, not a blank row',

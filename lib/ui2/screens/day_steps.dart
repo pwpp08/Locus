@@ -347,7 +347,7 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
           : whyFromNote(d.note, unit: 'days') ??
                 (l?.dayStepsNothingCounted(when) ??
                     'Nothing that can count steps recorded $when.'),
-      icon: chip ? LucideIcons.watch : LucideIcons.footprints,
+      icon: chip ? DeviceGlyph.band : LucideIcons.footprints,
     );
   }
 
@@ -456,7 +456,7 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
             MetricRow(
               // The device is the icon and the colour, and it is said in words
               // on the line below — the same three channels the chart uses.
-              s.fromBand ? LucideIcons.watch : LucideIcons.smartphone,
+              s.fromBand ? DeviceGlyph.band : LucideIcons.smartphone,
               s.fromBand ? C.optimal : C.stressLow,
               '${clockOfTs(s.startTs)} – ${clockOfTs(s.endTs)}',
               // No `steps` unit on the row. A clock range is already a long

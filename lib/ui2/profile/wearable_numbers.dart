@@ -780,7 +780,7 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
           // Rule R6: each wearable/sensor is off until a developer turns it
           // on here. On a wearable this also makes it the active one.
           for (final w in d.devices)
-            SetRow(LucideIcons.watch, C.optimal, w.label,
+            SetRow(DeviceGlyph(deviceKindOf(w.adapter) ?? DeviceKind.strap), C.optimal, w.label,
                 sub: l.wearableFlagRowSub,
                 value: w.active && w.on
                     ? l.wearableFlagActive

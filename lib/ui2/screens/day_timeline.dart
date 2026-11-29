@@ -72,7 +72,9 @@ class Moment {
 
   final String title;
   final String detail;
-  final IconData icon;
+
+  /// An [IconData] or a [DeviceGlyph].
+  final Object icon;
 
   /// The accent this line is drawn in, or NULL for a fact about the band
   /// rather than about the person — the charger, the restart, the wrist it was
@@ -217,7 +219,7 @@ List<Moment> dayMoments({
         until: off,
         title: l?.dayTimelineBandOffWrist ?? 'Band off your wrist',
         detail: '${_span(on, off)} · ${_dur(len, l)}',
-        icon: LucideIcons.watch,
+        icon: DeviceGlyph.band,
       ),
     );
   }
@@ -1369,7 +1371,7 @@ class MomentRow extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(top: S.half),
-              child: Icon(m.icon,
+              child: iconOf(m.icon,
                   size: I.sm, color: m.color == null ? p.ink3 : p.on(m.color!)),
             ),
             const SizedBox(width: S.x3),

@@ -39,7 +39,7 @@ class ConnectDeviceCard extends StatelessWidget {
             height: S.x12,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: p.card2, shape: BoxShape.circle),
-            child: Icon(LucideIcons.watch, size: I.lg, color: p.ink),
+            child: DeviceIcon(DeviceKind.band, size: I.lg, color: p.ink),
           ),
         ]),
         const SizedBox(height: S.x4),

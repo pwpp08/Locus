@@ -623,7 +623,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
               'Strain is a total over the minutes that were recorded, so a '
                   'partly-worn day reads lower than a full one and the two are '
                   'not comparable.',
-          icon: LucideIcons.watch,
+          icon: DeviceGlyph.band,
         ),
       ));
     }
