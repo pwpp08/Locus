@@ -58,6 +58,7 @@ import 'behavior_insights.dart' show BehaviorInsightsData, BehaviorInsightsScree
 import '../../compute/insights_unlocked.dart';
 import 'home/home_daily_cards.dart';
 import 'home/home_healthspan.dart' show healthspanCard;
+import 'home/home_weekly_story.dart' show weeklyStoryCard;
 import 'home/home_dashboard_editor.dart';
 import 'home/home_data.dart';
 import 'home/home_dials.dart';
@@ -625,6 +626,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       try {
         final hs = await healthspanCard(loader, day);
         if (hs != null) cards = [hs, ...cards];
+      } catch (_) {}
+      // Last week's story, from Monday until it is opened or put away.
+      try {
+        final story = await weeklyStoryCard(repo, day);
+        if (story != null) cards = [...cards.take(1), story, ...cards.skip(1)];
       } catch (_) {}
     }
     EnergyReserve? energy;

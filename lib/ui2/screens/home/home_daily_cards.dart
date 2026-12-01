@@ -72,6 +72,10 @@ enum DailyCardKind {
   /// A new Locus Age week is ready (home_healthspan.dart); it opens the
   /// Locus Age screen rather than Trend View.
   healthspan,
+
+  /// Last week in a few sentences (home_weekly_story.dart); it opens Your
+  /// Patterns.
+  weeklyStory,
   firstRed,
   rhrHigh,
   respHigh,
@@ -108,7 +112,7 @@ enum DailyCardKind {
         restorative => 'restorative_pct',
         consistencySlipping || consistencyHigh => 'consistency',
         stepGoalToday || stepGoal => 'steps',
-        healthspan => 'recovery',
+        healthspan || weeklyStory => 'recovery',
       };
 }
 

@@ -19,6 +19,8 @@ import '../home_screen.dart' show go;
 import '../trend_view.dart' show TrendViewScreen;
 import 'home_daily_cards.dart';
 import 'home_healthspan.dart';
+import 'home_weekly_story.dart' show markWeeklyStorySeen;
+import '../your_patterns.dart' show YourPatternsScreen;
 import '../locus_age.dart' show LocusAgeScreen;
 
 /// How far the card beneath shows under the top one, and how much narrower
@@ -113,7 +115,12 @@ class _DailyCardDeckState extends State<DailyCardDeck>
     final top = _live.firstOrNull;
     if (top == null || _leaving != null) return;
     _leaving = top.kind;
-    if (widget.day != null) dismissCardOn(widget.day!, top.kind);
+    if (widget.day != null) {
+      dismissCardOn(widget.day!, top.kind);
+      // A weekly card put away stays away for its week, not just today.
+      if (top.kind == DailyCardKind.healthspan) markLocusAgeWeekSeen(widget.day!);
+      if (top.kind == DailyCardKind.weeklyStory) markWeeklyStorySeen(widget.day!);
+    }
     HapticFeedback.selectionClick();
     final to = dir * _width * 1.3;
     // easeOutCubic sets off at three times its mean speed; matching that to
@@ -200,7 +207,12 @@ class _DailyCardDeckState extends State<DailyCardDeck>
                     go(c, const LocusAgeScreen(page: true));
                     _throw(1, 0);
                   }
-                : () => go(c, TrendViewScreen(initial: card.kind.trendId)),
+                : card.kind == DailyCardKind.weeklyStory
+                    ? () {
+                        go(c, const YourPatternsScreen());
+                        _throw(1, 0);
+                      }
+                    : () => go(c, TrendViewScreen(initial: card.kind.trendId)),
       );
       return Positioned.fill(
         key: ValueKey(card.kind),
