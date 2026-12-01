@@ -49,6 +49,17 @@ void main() {
     expect(rows, isEmpty);
   });
 
+  test('body fat lands as a percent from either store', () {
+    // HealthKit's percent is a fraction; Health Connect's is already 0-100.
+    final rows = rowsFrom([
+      _p(HealthDataType.BODY_FAT_PERCENTAGE, 0.21, uuid: 'hk'),
+      _p(HealthDataType.BODY_FAT_PERCENTAGE, 19.5, uuid: 'hc'),
+      _p(HealthDataType.BODY_FAT_PERCENTAGE, 95, uuid: 'bad'),
+    ]);
+    expect(rows.map((r) => r['value']), [21.0, 19.5]);
+    expect(rows.first['kind'], kKindBodyFat);
+  });
+
   test('the same uuid twice lands once', () {
     final rows = rowsFrom([
       _p(HealthDataType.BLOOD_GLUCOSE, 95, uuid: 'g'),

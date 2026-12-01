@@ -130,7 +130,12 @@ final _rules = <_Rule>[
     'raw TextField',
     RegExp(r'\b(TextField|TextFormField)\s*\('),
     'Use AppField.',
-    allow: {_gestureFile},
+    allow: {
+      _gestureFile,
+      // The setup account fields: a focus ring, autofill hints for password
+      // managers and a show/hide eye, none of which AppField carries.
+      'lib/ui2/onboarding/flow_parts.dart',
+    },
   ),
   _Rule(
     'raw Switch',
@@ -525,4 +530,16 @@ const _notComponents = {
   // A session's own screen and the day's heart rate: both read the band's
   // store, and the second turns the phone sideways.
   'WorkoutDetailScreen', 'NapDetailScreen', 'DayHeartScreen', // Full review/editor routes.
+  // The first-run setup: one route whose pages and parts exist only inside
+  // it, copied from the recorded reference flow. The account pages reopen
+  // from My account and a reset link; nothing else uses them.
+  'SetupFlow', 'AccountLaterScreen', 'NewPasswordScreen', 'FullTermsScreen',
+  'EnvelopeArt', 'PhoneNoticeArt', 'FlowWelcomeView', 'FlowEmailView',
+  'FlowModeSwitch', 'FlowError', 'FlowCreatePasswordView', 'FlowLogInView',
+  'FlowAccountHelp', 'FlowTermsView', 'FlowHealthView', 'FlowRow',
+  'FlowCapabilitiesView', 'FlowDeviceCard', 'FlowHrListView', 'FlowBrandView',
+  'FlowChooseBandView', 'FlowConnectingView', 'FlowHistoryView',
+  'FlowDoneView', 'FlowPage', 'FlowBar', 'FlowDashes', 'FlowCorner',
+  'FlowHelp', 'FlowArrowFoot', 'FlowPill', 'FlowLink', 'FlowLabel',
+  'FlowField', 'FlowRule', 'FlowNote', 'FlowRunBar',
 };

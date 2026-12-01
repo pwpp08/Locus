@@ -49,6 +49,7 @@ import 'package:health/health.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/db.dart';
+import '../state/prefs.dart';
 import 'health_read_access.dart';
 
 /// Apple-only bridge to `HKWorkoutRoute`. Implemented in
@@ -67,6 +68,14 @@ const MethodChannel kHealthRoutesChannel = MethodChannel(
 /// asking for 90 and quietly receiving 30.
 const int kImportWindowDaysApple = 90;
 const int kImportWindowDaysAndroid = 30;
+
+/// Set once Health Connect granted READ_HEALTH_DATA_HISTORY (setup asks).
+const String kHealthHistoryGranted = 'health.history_granted';
+
+/// The Android window: 30 days, or the Apple ceiling once history was granted.
+int androidImportWindowDays() => Prefs.getBool(kHealthHistoryGranted, false)
+    ? kImportWindowDaysApple
+    : kImportWindowDaysAndroid;
 
 /// A workout that survived filtering, before it becomes a row.
 ///
@@ -324,7 +333,7 @@ class HealthWorkoutImporter {
   Future<WorkoutImportResult> sync({DateTime? now, bool prompt = false}) async {
     final end = now ?? DateTime.now();
     final start = end.subtract(Duration(
-      days: _isApple ? kImportWindowDaysApple : kImportWindowDaysAndroid,
+      days: _isApple ? kImportWindowDaysApple : androidImportWindowDays(),
     ));
     List<ImportedWorkoutRow> rows;
     final ownSources = <String>{}, ownUuids = <String>{};

@@ -47,6 +47,7 @@ const List<(String kind, String label)> kImportedKindLabels = [
   (kKindDiastolic, 'Blood pressure, diastolic'),
   (kKindGlucose, 'Blood glucose'),
   (kKindBodyTemp, 'Body temperature'),
+  (kKindBodyFat, 'Body fat'),
 ];
 
 /// Localized labels for [kImportedKindLabels], keyed by kind.
@@ -57,6 +58,7 @@ Map<String, String> _kindLabels(BuildContext c) {
     kKindDiastolic: l?.phoneImportDiastolic ?? 'Blood pressure, diastolic',
     kKindGlucose: l?.phoneImportGlucose ?? 'Blood glucose',
     kKindBodyTemp: l?.phoneImportBodyTemp ?? 'Body temperature',
+    kKindBodyFat: 'Body fat',
   };
 }
 

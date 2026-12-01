@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'ai/briefing.dart' show BriefingPeriod;
+import 'community/community_service.dart';
 import 'coach/coach_config.dart';
 import 'l10n/app_localizations.dart';
 import 'notify/notification_service.dart';
@@ -21,8 +22,7 @@ import 'ui2/onboarding/pairing.dart' show OnboardingBypass;
 import 'ui2/onboarding/profile_setup.dart';
 import 'ui2/pairing/device_picker.dart';
 import 'ui2/onboarding/splash.dart';
-import 'ui2/onboarding/welcome.dart';
-import 'ui2/onboarding/what_to_expect.dart' show WhatToExpectScreen;
+import 'ui2/onboarding/setup_flow.dart';
 import 'ui2/profile/alarm.dart';
 import 'ui2/profile/profile.dart';
 import 'ui2/profile/settings.dart' show AiButtonSettings;
@@ -237,8 +237,14 @@ class _ClockScopeState extends State<_ClockScope> {
 AppRoute resolveRoute(AppRoute route,
     {required bool pairingSkipped,
     required bool profileSeen,
-    bool onboarded = false}) {
+    bool onboarded = false,
+    bool setupRunning = false}) {
   var r = route;
+  // First-run setup stays on screen until its last page, even once a band it
+  // paired would send the route on.
+  if (setupRunning && r != AppRoute.loading && r != AppRoute.failed) {
+    return AppRoute.welcome;
+  }
   if (onboarded && (r == AppRoute.pairing || r == AppRoute.profile)) {
     return AppRoute.shell;
   }
@@ -279,7 +285,8 @@ class _Gate extends StatelessWidget {
         final route = resolveRoute(raw,
             pairingSkipped: OnboardingBypass.pairingSkipped,
             profileSeen: OnboardingBypass.profileSeen,
-            onboarded: _onboarded);
+            onboarded: _onboarded,
+            setupRunning: SetupFlow.running);
         if (route != _telemetryLastRoute) {
           _telemetryLastRoute = route;
           TelemetryService.instance.setContext('app_route', route.name);
@@ -291,7 +298,7 @@ class _Gate extends StatelessWidget {
           // completes.
           AppRoute.loading => const _Loading(),
           AppRoute.failed => const _InitFailed(),
-          AppRoute.welcome => const WelcomeScreen(),
+          AppRoute.welcome => const SetupFlow(),
           AppRoute.pairing => DevicePickerScreen(
               onSkip: () => OnboardingBypass.mark(OnboardingBypass.kPairing)),
           AppRoute.profile => ProfileSetupScreen(
@@ -497,6 +504,8 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     _app!.navRequest.addListener(_consumeSoon);
     _app!.screenRequest.addListener(_consumeSoon);
     _app!.relaunch.addListener(_startOver);
+    // A password-reset link opened the app: ask for the new password.
+    CommunityService.instance.passwordRecovery.addListener(_resetPassword);
     // Cold launch from a tapped notification: the route may already be set
     // before this shell mounted (so the listener never fired). Consume it once
     // attached.
@@ -504,13 +513,7 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
       // Reaching the shell IS the end of onboarding. Latched here rather than
       // at the pairing screen because an install that upgraded into this build
       // never saw one.
-      final first = !_onboarded;
       _markOnboarded();
-      // The end of a real onboarding: what the next two weeks hold, once.
-      if (first && mounted) {
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const WhatToExpectScreen()));
-      }
       _consume();
       // After an install this is the new build's first act: the downloaded APK
       // is no longer needed. Then look for a newer one.
@@ -527,6 +530,13 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && mounted) {
       UpdateService.instance.checkOnStartup(context);
     }
+  }
+
+  /// A reset link landed: the new-password page, once.
+  void _resetPassword() {
+    if (!mounted || !CommunityService.instance.passwordRecovery.value) return;
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const NewPasswordScreen())));
   }
 
   /// Reopened after being swiped away: a fresh Home, with nothing open over it
@@ -604,6 +614,7 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     _app?.navRequest.removeListener(_consumeSoon);
     _app?.screenRequest.removeListener(_consumeSoon);
     _app?.relaunch.removeListener(_startOver);
+    CommunityService.instance.passwordRecovery.removeListener(_resetPassword);
     super.dispose();
   }
 

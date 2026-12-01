@@ -2184,3 +2184,212 @@ ThemeData buildTheme() {
     }),
   );
 }
+
+/// ── THE NEW SETUP ── read off the recorded reference (592 px across =
+/// 393 dp): account pages anchored low, the device pages set from the top, a
+/// blue disc to go on, a white pill for a page's one action.
+class OV {
+  OV._();
+
+  /// The page: lit at the top, near black at the foot.
+  static const top = Color(0xFF1D252C);
+  static const mid = Color(0xFF14191F);
+  static const foot = Color(0xFF0F1317);
+  static const ground = BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: [0, .5, 1],
+      colors: [top, mid, foot],
+    ),
+  );
+
+  /// The go-on disc, and the words beside it while it cannot go on.
+  static const blue = Color(0xFF0091E7);
+  static const quiet = Color(0xFF4A4F54);
+
+  /// A typed field: a well near black, a hairline, a light rim when typing.
+  static const field = Color(0xFF090A0D);
+  static const fieldEdge = Color(0xFF16191D);
+  static const fieldFocus = Color(0xFF70737A);
+
+  /// Words under a headline; a row's quieter line.
+  static const sub = Color(0xFFB4B8BB);
+  static const faint = Color(0xFF8C9196);
+
+  /// A list's rule, the device cards and their rim, the heart on them.
+  static const line = Color(0xFF2F343A);
+  static const card = Color(0xFF25292D);
+  static const cardEdge = Color(0xFF35383F);
+  static const heart = Color(0xFFBABBC0);
+
+  /// The band cards, their rim, and the rim of the one chosen.
+  static const band = Color(0xFF192126);
+  static const bandEdge = Color(0xFF283037);
+  static const chosen = Color(0xFF03EEA2);
+
+  /// "Select all" on the terms; a pill that cannot be pressed yet.
+  static const select = Color(0xFF2E363B);
+  static const pillOff = Color(0xFF3A3F44);
+  static const pillOffInk = Color(0xFF7A7F84);
+
+  /// A wrong password: a dark red ground, a red rim.
+  static const errorGround = Color(0xFF3A1519);
+  static const errorEdge = Color(0xFFB0353F);
+
+  /// A warning set on the band page.
+  static const amber = Color(0xFFE8A93A);
+  static const amberEdge = Color(0xFF6E5427);
+
+  /// The three step dashes at the top: walked and not yet.
+  static const dashOff = Color(0xFF4A5056);
+
+  /// The drawings: steel, its light side and its shadow side.
+  static const steel = Color(0xFF5C646B);
+  static const steelLit = Color(0xFF8D959C);
+  static const steelDark = Color(0xFF2E3338);
+  static const steelDeep = Color(0xFF1C2024);
+  static const glass = Color(0xFF15191D);
+  static const shadow = Color(0x99000000);
+  static const softShadow = Color(0x59000000);
+
+  /// The envelope's face, its flap, its folds and the light along its top.
+  static const envTop = Color(0xFF6E7073);
+  static const envFoot = Color(0xFF5D5F62);
+  static const flapLit = Color(0xFF727477);
+  static const flap = Color(0xFF66686B);
+  static const crease = Color(0x33000000);
+  static const sheen = Color(0x40FFFFFF);
+
+  /// The phone: its face, its side, the rim lit along it, its keys.
+  static const phone = Color(0xFF46494D);
+  static const phoneSide = Color(0xFF5C6065);
+  static const phoneRim = Color(0xFF55585C);
+  static const phoneKey = Color(0xFF4A4E52);
+
+  /// The notifications: the two behind, the top one and its lines.
+  static const ghostBack = Color(0xF03A3E43);
+  static const ghostMid = Color(0xF0404449);
+  static const notice = Color(0xFF283035);
+  static const noticeLit = Color(0xFF2F383E);
+  static const noticeHead = Color(0xFFADB0B3);
+  static const noticeLine = Color(0xFFD9DBDC);
+  static const noticeDim = Color(0xFF8F9295);
+  static const noticeFaint = Color(0xFF6F7376);
+
+  static const margin = 22.0;
+  static const accountMargin = 26.0;
+  static const fieldH = 60.0;
+  static const disc = 66.0;
+  static const pillH = 56.0;
+  static const rowH = 49.0;
+  static const bandCardH = 96.0;
+  static const r = BorderRadius.all(Radius.circular(8));
+  static const rCard = BorderRadius.all(Radius.circular(12));
+
+  static const _f = F.family;
+  static const title = TextStyle(
+      fontFamily: _f,
+      fontSize: 24,
+      height: 30 / 24,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.3,
+      color: Color(0xFFFFFFFF));
+  static const body = TextStyle(
+      fontFamily: _f,
+      fontSize: 15,
+      height: 20 / 15,
+      fontWeight: FontWeight.w400,
+      color: sub);
+  static const label = TextStyle(
+      fontFamily: _f,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6,
+      color: Color(0xFFD5D8DB));
+  static const input = TextStyle(
+      fontFamily: _f,
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFFFFFFFF));
+  static const hint = TextStyle(
+      fontFamily: _f,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6,
+      color: quiet);
+  static const pill = TextStyle(
+      fontFamily: _f,
+      fontSize: 13,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 2,
+      color: Color(0xFF111316));
+  static const caps = TextStyle(
+      fontFamily: _f,
+      fontSize: 11.5,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6,
+      color: Color(0xFFFFFFFF));
+  static const capsSub = TextStyle(
+      fontFamily: _f,
+      fontSize: 10,
+      height: 14 / 10,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.1,
+      color: faint);
+  static const row = TextStyle(
+      fontFamily: _f,
+      fontSize: 14,
+      height: 19 / 14,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFFFFFFFF));
+  static const rowBig = TextStyle(
+      fontFamily: _f,
+      fontSize: 15,
+      height: 20 / 15,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFFFFFFFF));
+  static const capsSmall = TextStyle(
+      fontFamily: _f,
+      fontSize: 13,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.6,
+      color: Color(0xFFFFFFFF));
+  static const small = TextStyle(
+      fontFamily: _f,
+      fontSize: 13,
+      height: 18 / 13,
+      fontWeight: FontWeight.w400,
+      color: sub);
+  static const cardTitle = TextStyle(
+      fontFamily: _f,
+      fontSize: 16,
+      height: 21 / 16,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFFFFFFFF));
+  static const bandTitle = TextStyle(
+      fontFamily: _f,
+      fontSize: 21,
+      height: 26 / 21,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.2,
+      color: Color(0xFFFFFFFF));
+  static const connecting = TextStyle(
+      fontFamily: _f,
+      fontSize: 22,
+      fontWeight: FontWeight.w500,
+      color: Color(0xFFFFFFFF));
+  static const corner = TextStyle(
+      fontFamily: _f,
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: faint);
+
+  /// The disc's step; the indeterminate bar's lap.
+  static const fade = Duration(milliseconds: 180);
+
+  /// One page giving way to the next: a short slide under a cross-fade.
+  static const page = Duration(milliseconds: 260);
+  static const settle = Duration(milliseconds: 700);
+  static const lap = Duration(milliseconds: 1400);
+}

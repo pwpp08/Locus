@@ -35,12 +35,14 @@ const String kKindSystolic = 'bp_systolic';
 const String kKindDiastolic = 'bp_diastolic';
 const String kKindGlucose = 'glucose';
 const String kKindBodyTemp = 'body_temp';
+const String kKindBodyFat = 'body_fat';
 
 const Map<HealthDataType, String> kImportedKinds = {
   HealthDataType.BLOOD_PRESSURE_SYSTOLIC: kKindSystolic,
   HealthDataType.BLOOD_PRESSURE_DIASTOLIC: kKindDiastolic,
   HealthDataType.BLOOD_GLUCOSE: kKindGlucose,
   HealthDataType.BODY_TEMPERATURE: kKindBodyTemp,
+  HealthDataType.BODY_FAT_PERCENTAGE: kKindBodyFat,
 };
 
 /// Plausibility bounds per kind, in the plugin's canonical unit (mmHg, mg/dL,
@@ -53,6 +55,7 @@ const Map<String, (double, double)> kImportedBounds = {
   kKindDiastolic: (20, 200),
   kKindGlucose: (10, 1000),
   kKindBodyTemp: (25, 45),
+  kKindBodyFat: (2, 70),
 };
 
 /// Turn raw health-store points into `imported_measurement` rows, dropping
@@ -73,7 +76,9 @@ List<Map<String, Object?>> rowsFrom(List<HealthDataPoint> points) {
     if (kind == null) continue;
     final v = p.value;
     if (v is! NumericHealthValue) continue;
-    final value = v.numericValue.toDouble();
+    var value = v.numericValue.toDouble();
+    // HealthKit's percent unit is a fraction (0.21); Health Connect's is 21.
+    if (kind == kKindBodyFat && value <= 1) value *= 100;
     final bounds = kImportedBounds[kind];
     if (bounds != null && (value < bounds.$1 || value > bounds.$2)) continue;
     // A record with no uuid cannot be updated or deduplicated later, and the
@@ -112,6 +117,7 @@ class ImportedMeasurementImporter {
     HealthDataType.BLOOD_PRESSURE_DIASTOLIC,
     HealthDataType.BLOOD_GLUCOSE,
     HealthDataType.BODY_TEMPERATURE,
+    HealthDataType.BODY_FAT_PERCENTAGE,
   ];
 
   /// READ only. This app writes none of these and never will.

@@ -1,0 +1,982 @@
+// First-run setup, start to finish: welcome, the person's own pages, the
+// optional account, the terms, notifications, then the band (or a watch,
+// ring or strap through the phone's health store), the WHOOP history, and the
+// last page. One widget holds the order and the work behind each page; the
+// pages themselves are the views in flow_pages.dart.
+
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:health/health.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+import '../../ble/adapters/_registry.dart';
+import '../../ble/hrs_link.dart';
+import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
+import '../../community/community_service.dart';
+import '../../health/health_history_import.dart';
+import '../../health/health_import_state.dart';
+import '../../health/health_measurement_import.dart';
+import '../../health/health_read_access.dart' show readEachHealthType;
+import '../../health/health_workout_import.dart';
+import '../../notify/notification_service.dart';
+import '../../state/app_state.dart';
+import '../../state/prefs.dart';
+import '../profile/devices.dart' show kPairableSensors;
+import '../profile/pair_sensor.dart' show PairSensorScreen;
+import '../ui2.dart';
+import 'flow_pages.dart';
+import 'flow_parts.dart';
+import 'pairing.dart' show OnboardingBypass;
+import 'profile_setup.dart' show ProfileSetupScreen;
+import 'welcome.dart' show runImport, askBackupPassphrase, PassphraseCancelled;
+
+enum SetupStep {
+  welcome,
+  profile,
+  email,
+  createPassword,
+  logIn,
+  terms,
+  chooseBand,
+  connecting,
+  health,
+  capabilities,
+  hrList,
+  brand,
+  history,
+  done,
+}
+
+/// Which brands are read through the phone's health store rather than over
+/// Bluetooth, and which registry entries each Bluetooth one is found by.
+const _hcOnly = {'fitbit'};
+List<BandEntry> brandEntries(String id) => switch (id) {
+      'helio' => const [kHelio],
+      'garmin' => const [kGarmin, kBleHrs],
+      'oura' => const [kOura],
+      'ultrahuman' => const [kUltrahuman],
+      'polar' => const [kPolarPmd, kBleHrs],
+      'coros' => const [kCoros],
+      'xiaomi' => const [kMiBand234, kBleHrs],
+      'colmi' => const [kColmi],
+      'amazfit' || 'samsung' => const [kBleHrs],
+      _ => kBandRegistry.where((e) => !e.isFramed).toList(),
+    };
+
+/// How to get each brand's heart rate out to Locus.
+String brandSteps(String id, String store) => switch (id) {
+      'fitbit' => 'Turn on Share heart rate in the Google Health app and keep '
+          'your Fitbit nearby.',
+      'helio' => 'Keep the strap on and close. Locus asks for its key from '
+          'Zepp once.',
+      'amazfit' => 'On the watch, turn on Heart rate push (Settings → Heart '
+          'rate) and keep it close.',
+      'garmin' => 'On the watch, start Broadcast heart rate, or wear your HRM '
+          'strap.',
+      'samsung' => 'Galaxy Watch and Ring sync to $store. For live heart '
+          'rate, start a heart rate broadcast on the watch.',
+      'oura' => 'Keep the ring on your finger and the Oura app closed.',
+      'ultrahuman' => 'Keep the ring on your finger and its app closed.',
+      'polar' => 'Wear your strap, or start a workout on a Polar Verity Sense '
+          'or OH1.',
+      'coros' => 'On the watch, turn on Heart rate broadcast.',
+      'xiaomi' => 'Unpair the band from Mi Fitness or Zepp first, then keep it '
+          'close. Tap the band if it buzzes.',
+      'colmi' => 'Charge the ring for a moment to wake it, then keep it close.',
+      _ => 'Wear your chest strap, or turn on heart rate broadcast on your '
+          'watch.',
+    };
+
+/// The apps a phone's health store most often hears from, by package.
+const _appNames = {
+  'com.sec.android.app.shealth': 'Samsung Health',
+  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.google.android.apps.fitness': 'Google Fit',
+  'com.google.android.apps.healthdata': 'This phone',
+  'com.garmin.android.apps.connectmobile': 'Garmin Connect',
+  'com.ouraring.oura': 'Oura',
+  'com.xiaomi.hm.health': 'Zepp',
+  'com.mi.health': 'Mi Fitness',
+  'com.huawei.health': 'Huawei Health',
+  'fi.polar.polarflow': 'Polar Flow',
+  'com.coros.coros': 'Coros',
+  'com.whoop.android': 'WHOOP',
+  'com.ultrahuman.android': 'Ultrahuman',
+};
+
+class SetupFlow extends StatefulWidget {
+  const SetupFlow({super.key});
+
+  /// Set while setup is under way, so the gate keeps it on screen when a
+  /// band pairs halfway through (pairing alone would send it to Home).
+  static const kRunning = 'onboard.flow_running';
+  static bool get running => Prefs.getBool(kRunning, false);
+
+  @override
+  State<SetupFlow> createState() => _SetupFlowState();
+}
+
+class _SetupFlowState extends State<SetupFlow> {
+  final _stack = <SetupStep>[SetupStep.welcome];
+  bool _forward = true;
+
+  /// Bumped on every move, so the page switcher always sees a new page.
+  int _nav = 0;
+
+  bool _whoop = true;
+  AccountMode _mode = AccountMode.create;
+  String _email = '';
+  String _password = '';
+  bool _creating = false;
+  bool _busy = false;
+  String? _error;
+  bool _google = false;
+
+  WhoopGen _gen = WhoopGen.four;
+  bool _pairFailed = false;
+  String _pairStatus = 'Searching for your band…';
+
+  String _phone = 'phone';
+  List<String> _sources = const [];
+  double? _importing;
+
+  HrBrand? _brand;
+  bool _searching = false;
+  List<BandCandidate> _found = const [];
+  String? _pairing;
+  String? _problem;
+
+  bool _notifications = false;
+
+  SetupStep get _step => _stack.last;
+  bool get _apple => Platform.isIOS;
+  String get _store => _apple ? 'Apple Health' : 'Health Connect';
+
+  @override
+  void initState() {
+    super.initState();
+    Prefs.setBool(SetupFlow.kRunning, true);
+    unawaited(_readPhone());
+    unawaited(_readSignInMethods());
+  }
+
+  @override
+  void dispose() {
+    unawaited(HrsLink.stopScanIfRunning(this));
+    super.dispose();
+  }
+
+  Future<void> _readPhone() async {
+    try {
+      final info = DeviceInfoPlugin();
+      final name = Platform.isAndroid
+          ? (await info.androidInfo).model
+          : (await info.iosInfo).name;
+      if (mounted && name.trim().isNotEmpty) setState(() => _phone = name);
+    } catch (_) {}
+  }
+
+  Future<void> _readSignInMethods() async {
+    final m = await CommunityService.instance.signInMethods();
+    if (mounted) setState(() => _google = m?.google ?? false);
+  }
+
+  // ── moving between pages ──────────────────────────────────────────────
+
+  void _go(SetupStep s) => setState(() {
+        _nav++;
+        _forward = true;
+        _error = null;
+        _busy = false;
+        _stack.add(s);
+      });
+
+  /// Replace the page on top: a step that should not be walked back into.
+  void _swap(SetupStep s) => setState(() {
+        _nav++;
+        _forward = true;
+        _error = null;
+        _busy = false;
+        _stack
+          ..removeLast()
+          ..add(s);
+      });
+
+  void _back() {
+    if (_stack.length < 2) return;
+    if (_step == SetupStep.brand) unawaited(HrsLink.stopScanIfRunning(this));
+    setState(() {
+      _nav++;
+      _forward = false;
+      _error = null;
+      _busy = false;
+      _stack.removeLast();
+    });
+  }
+
+  Future<void> _finish() async {
+    final app = context.read<AppState>();
+    await app.chooseNewUser();
+    if (!app.isPaired) OnboardingBypass.mark(OnboardingBypass.kPairing);
+    Prefs.setBool(SetupFlow.kRunning, false);
+    OnboardingBypass.mark(OnboardingBypass.kProfile);
+  }
+
+  // ── account ───────────────────────────────────────────────────────────
+
+  String _say(Object e) {
+    final m = e is AuthException ? e.message.toLowerCase() : '$e'.toLowerCase();
+    if (m.contains('already') || m.contains('registered')) {
+      return 'That email already has an account. Choose Log in.';
+    }
+    if (m.contains('invalid login') || m.contains('credentials')) {
+      return 'That password doesn’t match this account.';
+    }
+    if (m.contains('rate') || m.contains('too many')) {
+      return 'Too many tries. Wait a minute, then try again.';
+    }
+    if (m.contains('socket') || m.contains('network') || m.contains('host')) {
+      return 'Couldn’t reach the server. Check your connection, or skip for '
+          'now.';
+    }
+    return e is AuthException ? e.message : 'That didn’t work. Try again.';
+  }
+
+  Map<String, dynamic> get _me => context.read<AppState>().user ?? const {};
+
+  Future<void> _createAccount() async {
+    setState(() => _busy = true);
+    try {
+      final me = _me;
+      final birth = DateTime.tryParse('${me['birth_date'] ?? ''}');
+      await CommunityService.instance.signUpWithEmail(_email, _password,
+          name: me['name'] as String?,
+          username: me['username'] as String?,
+          birthYear: birth?.year);
+      await _afterTerms();
+    } catch (e) {
+      if (!mounted) return;
+      // Back to the email page, saying why.
+      setState(() {
+        _busy = false;
+        _nav++;
+        _forward = false;
+        _stack.removeWhere((s) =>
+            s == SetupStep.terms || s == SetupStep.createPassword);
+        _error = _say(e);
+      });
+    }
+  }
+
+  Future<void> _logIn(String password) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await CommunityService.instance.logInWithEmail(_email, password);
+      if (!mounted) return;
+      _creating = false;
+      _go(SetupStep.terms);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = _say(e);
+        });
+      }
+    }
+  }
+
+  Future<void> _forgot() async {
+    try {
+      await CommunityService.instance.sendPasswordReset(_email);
+      if (mounted) {
+        _sheet('Check your email',
+            'We sent a link to $_email. Open it on this phone to set a new '
+            'password.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _say(e));
+    }
+  }
+
+  Future<void> _withGoogle() async {
+    try {
+      await CommunityService.instance.signInWithGoogle();
+      if (!mounted) return;
+      _creating = false;
+      _go(SetupStep.terms);
+    } catch (e) {
+      if (mounted) setState(() => _error = _say(e));
+    }
+  }
+
+  void _sheet(String title, String body) => AppSheet.open<void>(context,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding:
+                const EdgeInsets.fromLTRB(OV.margin, S.x6, OV.margin, S.x6),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(title, style: OV.title),
+                  const SizedBox(height: S.x3),
+                  Text(body, style: OV.body),
+                  const SizedBox(height: S.x6),
+                  FlowPill('Got it', onTap: () => Navigator.of(c).pop()),
+                ]),
+          ),
+        ),
+      );
+
+  // ── after the terms: notifications, then the device ────────────────────
+
+  Future<void> _afterTerms() async {
+    setState(() => _busy = true);
+    bool granted = false;
+    try {
+      granted = await NotificationService.instance
+          .ensurePermission(allowPrompt: true);
+    } catch (_) {}
+    if (!mounted) return;
+    _notifications = granted;
+    _go(_whoop ? SetupStep.chooseBand : SetupStep.health);
+  }
+
+  // ── the band ──────────────────────────────────────────────────────────
+
+  Future<void> _connect() async {
+    final app = context.read<AppState>();
+    setState(() {
+      _pairFailed = false;
+      _pairStatus = 'Searching for your band…';
+    });
+    try {
+      if (await app.accessorySetupSupported()) {
+        await app.pairViaAccessorySetup();
+      } else {
+        final found = await app.scanForBand();
+        if (found == null) {
+          if (mounted) {
+            setState(() {
+              _pairFailed = true;
+              _pairStatus = 'No band answered. Wake it with a double tap, keep '
+                  'it close, and close the WHOOP app.';
+            });
+          }
+          return;
+        }
+        if (mounted) setState(() => _pairStatus = 'Found it. Pairing…');
+        await app.pairWith(found);
+      }
+      if (!mounted) return;
+      setState(() => _pairStatus = 'Connected');
+      await Future<void>.delayed(OV.settle);
+      if (mounted) _swap(SetupStep.history);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _pairFailed = true;
+          _pairStatus = 'Pairing didn’t finish. Keep the band close and try '
+              'again.';
+        });
+      }
+    }
+  }
+
+  // ── the phone's health store ──────────────────────────────────────────
+
+  Future<void> _askHealth() async {
+    setState(() => _busy = true);
+    final health = Health();
+    try {
+      await HealthWorkoutImporter().requestPermission();
+      await HealthHistoryImporter().requestPermission();
+      await ImportedMeasurementImporter().requestPermission();
+      if (!_apple) {
+        await health.configure();
+        if (await health.isHealthDataHistoryAvailable()) {
+          if (await health.requestHealthDataHistoryAuthorization()) {
+            Prefs.setBool(kHealthHistoryGranted, true);
+          }
+        }
+      }
+    } catch (_) {}
+    final sources = await _readSources(health);
+    if (!mounted) return;
+    setState(() => _sources = sources);
+    _go(SetupStep.capabilities);
+  }
+
+  /// Which apps wrote heart rate into the store over the last fortnight.
+  Future<List<String>> _readSources(Health health) async {
+    try {
+      String own = '';
+      try {
+        own = (await PackageInfo.fromPlatform()).packageName;
+      } catch (_) {}
+      final end = DateTime.now();
+      final pts = await readEachHealthType(health,
+          types: const [HealthDataType.HEART_RATE, HealthDataType.STEPS],
+          start: DateTime(end.year, end.month, end.day - 14),
+          end: end);
+      final names = <String>{};
+      for (final p in pts) {
+        final pkg = p.sourceName;
+        if (pkg.isEmpty || pkg == own) continue;
+        names.add(_appNames[pkg] ?? _niceName(pkg));
+      }
+      return names.toList()..sort();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  String _niceName(String pkg) {
+    final last = pkg.split('.').last;
+    return last.isEmpty ? pkg : last[0].toUpperCase() + last.substring(1);
+  }
+
+  Future<void> _import() async {
+    setState(() => _importing = 0);
+    try {
+      final w = await HealthWorkoutImporter().sync();
+      if (w.workouts > 0) await markImported(HealthImport.workouts);
+      await HealthHistoryImporter().run();
+      await ImportedMeasurementImporter().sync();
+    } catch (_) {}
+    if (mounted) setState(() => _importing = 1);
+  }
+
+  // ── a heart rate device ───────────────────────────────────────────────
+
+  void _openBrand(HrBrand? b) {
+    unawaited(HrsLink.stopScanIfRunning(this));
+    setState(() {
+      _brand = b;
+      _searching = false;
+      _found = const [];
+      _problem = null;
+    });
+    _go(SetupStep.brand);
+  }
+
+  Future<void> _search() async {
+    final held = await HrsLink.scanHeldBackReason();
+    if (!mounted) return;
+    if (held != null) {
+      setState(() => _problem = held);
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _problem = null;
+    });
+    try {
+      await HrsLink.scanForAny(
+        brandEntries(_brand?.id ?? ''),
+        owner: this,
+        onResults: (c) {
+          if (mounted) setState(() => _found = c);
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _searching = false;
+          _problem = 'Locus couldn’t search. Allow Nearby devices for Locus '
+              'in Android settings, turn Bluetooth on, then try again.';
+        });
+      }
+    }
+  }
+
+  Future<void> _pick(BandCandidate cand) async {
+    final sensor =
+        kPairableSensors.where((s) => s.entry.id == cand.entryId).firstOrNull;
+    if (sensor == null) return;
+    await HrsLink.stopScanIfRunning(this);
+    if (!mounted) return;
+    final app = context.read<AppState>();
+    // A ring or strap that needs a key goes through its own screen.
+    if (sensor.entry.id == kOura.id || sensor.entry.id == kHelio.id) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => PairSensorScreen(
+          entry: sensor.entry,
+          onPicked: sensor.pick,
+          onPickedWithKey:
+              sensor.entry.id == kOura.id ? pairOuraRingWithTypedKey : null,
+        ),
+      ));
+      await app.refreshSensors();
+      return;
+    }
+    setState(() {
+      _pairing = cand.device.remoteId.str;
+      _problem = null;
+    });
+    String? failure;
+    try {
+      failure = sensor.pick != null
+          ? await sensor.pick!(cand.device)
+          : await HrsLink.pairNotifySensor(sensor.entry, cand.device,
+              label: cand.label);
+    } catch (e) {
+      failure = 'Couldn’t pair that device: $e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _pairing = null;
+      _problem = failure;
+    });
+    if (failure == null) {
+      await app.refreshSensors();
+      if (mounted) _go(SetupStep.history);
+    }
+  }
+
+  // ── WHOOP's own history ───────────────────────────────────────────────
+
+  Future<void> _chooseExport() async {
+    final app = context.read<AppState>();
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.platform
+          .pickFiles(allowMultiple: true, withReadStream: false);
+      final paths = (picked?.files ?? const [])
+          .map((f) => f.path)
+          .whereType<String>()
+          .toList();
+      if (paths.isEmpty || !mounted) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      final outcome = await runImport(app, paths,
+          askPassphrase: () => askBackupPassphrase(context));
+      if (!mounted) return;
+      if (outcome.nothingLanded) {
+        setState(() => _busy = false);
+        _sheet('Nothing came in',
+            'That file had nothing Locus could use. Choose the zip WHOOP '
+            'emailed you, or the CSV files inside it.');
+        return;
+      }
+      _go(SetupStep.done);
+    } on PassphraseCancelled {
+      if (mounted) setState(() => _busy = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _sheet('That file couldn’t be read', '$e');
+    }
+  }
+
+  // ── the pages ─────────────────────────────────────────────────────────
+
+  Widget _page(BuildContext c) {
+    final store = _store;
+    return switch (_step) {
+      SetupStep.welcome => FlowWelcomeView(
+          onWhoop: () {
+            _whoop = true;
+            _go(SetupStep.profile);
+          },
+          onOther: () {
+            _whoop = false;
+            _go(SetupStep.profile);
+          },
+        ),
+      SetupStep.profile =>
+        ProfileSetupScreen(onDone: () => _go(SetupStep.email)),
+      SetupStep.email => FlowEmailView(
+          mode: _mode,
+          initial: _email,
+          error: _error,
+          busy: _busy,
+          onMode: (m) => setState(() {
+            _mode = m;
+            _error = null;
+          }),
+          onBack: _back,
+          onHelp: () => AppSheet.open<void>(c,
+              scroll: true,
+              builder: (_) => const SafeArea(child: FlowAccountHelp())),
+          onGoogle: _google ? _withGoogle : null,
+          onSkip: () {
+            _creating = false;
+            _go(SetupStep.terms);
+          },
+          onNext: (email) {
+            _email = email;
+            _go(_mode == AccountMode.create
+                ? SetupStep.createPassword
+                : SetupStep.logIn);
+          },
+        ),
+      SetupStep.createPassword => FlowCreatePasswordView(
+          email: _email,
+          onBack: _back,
+          onNext: (pw) {
+            _password = pw;
+            _creating = true;
+            _go(SetupStep.terms);
+          },
+        ),
+      SetupStep.logIn => FlowLogInView(
+          email: _email,
+          busy: _busy,
+          error: _error,
+          onBack: _back,
+          onForgot: _forgot,
+          onLogIn: _logIn,
+        ),
+      SetupStep.terms => FlowTermsView(
+          creating: _creating,
+          busy: _busy,
+          onBack: _back,
+          onReadAll: () => Navigator.of(c).push(MaterialPageRoute<void>(
+              builder: (_) => const FullTermsScreen())),
+          onAgree: _creating ? _createAccount : _afterTerms,
+        ),
+      SetupStep.chooseBand => FlowChooseBandView(
+          chosen: _gen,
+          onChoose: (g) => setState(() => _gen = g),
+          onBack: _back,
+          onLater: () => _go(SetupStep.history),
+          onOther: () {
+            _whoop = false;
+            _go(SetupStep.health);
+          },
+          onConnect: () {
+            _go(SetupStep.connecting);
+            unawaited(_connect());
+          },
+        ),
+      SetupStep.connecting => FlowConnectingView(
+          status: _pairStatus,
+          failed: _pairFailed,
+          onBack: _back,
+          onSkip: () => _swap(SetupStep.history),
+          onRetry: _connect,
+          onHelp: () => _sheet(
+              'Pairing help',
+              'Keep the band on your wrist or on its charger, close to the '
+              'phone. Close the WHOOP app, or turn its Bluetooth off, so it '
+              'doesn’t hold the band. If it still won’t show, turn Bluetooth '
+              'off and on, then retry.'),
+        ),
+      SetupStep.health => FlowHealthView(
+          apple: _apple,
+          busy: _busy,
+          onBack: _back,
+          onContinue: _askHealth,
+        ),
+      SetupStep.capabilities => FlowCapabilitiesView(
+          phone: _phone,
+          apple: _apple,
+          sources: _sources,
+          importing: _importing,
+          onBack: _back,
+          onImport: _import,
+          onContinue: () => _go(SetupStep.history),
+          onAddDevice: () => _go(SetupStep.hrList),
+        ),
+      SetupStep.hrList => FlowHrListView(
+          onBack: _back,
+          onBrand: _openBrand,
+          onOther: () => _openBrand(null),
+        ),
+      SetupStep.brand => FlowBrandView(
+          brand: _brand?.name ?? 'heart rate device',
+          steps: brandSteps(_brand?.id ?? '', store),
+          note: _hcOnly.contains(_brand?.id)
+              ? 'Locus reads your ${_brand!.name} through $store, so there is '
+                  'nothing to pair here.'
+              : null,
+          searching: _searching,
+          problem: _problem,
+          foot: 'Continue',
+          found: [
+            for (final f in _found) ...[
+              FlowDeviceCard(
+                title: f.label ?? f.entryId,
+                sub: _pairing == f.device.remoteId.str
+                    ? 'Pairing…'
+                    : 'Tap to connect',
+                onTap: _pairing == null ? () => _pick(f) : null,
+              ),
+              const SizedBox(height: S.x3),
+            ],
+          ],
+          onBack: _back,
+          onAllow: _search,
+          onHome: () => _go(SetupStep.history),
+        ),
+      SetupStep.history => FlowHistoryView(
+          busy: _busy,
+          onBack: _back,
+          onSkip: () => _go(SetupStep.done),
+          onChoose: _chooseExport,
+        ),
+      SetupStep.done => FlowDoneView(
+          notifications: _notifications,
+          onHome: _finish,
+        ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final d = motion(c, OV.page);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: AnimatedSwitcher(
+        duration: d,
+        switchInCurve: Ease.standard,
+        switchOutCurve: Ease.standard,
+        layoutBuilder: (current, previous) =>
+            Stack(children: [...previous, ?current]),
+        transitionBuilder: (child, a) {
+          final incoming = child.key == ValueKey(_nav);
+          final dir = _forward == incoming ? 1.0 : -1.0;
+          return FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(begin: Offset(.08 * dir, 0), end: Offset.zero)
+                  .animate(a),
+              child: child,
+            ),
+          );
+        },
+        child: KeyedSubtree(key: ValueKey(_nav), child: _page(c)),
+      ),
+    );
+  }
+}
+
+/// The full terms and safety notes, opened from the terms page.
+class FullTermsScreen extends StatelessWidget {
+  const FullTermsScreen({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    Widget part(String head, String body) => Padding(
+          padding: const EdgeInsets.only(bottom: S.x5),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(head, style: OV.row),
+            const SizedBox(height: S.x1 + S.half),
+            Text(body, style: OV.small),
+          ]),
+        );
+    return FlowPage(
+      onBack: () => Navigator.of(c).pop(),
+      title: 'Locus terms & safety notes',
+      content: [
+        const SizedBox(height: S.x5),
+        part('What Locus is',
+            'Locus is a free, open-source app made by independent '
+            'contributors. It isn’t made, endorsed or supported by WHOOP or by '
+            'any other device maker, and it uses their names only to say '
+            'which devices it works with.'),
+        part('Your devices and accounts',
+            'You use Locus only with devices you own, to read your own data. '
+            'Connecting a device to Locus may go against its maker’s terms, '
+            'and could affect its warranty, its subscription or your account '
+            'with that maker. That choice and its risk are yours.'),
+        part('Not medical advice',
+            'Locus is experimental. Its scores, alerts and coach are estimates '
+            'for general wellbeing, not a diagnosis. It is not a medical '
+            'device. Don’t use it to make medical decisions; ask a doctor. In '
+            'an emergency, call your local emergency number.'),
+        part('No warranty',
+            'Locus is provided as is, without warranty of any kind. Numbers can '
+            'be wrong, data can be lost, and features can change or stop '
+            'working. Keep a backup of anything you can’t afford to lose.'),
+        part('Liability',
+            'As far as the law where you live allows, the Locus project and '
+            'its contributors aren’t liable for any loss or damage from using '
+            'it. Some places don’t allow these limits; there, they apply as '
+            'far as the law permits.'),
+        part('Your data',
+            'Your health data is computed and kept on this phone. Nothing '
+            'leaves it unless you choose to: an export, a backup, a health '
+            'store you connect, an AI provider you set up, or what you share '
+            'with a community account. The optional account stores your name, '
+            'username and what you share with teams and followers.'),
+        part('Changes',
+            'These notes can change with an update. When they change in a way '
+            'that matters, Locus asks you to accept them again.'),
+      ],
+    );
+  }
+}
+
+/// The new password a reset link opened the app for.
+class NewPasswordScreen extends StatefulWidget {
+  const NewPasswordScreen({super.key});
+
+  @override
+  State<NewPasswordScreen> createState() => _NewPasswordScreenState();
+}
+
+class _NewPasswordScreenState extends State<NewPasswordScreen> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save(String pw) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await CommunityService.instance.setNewPassword(pw);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error =
+              e is AuthException ? e.message : 'That didn’t work. Try again.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) => FlowCreatePasswordView(
+        email: '',
+        resetting: true,
+        busy: _busy,
+        error: _error,
+        onBack: () {
+          CommunityService.instance.passwordRecovery.value = false;
+          Navigator.of(c).pop();
+        },
+        onNext: _save,
+      );
+}
+
+/// An account added after setup, from More → My account: the same pages,
+/// then back to where it was opened.
+class AccountLaterScreen extends StatefulWidget {
+  const AccountLaterScreen({super.key});
+
+  @override
+  State<AccountLaterScreen> createState() => _AccountLaterScreenState();
+}
+
+class _AccountLaterScreenState extends State<AccountLaterScreen> {
+  SetupStep _step = SetupStep.email;
+  AccountMode _mode = AccountMode.create;
+  String _email = '', _password = '';
+  bool _busy = false, _google = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(CommunityService.instance.signInMethods().then((m) {
+      if (mounted) setState(() => _google = m?.google ?? false);
+    }));
+  }
+
+  void _to(SetupStep s) => setState(() {
+        _step = s;
+        _error = null;
+        _busy = false;
+      });
+
+  void _back() => _step == SetupStep.email
+      ? Navigator.of(context).pop()
+      : _to(_step == SetupStep.terms
+          ? SetupStep.createPassword
+          : SetupStep.email);
+
+  Future<void> _run(Future<void> Function() work, SetupStep onFail) async {
+    setState(() => _busy = true);
+    try {
+      await work();
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _step = onFail;
+        _busy = false;
+        _error =
+            e is AuthException ? e.message : 'That didn’t work. Try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final me = c.read<AppState>().user ?? const <String, dynamic>{};
+    final Widget page = switch (_step) {
+      SetupStep.createPassword => FlowCreatePasswordView(
+          email: _email,
+          onBack: _back,
+          onNext: (pw) {
+            _password = pw;
+            _to(SetupStep.terms);
+          }),
+      SetupStep.logIn => FlowLogInView(
+          email: _email,
+          busy: _busy,
+          error: _error,
+          onBack: _back,
+          onForgot: () => _run(
+              () => CommunityService.instance.sendPasswordReset(_email),
+              SetupStep.logIn),
+          onLogIn: (pw) => _run(
+              () => CommunityService.instance.logInWithEmail(_email, pw),
+              SetupStep.logIn)),
+      SetupStep.terms => FlowTermsView(
+          creating: true,
+          busy: _busy,
+          onBack: _back,
+          onReadAll: () => Navigator.of(c).push(MaterialPageRoute<void>(
+              builder: (_) => const FullTermsScreen())),
+          onAgree: () => _run(
+              () => CommunityService.instance.signUpWithEmail(
+                  _email, _password,
+                  name: me['name'] as String?,
+                  username: me['username'] as String?),
+              SetupStep.email)),
+      _ => FlowEmailView(
+          mode: _mode,
+          initial: _email,
+          error: _error,
+          busy: _busy,
+          onBack: _back,
+          onMode: (m) => setState(() => _mode = m),
+          onHelp: () => AppSheet.open<void>(c,
+              scroll: true,
+              builder: (_) => const SafeArea(child: FlowAccountHelp())),
+          onGoogle: _google
+              ? () => _run(
+                  CommunityService.instance.signInWithGoogle, SetupStep.email)
+              : null,
+          onNext: (e) {
+            _email = e;
+            _to(_mode == AccountMode.create
+                ? SetupStep.createPassword
+                : SetupStep.logIn);
+          }),
+    };
+    return AnimatedSwitcher(
+      duration: motion(c, OV.page),
+      child: KeyedSubtree(key: ValueKey(_step), child: page),
+    );
+  }
+}

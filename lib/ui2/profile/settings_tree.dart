@@ -35,6 +35,7 @@ import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart';
 import 'whoop_import_screen.dart';
+import '../onboarding/setup_flow.dart' show AccountLaterScreen;
 
 // ══════════════════ MY ACCOUNT ══════════════════
 
@@ -62,7 +63,13 @@ class MyAccountSettings extends StatelessWidget {
                   sub: cs.signedIn
                       ? (email.isNotEmpty ? email : 'Signed in')
                       : 'Optional: teams, leaderboards and chat',
-                  onTap: () => goto(c, const CommunityScreen())),
+                  // No email yet: the account pages from setup. With one:
+                  // the community, where the account lives.
+                  onTap: () => goto(
+                      c,
+                      cs.signedIn && email.isNotEmpty
+                          ? const CommunityScreen()
+                          : const AccountLaterScreen())),
             ]),
           ]);
         },

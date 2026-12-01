@@ -25,7 +25,7 @@ import '../data/db.dart';
 import 'health_import_state.dart';
 import 'health_read_access.dart';
 import 'health_workout_import.dart'
-    show isOwnHealthPoint, kImportWindowDaysAndroid, kImportWindowDaysApple;
+    show isOwnHealthPoint, androidImportWindowDays, kImportWindowDaysApple;
 
 /// A night another app recorded.
 @immutable
@@ -258,7 +258,7 @@ class HealthHistoryImporter {
   Future<HistoryImportResult> sync({DateTime? now}) async {
     final end = now ?? DateTime.now();
     final start = end.subtract(Duration(
-      days: _isApple ? kImportWindowDaysApple : kImportWindowDaysAndroid,
+      days: _isApple ? kImportWindowDaysApple : androidImportWindowDays(),
     ));
     String? ownApp;
     try {

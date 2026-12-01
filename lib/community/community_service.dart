@@ -494,6 +494,8 @@ class CommunityService extends ChangeNotifier {
         unawaited(refresh());
       } else if (s.event == AuthChangeEvent.signedOut) {
         _clear();
+      } else if (s.event == AuthChangeEvent.passwordRecovery) {
+        passwordRecovery.value = true;
       }
     });
     if (signedIn) unawaited(refresh());
@@ -537,6 +539,49 @@ class CommunityService extends ChangeNotifier {
         'username': username.trim().replaceFirst('@', ''),
       if (p.birthYear == null && birthYear != null) 'birth_year': birthYear,
     });
+  }
+
+  /// A new account with an email and a password. Someone already in the
+  /// community without an email keeps their account: the email and password
+  /// are added to it, so their teams and followers stay. Throws the server's
+  /// [AuthException] on a refusal (address taken, weak password).
+  Future<void> signUpWithEmail(String email, String password,
+      {String? name, String? username, int? birthYear}) async {
+    await ensureReady();
+    if (signedIn && anonymous) {
+      await _db.auth
+          .updateUser(UserAttributes(email: email, password: password));
+    } else {
+      await _db.auth.signUp(email: email, password: password);
+    }
+    Prefs.setBool(kUsed, true);
+    await join(name: name, username: username, birthYear: birthYear);
+  }
+
+  /// Into an existing account.
+  Future<void> logInWithEmail(String email, String password) async {
+    await ensureReady();
+    await _db.auth.signInWithPassword(email: email, password: password);
+    Prefs.setBool(kUsed, true);
+    await refresh();
+  }
+
+  /// Emails a link that opens the app to set a new password.
+  Future<void> sendPasswordReset(String email) async {
+    await ensureReady();
+    await _db.auth.resetPasswordForEmail(email, redirectTo: kCommunityRedirect);
+    // The link opens the app; the client has to be running at launch to
+    // take it.
+    Prefs.setBool(kUsed, true);
+  }
+
+  /// Set when a reset link has opened the app: the app asks for the new
+  /// password, then [setNewPassword] clears it.
+  final passwordRecovery = ValueNotifier<bool>(false);
+
+  Future<void> setNewPassword(String password) async {
+    await _db.auth.updateUser(UserAttributes(password: password));
+    passwordRecovery.value = false;
   }
 
   /// An anonymous account cannot be signed back into once signed out.
