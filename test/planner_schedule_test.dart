@@ -180,7 +180,7 @@ void main() {
     expect(picked, id(5));
   });
 
-  testWidgets('My Schedule lists the alarms, their mode, and unscheduled days',
+  testWidgets('the alarm page lists alarms, and + makes one on Done',
       (t) async {
     tall(t);
     final app = AppState.forTesting();
@@ -190,6 +190,7 @@ void main() {
           id: 'a',
           hour: 6,
           minute: 17,
+          label: 'Gym',
           days: {1, 2, 3, 4, 5},
           mode: AlarmMode.sleepGoal),
     ]);
@@ -199,25 +200,27 @@ void main() {
           value: app, child: const AlarmScreen()),
     ));
     await settle(t);
-    expect(find.text('MY SCHEDULE'), findsOneWidget);
-    expect(find.text('MON'), findsOneWidget);
-    expect(find.text('FRI'), findsOneWidget);
-    expect(find.text('SAT'), findsNothing);
-    expect(find.text('SLEEP GOAL'), findsOneWidget);
-    expect(find.text('CREATE SCHEDULE'), findsOneWidget);
-    expect(find.text('You have unscheduled days'), findsOneWidget);
-
-    // Covering every day takes the warning away.
-    app.alarmManager.debugSetAlarms(const [
-      AlarmItem(id: 'a', hour: 6, minute: 17, days: {1, 2, 3, 4, 5, 6, 7}),
-    ]);
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(),
-      home: ChangeNotifierProvider<AppState>.value(
-          value: app, child: const AlarmScreen()),
-    ));
-    await settle(t);
+    expect(find.text('Alarm'), findsOneWidget);
+    expect(find.text('Weekdays | Gym | Sleep goal'), findsOneWidget);
+    // No schedule language left on the page.
+    expect(find.text('CREATE SCHEDULE'), findsNothing);
     expect(find.text('You have unscheduled days'), findsNothing);
+
+    // + opens a new alarm; Cancel leaves nothing behind, Done stores it.
+    await t.tap(find.bySemanticsLabel('Add alarm'));
+    await settle(t);
+    expect(find.text('New alarm'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(app.alarmManager.alarms, hasLength(1));
+    await t.tap(find.bySemanticsLabel('Add alarm'));
+    await settle(t);
+    await t.tap(find.text('Weekdays'));
+    await t.tap(find.text('Done'));
+    await settle(t);
+    expect(app.alarmManager.alarms, hasLength(2));
+    expect(app.alarmManager.alarms.last.days, {1, 2, 3, 4, 5});
+    expect(app.alarmManager.alarms.last.enabled, isTrue);
   });
 
   testWidgets('the planner shows the night, and says when it cannot plan',

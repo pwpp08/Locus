@@ -2748,6 +2748,40 @@ class ScreenTitle extends StatelessWidget {
 Color textInk(P p, Color accent, Color ink) =>
     accent == C.optimal ? p.ink : ink;
 /// A small labelled chip. Status, tag, category.
+/// "Confirmed": the band said it has the alarm. A deep green tile, the seal
+/// check in mint and the word in white (mint is never on words).
+class ConfirmedBadge extends StatelessWidget {
+  final String text;
+  const ConfirmedBadge({super.key, this.text = 'Confirmed'});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Semantics(
+      label: text,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: S.x3, vertical: S.x1 + S.half),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(C.optimal.withValues(alpha: .2), p.bg),
+          borderRadius: R.rMd,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(LucideIcons.badgeCheck, size: I.md, color: C.optimal),
+          const SizedBox(width: S.x2),
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.body.copyWith(
+                    color: p.ink, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class Pill extends StatelessWidget {
   final String text;
   final Color color;

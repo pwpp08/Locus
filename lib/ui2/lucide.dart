@@ -104,6 +104,8 @@ class LucideIcons {
   static const IconData dumbbell = base.LucideIcons.dumbbell300;
   static const IconData eggFried = base.LucideIcons.eggFried300;
   static const IconData ellipsis = base.LucideIcons.ellipsis300;
+  static const IconData ellipsisVertical =
+      base.LucideIcons.ellipsisVertical300;
   static const IconData eye = base.LucideIcons.eye300;
   static const IconData fileSpreadsheet = base.LucideIcons.fileSpreadsheet300;
   static const IconData fileText = base.LucideIcons.fileText300;

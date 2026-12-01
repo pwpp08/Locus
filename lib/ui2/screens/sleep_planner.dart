@@ -724,11 +724,7 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                             letterSpacing: 1.6)),
                   ),
                   if (armedAt != null && alarm?.$2 == AlarmArmState.confirmed) ...[
-                    Icon(LucideIcons.badgeCheck, size: I.sm, color: C.optimal),
-                    const SizedBox(width: S.x1),
-                    Text('CONFIRMED',
-                        style: F.over.copyWith(
-                            color: p.ink, fontWeight: FontWeight.w800)),
+                    const ConfirmedBadge(),
                     const SizedBox(width: S.x3),
                   ],
                   AppSwitch(

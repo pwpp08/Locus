@@ -1949,6 +1949,7 @@ Map<String, Widget> _stateCases() => {
           ],
         ),
       ),
+      'confirmed_badge': const Center(child: ConfirmedBadge()),
       'alarm_countdown': AlarmCountdown(
         DateTime(2026, 10, 31, 7),
         now: DateTime(2026, 10, 30, 23, 28),

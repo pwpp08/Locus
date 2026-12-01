@@ -12,7 +12,7 @@ import 'package:provider/provider.dart';
 import '../../../state/alarm_manager.dart';
 import '../../../state/app_state.dart';
 import '../../../state/prefs.dart';
-import '../../profile/schedule_flow.dart' show openScheduleFlow;
+import '../../profile/alarm_editor.dart' show openAlarmEditor;
 import '../../ui2.dart';
 import '../../community/community.dart' show CommunityScreen;
 import '../coach.dart' show openCoachSheet;
@@ -135,7 +135,7 @@ class _GetStartedSectionState extends State<GetStartedSection> {
   }
 }
 
-/// Straight into making a wake schedule; the planner where there is no app
+/// Straight into making an alarm; the planner where there is no app
 /// state to keep one in.
 void _setUpSleep(BuildContext c) {
   AlarmManager? mgr;
@@ -143,7 +143,7 @@ void _setUpSleep(BuildContext c) {
     mgr = c.read<AppState>().alarmManager;
   } catch (_) {}
   if (mgr == null) return go(c, const SleepPlannerScreen());
-  openScheduleFlow(c, mgr);
+  openAlarmEditor(c, mgr);
 }
 
 void _chargingTips(BuildContext c) => AppSheet.show<void>(

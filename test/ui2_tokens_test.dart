@@ -452,7 +452,7 @@ const _notComponents = {
   // CREATE SCHEDULE: a sheet's three steps at a phone's width, and its wake
   // time drum (three fixed columns under one band). The overlay a write runs
   // under is a full-screen route. tmp-free: schedule_flow_test pumps them.
-  'ScheduleFlowSheet', 'WakeTimeDrum', 'StatusOverlay',
+  'AlarmEditorSheet', 'WakeTimeDrum', 'StatusOverlay',
   // tabs and drill-downs
   'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
   'WellnessScreen', 'MetricDetail', 'ReadinessDetail',
