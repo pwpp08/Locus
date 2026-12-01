@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../compute/manual_session.dart';
 import '../compute/derivation_engine.dart' show kAlgoVersion;
 import '../compute/nap_edits.dart';
+import '../compute/discard_learning.dart';
 import '../models/activity_suggestion.dart';
 import 'day_label.dart';
 
@@ -173,6 +174,20 @@ class ActivityStore {
           (await tx.query('activity_review_meta')).single['activated_at']
               as int;
       final created = <ActivitySuggestion>[];
+      // What the person said no to over the last 60 days: a new proposal
+      // that looks like three of them is not made (discard_learning.dart).
+      final since = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60 * 86400;
+      final discarded = <ProposalShape>[
+        for (final r in await tx.query('activity_suggestions',
+            columns: ['start_ts', 'end_ts', 'details_json'],
+            where: "kind = ? AND status = 'discarded' AND start_ts >= ?",
+            whereArgs: [kind.name, since]))
+          (
+            startSec: r['start_ts'] as int,
+            endSec: r['end_ts'] as int,
+            avgBpm: _avgBpm(r['details_json']),
+          ),
+      ];
       for (final c in candidates) {
         final start = ((c['start_ts'] ?? c['start']) as num).toInt();
         final end = ((c['end_ts'] ?? c['end']) as num).toInt();
@@ -205,6 +220,12 @@ class ActivityStore {
           continue;
         }
         if (matches.isEmpty && start < cutoff) continue;
+        if (matches.isEmpty &&
+            looksLikeDiscarded(
+                (startSec: start, endSec: end, avgBpm: (c['avg_bpm'] as num?)?.round()),
+                discarded)) {
+          continue;
+        }
         final now = DateTime.now().millisecondsSinceEpoch;
         final id = matches.isEmpty
             ? (c['id'] as String? ?? '${kind.name}:$start')
@@ -279,6 +300,15 @@ class ActivityStore {
       }
       return created;
     });
+  }
+
+  static int? _avgBpm(Object? detailsJson) {
+    try {
+      final d = jsonDecode(detailsJson as String);
+      return d is Map ? (d['avg_bpm'] as num?)?.round() : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<List<Map<String, dynamic>>> _overlappingSessions(

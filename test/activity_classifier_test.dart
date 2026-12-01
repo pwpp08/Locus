@@ -226,4 +226,43 @@ void main() {
       expect((s, e), (rideStart, rideEnd));
     });
   });
+
+  group('more sports', () {
+    BoutFeatures f({
+      double hrr = .4,
+      double minutes = 30,
+      double? cad,
+      double still = .3,
+      double med = .15,
+    }) =>
+        BoutFeatures(
+          startSec: 0,
+          endSec: (minutes * 60).round(),
+          hrrMean: hrr,
+          hrrPeak: hrr + .1,
+          hrrSd: .05,
+          motionMedian: med,
+          stillShare: still,
+          cadenceSpm: cad,
+          cadenceCover: cad == null ? 0 : 1,
+        );
+
+    test('a long walk with the heart up is a hike', () {
+      expect(genericSport(f(cad: 95, minutes: 80, hrr: .4)), 'hiking');
+      expect(genericSport(f(cad: 95, minutes: 25, hrr: .4)), 'walking');
+      expect(genericSport(f(cad: 95, minutes: 80, hrr: .2)), 'walking');
+    });
+
+    test('slow steps under a hard heart are stairs', () {
+      expect(genericSport(f(cad: 70, minutes: 15, hrr: .6)), 'stair_climber');
+    });
+
+    test('a pulling wrist with no steps and a working heart is rowing', () {
+      expect(genericSport(f(cad: 2, still: .05, med: .35, hrr: .5, minutes: 20)),
+          'rowing');
+      // The same wrist with steps unknown stays unnamed.
+      expect(genericSport(f(still: .05, med: .35, hrr: .5, minutes: 20)),
+          kUnknownSport);
+    });
+  });
 }

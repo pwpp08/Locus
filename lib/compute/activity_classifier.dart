@@ -178,11 +178,33 @@ String genericSport(BoutFeatures f) {
   if (cad != null) {
     if (cad >= 140) return 'running';
     // A jog's cadence can sit in a brisk walk's range; the heart decides.
-    if (cad >= 100) return f.hrrMean >= .5 ? 'running' : 'walking';
-    if (cad >= 60) return 'walking';
+    if (cad >= 100) {
+      if (f.hrrMean >= .5) return 'running';
+      return f.minutes >= kHikeMinMinutes && f.hrrMean >= .35
+          ? 'hiking'
+          : 'walking';
+    }
+    // Slow steps under a hard-working heart: stairs, not a stroll.
+    if (cad >= 40 && f.hrrMean >= .55 && f.minutes >= 8) return 'stair_climber';
+    if (cad >= 60) {
+      // A long walk that keeps the heart up is a hike (hills, a pack).
+      return f.minutes >= kHikeMinMinutes && f.hrrMean >= .35
+          ? 'hiking'
+          : 'walking';
+    }
   }
   final still = f.stillShare, med = f.motionMedian;
   if (still == null || med == null) return kUnknownSport;
+  // Steps counted and next to none, a wrist that never rests and pulls
+  // hard, and a working heart: a rowing stroke.
+  if (cad != null &&
+      cad < 15 &&
+      still < .1 &&
+      med >= .25 &&
+      f.hrrMean >= .4 &&
+      f.minutes >= 10) {
+    return 'rowing';
+  }
   // Steps were counted and there were next to none, or none were counted.
   if (cad != null && cad >= 30) return kUnknownSport;
   if (still >= .55 && med < kStillSecond && f.minutes >= 10) return 'cycling';
@@ -191,6 +213,10 @@ String genericSport(BoutFeatures f) {
   }
   return kUnknownSport;
 }
+
+/// A walk this long (minutes) with the heart a third of the way up its
+/// reserve reads as a hike.
+const int kHikeMinMinutes = 45;
 
 /// One kept session, as the classifier needs it.
 class KeptSession {
