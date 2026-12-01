@@ -25,7 +25,7 @@ double _wrap(double a) {
 /// The whole blob, in units of its resting radius, centred on the origin.
 class BlobSim {
   static const nodeCount = 72;
-  static const dotCount = 1300;
+  static const dotCount = 560;
 
   // A soft ring: stiff enough to come home in about a second, loose enough
   // that a poke travels round it.
@@ -53,7 +53,7 @@ class BlobSim {
       final a = rng.nextDouble() * 2 * math.pi;
       // Clumped a little, so the specks read as drifting matter and not an
       // even sprinkle.
-      _homeA[i] = a + .25 * math.sin(3 * a);
+      _homeA[i] = a + .08 * math.sin(3 * a);
       // Thick against the rim and thinning inward, as the reference's are,
       // with a scatter of faint ones across the middle.
       _homeR[i] = rng.nextDouble() < .96
@@ -62,9 +62,9 @@ class BlobSim {
       _spin[i] = (rng.nextBool() ? 1 : -1) * (.02 + rng.nextDouble() * .06);
       _phase[i] = rng.nextDouble() * 2 * math.pi;
       // Mostly fine grains, a few larger soft ones.
-      _size[i] = rng.nextDouble() < .05
+      _size[i] = rng.nextDouble() < .1
           ? 2.4 + 1.6 * rng.nextDouble()
-          : .6 + 1.8 * math.pow(rng.nextDouble(), 2.5);
+          : .8 + 1.8 * math.pow(rng.nextDouble(), 1.6);
     }
     for (var i = 0; i < nodeCount; i++) {
       _r[i] = _rest(_angle(i));
@@ -77,7 +77,7 @@ class BlobSim {
   /// breath over the whole of it. [roughness] swells the broad lobes and
   /// brings in the tighter ones that make an older blob jagged.
   double _rest(double a) {
-    final k = .5 + roughness * 1.2, j = roughness * roughness;
+    final k = .35 + roughness * .75, j = .5 * roughness * roughness;
     return k *
             (.036 * math.sin(2 * a + _t * .31) +
                 .030 * math.sin(3 * a - _t * .43 + 1.3) +
@@ -339,11 +339,11 @@ class LocusBlobPainter extends CustomPainter {
       final band = i ~/ (sizes * bright), size = i ~/ bright % sizes;
       final tone = Color.lerp(top, bottom, (band + .5) / bands)!;
       paint
-        ..strokeWidth = const [1.7, 2.9, 4.8][size] * scale
+        ..strokeWidth = const [2.0, 3.2, 5.2][size] * scale
         ..maskFilter =
             size == 2 ? MaskFilter.blur(BlurStyle.normal, 1.2 * scale) : null
-        ..color = Color.lerp(tone, AC.blobSpeck, .15)!
-            .withValues(alpha: i.isOdd ? 1 : .6);
+        ..color = Color.lerp(tone, AC.blobSpeck, .35)!
+            .withValues(alpha: i.isOdd ? 1 : .7);
       canvas.drawRawPoints(
           ui.PointMode.points, Float32List.fromList(points[i]), paint);
     }

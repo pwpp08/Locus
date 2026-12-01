@@ -247,9 +247,14 @@ String _capital(String s) => s[0].toUpperCase() + s.substring(1);
   if (age == null || base == null) {
     return (AC.lockedTop, AC.lockedBottom, DC.ink3);
   }
+  // Four bands, as the reference's blobs run: amber older, blue into teal
+  // on track, green over blue a little younger, all green well younger.
   final delta = age - base;
-  if (delta > -.05) return (AC.blobOldTop, AC.blobOldBottom, AC.blobOldText);
-  if (delta > -4) return (AC.blobEvenTop, AC.blobEvenBottom, AC.blobEvenText);
+  if (delta >= .5) return (AC.blobOldTop, AC.blobOldBottom, AC.blobOldText);
+  if (delta > -.5) return (AC.blobEvenTop, AC.blobEvenBottom, AC.blobEvenText);
+  if (delta > -3) {
+    return (AC.blobYoungTop, AC.blobYoungBottom, AC.blobYoungText);
+  }
   return (AC.greenTop, AC.greenBottom, AC.greenText);
 }
 
@@ -260,7 +265,7 @@ double locusRoughness(WhoopAgeResult r) {
   final age = r.whoopAge, base = r.age;
   if (age == null || base == null) return .35;
   final t = ((age - base + 4) / 7).clamp(0.0, 1.0);
-  return math.pow(t, 1.5).toDouble();
+  return .8 * math.pow(t, 1.5).toDouble();
 }
 
 // ─────────────────────────────── screen ─────────────────────────────────

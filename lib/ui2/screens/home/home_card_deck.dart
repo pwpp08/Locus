@@ -36,6 +36,10 @@ const _below = S.x5;
 const _flingSpeed = 700.0;
 const _throwShare = .35;
 
+/// The badge is full of pink this share of the way to a throw, so it reads
+/// "let go now" before the card is gone.
+const _fillShare = .55;
+
 /// The top card's tilt at a full width of travel, radians (~6°).
 const _tilt = .1;
 
@@ -197,7 +201,9 @@ class _DailyCardDeckState extends State<DailyCardDeck>
         content: depth == 0 ? 1 : (depth == 1 ? rise : 0),
         // Full at the point a release throws the card. It reads the card's
         // offset, so it drains on the same spring that brings the card back.
-        fill: top ? (x.abs() / (_width * _throwShare)).clamp(0.0, 1.0) : 0,
+        fill: top
+            ? (x.abs() / (_width * _throwShare * _fillShare)).clamp(0.0, 1.0)
+            : 0,
         onDone: top ? () => _throw(1, 0) : null,
         onOpen: !top
             ? null
@@ -348,10 +354,7 @@ class DailyCardFace extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (card.kind == DailyCardKind.healthspan)
-                    HealthspanGlyph(color: p.ink2, size: I.md)
-                  else
-                    Icon(LucideIcons.check, size: I.sm, color: p.ink),
+                  Icon(LucideIcons.check, size: I.sm, color: p.ink),
                   const SizedBox(height: S.x1),
                   AnimatedSwitcher(
                     duration: motion(c, Motion.base),
@@ -405,7 +408,11 @@ class DailyCardFace extends StatelessWidget {
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                  Row(
                   children: [
                     Expanded(
                       child: Column(
@@ -421,22 +428,25 @@ class DailyCardFace extends StatelessWidget {
                             style: (art == null ? PH.cardWords : PH.cardBody)
                                 .copyWith(color: p.ink2),
                           ),
-                          if (card.kind == DailyCardKind.healthspan) ...[
-                            const SizedBox(height: S.x3),
-                            Row(mainAxisSize: MainAxisSize.min, children: [
-                              Flexible(
-                                child: Text('SEE MORE UPDATES',
-                                    style: F.caps.copyWith(color: HS.link)),
-                              ),
-                              const SizedBox(width: S.x2),
-                              const Icon(LucideIcons.arrowRight,
-                                  size: I.md, color: HS.link),
-                            ]),
-                          ],
+
                         ],
                       ),
                     ),
                     if (art != null) ...[SizedBox(width: art.gap), art.picture],
+                  ],
+                ),
+                  if (card.kind == DailyCardKind.healthspan) ...[
+                    const SizedBox(height: S.x3),
+                    Row(children: [
+                      Flexible(
+                        child: Text('SEE MORE UPDATES',
+                            style: F.caps.copyWith(color: HS.link)),
+                      ),
+                      const SizedBox(width: S.x2),
+                      const Icon(LucideIcons.arrowRight,
+                          size: I.md, color: HS.link),
+                    ]),
+                  ],
                   ],
                 ),
               ),
@@ -499,7 +509,7 @@ _Art? _artOf(DailyCard card) {
     DailyCardKind.restorative => picture(CardPicture.cell),
     DailyCardKind.consistencyHigh => picture(CardPicture.metronome),
     DailyCardKind.healthspan => (
-      picture: HealthspanGauge(card.pace),
+      picture: const HealthspanGauge(),
       gap: S.x4,
       right: S.x12 + S.x2,
       pad: S.x5,

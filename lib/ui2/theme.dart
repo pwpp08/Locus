@@ -782,8 +782,8 @@ class AC {
   static const tealTop = Color(0xFF3AA3A0);
   static const tealBottom = Color(0xFF5ACBB6);
   static const tealText = Color(0xFF7FE0D0);
-  static const greenTop = Color(0xFF2CC26F);
-  static const greenBottom = Color(0xFF3FE68A);
+  static const greenTop = Color(0xFF1FAE63);
+  static const greenBottom = Color(0xFF39D987);
   static const greenText = Color(0xFF5BE79A);
 
   // The blob older (amber) and about even (blue into cyan), sampled off the
@@ -794,15 +794,19 @@ class AC {
   static const blobEvenTop = Color(0xFF3A8EE6);
   static const blobEvenBottom = Color(0xFF3CCFC2);
   static const blobEvenText = Color(0xFF62C9EC);
+  // A little younger: green over blue, as the reference's 1.2-years blob.
+  static const blobYoungTop = Color(0xFF3CC79B);
+  static const blobYoungBottom = Color(0xFF4A8EDC);
+  static const blobYoungText = Color(0xFF5FD6A8);
   static const lockedTop = Color(0xFF5E7280);
   static const lockedBottom = Color(0xFF85A0A2);
 
   static const blobGlow = Color(0x38000000);
   /// The tone's strength under the specks: a haze, not a solid band.
-  static const blobHaze = Color(0x80000000);
+  static const blobHaze = Color(0xB0000000);
 
   /// The light just inside the rim: soft, as the reference's thin edge is.
-  static const blobRimGlow = Color(0x73000000);
+  static const blobRimGlow = Color(0xA6000000);
   static const blobCore = Color(0xFF040506);
   static const blobCore86 = Color(0xDB040506);
   static const blobCore40 = Color(0x66040506);
@@ -2402,4 +2406,5 @@ class HS {
   static const paceFoot = Color(0xFF5FA5EE);
   static const marker = Color(0xFF6FA6EE);
   static const link = Color(0xFF64ACE6);
+  static const outline = Color(0xFF15181A);
 }

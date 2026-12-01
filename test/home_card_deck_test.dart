@@ -172,20 +172,22 @@ void main() {
 
     expect(pink(), isNull, reason: 'no pink at rest');
     final g = await t.startGesture(t.getCenter(_shown('First red in a while')));
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 4; i++) {
       await g.moveBy(const Offset(8, 0));
       await t.pump(const Duration(milliseconds: 50));
     }
     final half = pink()!;
     expect(half, inExclusiveRange(0, 1), reason: 'part of the way');
-    await g.moveBy(const Offset(24, 0));
+    await g.moveBy(const Offset(12, 0));
     await t.pump(const Duration(milliseconds: 50));
-    expect(pink()!, greaterThan(half), reason: 'it follows the finger');
+    final peak = pink()!;
+    expect(peak, greaterThan(half), reason: 'it follows the finger');
     await t.pump(const Duration(milliseconds: 400));
     await g.up();
-    await t.pump(const Duration(milliseconds: 60));
+    await t.pump(const Duration(milliseconds: 16));
+    await t.pump(const Duration(milliseconds: 120));
     final draining = pink();
-    expect(draining == null || draining < half + .2, isTrue);
+    expect(draining == null || draining < peak, isTrue, reason: 'draining');
     await t.pumpAndSettle();
     expect(pink(), isNull, reason: 'back at rest, the pink has drained');
   });

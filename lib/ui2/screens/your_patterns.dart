@@ -245,33 +245,31 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
   Widget _waiting(String why) =>
       Text(why, style: F.dBody.copyWith(color: DC.ink3));
 
-  Widget _weekRow(WeekVsUsual w) {
-    final up = w.week >= w.usual;
-    final near = (w.week - w.usual).abs() < w.metric.minGap / 2;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: S.x1 + S.half),
-      child: Row(children: [
-        Expanded(
-          child: Text(w.metric.label, style: F.dBody.copyWith(color: DC.ink)),
-        ),
-        Text(patternValue(w.metric, w.week),
-            style: F.nRow.copyWith(color: DC.ink)),
-        const SizedBox(width: S.x2),
-        SizedBox(
-          width: S.x4,
-          child: near
-              ? null
-              : DeltaTriangle(up: up, color: DC.ink2, size: S.x2),
-        ),
-        SizedBox(
-          width: S.x16 + S.x8,
-          child: Text('usual ${patternValue(w.metric, w.usual)}',
-              textAlign: TextAlign.right,
-              style: F.dText.copyWith(color: DC.ink3)),
-        ),
-      ]),
-    );
-  }
+  Widget _weekRow(WeekVsUsual w) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: S.x2),
+        child: Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(w.metric.label, style: F.dBody.copyWith(color: DC.ink)),
+                Text('usual ${patternValue(w.metric, w.usual)}',
+                    style: F.dText.copyWith(color: DC.ink3)),
+              ],
+            ),
+          ),
+          Text(patternValue(w.metric, w.week),
+              style: F.nRow.copyWith(color: DC.ink)),
+          const SizedBox(width: S.x3),
+          SizedBox(
+            width: S.x16,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: PatternDeltaChip(w),
+            ),
+          ),
+        ]),
+      );
 
   String _rhythmWords(WeekdayRhythm r) {
     final name = r.metric == PatternMetric.sleep
@@ -394,4 +392,80 @@ class _WeekdayPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_WeekdayPaint o) => o.r != r;
+}
+
+/// This week against the usual, as Trend View's chip: a solid triangle and
+/// the difference. Worse is amber; better keeps a mint triangle on white
+/// figures (never green words); strain, neither good nor bad, stays grey,
+/// and so does a change too small to name.
+class PatternDeltaChip extends StatelessWidget {
+  final WeekVsUsual w;
+  const PatternDeltaChip(this.w, {super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final diff = w.week - w.usual;
+    final flat = diff.abs() < w.metric.minGap / 2;
+    final up = diff > 0;
+    final bool? better =
+        flat || w.metric == PatternMetric.strain ? null : up;
+    final text = switch (w.metric) {
+      PatternMetric.recovery => '${diff.abs().round()}%',
+      PatternMetric.sleep => durationText(diff.abs().round()),
+      PatternMetric.strain => diff.abs().toStringAsFixed(1),
+    };
+    final tone = better == null ? p.ink2 : (better ? C.optimal : TV.worseInk);
+    return Semantics(
+      label: flat
+          ? 'about your usual'
+          : '$text ${up ? 'above' : 'below'} your usual',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: S.x1 + S.half, vertical: S.half),
+        decoration: BoxDecoration(
+          color: better == false ? TV.worse : p.card2,
+          borderRadius: R.rSm,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (!flat) ...[
+            CustomPaint(
+              size: const Size(S.x2 + S.half, S.x2),
+              painter: _Tri(tone, up),
+            ),
+            const SizedBox(width: S.x1),
+          ],
+          Text(flat ? 'usual' : text,
+              maxLines: 1,
+              style: F.num(F.over).copyWith(
+                  color: better == false ? TV.worseInk : p.ink,
+                  fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Tri extends CustomPainter {
+  final Color color;
+  final bool up;
+  _Tri(this.color, this.up);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final path = up
+        ? (Path()
+          ..moveTo(s.width / 2, 0)
+          ..lineTo(s.width, s.height)
+          ..lineTo(0, s.height))
+        : (Path()
+          ..moveTo(0, 0)
+          ..lineTo(s.width, 0)
+          ..lineTo(s.width / 2, s.height));
+    canvas.drawPath(path..close(), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Tri o) => o.color != color || o.up != up;
 }

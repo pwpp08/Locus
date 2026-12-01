@@ -125,11 +125,7 @@ class DailyCard {
   final List<double?>? bars;
   final Color? lit;
 
-  /// The week's pace of aging, on a Healthspan Update card.
-  final double? pace;
-
-  const DailyCard(this.kind, this.title, this.body,
-      {this.bars, this.lit, this.pace});
+  const DailyCard(this.kind, this.title, this.body, {this.bars, this.lit});
 }
 
 /// The getChart keys the cards read.
