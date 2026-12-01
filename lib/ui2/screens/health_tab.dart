@@ -33,6 +33,7 @@ import 'locus_age.dart'
         locusRoughness,
         locusTones;
 import 'locus_blob.dart';
+import 'your_patterns.dart' show YourPatternsScreen;
 import 'stress_monitor.dart'
     show StressMonitorData, StressMonitorScreen, StressSource, stressColor;
 import 'trend_view.dart' show TrendLoader, shiftDay;
@@ -140,13 +141,14 @@ class _HealthTabState extends State<HealthTab> with RevisionReload {
         onHealth: () => go(c, const HealthMonitorScreen()),
         onStress: () => go(c, const StressMonitorScreen()),
         onJournal: () => go(c, const JournalCompose()),
+        onPatterns: () => go(c, const YourPatternsScreen()),
       );
 }
 
 /// The tab drawn from [data]: what the renders and the gallery photograph.
 class HealthTabView extends StatelessWidget {
   final HealthTabData data;
-  final VoidCallback? onAge, onHealth, onStress, onJournal;
+  final VoidCallback? onAge, onHealth, onStress, onJournal, onPatterns;
 
   /// The live heart rate at the top; a render passes a still one.
   final Widget? heart;
@@ -158,6 +160,7 @@ class HealthTabView extends StatelessWidget {
     this.onHealth,
     this.onStress,
     this.onJournal,
+    this.onPatterns,
     this.heart,
   });
 
@@ -201,6 +204,20 @@ class HealthTabView extends StatelessWidget {
                 StressCard(data: d.stress, onTap: onStress),
                 const SizedBox(height: S.x4),
                 JournalCard(week: d.journal, onTap: onJournal),
+                const SizedBox(height: S.x4),
+                _Card(
+                  'YOUR PATTERNS',
+                  'Your patterns: your weekdays, your body clock and when you train',
+                  onPatterns,
+                  Padding(
+                    padding: const EdgeInsets.only(top: S.x2),
+                    child: Text(
+                      'Your weekdays, your body clock and when you train, '
+                      'read from your own last 12 weeks.',
+                      style: F.dBody.copyWith(color: DC.ink2),
+                    ),
+                  ),
+                ),
               ]),
             ),
           ],

@@ -547,4 +547,6 @@ const _notComponents = {
   'CustomActivitySheet',
   // The review bar inside a detected nap's own screen.
   'NapReviewBar',
+  // A route reading 12 weeks of the store; its parts are cards of text.
+  'YourPatternsScreen',
 };
