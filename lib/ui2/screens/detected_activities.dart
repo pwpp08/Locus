@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../l10n/display_text.dart';
 import '../../models/activity_suggestion.dart';
 import '../../compute/manual_session.dart'
     show ManualWindowErrorMessage, ManualWindowException;
@@ -500,87 +499,6 @@ class _ActivityProposalCardState extends State<ActivityProposalCard> {
         ],
       );
     return widget.bare ? body : Surface(child: body);
-  }
-}
-
-/// A nap the band found, tapped in My Day: its window on the heart rate and
-/// the three answers, in a sheet. True when it was answered and My Day should
-/// read again.
-Future<bool> reviewDetectedNap(BuildContext c, ActivitySuggestion s) async {
-  final done = await AppSheet.show<bool>(
-    c,
-    title: uiText(c, 'Did you nap?'),
-    child: _NapReview(s),
-  );
-  return done ?? false;
-}
-
-class _NapReview extends StatefulWidget {
-  const _NapReview(this.s);
-  final ActivitySuggestion s;
-  @override
-  State<_NapReview> createState() => _NapReviewState();
-}
-
-class _NapReviewState extends State<_NapReview> {
-  var _busy = false;
-  String? _error;
-
-  Future<void> _act({bool discard = false, int? start, int? end}) async {
-    final repo = repoOf(context);
-    if (_busy || repo == null) return;
-    setState(() => (_busy = true, _error = null));
-    final s = widget.s;
-    try {
-      // The window can have moved since My Day was drawn: answer the
-      // revision the store holds now.
-      final latest = (await repo.pendingActivities())
-              .where((p) => p.id == s.id)
-              .firstOrNull ??
-          s;
-      if (discard) {
-        await repo.discardActivity(latest);
-      } else {
-        await repo.confirmActivity(latest,
-            startTs: start == s.startTs ? null : start,
-            endTs: end == s.endTs ? null : end);
-      }
-    } catch (e) {
-      if (mounted) setState(() => (_busy = false, _error = e.toString()));
-      return;
-    }
-    if (!mounted) return;
-    bumpInsights(context);
-    Navigator.of(context).pop(true);
-  }
-
-  Future<void> _change() async {
-    final r = await editNapWindow(context, widget.s,
-        save: uiText(context, 'Save'));
-    if (r != null && mounted) await _act(start: r.$1, end: r.$2);
-  }
-
-  @override
-  Widget build(BuildContext c) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ActivityProposalCard(
-          suggestion: widget.s,
-          bare: true,
-          editLabel: uiText(c, 'Change duration'),
-          confirmLabel: uiText(c, 'Save'),
-          onDiscard: _busy ? null : () => _act(discard: true),
-          onEdit: _busy ? null : _change,
-          onConfirm: _busy ? null : (a, b) => _act(start: a, end: b),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: S.x2),
-          Text(_error!, style: F.cap.copyWith(color: C.strainDown)),
-        ],
-      ],
-    );
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:openstrap_edge/models/activity_suggestion.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/detected_activities.dart';
 import 'package:openstrap_edge/ui2/screens/home/home_my_day.dart';
+import 'package:openstrap_edge/ui2/screens/nap_detail.dart';
 import 'package:openstrap_edge/ui2/screens/window_editor.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -170,29 +171,34 @@ void main() {
           body: Builder(
             builder: (c) => Center(
               child: TextAction('open', () {
-                reviewDetectedNap(c, proposal('nap', ActivityKind.nap));
+                Navigator.of(c).push(MaterialPageRoute<bool>(
+                    builder: (_) => NapDetailScreen.review(
+                        proposal('nap', ActivityKind.nap))));
               }),
             ),
           ),
         );
 
-    testWidgets('the pop-up saves it', (t) async {
+    testWidgets('opens on the nap screen and Save keeps it', (t) async {
       final repo = await pump(t, home: opener());
       await t.tap(find.text('OPEN'));
       await t.pumpAndSettle();
-      expect(find.text('NOT A NAP'), findsOneWidget);
-      expect(find.text('CHANGE DURATION'), findsOneWidget);
+      expect(find.text('DETECTED NAP'), findsOneWidget);
+      expect(find.text('KEY STATISTICS'), findsOneWidget);
+      // Discard sits left of Save.
+      expect(t.getCenter(find.text('DISCARD')).dx,
+          lessThan(t.getCenter(find.text('SAVE')).dx));
       await t.tap(find.text('SAVE'));
       await t.pumpAndSettle();
       expect(repo.items.single.id, 'workout');
-      expect(find.text('SAVE'), findsNothing);
+      expect(find.text('DETECTED NAP'), findsNothing);
     });
 
-    testWidgets('the pop-up throws it away', (t) async {
+    testWidgets('Discard throws it away', (t) async {
       final repo = await pump(t, home: opener());
       await t.tap(find.text('OPEN'));
       await t.pumpAndSettle();
-      await t.tap(find.text('NOT A NAP'));
+      await t.tap(find.text('DISCARD'));
       await t.pumpAndSettle();
       expect(repo.items.single.id, 'workout');
     });

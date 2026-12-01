@@ -20,10 +20,12 @@ import '../../compute/nap_edits.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/local_repository.dart';
+import '../../models/activity_suggestion.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'home_screen.dart' show repoOf;
+import 'log_workout.dart' show bumpInsights;
 import 'movement_lane.dart';
 import 'sleep_detail.dart' show NapStagesCard;
 import 'window_editor.dart' show HrPoint, WindowKind, openWindowEditor;
@@ -230,7 +232,21 @@ class NapDetailScreen extends StatefulWidget {
   final String? day;
   final NapDetailData? data;
 
-  const NapDetailScreen({super.key, required this.nap, this.day, this.data});
+  /// A nap the band found and nobody has answered yet. The screen then shows
+  /// the review bar (Discard, Save) under its header, and its menu only moves
+  /// the window; nothing is written until Save.
+  final ActivitySuggestion? pending;
+
+  const NapDetailScreen(
+      {super.key, required this.nap, this.day, this.data, this.pending});
+
+  /// A detected nap, opened for review from My Day.
+  factory NapDetailScreen.review(ActivitySuggestion s, {String? day}) =>
+      NapDetailScreen(
+        nap: {'start': s.startTs, 'end': s.endTs, 'source': 'detected'},
+        day: day,
+        pending: s,
+      );
 
   @override
   State<NapDetailScreen> createState() => _NapDetailScreenState();
@@ -241,6 +257,8 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
   int? _v0, _v1, _scrubT;
   int _pinchSpan = 1, _pinchFrom = 0;
   bool _changed = false;
+  late Map<String, dynamic> _nap = widget.nap;
+  bool _busy = false;
 
   (int, int) _view(NapDetailData d) => (_v0 ?? d.from, _v1 ?? d.to);
 
@@ -299,10 +317,10 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
     NapDetailData d;
     try {
       d = repo != null
-          ? await NapDetailData.load(repo, widget.nap, day: widget.day)
-          : NapDetailData.bare(widget.nap, day: widget.day);
+          ? await NapDetailData.load(repo, _nap, day: widget.day)
+          : NapDetailData.bare(_nap, day: widget.day);
     } catch (_) {
-      d = NapDetailData.bare(widget.nap, day: widget.day);
+      d = NapDetailData.bare(_nap, day: widget.day);
     }
     if (mounted) setState(() => _d = d);
   }
@@ -345,8 +363,11 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
       ),
       items: [
         item('edit', LucideIcons.pencil, 'EDIT NAP'),
-        item('delete', LucideIcons.trash2, 'DELETE NAP'),
-        item('convert', LucideIcons.bedDouble, 'CONVERT TO SLEEP'),
+        // Unanswered: Discard and Save in the bar are the answers.
+        if (widget.pending == null) ...[
+          item('delete', LucideIcons.trash2, 'DELETE NAP'),
+          item('convert', LucideIcons.bedDouble, 'CONVERT TO SLEEP'),
+        ],
       ],
     );
     if (!mounted || pick == null) return;
@@ -378,6 +399,12 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('A nap is between 5 minutes and 6 hours.')),
       );
+      return;
+    }
+    if (widget.pending != null) {
+      // Not saved yet: the new window is what Save will keep.
+      setState(() => _nap = {..._nap, 'start': s, 'end': e});
+      _load();
       return;
     }
     final app = context.read<AppState>();
@@ -416,6 +443,41 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
     nav.pop(true);
   }
 
+  /// Answers the detected nap: Save keeps it (at the window shown, which
+  /// Edit may have moved), Discard drops it for good.
+  Future<void> _answer({required bool keep}) async {
+    final s = widget.pending;
+    final repo = repoOf(context);
+    if (s == null || repo == null || _busy) return;
+    setState(() => _busy = true);
+    final start = (_nap['start'] as num).toInt();
+    final end = (_nap['end'] as num).toInt();
+    try {
+      // The window can have moved since My Day was drawn: answer the
+      // revision the store holds now.
+      final latest = (await repo.pendingActivities())
+              .where((p) => p.id == s.id)
+              .firstOrNull ??
+          s;
+      if (keep) {
+        await repo.confirmActivity(latest,
+            startTs: start == s.startTs ? null : start,
+            endTs: end == s.endTs ? null : end);
+      } else {
+        await repo.discardActivity(latest);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
+      return;
+    }
+    if (!mounted) return;
+    bumpInsights(context);
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _convertToSleep(NapDetailData d) async {
     final ok = await confirmRemove(
       context,
@@ -440,7 +502,7 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final d = _d ?? NapDetailData.bare(widget.nap, day: widget.day);
+    final d = _d ?? NapDetailData.bare(_nap, day: widget.day);
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -461,6 +523,12 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
           child: Column(
             children: [
               _header(c, p, d),
+              if (widget.pending != null)
+                NapReviewBar(
+                  busy: _busy,
+                  onDiscard: () => _answer(keep: false),
+                  onSave: () => _answer(keep: true),
+                ),
               Expanded(
                 child: ListView(
                   padding: EdgeInsets.only(bottom: S.navClear(c)),
@@ -1003,4 +1071,50 @@ class _NapChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_NapChartPainter o) =>
       o.d != d || o.v0 != v0 || o.v1 != v1 || o.scrubT != scrubT || o.ink != ink;
+}
+
+/// The answer bar a detected nap opens with: a slim card under the header,
+/// what it is on the left, Discard then Save (the one filled) on the right.
+class NapReviewBar extends StatelessWidget {
+  final VoidCallback onDiscard, onSave;
+  final bool busy;
+  const NapReviewBar(
+      {super.key,
+      required this.onDiscard,
+      required this.onSave,
+      this.busy = false});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x2, S.x2),
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: R.rXl,
+          border: Border.all(color: p.line, width: S.hair),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('DETECTED NAP', style: F.caps.copyWith(color: p.ink)),
+                Text('Keep it in your sleep?',
+                    style: F.cap.copyWith(color: p.ink3)),
+              ],
+            ),
+          ),
+          BigButton('Discard',
+              compact: true, soft: true, onTap: busy ? null : onDiscard),
+          const SizedBox(width: S.x2),
+          BigButton('Save',
+              compact: true, busy: busy, onTap: busy ? null : onSave),
+        ]),
+      ),
+    );
+  }
 }

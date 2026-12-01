@@ -1081,7 +1081,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         detected: _detected,
         onDetected: (s) async {
           final answer = s.kind == ActivityKind.nap
-              ? reviewDetectedNap(c, s)
+              ? Navigator.of(c)
+                  .push<bool>(themedRoute(
+                      (_) => NapDetailScreen.review(s,
+                          day: isToday ? null : _day),
+                      name: 'NapDetailScreen'))
+                  .then((v) => v ?? false)
               : identifyDetected(c, s);
           if (await answer && mounted) _load();
         },
