@@ -1089,20 +1089,20 @@ bool tableIsRecovery(String header) =>
 
 /// Recovery's colour band for a 0-100 value.
 Color trendRecoveryHue(double v) =>
-    v >= 67 ? TV.recGreen : (v >= 34 ? TV.recYellow : TV.recRed);
+    v >= 67 ? C.recGreen : (v >= 34 ? C.recYellow : C.recRed);
 
 /// The colour the app gives the measure a column header names, or null for
 /// one it does not recognise (drawn white).
 Color? tableHue(String header) {
   final h = header.toLowerCase();
   bool has(String re) => RegExp(re).hasMatch(h);
-  if (tableIsRecovery(h)) return TV.recGreen;
+  if (tableIsRecovery(h)) return C.recGreen;
   if (has(r'strain|load|kcal|calor|minutes|\bmin\b|duration|zone')) {
     return C.dialStrain;
   }
   if (has(r'sleep|asleep|deep|rem|bed|nap|efficien')) return C.dialSleep;
   if (has(r'hrv|rmssd')) return C.sleepRem;
-  if (has(r'rhr|resting|heart|\bhr\b|bpm|pulse')) return TV.recRed;
+  if (has(r'rhr|resting|heart|\bhr\b|bpm|pulse')) return C.recRed;
   if (has(r'stress')) return C.stressHigh;
   if (has(r'step|distance|km|pace')) return C.stressWarm;
   if (has(r'temp|spo2|oxygen|resp')) return C.stressLow;

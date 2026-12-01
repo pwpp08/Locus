@@ -273,8 +273,6 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              const Icon(LucideIcons.sparkles, size: I.md, color: MEM.violet),
-              const SizedBox(width: S.x3),
               Text('Tell it something new',
                   style: MEM.row.copyWith(
                       color: p.ink, fontWeight: FontWeight.w500)),

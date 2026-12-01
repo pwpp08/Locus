@@ -25,7 +25,13 @@ import 'health_monitor.dart'
 import 'home_screen.dart' show go, repoOf, weekdayShortName;
 import 'journal_compose.dart';
 import 'locus_age.dart'
-    show LocusAgeScreen, finishedSaturdays, locusRoughness, locusTones;
+    show
+        LocusAgeScreen,
+        finishedSaturdays,
+        kLocusAgeFloor,
+        locusAgeText,
+        locusRoughness,
+        locusTones;
 import 'locus_blob.dart';
 import 'stress_monitor.dart'
     show StressMonitorData, StressMonitorScreen, StressSource, stressColor;
@@ -332,7 +338,7 @@ class LocusAgeCard extends StatelessWidget {
       'LOCUS AGE',
       age == null
           ? 'Locus Age. Not unlocked yet'
-          : 'Locus Age ${age.toStringAsFixed(1)}. '
+          : 'Locus Age ${age < kLocusAgeFloor ? 'under $kLocusAgeFloor' : age.toStringAsFixed(1)}. '
               '${pace == null ? '' : 'Pace of aging ${pace.toStringAsFixed(1)} times. '}'
               '${words ?? ''} your actual age',
       onTap,
@@ -399,7 +405,7 @@ class LocusAgeCard extends StatelessWidget {
               top: top,
               bottom: bottom,
               roughness: locusRoughness(r),
-              label: age == null ? '--' : age.toStringAsFixed(1),
+              label: age == null ? '--' : locusAgeText(age),
             ),
           ),
         ]);

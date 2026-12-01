@@ -53,6 +53,15 @@ LocusValue _hmmMinutes(double m) {
 
 LocusValue _hours(double h) => _hmmMinutes(h * 60);
 LocusValue _percent(double v) => (value: '${v.round()}%', unit: '');
+
+/// Locus Age reads no lower than this on screen: a figure under it shows as
+/// "<18". The pace and the weekly history keep the real value.
+const int kLocusAgeFloor = 18;
+
+/// The Locus Age figure as shown: one decimal, or "<18" under the floor.
+String locusAgeText(double age) =>
+    age < kLocusAgeFloor ? '<$kLocusAgeFloor' : age.toStringAsFixed(1);
+
 LocusValue _percent1(double v) => (value: '${v.toStringAsFixed(1)}%', unit: '');
 LocusValue _vo2(double v) => (value: '${v.round()}', unit: 'mL/kg/min');
 LocusValue _bpm(double v) => (value: '${v.round()}', unit: 'bpm');
@@ -428,11 +437,13 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
 
   (Color, Color, Color) _tones() => locusTones(_shown);
 
+
   String _deltaWords() {
     final r = _shown;
     final age = r.whoopAge, base = r.age;
     if (age != null && base != null) {
       final d = age - base;
+      if (age < kLocusAgeFloor) return 'Under $kLocusAgeFloor';
       final n = d.abs().toStringAsFixed(1);
       return d.abs() < .05
           ? 'same as your age'
@@ -658,7 +669,7 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      age == null ? '--' : age.toStringAsFixed(1),
+                      age == null ? '--' : locusAgeText(age),
                       style: TextStyle.lerp(AC.ageNum, AC.ageNumSmall, t)!
                           .copyWith(color: DC.ink),
                     ),
@@ -1054,18 +1065,7 @@ class _InsightCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                accentDisc(c, AC.coach, LucideIcons.sparkles),
-                const SizedBox(width: S.x3),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AC.rowTitle.copyWith(color: DC.ink),
-                  ),
-                ),
-              ],
-            ),
+            Text(title, style: AC.rowTitle.copyWith(color: DC.ink)),
             const SizedBox(height: S.x3),
             Text(body, style: AC.body.copyWith(color: DC.ink2)),
             const SizedBox(height: S.x3),

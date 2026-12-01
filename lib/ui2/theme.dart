@@ -1432,14 +1432,11 @@ class CB {
   static const pulse = Color(0xFF5AA9E6);
 }
 
-/// ── TREND VIEW ── read off its reference: recovery's columns in softer
-/// greens and yellows than the dials, the amber chip of a change for the
-/// worse, and the white tag on the average line.
+/// ── TREND VIEW ── read off its reference: the amber chip of a change for
+/// the worse, and the white tag on the average line. Recovery's columns use
+/// the ring's own colours (C.recGreen and the rest).
 class TV {
   TV._();
-  static const recGreen = Color(0xFF6DE949);
-  static const recYellow = Color(0xFFF9DF4B);
-  static const recRed = Color(0xFFF2465A);
 
   /// A change for the worse: an amber chip with its figure in amber.
   static const worse = Color(0xFF4A3516);

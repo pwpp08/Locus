@@ -1155,7 +1155,9 @@ class _RecapView extends StatelessWidget {
               color: p.card2,
               border: Border.all(color: C.dialStrain, width: S.half),
             ),
-            child: Icon(LucideIcons.sparkles, size: I.md, color: p.ink),
+            // The bot speaks with the app's own mark.
+            padding: const EdgeInsets.all(S.x2 + S.half),
+            child: const CustomPaint(painter: LocusMarkPainter()),
           ),
           const SizedBox(width: S.x4),
           Expanded(

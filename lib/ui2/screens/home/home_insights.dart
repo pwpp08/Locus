@@ -49,17 +49,6 @@ class InsightUnlockedCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  Container(
-                    width: S.x8,
-                    height: S.x8,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [CB.pillA, CB.pillB]),
-                    ),
-                    child: const Icon(LucideIcons.sparkles,
-                        size: I.md, color: C.white),
-                  ),
-                  const SizedBox(width: S.x3),
                   Expanded(
                     child: Text(
                         one ? 'NEW INSIGHT UNLOCKED' : 'NEW INSIGHTS UNLOCKED',

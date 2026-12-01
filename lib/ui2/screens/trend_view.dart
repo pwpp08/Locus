@@ -430,9 +430,9 @@ const kCompareTile = 'compare_metrics';
 const kStressTile = 'stress_monitor';
 
 /// A recovery column's colour in Trend View: the same bands as the dials
-/// (67 and 34), in the reference's softer shades.
+/// (67 and 34), in the recovery ring's own colours.
 Color trendRecoveryColor(double v) =>
-    v >= 67 ? TV.recGreen : (v >= 34 ? TV.recYellow : TV.recRed);
+    v >= 67 ? C.recGreen : (v >= 34 ? C.recYellow : C.recRed);
 
 /// The colour [m]'s Trend View chart is drawn in.
 Color trendColorOf(TrendMetric m) => _TrendViewScreenState._colorOf(m);

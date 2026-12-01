@@ -35,6 +35,7 @@ import '../profile/data_highlights.dart'
 import '../profile/profile.dart' show SetRow, settingsGroup;
 import '../screens/dial_parts.dart' show dialSeries;
 import '../screens/home_screen.dart' show go, repoOf;
+import '../screens/locus_age.dart' show locusAgeText;
 import '../ui2.dart';
 
 part 'community_parts.dart';
