@@ -20,6 +20,7 @@ import 'coach.dart';
 import 'dial_parts.dart';
 import 'home_screen.dart' show monthShortName, repoOf;
 import 'locus_blob.dart';
+import 'home/home_healthspan.dart' show markLocusAgeWeekSeen;
 import 'trend_view.dart';
 
 // ─────────────────────── what each contributor is ───────────────────────
@@ -307,6 +308,13 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
   final _open = <String>{};
 
   String get _today => widget.today ?? todayLabel();
+
+  @override
+  void initState() {
+    super.initState();
+    // Opened: this week's Healthspan Update on Home is seen.
+    markLocusAgeWeekSeen(_today);
+  }
 
   @override
   void didChangeDependencies() {

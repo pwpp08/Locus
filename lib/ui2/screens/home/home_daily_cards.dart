@@ -69,6 +69,9 @@ class DailyCardRules {
 
 /// The kinds, most important first: the deck is shown in this order.
 enum DailyCardKind {
+  /// A new Locus Age week is ready (home_healthspan.dart); it opens the
+  /// Locus Age screen rather than Trend View.
+  healthspan,
   firstRed,
   rhrHigh,
   respHigh,
@@ -105,6 +108,7 @@ enum DailyCardKind {
         restorative => 'restorative_pct',
         consistencySlipping || consistencyHigh => 'consistency',
         stepGoalToday || stepGoal => 'steps',
+        healthspan => 'recovery',
       };
 }
 
@@ -117,7 +121,11 @@ class DailyCard {
   final List<double?>? bars;
   final Color? lit;
 
-  const DailyCard(this.kind, this.title, this.body, {this.bars, this.lit});
+  /// The week's pace of aging, on a Healthspan Update card.
+  final double? pace;
+
+  const DailyCard(this.kind, this.title, this.body,
+      {this.bars, this.lit, this.pace});
 }
 
 /// The getChart keys the cards read.

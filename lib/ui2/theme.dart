@@ -2390,3 +2390,16 @@ class OV {
   static const settle = Duration(milliseconds: 700);
   static const lap = Duration(milliseconds: 1400);
 }
+
+/// ── HEALTHSPAN UPDATE ── the Home card that says a new Locus Age week is
+/// ready, read off its reference: grey gauge bars, the pace bar in violet
+/// fading to blue with its marker, and the blue link.
+class HS {
+  HS._();
+
+  static const bar = Color(0xFF6E7273);
+  static const paceTop = Color(0xFF7A83FA);
+  static const paceFoot = Color(0xFF5FA5EE);
+  static const marker = Color(0xFF6FA6EE);
+  static const link = Color(0xFF64ACE6);
+}

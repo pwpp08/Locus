@@ -18,6 +18,8 @@ import 'card_pictures.dart';
 import '../home_screen.dart' show go;
 import '../trend_view.dart' show TrendViewScreen;
 import 'home_daily_cards.dart';
+import 'home_healthspan.dart';
+import '../locus_age.dart' show LocusAgeScreen;
 
 /// How far the card beneath shows under the top one, and how much narrower
 /// it sits on each side (measured off the reference: ~11 and ~14 pt).
@@ -190,9 +192,15 @@ class _DailyCardDeckState extends State<DailyCardDeck>
         // offset, so it drains on the same spring that brings the card back.
         fill: top ? (x.abs() / (_width * _throwShare)).clamp(0.0, 1.0) : 0,
         onDone: top ? () => _throw(1, 0) : null,
-        onOpen: top
-            ? () => go(c, TrendViewScreen(initial: card.kind.trendId))
-            : null,
+        onOpen: !top
+            ? null
+            : card.kind == DailyCardKind.healthspan
+                // Opened is seen: the card leaves as the screen comes up.
+                ? () {
+                    go(c, const LocusAgeScreen(page: true));
+                    _throw(1, 0);
+                  }
+                : () => go(c, TrendViewScreen(initial: card.kind.trendId)),
       );
       return Positioned.fill(
         key: ValueKey(card.kind),
@@ -328,7 +336,10 @@ class DailyCardFace extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(LucideIcons.check, size: I.sm, color: p.ink),
+                  if (card.kind == DailyCardKind.healthspan)
+                    HealthspanGlyph(color: p.ink2, size: I.md)
+                  else
+                    Icon(LucideIcons.check, size: I.sm, color: p.ink),
                   const SizedBox(height: S.x1),
                   AnimatedSwitcher(
                     duration: motion(c, Motion.base),
@@ -398,6 +409,18 @@ class DailyCardFace extends StatelessWidget {
                             style: (art == null ? PH.cardWords : PH.cardBody)
                                 .copyWith(color: p.ink2),
                           ),
+                          if (card.kind == DailyCardKind.healthspan) ...[
+                            const SizedBox(height: S.x3),
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(
+                                child: Text('SEE MORE UPDATES',
+                                    style: F.caps.copyWith(color: HS.link)),
+                              ),
+                              const SizedBox(width: S.x2),
+                              const Icon(LucideIcons.arrowRight,
+                                  size: I.md, color: HS.link),
+                            ]),
+                          ],
                         ],
                       ),
                     ),
@@ -463,6 +486,12 @@ _Art? _artOf(DailyCard card) {
     DailyCardKind.debtPaid => picture(CardPicture.hourglass),
     DailyCardKind.restorative => picture(CardPicture.cell),
     DailyCardKind.consistencyHigh => picture(CardPicture.metronome),
+    DailyCardKind.healthspan => (
+      picture: HealthspanGauge(card.pace),
+      gap: S.x4,
+      right: S.x12 + S.x2,
+      pad: S.x5,
+    ),
     _ => null,
   };
 }

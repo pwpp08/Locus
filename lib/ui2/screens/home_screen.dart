@@ -57,6 +57,7 @@ import 'home/home_insights.dart';
 import 'behavior_insights.dart' show BehaviorInsightsData, BehaviorInsightsScreen;
 import '../../compute/insights_unlocked.dart';
 import 'home/home_daily_cards.dart';
+import 'home/home_healthspan.dart' show healthspanCard;
 import 'home/home_dashboard_editor.dart';
 import 'home/home_data.dart';
 import 'home/home_dials.dart';
@@ -619,6 +620,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     if (day == todayLabel()) {
       try {
         cards = await loadDailyCards(d, loader.series);
+      } catch (_) {}
+      // A new Locus Age week leads the deck until it is opened.
+      try {
+        final hs = await healthspanCard(loader, day);
+        if (hs != null) cards = [hs, ...cards];
       } catch (_) {}
     }
     EnergyReserve? energy;

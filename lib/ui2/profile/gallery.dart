@@ -1435,7 +1435,16 @@ Map<String, Widget> extraCases() => {
       }),
       // Home's daily cards: a stack the top card is thrown off (SideDrag),
       // each card a DailyCardFace. No day, so nothing put away is remembered.
+      // Its lead card here is the Healthspan Update: a HealthspanGauge for a
+      // picture and the HealthspanGlyph on its badge.
       'daily_card_deck': const DailyCardDeck(cards: [
+        DailyCard(
+          DailyCardKind.healthspan,
+          'Healthspan Update',
+          'Your Locus Age is ready to view. See how you’re progressing '
+              'towards a healthier you.',
+          pace: -.1,
+        ),
         DailyCard(
           DailyCardKind.hrvHigh,
           'HRV above your usual',
