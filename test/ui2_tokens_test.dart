@@ -542,4 +542,9 @@ const _notComponents = {
   'FlowDoneView', 'FlowPage', 'FlowBar', 'FlowDashes', 'FlowCorner',
   'FlowHelp', 'FlowArrowFoot', 'FlowPill', 'FlowLink', 'FlowLabel',
   'FlowField', 'FlowRule', 'FlowNote', 'FlowRunBar',
+  // A sheet that writes a custom activity type to Prefs; its parts
+  // (AppField, RangeSegments, BigButton) are in the gallery.
+  'CustomActivitySheet',
+  // The review bar inside a detected nap's own screen.
+  'NapReviewBar',
 };

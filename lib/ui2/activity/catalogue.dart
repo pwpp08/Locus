@@ -14,6 +14,7 @@
 // column, so this table needs no schema of its own: [byName] maps a stored
 // type back to its entry, and an unknown type simply falls through to null.
 
+import 'custom_activities.dart';
 import 'package:flutter/widgets.dart';
 import '../activity_icons.dart';
 import '../lucide.dart';
@@ -352,12 +353,17 @@ const quickStart = <Activity>[
   Activity('Yoga', ActIcons.selfImprovement, C.dialStrain, Track.stillness, 3.0),
 ];
 
-final List<Activity> allActivities = [
+final List<Activity> _libraryActivities = [
   for (final g in activityLibrary) ...g.items,
 ];
 
+/// Every activity: the catalogue's, then the person's own types
+/// (custom_activities.dart).
+List<Activity> get allActivities =>
+    [..._libraryActivities, ...customActivities()];
+
 final Map<String, Activity> _byKey = {
-  for (final a in allActivities) a.typeKey: a,
+  for (final a in _libraryActivities) a.typeKey: a,
 };
 
 /// Other apps' names for an activity the catalogue has under its own name,
@@ -396,7 +402,9 @@ Activity? activityByName(String? type) {
       .toLowerCase()
       .replaceAll('&', ' and ')
       .replaceAll(RegExp(r'\s+'), '_');
-  return _byKey[k] ?? _byKey[_importedNames[k]];
+  return _byKey[k] ??
+      _byKey[_importedNames[k]] ??
+      customActivities().where((a) => a.typeKey == k).firstOrNull;
 }
 
 // ── EXERCISES ──────────────────────────────────────────────────────────────

@@ -20,7 +20,10 @@ import '../../health/health_export.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
+import '../activity/custom_activities.dart'
+    show isCustomActivity, removeCustomActivity;
 import '../ui2.dart';
+import 'custom_activity_sheet.dart';
 import 'home_screen.dart' show monthShortName, repoOf;
 import 'log_workout.dart' show appOf;
 import '../../state/clock_format.dart' show formatClock;
@@ -733,11 +736,13 @@ class _ActivityChooserState extends State<ActivityChooser> {
     P p,
     IconData icon,
     String name,
-    VoidCallback onTap,
-  ) => Padding(
+    VoidCallback onTap, {
+    VoidCallback? onLongPress,
+  }) => Padding(
     padding: EdgeInsets.only(bottom: _detected ? PH.pickGap : S.x3),
     child: Pressable(
       onTap: onTap,
+      onLongPress: onLongPress,
       semanticLabel: name,
       child: Container(
         height: _detected ? PH.pickRow : S.x16 + S.x3,
@@ -819,6 +824,12 @@ class _ActivityChooserState extends State<ActivityChooser> {
     final recent =
         widget.recent?.typeKey == guess?.typeKey ? null : widget.recent;
     final head = <Widget>[
+      // The person's own type, made here and picked at once.
+      if (q.isEmpty && !sleepTab)
+        _row(c, p, LucideIcons.plus, 'Create activity type', () async {
+          final a = await createCustomActivity(c);
+          if (a != null) widget.onPick((activity: a, sleep: null));
+        }),
       if (_detected) ...[
         if (guess != null && q.isEmpty) ...[
           _detectedRule(p, 'BEST GUESS'),
@@ -1018,6 +1029,20 @@ class _ActivityChooserState extends State<ActivityChooser> {
                       a.icon,
                       a.displayName(c),
                       () => widget.onPick((activity: a, sleep: null)),
+                      // A custom type is removed with a long press; sessions
+                      // already logged under it keep their name.
+                      onLongPress: !isCustomActivity(a.typeKey)
+                          ? null
+                          : () async {
+                              final ok = await confirmRemove(
+                                c,
+                                title: 'Remove ${a.name}?',
+                                body: 'It leaves the list. Sessions you '
+                                    'logged as ${a.name} keep their name.',
+                                remove: 'Remove',
+                              );
+                              if (ok) setState(() => removeCustomActivity(a.typeKey));
+                            },
                     );
                   },
                 ),
