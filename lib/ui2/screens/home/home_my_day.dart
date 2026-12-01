@@ -175,9 +175,18 @@ class HomeMyDay extends StatelessWidget {
         ),
       ));
     }
+    // A proposed nap inside a sleep or nap already on the record is that
+    // record seen twice (an older proposal the night later grew over): one row.
+    bool recorded(num a, num b) {
+      bool hit(Object? s0, Object? e0) =>
+          s0 is num && e0 is num && a < e0 && b > s0;
+      return hit(night['onset_ts'], night['wake_ts']) ||
+          naps.any((n) => hit(n['start'] ?? n['start_ts'], n['end'] ?? n['end_ts']));
+    }
     for (final s in detected) {
       // The detector's guess, asked rather than told: "Running?", "Nap?".
       final nap = s.kind == ActivityKind.nap;
+      if (nap && recorded(s.startTs, s.endTs)) continue;
       final guess = nap ? null : activityByName(s.sport);
       items.add((
         start: s.startTs,

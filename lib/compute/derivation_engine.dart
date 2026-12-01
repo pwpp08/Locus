@@ -37,6 +37,7 @@ import 'package:flutter/foundation.dart';
 import 'findings.dart';
 import 'nap_overlap_cleanup.dart';
 import 'nap_edits.dart';
+import 'nap_merge.dart';
 import 'day_energy.dart' show dayEnergy, moveShareForMinutes;
 import 'nap_staging.dart' show stageNap;
 import 'sleep_latency.dart' show kBedLookbackSec;
@@ -9558,7 +9559,7 @@ class DerivationEngine {
       // it here on every derivation, so a better detector later still respects
       // "there was no nap here" instead of the edit being baked into a stale
       // detection.
-      final detected = <Map<String, dynamic>>[
+      final detected = mergeCloseNaps(<Map<String, dynamic>>[
         for (final nap in naps)
           {
             'start': t0 + nap.startSec,
@@ -9570,7 +9571,7 @@ class DerivationEngine {
             'efficiency': nap.efficiency,
             'confidence': nap.confidence,
           },
-      ];
+      ]);
       candidates?.addAll(detected.where((n) => !napEdits.any((e) =>
         e.overlaps(n['start'] as int, n['end'] as int))));
       // Each accepted nap staged by the night's own stager over its window
@@ -10138,18 +10139,40 @@ class DerivationEngine {
       if (bouts.isNotEmpty) {
         for (final b in bouts) {
           final sport = typed(b);
-          final (start, end) = refineWorkoutEdges(
+          final interval = kIntervalSports.contains(sport);
+          final apart = [
+            for (final sp in savedSpans) [sp.startSec, sp.endSec],
+            for (final o in bouts)
+              if (!identical(o, b)) [o.startSec, o.endSec],
+          ];
+          var (start, end) = refineWorkoutEdges(
             tsSec: s.tsSec,
             hr: s.hr,
             startSec: b.startSec,
             endSec: b.endSec,
-            interval: kIntervalSports.contains(sport),
-            excluded: [
-              for (final sp in savedSpans) [sp.startSec, sp.endSec],
-              for (final o in bouts)
-                if (!identical(o, b)) [o.startSec, o.endSec],
-            ],
+            interval: interval,
+            excluded: apart,
           );
+          // Sets and rests: the detector caught only the hardest stretch, so
+          // grow the bout over the whole session, as long as the person's
+          // own kept sessions of this sport allow.
+          if (interval && rhr != null) {
+            final usual = [
+              for (final h in habits)
+                if (sportKey(h.sport) == sportKey(sport))
+                  (h.endSec - h.startSec) / 60,
+            ]..sort();
+            (start, end) = growIntervalSession(
+              tsSec: s.tsSec,
+              hr: s.hr,
+              startSec: start,
+              endSec: end,
+              restingBpm: rhr,
+              maxBpm: ceiling,
+              usualMin: usual.isEmpty ? null : usual[usual.length ~/ 2],
+              excluded: apart,
+            );
+          }
           refined.add([start, end]);
           toPersist.add({
             'id': sugId(b.startSec),

@@ -411,3 +411,82 @@ const Set<String> kIntervalSports = {
   'weight_training', 'hiit', 'powerlifting', 'bodyweight', 'calisthenics',
   'kettlebell', 'crossfit', 'circuit_training', 'functional',
 };
+
+/// Below this share of the heart-rate reserve a stretch is rest, not a set
+/// or the rest between sets: lifting's rests sit well above resting, but a
+/// walk home or a sit on the bench after the last set falls under it.
+const double kSessionFloorHrr = .18;
+
+/// A sets-and-rests session ends after this long under the floor (a long
+/// rest, a change of machines, the bottle) …
+const int kSessionMaxLullSec = 8 * 60;
+
+/// … and grows by at most this much either way.
+const int kSessionMaxGrowSec = 90 * 60;
+
+/// The bout [startSec, endSec) of a sets-and-rests sport, grown outward to
+/// cover the whole session. The heart-rate detector only flags the hardest
+/// stretch of a lifting session, so a 70-minute session came out as 20: here
+/// each edge walks outward minute by minute while the heart, smoothed over a
+/// minute, stays at least [kSessionFloorHrr] of the reserve above resting,
+/// tolerating [kSessionMaxLullSec] under it, never into an [excluded] span.
+/// [usualMin] (the person's own kept sessions of this sport) lets a session
+/// grow to 1.3× its usual length instead of the fixed cap.
+/// ponytail: one HR floor for every interval sport; upgrade to a per-person
+/// floor learned from kept sessions once enough are logged.
+(int, int) growIntervalSession({
+  required List<int> tsSec,
+  required List<int> hr,
+  required int startSec,
+  required int endSec,
+  required int restingBpm,
+  required int maxBpm,
+  double? usualMin,
+  List<List<int>> excluded = const [],
+}) {
+  if (maxBpm <= restingBpm) return (startSec, endSec);
+  final line = restingBpm + kSessionFloorHrr * (maxBpm - restingBpm);
+  final grow = usualMin == null
+      ? kSessionMaxGrowSec
+      : math.max(kSessionMaxGrowSec, (usualMin * 1.3 * 60).round());
+  // Per-minute mean heart rate around the bout (absent minutes stay absent).
+  final sum = <int, int>{}, cnt = <int, int>{};
+  for (var i = 0; i < tsSec.length && i < hr.length; i++) {
+    final t = tsSec[i];
+    if (hr[i] <= 0 || t < startSec - grow || t >= endSec + grow) continue;
+    final m = t ~/ 60;
+    sum[m] = (sum[m] ?? 0) + hr[i];
+    cnt[m] = (cnt[m] ?? 0) + 1;
+  }
+  bool busy(int m) {
+    final c = cnt[m] ?? 0;
+    return c >= 20 && sum[m]! / c >= line;
+  }
+
+  bool free(int sec) =>
+      !excluded.any((s) => s.length >= 2 && sec >= s[0] && sec < s[1]);
+
+  var start = startSec, end = endSec;
+  // Earlier: the last busy minute before a lull too long to be a rest.
+  var lull = 0;
+  for (var m = startSec ~/ 60 - 1; m >= (startSec - grow) ~/ 60; m--) {
+    if (!free(m * 60)) break;
+    if (busy(m)) {
+      start = m * 60;
+      lull = 0;
+    } else if ((lull += 60) > kSessionMaxLullSec) {
+      break;
+    }
+  }
+  lull = 0;
+  for (var m = endSec ~/ 60; m < (endSec + grow) ~/ 60; m++) {
+    if (!free(m * 60)) break;
+    if (busy(m)) {
+      end = (m + 1) * 60;
+      lull = 0;
+    } else if ((lull += 60) > kSessionMaxLullSec) {
+      break;
+    }
+  }
+  return (math.min(start, startSec), math.max(end, endSec));
+}
