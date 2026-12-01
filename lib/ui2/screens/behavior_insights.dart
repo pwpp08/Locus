@@ -10,6 +10,7 @@ import 'package:openstrap_analytics/onehz.dart' show journalTagLagDays;
 
 import '../../compute/behavior_impact.dart';
 import '../../data/day_label.dart';
+import '../../state/duration_format.dart';
 import '../../data/journal_fields.dart';
 import '../../data/local_repository.dart';
 import '../ui2.dart';
@@ -22,17 +23,33 @@ import 'trend_view.dart' show shiftDay;
 /// How far back the comparison reaches.
 const _span = 90;
 
-/// An impact this size or bigger wears the colour of its side.
+/// An impact this size or bigger wears the colour of its side: points of
+/// Recovery, and minutes of sleep.
 const _strongImpact = 3.0;
+const _strongSleepMin = 15.0;
+
+/// What the behaviors are read against.
+enum ImpactOutcome {
+  recovery('recovery'),
+  sleep('tst_min');
+
+  /// The chart series it is read from, keyed by the day the night ended.
+  final String series;
+  const ImpactOutcome(this.series);
+}
 
 class BehaviorInsightsData {
   final List<BehaviorImpact> behaviors;
   const BehaviorInsightsData({this.behaviors = const []});
 
   static Future<({BehaviorInsightsData data, List<String> days})> load(
-      LocalRepository repo, String day) async {
+      LocalRepository repo, String day,
+      {ImpactOutcome outcome = ImpactOutcome.recovery}) async {
     final days = [for (var i = _span - 1; i >= 0; i--) shiftDay(day, -i)];
-    final recovery = await dialSeries(repo, 'recovery');
+    // The outcome every behavior is read against: the morning's Recovery, or
+    // the minutes slept that night. Both are keyed by the day the night
+    // ended, so a behavior's lag is the same for either.
+    final recovery = await dialSeries(repo, outcome.series);
     final perf = await dialSeries(repo, 'sleep_performance');
     final strain = await dialSeries(repo, 'strain');
     final spans = await bedAndWake(repo, day: day, nights: _span + 1);
@@ -79,9 +96,11 @@ class BehaviorInsightsData {
         (answers[e.key] ??= {})[f.key] = f.value.value;
       }
     }
+    final sleep = outcome == ImpactOutcome.sleep;
     return (
       days: days,
       data: BehaviorInsightsData(behaviors: [
+        for (final b in [
         ...autoBehaviors(
           days: days,
           recovery: recovery,
@@ -106,6 +125,11 @@ class BehaviorInsightsData {
           lagOf: (k) => kJournalSameMorning.contains(k) ? 0 : 1,
           shift: shiftDay,
         ),
+        ])
+          // A night's Sleep Performance against that night's sleep is the
+          // same night twice, not a behavior.
+          if (!sleep || b.kind != BehaviorKind.sleepPerformance)
+            sleep ? b.asMinutes() : b,
       ]),
     );
   }
@@ -124,6 +148,7 @@ class BehaviorInsightsScreen extends StatefulWidget {
 class _BehaviorInsightsScreenState extends State<BehaviorInsightsScreen> {
   BehaviorInsightsData? _d;
   bool _loading = true;
+  ImpactOutcome _outcome = ImpactOutcome.recovery;
 
   @override
   void initState() {
@@ -144,8 +169,9 @@ class _BehaviorInsightsScreenState extends State<BehaviorInsightsScreen> {
     }
     final day = widget.day ?? todayLabel();
     try {
-      final got = await BehaviorInsightsData.load(repo, day);
-      if (!mounted) return;
+      final outcome = _outcome;
+      final got = await BehaviorInsightsData.load(repo, day, outcome: outcome);
+      if (!mounted || outcome != _outcome) return;
       setState(() {
         _d = got.data;
         _loading = false;
@@ -164,16 +190,18 @@ class _BehaviorInsightsScreenState extends State<BehaviorInsightsScreen> {
       final pct =
           await StressSource(repo).highPctByDay([for (final d in days) shiftDay(d, -1)]);
       if (!mounted || pct.isEmpty) return;
-      final recovery = await dialSeries(repo, 'recovery');
+      final outcome = _outcome;
+      final recovery = await dialSeries(repo, outcome.series);
       final split = splitDays(days, (d) => pct[shiftDay(d, -1)],
           (v) => v >= kHighStressDayPct);
-      final row = impactOf(
+      var row = impactOf(
           BehaviorKind.highStress,
           '${kHighStressDayPct.round()}%+ of the Day in High Stress Zone',
           recovery,
           yes: split.yes,
           no: split.no);
-      if (mounted) {
+      if (outcome == ImpactOutcome.sleep) row = row.asMinutes();
+      if (mounted && outcome == _outcome) {
         setState(() => _d =
             BehaviorInsightsData(behaviors: [...base.behaviors, row]));
       }
@@ -199,12 +227,35 @@ class _BehaviorInsightsScreenState extends State<BehaviorInsightsScreen> {
       titleAt: S.x10,
       children: [
         const SizedBox(height: S.x12 + S.x2),
-        Text('Recovery Impact Analysis', style: F.dTitle.copyWith(color: DC.ink)),
+        Text(
+            _outcome == ImpactOutcome.sleep
+                ? 'Sleep Impact Analysis'
+                : 'Recovery Impact Analysis',
+            style: F.dTitle.copyWith(color: DC.ink)),
         const SizedBox(height: S.x1 + S.hair),
         Text(
-          'See how what you do lines up with your Recovery over the past '
-          '90 days. Tap a behavior for the numbers behind it.',
+          _outcome == ImpactOutcome.sleep
+              ? 'See how what you do lines up with how long you sleep that '
+                  'night, over the past 90 days. Tap a behavior for the '
+                  'numbers behind it.'
+              : 'See how what you do lines up with your Recovery over the '
+                  'past 90 days. Tap a behavior for the numbers behind it.',
           style: F.dBody.copyWith(color: DC.ink3),
+        ),
+        const SizedBox(height: S.x4),
+        RangeSegments(
+          const ['Recovery', 'Sleep'],
+          _outcome.index,
+          (i) {
+            if (i == _outcome.index) return;
+            setState(() {
+              _outcome = ImpactOutcome.values[i];
+              _d = null;
+              _loading = true;
+            });
+            _load();
+          },
+          width: null,
         ),
         const SizedBox(height: S.x3 + S.half),
         Row(children: [
@@ -214,7 +265,7 @@ class _BehaviorInsightsScreenState extends State<BehaviorInsightsScreen> {
               style: F.dText.copyWith(color: DC.ink2)),
         ]),
         const SizedBox(height: S.x12 + S.x1),
-        const ImpactHeader(),
+        ImpactHeader(minutes: _outcome == ImpactOutcome.sleep),
         const SizedBox(height: S.x2 + S.hair),
         if (_loading && _d == null)
           const Padding(
@@ -294,7 +345,9 @@ class _SparkPaint extends CustomPainter {
 }
 
 class ImpactHeader extends StatelessWidget {
-  const ImpactHeader({super.key});
+  /// The impacts are minutes of sleep rather than points of Recovery.
+  final bool minutes;
+  const ImpactHeader({super.key, this.minutes = false});
 
   @override
   Widget build(BuildContext c) {
@@ -317,7 +370,7 @@ class ImpactHeader extends StatelessWidget {
             style: F.dLabel.copyWith(color: C.poor)),
       ),
       Expanded(
-        child: Text('% IMPACT',
+        child: Text(minutes ? 'MIN IMPACT' : '% IMPACT',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -336,25 +389,29 @@ class ImpactHeader extends StatelessWidget {
   }
 }
 
-String impactText(double v) {
+String impactText(double v, {bool minutes = false}) {
   final r = v.round();
-  return r > 0 ? '+$r%' : '$r%';
+  final unit = minutes ? ' min' : '%';
+  return r > 0 ? '+$r$unit' : '$r$unit';
 }
 
-Color _barColor(double v) => v.abs() < _strongImpact
+/// An impact this size or bigger wears the colour of its side.
+double _strong(bool minutes) => minutes ? _strongSleepMin : _strongImpact;
+
+Color _barColor(double v, {bool minutes = false}) => v.abs() < _strong(minutes)
     ? DC.stageAwake
     : (v > 0 ? C.optimal : C.poor);
 
-Color impactTextColor(double v) => v.abs() < _strongImpact
-    ? DC.ink2
-    : (v > 0 ? C.optimal : C.poor);
+Color impactTextColor(double v, {bool minutes = false}) =>
+    v.abs() < _strong(minutes) ? DC.ink2 : (v > 0 ? C.optimal : C.poor);
 
 /// The stripes with a dot at their middle and a bar out from it: [v] of [scale]
 /// from the middle to the end. Null [v]: only the small dot.
 class ImpactBarPaint extends CustomPainter {
   final double? v;
   final double scale;
-  const ImpactBarPaint(this.v, this.scale);
+  final bool minutes;
+  const ImpactBarPaint(this.v, this.scale, {this.minutes = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -371,13 +428,14 @@ class ImpactBarPaint extends CustomPainter {
         : Rect.fromLTWH(mid.dx - reach, 0, reach, size.height);
     canvas.drawRRect(
         RRect.fromRectAndRadius(box, const Radius.circular(S.x1)),
-        Paint()..color = _barColor(x));
+        Paint()..color = _barColor(x, minutes: minutes));
     canvas.drawCircle(mid, S.x1 + S.hair, Paint()..color = DC.well);
     canvas.drawCircle(mid, S.hair + S.hair * .5, Paint()..color = DC.ink);
   }
 
   @override
-  bool shouldRepaint(ImpactBarPaint old) => old.v != v || old.scale != scale;
+  bool shouldRepaint(ImpactBarPaint old) =>
+      old.v != v || old.scale != scale || old.minutes != minutes;
 }
 
 class _ImpactRow extends StatelessWidget {
@@ -393,7 +451,8 @@ class _ImpactRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: S.x2 + S.hair),
       child: Pressable(
         onTap: onTap,
-        semanticLabel: '${b.title}: ${impactText(v)} Recovery',
+        semanticLabel: '${b.title}: ${impactText(v, minutes: b.minutes)} '
+            '${b.minutes ? 'of sleep' : 'Recovery'}',
         child: Container(
           constraints:
               const BoxConstraints(minHeight: S.x16 + S.x3 + S.hair + S.hair),
@@ -426,14 +485,15 @@ class _ImpactRow extends StatelessWidget {
               Expanded(
                 child: CustomPaint(
                   size: const Size(double.infinity, S.x2 + S.half),
-                  painter: ImpactBarPaint(v, scale),
+                  painter: ImpactBarPaint(v, scale, minutes: b.minutes),
                 ),
               ),
               SizedBox(
-                width: S.x10 + S.x1,
-                child: Text(impactText(v),
+                width: b.minutes ? S.x16 : S.x10 + S.x1,
+                child: Text(impactText(v, minutes: b.minutes),
                     textAlign: TextAlign.right,
-                    style: F.nWeek.copyWith(color: impactTextColor(v))),
+                    style: F.nWeek.copyWith(
+                        color: impactTextColor(v, minutes: b.minutes))),
               ),
             ]),
           ]),
@@ -696,9 +756,14 @@ class BehaviorDetailsScreen extends StatelessWidget {
     final numbers = v == null
         ? 'So far: ${b.yes} days with it and ${b.no} without. It needs '
             '$kBehaviorMinDays of each before they are compared.'
-        : 'Your Recovery averaged ${b.meanYes!.round()}% across ${b.yes} days '
-            'with it and ${b.meanNo!.round()}% across ${b.no} days without. '
-            'That is a pattern in your own days, not proof of cause.';
+        : b.minutes
+            ? 'You slept ${durationText(b.meanYes!.round())} on average across '
+                '${b.yes} nights with it and ${durationText(b.meanNo!.round())} '
+                'across ${b.no} nights without. That is a pattern in your own '
+                'nights, not proof of cause.'
+            : 'Your Recovery averaged ${b.meanYes!.round()}% across ${b.yes} days '
+                'with it and ${b.meanNo!.round()}% across ${b.no} days without. '
+                'That is a pattern in your own days, not proof of cause.';
     return DialScaffold(
       title: 'Behavior Details',
       backdrop: const Positioned(
@@ -749,7 +814,7 @@ class BehaviorDetailsScreen extends StatelessWidget {
                   size: const Size(double.infinity, S.x2 + S.half),
                   // Half as far as on the list: this bar has its figure to say
                   // how big it is.
-                  painter: ImpactBarPaint(v, scale * 2.2),
+                  painter: ImpactBarPaint(v, scale * 2.2, minutes: b.minutes),
                 ),
               ),
               const SizedBox(width: S.x4),
@@ -761,9 +826,14 @@ class BehaviorDetailsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(impactText(v).replaceAll('%', ''),
-                        style: F.nImpact.copyWith(color: impactTextColor(v))),
-                    Text('%', style: F.nSmall.copyWith(color: impactTextColor(v))),
+                    Text(
+                        impactText(v, minutes: b.minutes)
+                            .replaceAll(b.minutes ? ' min' : '%', ''),
+                        style: F.nImpact.copyWith(
+                            color: impactTextColor(v, minutes: b.minutes))),
+                    Text(b.minutes ? ' min' : '%',
+                        style: F.nSmall.copyWith(
+                            color: impactTextColor(v, minutes: b.minutes))),
                   ],
                 ),
             ]),

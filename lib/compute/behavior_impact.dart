@@ -46,6 +46,9 @@ class BehaviorImpact {
 
   /// Standard error of [impact] (unpooled), or null while locked.
   final double? se;
+
+  /// The outcome is the night's sleep in minutes, not Recovery in points.
+  final bool minutes;
   const BehaviorImpact({
     required this.kind,
     required this.title,
@@ -54,7 +57,20 @@ class BehaviorImpact {
     this.meanYes,
     this.meanNo,
     this.se,
+    this.minutes = false,
   });
+
+  /// The same comparison, read as minutes of sleep.
+  BehaviorImpact asMinutes() => BehaviorImpact(
+        kind: kind,
+        title: title,
+        yes: yes,
+        no: no,
+        meanYes: meanYes,
+        meanNo: meanNo,
+        se: se,
+        minutes: true,
+      );
 
   /// Points of Recovery between the two sides, or null while locked.
   double? get impact =>
