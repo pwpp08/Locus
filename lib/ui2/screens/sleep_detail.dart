@@ -334,12 +334,13 @@ class SleepData {
     var heart = const <({int t, double v})>[];
     var movement = const <MovePoint>[];
     if (on is num && off is num && off > on) {
-      final pad = ((off - on) * .07).round();
-      movement = await readMovement(on.toInt() - pad, off.toInt() + pad,
+      // The chart's lead: 13% before the onset, 7% after the wake.
+      final lead = ((off - on) * .13).round(), pad = ((off - on) * .07).round();
+      movement = await readMovement(on.toInt() - lead, off.toInt() + pad,
           repo: repo, day: day);
       try {
         final rows = await LocalDb.hrPerMinuteBetween(
-            on.toInt() - pad, off.toInt() + pad);
+            on.toInt() - lead, off.toInt() + pad);
         heart = [
           for (final r in rows)
             if (r['t'] is num && r['v'] is num)
@@ -1127,7 +1128,8 @@ class _NightCardState extends State<_NightCard> {
 
     // The minute under the finger, on the padded axis the chart draws.
     final span = t0 == null || t1 == null ? 0.0 : t1 - t0;
-    final from = t0 == null ? 0.0 : t0 - span * .07;
+    // A wider lead on the left: the bpm labels sit in it, clear of the onset.
+    final from = t0 == null ? 0.0 : t0 - span * .13;
     final to = t1 == null ? 1.0 : t1 + span * .07;
     ({int t, double v})? at;
     final scrub = _scrub;
@@ -1136,6 +1138,15 @@ class _NightCardState extends State<_NightCard> {
       at = v.heart.reduce((a, b) =>
           (a.t - want).abs() <= (b.t - want).abs() ? a : b);
     }
+
+    // The night's average heart rate, onset to wake.
+    final asleepHr = [
+      for (final e in v.heart)
+        if (t0 != null && t1 != null && e.t >= t0 && e.t <= t1) e.v,
+    ];
+    final avgHr = asleepHr.isEmpty
+        ? null
+        : asleepHr.reduce((a, b) => a + b) / asleepHr.length;
 
     final runs = stageRunsOf(n);
     final stages = {for (final s in _stageOrder) s: _stageMinutes(n, s)};
@@ -1188,17 +1199,43 @@ class _NightCardState extends State<_NightCard> {
                         Text(clockOfTs(at.t),
                             style: F.nTiny.copyWith(color: DC.ink2)),
                       ])
-                : Column(
+                : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        ValueDelta(clockDur(tst),
-                            style: F.nCard,
-                            v: tst,
-                            usual: avg),
-                        const SizedBox(height: S.hair),
-                        Text(clockDur(avg),
-                            style: F.nTiny.copyWith(color: DC.ink2)),
-                      ]),
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ValueDelta(clockDur(tst),
+                                  style: F.nCard, v: tst, usual: avg),
+                              const SizedBox(height: S.hair),
+                              Text(clockDur(avg),
+                                  style: F.nTiny.copyWith(color: DC.ink2)),
+                            ]),
+                      ),
+                      if (avgHr != null)
+                        Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text('${avgHr.round()}',
+                                      style: F.nCard
+                                          .copyWith(color: C.dialSleep)),
+                                  const SizedBox(width: S.x1),
+                                  Text('bpm',
+                                      style: F.dBody.copyWith(
+                                          color: C.dialSleep, height: 1)),
+                                ],
+                              ),
+                              const SizedBox(height: S.hair),
+                              Text('AVG HR',
+                                  style: F.nTiny.copyWith(color: DC.ink2)),
+                            ]),
+                    ],
+                  ),
           ),
         ),
         const SizedBox(height: S.x2 + S.hair),
@@ -1569,7 +1606,7 @@ class _NightPaint extends CustomPainter {
       final tp = _tp('${170 - i * 20}', tick);
       tp.paint(
           canvas,
-          Offset(S.x5 - S.hair - tp.width,
+          Offset(S.x6 + S.hair - tp.width,
               _top + _step * i - tp.height / 2));
       tp.dispose();
     }
@@ -2380,9 +2417,10 @@ class _StressCard extends StatelessWidget {
         _CardHead(
           title: 'Sleep stress',
           about:
-              'The share of the night your heart ran hotter, or your HRV lower, '
-              'than is usual for you asleep. It needs a few earlier nights to '
-              'compare with.',
+              'The share of the night in the Stress Monitor’s high zone: '
+              'your heart rate and HRV scored the way every minute of the day '
+              'is, against your calm waking baseline. It needs a few earlier '
+              'days to compare with.',
           value: s == null ? '--' : '${s.pct.round()}%',
           average: avg == null ? null : '${avg.round()}%',
           v: s?.pct,

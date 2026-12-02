@@ -68,10 +68,6 @@ class StressMonitorData {
   /// What every figure and total is read from.
   final List<double?> scores;
 
-  /// The line as the charts draw it ([_chartLine]): the night scored as Sleep
-  /// stress scores it. Never counted. Null draws [scores].
-  final List<double?>? curve;
-  List<double?> get line => curve ?? scores;
   final StressBaseline? baseline;
 
   /// Sleep, as [from, to) minute ranges.
@@ -90,7 +86,6 @@ class StressMonitorData {
   const StressMonitorData({
     required this.day,
     required this.scores,
-    this.curve,
     required this.baseline,
     this.sleep = const [],
     this.sessions = const [],
@@ -122,39 +117,20 @@ double _meanScore(List<double?> scores) {
   return xs.reduce((a, b) => a + b) / xs.length;
 }
 
-/// A day's line as the charts draw it: [scores] with the minutes asleep scored
-/// against the sleeping baseline ([sleepStress]), so the Stress Monitor's night
-/// and Sleep stress are the same curve. For drawing only: counted, those
-/// minutes would read as a more stressful day. [nights] is keyed by wake day.
-/// A night that cannot be judged keeps its [scores]. [asleep] is marked for
-/// every minute a night replaced.
-List<double?> _chartLine(
-    StressDayInput d,
-    List<double?> scores,
-    Map<String, NightWindow> nights,
-    Map<String, StressDayInput> days,
-    List<bool> asleep) {
-  final out = [...scores];
-  // The night that ended on this day, and the one starting on its evening.
+/// Marks in [asleep] every minute of [d] inside a night that ended on its day
+/// or starts on its evening ([nights] keyed by wake day), so the chart can
+/// shade the sleep. The scores themselves stay on the waking baseline.
+void _markNights(
+    StressDayInput d, Map<String, NightWindow> nights, List<bool> asleep) {
   for (final wake in [d.day, shiftDay(d.day, 1)]) {
     final night = nights[wake];
     if (night == null) continue;
-    final s = sleepStress(
-        night,
-        [for (var i = 1; i <= 10; i++) ?nights[shiftDay(wake, -i)]],
-        days);
-    if (s == null) continue;
-    for (var i = s.curveLead; i < s.curve.length; i++) {
-      final ts = night.onset + (i - s.curveLead) * 60;
-      if (ts >= night.wake) break;
+    for (var ts = night.onset; ts < night.wake; ts += 60) {
       final at = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
       if (dayLabelOf(at) != d.day) continue;
-      final k = at.hour * 60 + at.minute;
-      out[k] = s.curve[i];
-      asleep[k] = true;
+      asleep[at.hour * 60 + at.minute] = true;
     }
   }
-  return out;
 }
 
 /// Reads and scores days, keeping each day's series so paging back and forth
@@ -212,23 +188,22 @@ class StressSource {
     };
   }
 
-  /// High sleep stress for the night that ended on [day], against the nights
-  /// before it. Null when it cannot be said (see [sleepStress]).
+  /// High sleep stress for the night that ended on [day], scored the way the
+  /// Stress Monitor scores every minute: against the waking baseline of the
+  /// two weeks before. Null when it cannot be said (see [sleepStress]).
   Future<SleepStress?> sleepStressOf(String day) async {
     try {
-      final back = [for (var i = 1; i <= 10; i++) shiftDay(day, -i)];
-      // Every day the nights touch: each wake day and the evening before it.
-      final all = {day, shiftDay(day, -1), for (final d in back) ...[d, shiftDay(d, -1)]};
+      final back = [for (var i = 1; i <= 14; i++) shiftDay(day, -i)];
+      final all = {day, ...back};
       final got = await Future.wait([for (final d in all) _input(d)]);
       final days = {
         for (final (i, d) in all.indexed) if (got[i] != null) d: got[i]!,
       };
       final night = await _night(day);
       if (night == null) return null;
-      final prior = [
-        for (final w in await Future.wait([for (final d in back) _night(d)])) ?w,
-      ];
-      return sleepStress(night, prior, days);
+      final base = stressBaseline([for (final d in back) ?days[d]]);
+      if (base == null) return null;
+      return sleepStress(night, const [], days, baseline: base);
     } catch (_) {
       return null;
     }
@@ -299,14 +274,10 @@ class StressSource {
           baseline: baseline,
           usableDays: stressUsableDays(prior));
     }
-    final days = {
-      for (final d in fetched)
-        if (d != null) d.day: d, // ignore: use_null_aware_elements
-    };
     final nights = await _nights(wanted);
     final scores = stressScores(today, baseline);
     final asleep = [...today.asleep];
-    final curve = _chartLine(today, scores, nights, days, asleep);
+    _markNights(today, nights, asleep);
 
     // How a typical day splits, from the days before, on the same baseline.
     final spent = [
@@ -337,7 +308,6 @@ class StressSource {
     return StressMonitorData(
       day: day,
       scores: scores,
-      curve: curve,
       baseline: baseline,
       sleep: sleep,
       sessions: await _sessions(day),
@@ -461,7 +431,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
     final shown = _at ?? last;
     final score = shown == null
         ? null
-        : (_at == null ? d?.scores : d?.line)?[shown];
+        : d?.scores[shown];
     final date = DateTime.parse(_day);
 
     return Scaffold(
@@ -584,7 +554,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
     final from = _zoom ? (_zoomOffset ?? maxFrom).clamp(0, maxFrom) : 0;
     final to = _zoom ? math.min(last, from + 180) : last;
     final n = to - from + 1;
-    final values = d.line.sublist(from, to + 1);
+    final values = d.scores.sublist(from, to + 1);
     final labelMinutes = <int>{
       if (!_zoom) ...[0, 360, 720, 1080].where((m) => last - m > 100),
       if (_zoom) ...[for (var m = (from ~/ 60 + 1) * 60; m < to - 20; m += 60) m],

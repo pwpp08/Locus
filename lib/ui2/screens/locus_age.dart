@@ -56,12 +56,12 @@ LocusValue _hours(double h) => _hmmMinutes(h * 60);
 LocusValue _percent(double v) => (value: '${v.round()}%', unit: '');
 
 /// Locus Age reads no lower than this on screen: a figure under it shows as
-/// "<18". The pace and the weekly history keep the real value.
+/// "Under 18". The pace and the weekly history keep the real value.
 const int kLocusAgeFloor = 18;
 
-/// The Locus Age figure as shown: one decimal, or "<18" under the floor.
+/// The Locus Age figure as shown: one decimal, or "Under 18" under the floor.
 String locusAgeText(double age) =>
-    age < kLocusAgeFloor ? '<$kLocusAgeFloor' : age.toStringAsFixed(1);
+    age < kLocusAgeFloor ? 'Under $kLocusAgeFloor' : age.toStringAsFixed(1);
 
 LocusValue _percent1(double v) => (value: '${v.toStringAsFixed(1)}%', unit: '');
 LocusValue _vo2(double v) => (value: '${v.round()}', unit: 'mL/kg/min');
@@ -456,7 +456,8 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
     final age = r.whoopAge, base = r.age;
     if (age != null && base != null) {
       final d = age - base;
-      if (age < kLocusAgeFloor) return 'Under $kLocusAgeFloor';
+      // Under the floor the gap would give the hidden figure away.
+      if (age < kLocusAgeFloor) return '-- years younger';
       final n = d.abs().toStringAsFixed(1);
       return d.abs() < .05
           ? 'same as your age'

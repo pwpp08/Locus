@@ -143,24 +143,23 @@ void main() {
     expect(dayLabelOf(DateTime(2026, 5, 21)), '2026-05-21');
   });
 
-  test("the night on the monitor is Sleep stress's own curve", () async {
+  test('the night is scored on the waking baseline, and Sleep stress too',
+      () async {
     final src = StressSource(_Repo());
     final night = (await src.sleepStressOf(today))!;
     final d = await src.load(today);
-    // The night began at 23:00 the evening before, an hour ahead of midnight.
+    // The night began at 23:00 the evening before, an hour ahead of midnight:
+    // the monitor draws the same readings Sleep stress counts.
     for (final m in [30, 200, 380]) {
-      expect(d.line[m], night.curve[night.curveLead + 60 + m], reason: '$m');
+      expect(d.scores[m], night.curve[night.curveLead + 60 + m], reason: '$m');
     }
-    // Its first hour is on yesterday: shaded there, and the same readings.
+    // Its first hour is on yesterday: shaded there.
     final y = await src.load(shiftDay(today, -1));
-    expect(y.line[23 * 60 + 30], night.curve[night.curveLead + 30]);
     expect(y.sleep.last, (23 * 60, 1440));
-    // Drawn, never counted: the figures stay on the waking baseline.
     final input = StressDayInput.fromTimeline(
         today, await _Repo().getDayTimeline(today));
     expect(d.scores, stressScores(input, d.baseline!));
     expect(d.minutes, stressMinutes(d.scores));
-    expect(d.line, isNot(d.scores));
   });
 
   test('the 30-day axis squeezes the stress levels no day reaches', () {

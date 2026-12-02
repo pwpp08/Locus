@@ -189,10 +189,14 @@ WhoopAgeResult whoopAge({
   final yLong = sum(long);
   final short = partsOver(kWhoopAgePaceDays);
   // If the last 30 days carried on for half a year, the age would move by
-  // half a year plus the change in contributed years.
+  // half a year plus the change in contributed years. A contributor with no
+  // reading in those 30 days (no run for a VO₂max, say) is taken as unchanged:
+  // left out, its years would vanish from one side only and read as a change.
   final pace = short.isEmpty
       ? null
-      : (1 + (sum(short) - yLong) / 0.5).clamp(-1.0, 3.0).toDouble();
+      : (1 + (sum({...long, ...short}) - yLong) / 0.5)
+          .clamp(-1.0, 3.0)
+          .toDouble();
   return WhoopAgeResult(
       whoopAge: age + yLong,
       pace: pace,

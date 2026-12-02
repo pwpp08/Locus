@@ -158,6 +158,18 @@ class CoachWorkoutOptions extends StatefulWidget {
 class _CoachWorkoutOptionsState extends State<CoachWorkoutOptions> {
   int _i = 0;
 
+  /// Which way the last move went: 1 to the next option, -1 back.
+  int _dir = 1;
+
+  void _go(int to) {
+    final n = widget.plans.length;
+    if (to < 0 || to >= n || to == _i) return;
+    setState(() {
+      _dir = to > _i ? 1 : -1;
+      _i = to;
+    });
+  }
+
   @override
   Widget build(BuildContext c) {
     final plans = widget.plans;
@@ -166,20 +178,45 @@ class _CoachWorkoutOptionsState extends State<CoachWorkoutOptions> {
     final plan = plans[i];
     final done = widget.committed != null && widget.committed!.sameAs(plan);
     return Column(children: [
-      AnimatedSwitcher(
-        duration: motion(c, Motion.fast),
-        child: CoachWorkoutCard(
-          plan,
-          key: ValueKey(i),
-          committed: done,
-          onCommit: () => widget.onCommit(plan),
+      // A sideways swipe moves between the options, as the dots do.
+      // The dots below carry the same moves for a screen reader.
+      SideDrag(
+        onStart: () {},
+        onDrag: (_) {},
+        onRelease: (v) {
+          if (v < -200) _go(i + 1);
+          if (v > 200) _go(i - 1);
+        },
+        child: ClipRect(
+          child: AnimatedSwitcher(
+            duration: motion(c, Motion.fast),
+            transitionBuilder: (child, anim) {
+              // The incoming card slides in from the side it was swiped from.
+              final incoming = child.key == ValueKey(i);
+              final from = Offset(incoming ? _dir * .25 : -_dir * .25, 0);
+              return FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween(begin: from, end: Offset.zero).animate(
+                      CurvedAnimation(parent: anim, curve: Ease.standard)),
+                  child: child,
+                ),
+              );
+            },
+            child: CoachWorkoutCard(
+              plan,
+              key: ValueKey(i),
+              committed: done,
+              onCommit: () => widget.onCommit(plan),
+            ),
+          ),
         ),
       ),
       if (plans.length > 1)
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           for (var k = 0; k < plans.length; k++)
             Pressable(
-              onTap: () => setState(() => _i = k),
+              onTap: () => _go(k),
               semanticLabel: 'Option ${k + 1} of ${plans.length}',
               child: SizedBox(
                 width: S.x6,

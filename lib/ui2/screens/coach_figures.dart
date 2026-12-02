@@ -13,6 +13,8 @@
 // the house form for "the number exists but the series behind the picture does
 // not".
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -259,7 +261,9 @@ class CoachFigure extends StatelessWidget {
     double height = 140,
     Widget? empty,
     String? footnote,
+    String? reading,
   }) => ChartFrame(
+    reading: reading,
     title: title.isEmpty ? (AppLocalizations.of(c)?.coachFiguresFigure ?? 'Figure') : title,
     unit: unit,
     height: height,
@@ -289,11 +293,40 @@ class CoachFigure extends StatelessWidget {
     }
     final l = AppLocalizations.of(c);
     final inks = _inks(p);
-    return _frame(
-      c,
-      title,
-      unit,
-      Stack(
+    final count = series.fold<int>(0, (m, s) => math.max(m, s.values.length));
+    final names = [
+      for (var i = 0; i < series.length; i++)
+        series[i].name.isEmpty
+            ? (l?.coachFiguresSeriesN(i + 1) ?? 'Series ${i + 1}')
+            : series[i].name,
+    ];
+    return _ScrubbedFigure(
+      count: count,
+      slots: false,
+      height: 140,
+      reading: (i) {
+        String at(List<double?> v) {
+          final x = i < v.length ? v[i] : null;
+          return x == null || !x.isFinite ? '--' : axis.format(x);
+        }
+        final values = series.length == 1
+            ? '${at(series.first.values)}${unit.isEmpty ? '' : ' $unit'}'
+            : [
+                for (var k = 0; k < series.length; k++)
+                  '${names[k]} ${at(series[k].values)}',
+              ].join(' · ');
+        final x = _xLabelAt(i, count);
+        return x == null ? values : '$x · $values';
+      },
+      dotAt: series.length != 1
+          ? null
+          : (i) {
+              final v = series.first.values;
+              final x = i < v.length ? v[i] : null;
+              if (x == null || !x.isFinite || axis.max <= axis.min) return null;
+              return ((x - axis.min) / (axis.max - axis.min)).clamp(0.0, 1.0);
+            },
+      plot: (_) => Stack(
         children: [
           for (var i = 0; i < series.length; i++)
             Positioned.fill(
@@ -316,21 +349,31 @@ class CoachFigure extends StatelessWidget {
             ),
         ],
       ),
+      frame: (plot, reading) => _frame(
+      c,
+      title,
+      unit,
+      reading: reading,
+      plot,
       yAxis: axis,
       xLabels: _xLabels(spec['x_labels'] ?? spec['labels'] ?? spec['x']),
       legend: [
         if (series.length > 1)
           for (var i = 0; i < series.length; i++)
-            (
-              series[i].name.isEmpty
-                  ? (l?.coachFiguresSeriesN(i + 1) ?? 'Series ${i + 1}')
-                  : series[i].name,
-              inks[i % inks.length],
-            ),
+            (names[i], inks[i % inks.length]),
         ...notes.legend(p),
       ],
       series: series.length == 1 ? series.first.values : const [],
-    );
+    ));
+  }
+
+  /// The x label of point [i], when the spec gives one for every point.
+  String? _xLabelAt(int i, int count) {
+    final all = [
+      for (final e in _list(spec['x_labels'] ?? spec['labels'] ?? spec['x']))
+        _str(e),
+    ];
+    return all.length == count && all[i].isNotEmpty ? all[i] : null;
   }
 
   // ── bars ───────────────────────────────────────────────────────────────────
@@ -373,18 +416,26 @@ class CoachFigure extends StatelessWidget {
     if (axis == null) {
       return _frame(c, title, unit, const SizedBox.shrink(), empty: const NoData());
     }
-    return _frame(
+    return _ScrubbedFigure(
+      count: d.length,
+      slots: true,
+      height: 140,
+      reading: (i) {
+        final v = d[i];
+        final value = v == null || !v.isFinite
+            ? '--'
+            : '${axis.format(v)}${unit.isEmpty ? '' : ' $unit'}';
+        final x = _xLabelAt(i, d.length);
+        return x == null ? value : '$x · $value';
+      },
+      frame: (plot, reading) => _frame(
       c,
       title,
       unit,
+      reading: reading,
       Stack(
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: Bars(d, p.on(C.dialStrain), axis: axis),
-            ),
-          ),
+          Positioned.fill(child: plot),
           if (!notes.isEmpty)
             Positioned.fill(
               child: _notesLayer(p, notes, axis, d.length, slotted: true),
@@ -395,6 +446,11 @@ class CoachFigure extends StatelessWidget {
       xLabels: _xLabels(spec['x_labels'] ?? spec['labels'] ?? spec['x']),
       legend: notes.legend(p),
       series: d,
+    ),
+      plot: (at) => CustomPaint(
+        size: Size.infinite,
+        painter: Bars(d, p.on(C.dialStrain), axis: axis, highlight: at ?? -1),
+      ),
     );
   }
 
@@ -1123,4 +1179,59 @@ String tableUnit(List<String> column) {
     unit = u;
   }
   return unit ?? '';
+}
+
+/// A coach chart read by a finger: the column under it is marked, and what it
+/// reads replaces the unit in the frame's header until the finger lifts.
+class _ScrubbedFigure extends StatefulWidget {
+  final int count;
+
+  /// Bars sit in slots; lines run edge to edge.
+  final bool slots;
+  final double height;
+
+  /// The chart, for the index under the finger (null at rest).
+  final Widget Function(int? at) plot;
+
+  /// The frame around [plot]'s scrub area, with the reading while scrubbing.
+  final Widget Function(Widget plot, String? reading) frame;
+
+  /// What point [i] reads as, in the header and to a screen reader.
+  final String Function(int i) reading;
+  final double? Function(int i)? dotAt;
+
+  const _ScrubbedFigure({
+    required this.count,
+    required this.slots,
+    required this.height,
+    required this.plot,
+    required this.frame,
+    required this.reading,
+    this.dotAt,
+  });
+
+  @override
+  State<_ScrubbedFigure> createState() => _ScrubbedFigureState();
+}
+
+class _ScrubbedFigureState extends State<_ScrubbedFigure> {
+  int? _at;
+
+  @override
+  Widget build(BuildContext c) {
+    final at = _at;
+    if (widget.count < 2) return widget.frame(widget.plot(null), null);
+    return widget.frame(
+      ScrubArea(
+        count: widget.count,
+        slots: widget.slots,
+        height: widget.height,
+        dotAt: widget.dotAt,
+        describe: widget.reading,
+        onScrub: (i) => setState(() => _at = i),
+        builder: (_, i) => widget.plot(i),
+      ),
+      at == null || at >= widget.count ? null : widget.reading(at),
+    );
+  }
 }

@@ -254,7 +254,7 @@ class _ProfileCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x1),
           decoration: BoxDecoration(color: p.card, borderRadius: R.rPill),
-          child: Text('Locus Age ${locusAgeText(locusAge!)}',
+          child: Text('Locus Age ${locusAgeText(locusAge!).toLowerCase()}',
               style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
         ),
       ],

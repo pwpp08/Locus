@@ -144,11 +144,14 @@ StressBaseline? sleepStressBaseline(
   );
 }
 
-/// High sleep stress for [night], against [prior] nights. Null — never zero —
-/// when there is no baseline yet or the night carries too few scored minutes.
+/// High sleep stress for [night], against [prior] nights — or, when
+/// [baseline] is given, against that (the Stress Monitor's waking baseline,
+/// what the app shows). Null — never zero — when there is no baseline yet or
+/// the night carries too few scored minutes.
 SleepStress? sleepStress(
-    NightWindow night, List<NightWindow> prior, Map<String, StressDayInput> days) {
-  final base = sleepStressBaseline(prior, days);
+    NightWindow night, List<NightWindow> prior, Map<String, StressDayInput> days,
+    {StressBaseline? baseline}) {
+  final base = baseline ?? sleepStressBaseline(prior, days);
   if (base == null) return null;
   final n = _nightOf(night, days);
   if (n == null) return null;

@@ -3066,6 +3066,10 @@ class ChartFrame extends StatelessWidget {
   /// The band's ink. Defaults to a wash of the muted ink.
   final Color? bandColor;
 
+  /// What the finger is on, while a scrub is down: shown in the header in
+  /// place of the [unit], in full ink. Null at rest.
+  final String? reading;
+
   const ChartFrame({
     super.key,
     required this.title,
@@ -3081,6 +3085,7 @@ class ChartFrame extends StatelessWidget {
     this.xMarks = const [],
     this.band,
     this.bandColor,
+    this.reading,
   });
 
   /// Width and height of [s] as it will actually be laid out — including the
@@ -3165,10 +3170,15 @@ class ChartFrame extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     );
-    final measure = Text(
-      uiText(c, unit),
-      style: F.num(F.cap).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-    );
+    final measure = reading != null
+        ? Text(
+            reading!,
+            style: F.num(F.cap).copyWith(color: p.ink, fontWeight: FontWeight.w700),
+          )
+        : Text(
+            uiText(c, unit),
+            style: F.num(F.cap).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          );
     if (!stacked) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.center,

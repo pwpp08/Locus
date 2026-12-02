@@ -62,6 +62,24 @@ void main() {
     expect(r.pace, greaterThanOrEqualTo(-1));
   });
 
+  test('a contributor missing from the last month does not move the pace', () {
+    // A poor VO₂max, measured only in the months before the last 30 days.
+    final old = {
+      for (final e in daily(30).entries)
+        if (e.key.compareTo('2026-10-01') < 0) e.key: e.value,
+    };
+    final r = whoopAge(
+      today: today,
+      age: 30,
+      sex: 'm',
+      recovery: daily(60),
+      sleepMin: daily(7.5 * 60),
+      steps: daily(8000),
+      vo2max: old,
+    );
+    expect(r.pace, closeTo(1.0, 1e-9));
+  });
+
   test('abstains without age, under 18, or before 21 recoveries', () {
     expect(whoopAge(today: today, age: null, sex: null, recovery: daily(60)).why,
         'needs_age');
