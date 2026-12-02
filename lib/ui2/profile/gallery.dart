@@ -1910,6 +1910,16 @@ Map<String, Widget> _stateCases() => {
       'dashboard_rows': DashboardRows(
         ids: const ['hrv', 'resting_hr', 'zones_13', 'vo2max'],
         today: '2026-08-16',
+        onOpen: (_) {},
+        daily: _dashDaily,
+      ),
+      // The same metrics as tiles: two 1×1 side by side, a 2×1 with the week
+      // beside it, and a 1×1 with no partner keeping its half.
+      'dashboard_tiles': DashboardRows(
+        ids: const ['hrv', 'resting_hr', 'zones_13', 'vo2max'],
+        small: const {'hrv', 'resting_hr', 'vo2max'},
+        wide: const {'zones_13'},
+        today: '2026-08-16',
         daily: {
           'hrv': {for (var i = 0; i < 8; i++) shiftDay('2026-08-16', -i): 60.0 + i},
           'resting_hr': {for (var i = 0; i < 8; i++) shiftDay('2026-08-16', -i): 54.0 - i % 3},
@@ -2380,6 +2390,16 @@ Map<String, Widget> _liveCases() => {
 /// workbench tables. Each is captured with the LONGEST value its slot can
 /// hold: `SourceRow` shipped an overflow because every fixture said
 /// "Connected", and nothing said "Syncing · 4 minutes ago".
+final _dashDaily = {
+  'hrv': {for (var i = 0; i < 8; i++) shiftDay('2026-08-16', -i): 60.0 + i},
+  'resting_hr': {
+    for (var i = 0; i < 8; i++) shiftDay('2026-08-16', -i): 54.0 - i % 3,
+  },
+  'zones_13': {
+    for (var i = 0; i < 14; i++) shiftDay('2026-08-16', -i): 20.0 + i * 3,
+  },
+};
+
 Map<String, Widget> _listCases() => {
       // One session as Strain and Activity history list it.
       'activity_card': ActivityCard(session: {

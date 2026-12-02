@@ -512,6 +512,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
   List<String> _tiles = dashboardTilesOf();
   Set<String> _expanded = dashboardExpandedOf();
+  Set<String> _small = dashboardSmallOf();
+  Set<String> _wide = dashboardWideOf();
 
   Future<void> _loadExtras(LocalRepository repo, HomeData d,
       {bool reuse = false}) async {
@@ -1225,6 +1227,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       DashboardRows(
         ids: _tiles,
         expanded: _expanded,
+        small: _small,
+        wide: _wide,
         daily: _daily,
         layers: _layers,
         spans: _spans,
@@ -1419,16 +1423,24 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       context,
       scroll: true,
       builder: (_) =>
-          HomeDashboardEditor(selected: _tiles, expanded: _expanded),
+          HomeDashboardEditor(
+              selected: _tiles,
+              expanded: _expanded,
+              small: _small,
+              wide: _wide),
     );
     if (next == null || !mounted) return;
     Prefs.setString(Prefs.dashboardTiles, next.tiles.join(','));
     Prefs.setString(Prefs.dashboardExpanded, next.expanded.join(','));
+    Prefs.setString(Prefs.dashboardSmall, next.small.join(','));
+    Prefs.setString(Prefs.dashboardWide, next.wide.join(','));
     Prefs.setBool(Prefs.dashboardChartChosen, true);
     Prefs.setBool(Prefs.dashboardStressChosen, true);
     setState(() {
       _tiles = next.tiles;
       _expanded = next.expanded;
+      _small = next.small;
+      _wide = next.wide;
     });
     _load();
   }

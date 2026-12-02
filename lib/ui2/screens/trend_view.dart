@@ -477,9 +477,17 @@ List<String> dashboardTilesOf() {
   return [...withChart]..insert(at < 0 ? withChart.length : at, kStressTile);
 }
 
-/// The dashboard metrics the user chose to see as a week chart.
-Set<String> dashboardExpandedOf() {
-  final raw = Prefs.getString(Prefs.dashboardExpanded, '');
+/// The dashboard metrics the user chose to see as a week chart (2×2).
+Set<String> dashboardExpandedOf() => _metricSet(Prefs.dashboardExpanded);
+
+/// The dashboard metrics drawn as a half-width tile (1×1).
+Set<String> dashboardSmallOf() => _metricSet(Prefs.dashboardSmall);
+
+/// The dashboard metrics drawn as a full-width tile with its week (2×1).
+Set<String> dashboardWideOf() => _metricSet(Prefs.dashboardWide);
+
+Set<String> _metricSet(String key) {
+  final raw = Prefs.getString(key, '');
   return raw.isEmpty
       ? const {}
       : {
@@ -1265,8 +1273,13 @@ class DashboardRows extends StatelessWidget {
   /// Tiles that are not a metric's row, by id: drawn in their place in [ids].
   final Map<String, Widget> tiles;
 
-  /// Metrics drawn as their week chart ([ExpandedTrendCard]), not a row.
+  /// Metrics drawn as their week chart ([ExpandedTrendCard]), not a row: the
+  /// 2×2 tile.
   final Set<String> expanded;
+
+  /// Metrics drawn as a half-width tile (1×1), paired two to a line, and as a
+  /// full-width tile with the week's columns (2×1).
+  final Set<String> small, wide;
 
   /// Per metric, the layers its expanded chart is built from.
   final Map<String, List<Map<String, double>>> layers;
@@ -1283,30 +1296,66 @@ class DashboardRows extends StatelessWidget {
     required this.onOpen,
     this.tiles = const {},
     this.expanded = const {},
+    this.small = const {},
+    this.wide = const {},
     this.layers = const {},
     this.spans,
   });
 
+  /// A 1×1 and a 2×1 tile's height: two 64 pt rows and the gap between.
+  static const tileHeight = S.x16 * 2 + S.x3;
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final shown = [
+    // Each item, and whether it is a half-width tile.
+    final items = <(Widget, bool)>[
       for (final id in ids)
         if (tiles[id] != null)
-          tiles[id]!
+          (tiles[id]!, false)
         else if (trendMetricOf(id) case final m?)
-          expanded.contains(id) && m.absent == null
-              ? ExpandedTrendCard(
-                  m: m,
-                  daily: daily[m.id] ?? const {},
-                  today: today,
-                  firstDay: firstDay,
-                  layers: layers[m.id],
-                  spans: spans,
-                  onOpen: () => onOpen(m.id),
-                )
-              : _row(c, p, m),
+          if (expanded.contains(id) && m.absent == null)
+            (
+              ExpandedTrendCard(
+                m: m,
+                daily: daily[m.id] ?? const {},
+                today: today,
+                firstDay: firstDay,
+                layers: layers[m.id],
+                spans: spans,
+                onOpen: () => onOpen(m.id),
+              ),
+              false,
+            )
+          else if (small.contains(id))
+            (_tile(c, p, m, wide: false), true)
+          else if (wide.contains(id))
+            (_tile(c, p, m, wide: true), false)
+          else
+            (_row(c, p, m), false),
     ];
+    // Half-width tiles pair up in order, as phone widgets do; one with no
+    // partner keeps its half and leaves the other empty.
+    final shown = <Widget>[];
+    Widget? half;
+    Widget pair(Widget a, Widget? b) => Row(children: [
+          Expanded(child: a),
+          const SizedBox(width: S.x3),
+          Expanded(child: b ?? const SizedBox.shrink()),
+        ]);
+    for (final (w, isHalf) in items) {
+      if (!isHalf) {
+        if (half != null) shown.add(pair(half, null));
+        half = null;
+        shown.add(w);
+      } else if (half == null) {
+        half = w;
+      } else {
+        shown.add(pair(half, w));
+        half = null;
+      }
+    }
+    if (half != null) shown.add(pair(half, null));
     if (shown.isEmpty) {
       return Surface(
         child: Text(
@@ -1343,6 +1392,103 @@ class DashboardRows extends StatelessWidget {
     unit: 'hr',
     higherBetter: false,
   );
+
+  /// A 1×1 or 2×1 tile: the metric's name, its figure against the week before,
+  /// and the last seven days as columns, today's lit. The 2×1 sets the columns
+  /// beside the figure; the 1×1 beside it, smaller.
+  Widget _tile(BuildContext c, P p, TrendMetric shown, {required bool wide}) {
+    final need = shown.id == 'hvn_hours' ? layers[shown.id]?.first : null;
+    final m = need == null ? shown : _sleepNeeded;
+    final series = need ?? daily[m.id] ?? const <String, double>{};
+    final h = trendHeadline(m, series, today: today, firstDay: firstDay);
+    final dir = _directionColor(m, h.value, h.against);
+    final week = [for (var i = 6; i >= 0; i--) series[shiftDay(today, -i)]];
+    final hasWeek = m.absent == null && week.any((v) => v != null);
+
+    final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(m.icon, size: I.md, color: p.ink3),
+      const SizedBox(width: S.x2),
+      Expanded(
+        child: Text(m.title.toUpperCase(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: F.caps.copyWith(color: p.ink)),
+      ),
+    ]);
+    final figure = m.absent != null || h.value == null
+        ? Text('--',
+            style: F.n24.copyWith(color: p.ink3, fontWeight: FontWeight.w700))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(trendFormat(m, h.value),
+                      style: F.n24
+                          .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+                  if (dir != null) ...[
+                    const SizedBox(width: _toArrow),
+                    DeltaTriangle(
+                        up: h.value! > h.against!, color: dir, size: _triangle),
+                  ],
+                ]),
+              ),
+              if (h.against != null)
+                Text(trendFormat(m, h.against),
+                    style: F.num(F.cap)
+                        .copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
+            ]);
+    final columns = ExcludeSemantics(
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: Bars(week, C.dialStrain, highlight: 6),
+      ),
+    );
+    return SizedBox(
+      // Grown with the text: a tile at 2× type is a taller tile, not a
+      // clipped one.
+      height: math.max(tileHeight,
+          MediaQuery.textScalerOf(c).scale(tileHeight - S.x6) + S.x6),
+      child: Surface(
+        onTap: () => onOpen(m.id),
+        semanticLabel: '${m.title}. ${trendFormat(m, h.value)}'
+            '${h.against == null ? '' : ', against ${trendFormat(m, h.against)}'}',
+        pad: const EdgeInsets.all(S.x3),
+        child: wide
+            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [head, figure]),
+                ),
+                if (hasWeek) ...[
+                  const SizedBox(width: S.x4),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: S.x2),
+                      child: columns,
+                    ),
+                  ),
+                ],
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                head,
+                const Spacer(),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: figure),
+                  if (hasWeek) ...[
+                    const SizedBox(width: S.x2),
+                    SizedBox(width: S.x10 + S.x2, height: S.x8, child: columns),
+                  ],
+                ]),
+              ]),
+      ),
+    );
+  }
 
   Widget _row(BuildContext c, P p, TrendMetric shown) {
     final need = shown.id == 'hvn_hours' ? layers[shown.id]?.first : null;

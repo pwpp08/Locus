@@ -100,11 +100,49 @@ void main() {
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(
-        RegExp('Heart rate variability shown as a row')));
+        RegExp('Show Heart rate variability as a 2 by 2 week chart')));
+    await t.pump();
+    await t.tap(find.bySemanticsLabel(RegExp(r'Show Steps.* as a 1 by 1 tile')));
     await t.pump();
     await t.tap(find.text('SAVE'));
     await t.pumpAndSettle();
     expect(got?.tiles, ['strain_recovery', 'hrv', 'steps']);
     expect(got?.expanded, {'hrv'});
+    expect(got?.small, {'steps'});
+    expect(got?.wide, isEmpty);
+  });
+
+  testWidgets('1×1 tiles pair up two to a line; a 2×1 takes the width',
+      (t) async {
+    String? opened;
+    await _pump(
+      t,
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: DashboardRows(
+          ids: const ['hrv', 'resting_hr', 'steps', 'sleep_perf', 'recovery'],
+          small: const {'hrv', 'resting_hr', 'recovery'},
+          wide: const {'steps'},
+          today: _today,
+          daily: {
+            'hrv': _days((i) => 60.0 + i),
+            'resting_hr': _days((i) => 54.0 + i % 3),
+            'steps': _days((i) => 6000.0 + 900 * (i % 4)),
+            'sleep_perf': _days((i) => 80.0),
+            'recovery': _days((i) => 40.0 + 7 * (i % 5)),
+          },
+          onOpen: (k) => opened = k,
+        ),
+      ),
+    );
+    final hrv = t.getRect(find.text('HEART RATE VARIABILITY'));
+    final rhr = t.getRect(find.text('RESTING HEART RATE'));
+    final steps = t.getRect(find.textContaining('STEPS'));
+    // Side by side, then the wide tile under them.
+    expect((hrv.top - rhr.top).abs(), lessThan(1));
+    expect(rhr.left, greaterThan(hrv.right));
+    expect(steps.top, greaterThan(hrv.bottom));
+    await t.tap(find.text('RESTING HEART RATE'));
+    expect(opened, 'resting_hr');
   });
 }

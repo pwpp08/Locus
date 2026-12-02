@@ -12,17 +12,30 @@ import '../trend_view.dart'
         kTrendCatalogue,
         trendMetricOf;
 
-/// What the editor hands back: the tiles in order, and which metrics are drawn
-/// as their week chart instead of a row.
-typedef DashboardChoice = ({List<String> tiles, Set<String> expanded});
+/// What the editor hands back: the tiles in order, and the metrics drawn as
+/// something other than a row: their week chart (2×2), a half-width tile
+/// (1×1) or a full-width tile (2×1).
+typedef DashboardChoice = ({
+  List<String> tiles,
+  Set<String> expanded,
+  Set<String> small,
+  Set<String> wide,
+});
+
+/// How big a metric sits on My Dashboard.
+enum DashSize { row, small, wide, large }
 
 class HomeDashboardEditor extends StatefulWidget {
   final List<String> selected;
 
-  /// Metrics currently drawn expanded.
-  final Set<String> expanded;
+  /// Metrics currently drawn expanded (2×2), as a 1×1 and as a 2×1 tile.
+  final Set<String> expanded, small, wide;
   const HomeDashboardEditor(
-      {super.key, required this.selected, this.expanded = const {}});
+      {super.key,
+      required this.selected,
+      this.expanded = const {},
+      this.small = const {},
+      this.wide = const {}});
 
   @override
   State<HomeDashboardEditor> createState() => _HomeDashboardEditorState();
@@ -40,7 +53,16 @@ class _HomeDashboardEditorState extends State<HomeDashboardEditor> {
       if (!widget.selected.contains(k)) k,
   ];
   late final Set<String> _on = {...widget.selected};
-  late final Set<String> _big = {...widget.expanded};
+  late final Map<String, DashSize> _size = {
+    for (final k in widget.small) k: DashSize.small,
+    for (final k in widget.wide) k: DashSize.wide,
+    for (final k in widget.expanded) k: DashSize.large,
+  };
+
+  Set<String> _of(DashSize z) => {
+        for (final e in _size.entries)
+          if (e.value == z && _on.contains(e.key)) e.key,
+      };
 
   @override
   Widget build(BuildContext c) {
@@ -52,7 +74,8 @@ class _HomeDashboardEditorState extends State<HomeDashboardEditor> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('MY DASHBOARD', style: F.caps.copyWith(color: p.ink)),
           const SizedBox(height: S.x1),
-          Text('Choose what to show, how big, and drag to reorder.',
+          Text('Choose what to show and how big: a row, or a 1×1, 2×1 or '
+              '2×2 tile. Two 1×1 tiles sit side by side. Drag to reorder.',
               style: F.cap.copyWith(color: p.ink3)),
           const SizedBox(height: S.x3),
           SizedBox(
@@ -98,14 +121,13 @@ class _HomeDashboardEditorState extends State<HomeDashboardEditor> {
                     Expanded(
                       child: Text(title, style: F.body.copyWith(color: p.ink)),
                     ),
-                    // Row or week chart. The two tiles are always charts.
+                    // Row or tile. The other cards are always full width.
                     if (m != null)
-                      _SizeToggle(
-                        big: _big.contains(k),
+                      _SizePicker(
+                        size: _size[k] ?? DashSize.row,
                         enabled: _on.contains(k),
                         title: title,
-                        onTap: () => setState(() =>
-                            _big.contains(k) ? _big.remove(k) : _big.add(k)),
+                        onPick: (z) => setState(() => _size[k] = z),
                       ),
                     const SizedBox(width: S.x2),
                     AppSwitch(
@@ -127,10 +149,9 @@ class _HomeDashboardEditorState extends State<HomeDashboardEditor> {
                 for (final k in _order)
                   if (_on.contains(k)) k,
               ],
-              expanded: {
-                for (final k in _big)
-                  if (_on.contains(k)) k,
-              },
+              expanded: _of(DashSize.large),
+              small: _of(DashSize.small),
+              wide: _of(DashSize.wide),
             )),
           ),
         ]),
@@ -139,53 +160,55 @@ class _HomeDashboardEditorState extends State<HomeDashboardEditor> {
   }
 }
 
-/// Slim row or full card: two glyphs in one small tile, the chosen one lit.
-class _SizeToggle extends StatelessWidget {
-  final bool big, enabled;
+/// Row, 1×1, 2×1 or 2×2: four glyphs in one small tile, the chosen one lit.
+class _SizePicker extends StatelessWidget {
+  final DashSize size;
+  final bool enabled;
   final String title;
-  final VoidCallback onTap;
-  const _SizeToggle({
-    required this.big,
+  final ValueChanged<DashSize> onPick;
+  const _SizePicker({
+    required this.size,
     required this.enabled,
     required this.title,
-    required this.onTap,
+    required this.onPick,
   });
+
+  static const _glyphs = {
+    DashSize.row: (LucideIcons.minus, 'a row'),
+    DashSize.small: (LucideIcons.square, 'a 1 by 1 tile'),
+    DashSize.wide: (LucideIcons.rectangleHorizontal, 'a 2 by 1 tile'),
+    DashSize.large: (LucideIcons.chartColumn, 'a 2 by 2 week chart'),
+  };
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    Widget glyph(IconData i, bool on) => Container(
-          width: S.x8,
-          height: S.x8,
-          alignment: Alignment.center,
-          decoration: on
-              ? BoxDecoration(color: p.card, borderRadius: R.rMd)
-              : null,
-          child: Icon(i, size: I.sm, color: on ? p.ink : p.ink3),
-        );
     return Opacity(
       opacity: enabled ? 1 : .4,
-      child: Pressable(
-        onTap: enabled ? onTap : null,
-        semanticLabel: big
-            ? '$title shown as a chart. Show as a row'
-            : '$title shown as a row. Show as a chart',
-        child: Container(
-          height: S.tap,
-          padding: const EdgeInsets.all(S.x1),
-          alignment: Alignment.center,
-          child: Container(
-            padding: const EdgeInsets.all(S.half),
-            decoration: BoxDecoration(
-              color: p.ink.withValues(alpha: .06),
-              borderRadius: R.rLg,
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              glyph(LucideIcons.minus, !big),
-              glyph(LucideIcons.chartColumn, big),
-            ]),
-          ),
+      child: Container(
+        padding: const EdgeInsets.all(S.half),
+        decoration: BoxDecoration(
+          color: p.ink.withValues(alpha: .06),
+          borderRadius: R.rLg,
         ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final MapEntry(key: z, value: (icon, words)) in _glyphs.entries)
+            Pressable(
+              onTap: enabled ? () => onPick(z) : null,
+              semanticLabel: z == size
+                  ? '$title shown as $words'
+                  : 'Show $title as $words',
+              child: Container(
+                width: S.x6 + S.x1,
+                height: S.x8,
+                alignment: Alignment.center,
+                decoration: z == size
+                    ? BoxDecoration(color: p.card, borderRadius: R.rMd)
+                    : null,
+                child: Icon(icon, size: I.sm, color: z == size ? p.ink : p.ink3),
+              ),
+            ),
+        ]),
       ),
     );
   }

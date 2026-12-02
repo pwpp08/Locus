@@ -96,6 +96,11 @@ class Prefs {
   /// comma-separated keys. Empty = every one a row.
   static const String dashboardExpanded = 'ui.dashboard_expanded';
 
+  /// My Dashboard's metrics drawn as a half-width tile (1×1) and as a
+  /// full-width tile with the week's columns (2×1), comma-separated keys.
+  static const String dashboardSmall = 'ui.dashboard_small';
+  static const String dashboardWide = 'ui.dashboard_wide';
+
   /// The two metrics Compare metrics sets side by side, "a,b".
   static const String comparePair = 'ui.compare_pair';
 

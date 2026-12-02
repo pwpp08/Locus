@@ -222,6 +222,8 @@ class LucideIcons {
   static const IconData sparkles = base.LucideIcons.sparkles300;
   static const IconData snowflake = base.LucideIcons.snowflake300;
   static const IconData sprout = base.LucideIcons.sprout300;
+  static const IconData rectangleHorizontal =
+      base.LucideIcons.rectangleHorizontal300;
   static const IconData square = base.LucideIcons.square300;
   static const IconData stethoscope = base.LucideIcons.stethoscope300;
   static const IconData sun = base.LucideIcons.sun300;
