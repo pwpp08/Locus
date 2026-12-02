@@ -925,35 +925,17 @@ class DC {
   static const field = Color(0xFF2E353B);
   static const grab = Color(0xFF56616A);
 
-  /// The daily cards: the halo round a card, and the coin's metal.
+  /// The daily cards: the halo round a card, and the coin's ink.
   static const cardHalo = Color(0x4D000000);
-  static const coinHi = Color(0xFF7C7F84);
-  static const coinLo = Color(0xFF4B4E53);
-  static const coinEdgeHi = Color(0xFF5A5D61);
   static const coinEdgeLo = Color(0xFF2B2D30);
   static const coinInk = Color(0xFF2F3134);
   static const coinShine = Color(0x38FFFFFF);
-  static const coinShade = Color(0x73000000);
 
   /// The week's bars on a recovery card, lit down the left edge.
   static const barEdge = Color(0xFF696A6E);
   static const barFace = Color(0xFF595A5E);
   static const barSide = Color(0xFF514F54);
 
-  /// The metal of the cards' pictures (`card_pictures.dart`).
-  static const boxFront = Color(0xFF4E5256);
-  static const boxLedge = Color(0xFF6E7376);
-  static const boxLidHi = Color(0xFF5B5F62);
-  static const boxLidLo = Color(0xFF494D50);
-  static const boxLidEdge = Color(0xFF3F4346);
-  static const boxInk = Color(0xFF34383B);
-
-  /// What a lit part of a picture is lightened toward; the hourglass's glass
-  /// and its edge; the rules across the cell's window.
-  static const pictureHi = Color(0xFFFFFFFF);
-  static const glass = Color(0x14FFFFFF);
-  static const glassEdge = Color(0x40FFFFFF);
-  static const cellRule = Color(0x55000000);
   static const hurtChip = Color(0x33FFA733);
   static const helpChip = Color(0x3300F19F);
   static const sparkChip = Color(0xFF263B50);

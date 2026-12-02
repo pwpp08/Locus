@@ -593,25 +593,23 @@ class _WeekBarsPaint extends CustomPainter {
 class _Coin extends StatelessWidget {
   final IconData icon;
   const _Coin(this.icon);
-  static const _size = Size(S.x16 + S.x2 + S.x1, S.x16 + S.x4 + S.hair);
+  static const _size = Size.square(S.x16 + S.x2 + S.x1);
 
-  /// Where the face sits in the coin's box, and how far it leans.
-  static const _face = Offset(S.x8 + S.hair, S.x10 + S.hair / 2);
+  /// Where the face's middle sits in the picture, as a share of its side, and
+  /// how far the face leans.
+  static const _face = Offset(.402, .474);
   static const _lean = .16;
 
   @override
-  Widget build(BuildContext c) {
-    return ExcludeSemantics(
-      child: CustomPaint(
-        size: _size,
-        painter: _CoinPaint(PH.gold),
+  Widget build(BuildContext c) => ExcludeSemantics(
         child: SizedBox.fromSize(
           size: _size,
           child: Stack(
             children: [
+              Positioned.fill(child: cardArtImage('coin')),
               Positioned(
-                left: _face.dx - I.xl / 2,
-                top: _face.dy - I.xl / 2,
+                left: _face.dx * _size.width - I.xl / 2,
+                top: _face.dy * _size.height - I.xl / 2,
                 child: Transform.rotate(
                   angle: _lean,
                   child: Icon(
@@ -630,78 +628,6 @@ class _Coin extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CoinPaint extends CustomPainter {
-  final Color rim;
-  _CoinPaint(this.rim);
-
-  static const _rx = 31.0, _ry = 38.0;
-  static const _depth = 9;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.translate(_Coin._face.dx, _Coin._face.dy);
-    canvas.rotate(_Coin._lean);
-    Rect oval(double inset, [Offset at = Offset.zero]) => Rect.fromCenter(
-      center: at,
-      width: (_rx - inset) * 2,
-      height: (_ry - inset) * 2,
-    );
-
-    canvas.drawOval(
-      oval(-S.x1, const Offset(S.x2, S.x1)),
-      Paint()
-        ..color = DC.coinShade
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, S.x2 - S.hair),
-    );
-    // The edge: the face's outline repeated back to the right.
-    for (var i = _depth; i >= 1; i--) {
-      canvas.drawOval(
-        oval(0, Offset(i * 1.15, i * .2)),
-        Paint()..color = Color.lerp(DC.coinEdgeHi, DC.coinEdgeLo, i / _depth)!,
       );
-    }
-    final face = oval(0);
-    canvas.drawOval(
-      face,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [DC.coinHi, DC.coinLo],
-        ).createShader(face),
-    );
-    canvas.drawOval(
-      oval(S.hair / 2 + .3),
-      Paint()
-        ..color = rim
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
-    );
-    // The sunk middle: shaded the other way, its lip caught by the light.
-    final well = oval(S.x2 - S.hair);
-    canvas.drawOval(
-      well,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [DC.coinLo, DC.coinHi],
-        ).createShader(well),
-    );
-    canvas.drawOval(
-      well,
-      Paint()
-        ..color = DC.coinShade
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = S.hair,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CoinPaint o) => o.rim != rim;
 }
+

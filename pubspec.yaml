@@ -695,6 +695,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    # The Home cards' pictures (refs/card_art/cut_sheet.py cuts them).
+    - assets/images/card_art/
     # Unsplash photos for the community (credits in the folder).
     - assets/images/community/
     # The Free Exercise DB photos and steps (public domain), bundled so no

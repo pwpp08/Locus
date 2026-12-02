@@ -192,6 +192,9 @@ final _rules = <_Rule>[
       // The community's team banners and page backdrops: free stock photos
       // the user approved, all drawn through one helper there.
       'lib/ui2/community/community_parts.dart',
+      // The Home cards' clay pictures, cut from a generated sheet and all
+      // loaded through cardArtImage there.
+      'lib/ui2/screens/home/card_pictures.dart',
     },
   ),
 ];
@@ -452,7 +455,7 @@ const _notComponents = {
   // CREATE SCHEDULE: a sheet's three steps at a phone's width, and its wake
   // time drum (three fixed columns under one band). The overlay a write runs
   // under is a full-screen route. tmp-free: schedule_flow_test pumps them.
-  'AlarmEditorSheet', 'WakeTimeDrum', 'StatusOverlay',
+  'AlarmEditorSheet', 'WakeTimeDrum', 'MarkChip', 'StatusOverlay',
   // tabs and drill-downs
   'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
   'WellnessScreen', 'MetricDetail', 'ReadinessDetail',
