@@ -1154,7 +1154,22 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
       if (isToday && _energy != null) ...[
         const SizedBox(height: S.x3),
-        EnergyReserveCard(data: _energy!, midnight: _energyMidnight),
+        EnergyReserveCard(
+          data: _energy!,
+          midnight: _energyMidnight,
+          sleep: [
+            if (_night['has_sleep'] == true &&
+                _night['onset_ts'] is num &&
+                _night['wake_ts'] is num)
+              (
+                (_night['onset_ts'] as num).round(),
+                (_night['wake_ts'] as num).round()
+              ),
+            for (final n in _naps)
+              if (n['start'] is num && n['end'] is num)
+                ((n['start'] as num).round(), (n['end'] as num).round()),
+          ],
+        ),
       ],
 
       if (isToday && _insightTitles.isNotEmpty) ...[

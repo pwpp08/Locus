@@ -1,5 +1,7 @@
 // Energy reserve on Home: what is left today, and what charged and drained it.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
@@ -75,10 +77,14 @@ List<EnergyEvent> nameEnergyEvents(
 class EnergyReserveCard extends StatefulWidget {
   final EnergyReserve data;
   final int midnight;
+
+  /// Sleep and naps as (start, end) epoch seconds, shaded on the chart.
+  final List<(int, int)> sleep;
   const EnergyReserveCard({
     super.key,
     required this.data,
     required this.midnight,
+    this.sleep = const [],
   });
 
   @override
@@ -138,7 +144,6 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final tone = _tone(data.level);
     // Today only: the card is drawn on today's Home and nowhere else.
     final projected = projectEnergy(data, _nextMidnight(midnight));
     Widget tile(String label, String value, Color colour) => Expanded(
@@ -207,7 +212,6 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
                   size: const Size(double.infinity, S.x5),
                   painter: _TicksPainter(
                     data.level,
-                    tone,
                     p.ink.withValues(alpha: .14),
                   ),
                 ),
@@ -277,6 +281,7 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
                 painter: _ChartPainter(
                   data,
                   midnight,
+                  sleep: widget.sleep,
                   projected: projected,
                   axis: p.ink3,
                   grid: p.ink.withValues(alpha: .1),
@@ -405,10 +410,39 @@ class _ActivitiesStripState extends State<_ActivitiesStrip> {
   }
 }
 
+/// The moon over a sleep zone [x1, x2], just under the zone's top bar. Held
+/// inside [minX, maxX] so a zone cut by the chart's edge still shows it.
+void paintSleepMoon(Canvas canvas, double x1, double x2, double top,
+    double minX, double maxX, Color color) {
+  const icon = LucideIcons.moon;
+  final tp = TextPainter(
+    text: TextSpan(
+      text: String.fromCharCode(icon.codePoint),
+      style: F.cap.copyWith(
+          fontFamily: icon.fontPackage == null
+              ? icon.fontFamily
+              : 'packages/${icon.fontPackage}/${icon.fontFamily}',
+          letterSpacing: 0,
+          height: 1,
+          color: color),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final half = tp.width / 2;
+  // Too narrow a zone (a short nap) has no room for it.
+  if (x2 - x1 < tp.width + S.x1) {
+    tp.dispose();
+    return;
+  }
+  final cx = ((x1 + x2) / 2).clamp(minX + half, maxX - half);
+  tp.paint(canvas, Offset(cx - half, top + S.x1));
+  tp.dispose();
+}
+
 class _TicksPainter extends CustomPainter {
   final double level;
-  final Color on, off;
-  const _TicksPainter(this.level, this.on, this.off);
+  final Color off;
+  const _TicksPainter(this.level, this.off);
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -418,14 +452,17 @@ class _TicksPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < n; i++) {
       final x = i / (n - 1) * s.width;
-      paint.color = (i + .5) / n * 100 <= level ? on : off;
+      // Each lit tick wears the colour of the zone it stands in: red low
+      // down, yellow, then green, not one colour for the current level.
+      final at = (i + .5) / n * 100;
+      paint.color = at <= level ? _tone(at) : off;
       canvas.drawLine(Offset(x, 0), Offset(x, s.height), paint);
     }
   }
 
   @override
   bool shouldRepaint(_TicksPainter o) =>
-      o.level != level || o.on != on || o.off != off;
+      o.level != level || o.off != off;
 }
 
 class _ChartPainter extends CustomPainter {
@@ -434,12 +471,16 @@ class _ChartPainter extends CustomPainter {
   final Color axis, grid, dotRing, guide;
   final List<(int, double)>? projected;
 
+  /// Sleep and naps, (start, end) epoch seconds.
+  final List<(int, int)> sleep;
+
   /// The second under the finger and the reserve there; null at rest.
   final int? scrub;
   final double? scrubLevel;
   const _ChartPainter(
     this.d,
     this.midnight, {
+    this.sleep = const [],
     this.projected,
     this.scrub,
     this.scrubLevel,
@@ -469,6 +510,17 @@ class _ChartPainter extends CustomPainter {
       t.dispose();
     }
 
+    // Sleep: a soft block with a bar along its top, as on the stress chart.
+    final reach = d.points.isEmpty ? midnight : d.points.last.$1;
+    for (final (a, b) in sleep) {
+      final x1 = x(math.max(a, midnight)), x2 = x(math.min(b, reach));
+      if (x2 <= x1) continue;
+      canvas.drawRect(Rect.fromLTRB(x1, 0, x2, h),
+          Paint()..color = axis.withValues(alpha: .14));
+      canvas.drawLine(Offset(x1, 0), Offset(x2, 0),
+          Paint()..color = C.stressLow..strokeWidth = 2);
+      paintSleepMoon(canvas, x1, x2, 0, left, size.width, axis);
+    }
     final dash = Paint()
       ..color = grid
       ..strokeWidth = S.hair;
@@ -581,5 +633,6 @@ class _ChartPainter extends CustomPainter {
       o.d != d ||
       o.midnight != midnight ||
       o.projected != projected ||
+      o.sleep != sleep ||
       o.scrub != scrub;
 }

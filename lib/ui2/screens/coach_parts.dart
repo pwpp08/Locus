@@ -238,20 +238,32 @@ class CoachBoldMd extends BoldMd {
   @override
   InlineSpan span(BuildContext context, String text, GptMarkdownConfig config) {
     final match = exp.firstMatch(text.trim());
-    // A marker stroke over the lower half of the line, at the text's own
-    // size: the phrase stands out without growing.
+    // At the text's own size: the phrase stands out without growing.
     final conf = config.copyWith(
       style: (config.style ?? const TextStyle()).copyWith(
         color: C.white,
         fontWeight: FontWeight.w600,
-        background: Paint()
-          ..color = coachMarkColor().withValues(alpha: .3),
       ),
     );
     final id = chartIdFor('${match?[1]}');
     if (id != null && config.linkBuilder != null) {
       return buildLinkSpan(context, conf,
           url: '$_chartScheme$id', label: '${match?[1]}');
+    }
+    final words = '${match?[1]}'.trim().split(RegExp(r'\s+'));
+    // Plain words: a rounded marker, one chip a word so it wraps. Each chip
+    // learns after layout whether it starts or ends a line and rounds that
+    // side, so every line of a wrapped phrase has its own rounded ends.
+    if (words.every((w) => !w.contains(RegExp(r'[*_`\[]')))) {
+      final run = MarkRun();
+      return TextSpan(children: [
+        for (var i = 0; i < words.length; i++)
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: MarkChip(run, i, words[i], conf.style),
+          ),
+      ]);
     }
     return TextSpan(
       children: MarkdownComponent.generate(
@@ -288,6 +300,102 @@ class CoachCallout extends StatelessWidget {
         borderRadius: R.rXl,
       ),
       child: content,
+    );
+  }
+}
+
+/// The chips of one highlighted phrase, in order, so each can see its
+/// neighbours' lines.
+class MarkRun {
+  final _chips = <int, _MarkChipState>{};
+
+  /// Decide every chip's rounded sides from where the chips sit now.
+  void settle() {
+    final at = [
+      for (final k in _chips.keys.toList()..sort()) k,
+    ];
+    double? mid(int k) {
+      final b = _chips[k]?.context.findRenderObject();
+      if (b is! RenderBox || !b.attached || !b.hasSize) return null;
+      return b.localToGlobal(Offset.zero).dy + b.size.height / 2;
+    }
+
+    for (var n = 0; n < at.length; n++) {
+      final me = mid(at[n]);
+      if (me == null) continue;
+      bool apart(int other) {
+        final o = other < 0 || other >= at.length ? null : mid(at[other]);
+        return o == null || (o - me).abs() > 3;
+      }
+
+      _chips[at[n]]!._set(left: apart(n - 1), right: apart(n + 1));
+    }
+  }
+}
+
+/// One word of a highlighted phrase.
+class MarkChip extends StatefulWidget {
+  final MarkRun run;
+  final int index;
+  final String word;
+  final TextStyle? style;
+  const MarkChip(this.run, this.index, this.word, this.style, {super.key});
+
+  @override
+  State<MarkChip> createState() => _MarkChipState();
+}
+
+class _MarkChipState extends State<MarkChip> {
+  bool _left = true, _right = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.run._chips[widget.index] = this;
+  }
+
+  @override
+  void didUpdateWidget(MarkChip old) {
+    super.didUpdateWidget(old);
+    old.run._chips.remove(old.index);
+    widget.run._chips[widget.index] = this;
+  }
+
+  @override
+  void dispose() {
+    if (widget.run._chips[widget.index] == this) {
+      widget.run._chips.remove(widget.index);
+    }
+    super.dispose();
+  }
+
+  void _set({required bool left, required bool right}) {
+    if (!mounted || (left == _left && right == _right)) return;
+    setState(() {
+      _left = left;
+      _right = right;
+    });
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.run.settle();
+    });
+    const r = Radius.circular(S.x2);
+    return Container(
+      padding: EdgeInsets.only(
+          left: _left ? S.x1 : S.half, right: _right ? S.x1 : S.half),
+      decoration: BoxDecoration(
+        color: coachMarkColor().withValues(alpha: .3),
+        borderRadius: BorderRadius.horizontal(
+          left: _left ? r : Radius.zero,
+          right: _right ? r : Radius.zero,
+        ),
+      ),
+      // A tighter line box than the paragraph's, so the chip is shorter than
+      // its line and chips on lines above and below never touch.
+      child: Text(widget.word, style: widget.style?.copyWith(height: 1.25)),
     );
   }
 }

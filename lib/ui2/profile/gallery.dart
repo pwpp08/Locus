@@ -986,6 +986,7 @@ Map<String, Widget> _nutritionAndWellnessCases() {
         activities: [EnergyEvent(1786665600 + 12 * 3600, -20)],
         restRate: -.045,
       ),
+      sleep: [(1786665600, 1786665600 + 6 * 3600)],
     ),
     // `.preview`, because the gallery has no band and no Provider. The numbers
     // are a fixture and are shaped like one — a resting wobble, not a workout.
@@ -1950,6 +1951,7 @@ Map<String, Widget> _stateCases() => {
         ),
       ),
       'confirmed_badge': const Center(child: ConfirmedBadge()),
+      'coach_callout': const CoachCallout(Text('Keep today easy: a 30-min walk, bed by 23:00.')),
       'alarm_countdown': AlarmCountdown(
         DateTime(2026, 10, 31, 7),
         now: DateTime(2026, 10, 30, 23, 28),

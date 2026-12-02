@@ -12,6 +12,7 @@ import '../../../state/clock_format.dart';
 import '../../ui2.dart';
 import '../calibration.dart' show CalibrationStrip, Milestone;
 import '../stress_monitor.dart' show StressMonitorData, stressColor;
+import 'home_energy.dart' show paintSleepMoon;
 
 /// My Dashboard's Stress Monitor: when it was last read, the level and score
 /// then, and the day's line on a 0–3 scale. While the baseline is still being
@@ -119,6 +120,20 @@ class HomeStressCard extends StatelessWidget {
             gutter: S.x10,
             label: 'Stress through the day',
             onScrub: (_) {},
+            paintUnder: (canvas, plot, xOf, yOf) {
+              // Sleep: a soft block with a bar along its top.
+              for (final (a, b) in d?.sleep ?? const <(int, int)>[]) {
+                if (a > end) continue;
+                final x1 = xOf(a), x2 = xOf(math.min(b, end));
+                if (x2 <= x1) continue;
+                canvas.drawRect(Rect.fromLTRB(x1, plot.top, x2, plot.bottom),
+                    Paint()..color = p.ink.withValues(alpha: .05));
+                canvas.drawLine(Offset(x1, plot.top), Offset(x2, plot.top),
+                    Paint()..color = C.stressLow..strokeWidth = 2);
+                paintSleepMoon(canvas, x1, x2, plot.top, plot.left,
+                    plot.right, p.ink);
+              }
+            },
             paintOver: (canvas, plot, xOf, yOf) {
               // Now: a dashed line down to a dot.
               final x = xOf(end);
