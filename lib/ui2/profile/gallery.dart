@@ -40,6 +40,7 @@ import '../../models/metric.dart';
 import '../../models/activity_suggestion.dart';
 import '../screens/detected_activities.dart';
 import '../activity/catalogue.dart';
+import '../activity/day_strain.dart' show ActivityCard;
 import '../activity/exercise_image.dart';
 import '../activity/live.dart';
 import '../activity/live_map.dart';
@@ -2380,6 +2381,14 @@ Map<String, Widget> _liveCases() => {
 /// hold: `SourceRow` shipped an overflow because every fixture said
 /// "Connected", and nothing said "Syncing · 4 minutes ago".
 Map<String, Widget> _listCases() => {
+      // One session as Strain and Activity history list it.
+      'activity_card': ActivityCard(session: {
+        'start_ts': 1786665600 + 18 * 3600,
+        'end_ts': 1786665600 + 18 * 3600 + 31 * 60,
+        'type': 'running',
+        'duration_min': 31,
+        'strain': 9.4,
+      }),
       'set_row': Builder(
         builder: (c) => settingsGroup(c, 'Settings row', [
           SetRow(LucideIcons.bell, C.dialStrain, 'Manage notifications',

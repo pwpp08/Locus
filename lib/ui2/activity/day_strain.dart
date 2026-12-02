@@ -641,7 +641,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
         Text('No activities were recorded for this day.',
             style: F.cap.copyWith(color: p.ink3))
       else
-        for (final s in sessions) _ActivityCard(session: s),
+        for (final s in sessions) ActivityCard(session: s),
     ]);
   }
 
@@ -868,9 +868,9 @@ class _StatRow extends StatelessWidget {
 
 /// A session as a card: its strain in a blue block, its name, and its start
 /// and end.
-class _ActivityCard extends StatelessWidget {
+class ActivityCard extends StatelessWidget {
   final Map<String, dynamic> session;
-  const _ActivityCard({required this.session});
+  const ActivityCard({super.key, required this.session});
 
   String _clock(int ts) =>
       formatClockOf(DateTime.fromMillisecondsSinceEpoch(ts * 1000));

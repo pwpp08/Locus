@@ -321,6 +321,8 @@ void main() {
 const _notComponents = {
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
+  // More's Activity history: a whole page that reads the sessions table
+  'ActivityHistoryScreen',
   // daytime / sleep source choice: reads paired devices and writes the choice
   'SourcePlanScreen', 'ImportHubScreen',
   // the Fitbit Air guide: a route that opens Health Connect and the comparison

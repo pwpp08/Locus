@@ -23,6 +23,7 @@ import '../../community/community_service.dart';
 import '../../state/prefs.dart';
 import '../community/community.dart' show CommunityScreen;
 import '../ui2.dart';
+import '../screens/activity_history.dart' show ActivityHistoryScreen;
 import '../screens/reports.dart' show ReportsScreen;
 import '../onboarding/what_to_expect.dart' show WhatToExpectScreen;
 import '../../updater/update_service.dart';
@@ -679,6 +680,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           stats: snap.data,
           version: _version,
           onReports: () => _open(c, const ReportsScreen()),
+          onActivity: () => _open(c, const ActivityHistoryScreen()),
           onCommunity: () => _open(c, const CommunityScreen()),
           onAccount: () => _open(c, const MyAccountSettings()),
           onDevice: () => _open(c, const DeviceSettings()),
@@ -703,6 +705,7 @@ class ProfileHomeView extends StatelessWidget {
   final String version;
 
   final VoidCallback? onReports,
+      onActivity,
       onCommunity,
       onAccount,
       onDevice,
@@ -722,6 +725,7 @@ class ProfileHomeView extends StatelessWidget {
     this.stats,
     this.version = '',
     this.onReports,
+    this.onActivity,
     this.onCommunity,
     this.onAccount,
     this.onDevice,
@@ -751,6 +755,8 @@ class ProfileHomeView extends StatelessWidget {
                   StatIcon(StatMark.reports, color: tint, size: size),
               'Reports',
               onTap: onReports),
+          MoreRow(LucideIcons.activity, 'Activity history',
+              onTap: onActivity),
           // Its unread count, when there is one: the in-app badge.
           ListenableBuilder(
             listenable: CommunityService.instance,
