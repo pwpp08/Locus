@@ -37,6 +37,7 @@ void main() {
         tab: true,
         version: '0.9.26 (57)',
         onReports: () => taps.add('reports'),
+        onActivity: () => taps.add('activity'),
         onCommunity: () => taps.add('community'),
         onAccount: () => taps.add('account'),
         onDevice: () => taps.add('device'),
@@ -50,6 +51,7 @@ void main() {
     );
     const rows = [
       'REPORTS',
+      'ACTIVITY HISTORY',
       'COMMUNITY',
       'MY ACCOUNT',
       'DEVICE SETTINGS',
@@ -67,6 +69,7 @@ void main() {
     }
     expect(taps, [
       'reports',
+      'activity',
       'community',
       'account',
       'device',
