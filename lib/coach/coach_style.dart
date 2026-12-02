@@ -32,6 +32,18 @@ enum CoachTone {
   const CoachTone(this.label, this.rule);
 }
 
+/// The colour the coach's highlights and callout wear.
+enum CoachMarkColor {
+  violet('Violet'),
+  blue('Blue'),
+  teal('Teal'),
+  amber('Amber'),
+  rose('Rose');
+
+  final String label;
+  const CoachMarkColor(this.label);
+}
+
 class CoachStyle {
   CoachStyle._();
 
@@ -51,6 +63,12 @@ class CoachStyle {
   static CoachTone get tone =>
       _pick(CoachTone.values, Prefs.getString(_kTone, ''), CoachTone.friendly);
   static set tone(CoachTone v) => Prefs.setString(_kTone, v.name);
+
+  static const _kMark = 'coach.style.mark';
+
+  static CoachMarkColor get mark => _pick(
+      CoachMarkColor.values, Prefs.getString(_kMark, ''), CoachMarkColor.violet);
+  static set mark(CoachMarkColor v) => Prefs.setString(_kMark, v.name);
 
   static T _pick<T extends Enum>(List<T> values, String name, T fallback) {
     for (final v in values) {

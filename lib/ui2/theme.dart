@@ -2398,6 +2398,17 @@ class OV {
 /// ── HEALTHSPAN UPDATE ── the Home card that says a new Locus Age week is
 /// ready, read off its reference: grey gauge bars, the pace bar in violet
 /// fading to blue with its marker, and the blue link.
+/// The coach's highlight and callout colours, one per CoachMarkColor.
+class CMK {
+  CMK._();
+
+  static const violet = Color(0xFF9B8CFF);
+  static const blue = Color(0xFF5FA5EE);
+  static const teal = Color(0xFF3CCFC2);
+  static const amber = Color(0xFFF0B04A);
+  static const rose = Color(0xFFF08CB4);
+}
+
 class HS {
   HS._();
 

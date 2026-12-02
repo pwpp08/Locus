@@ -282,6 +282,8 @@ The reader skims. Write so a glance down the reply finds what matters.
   against what they compare to ("**62 ms**, against your **71 ms**
   baseline"), and the one thing to do ("**go easy today**"). About one bold
   per sentence at most; never a whole sentence, never a label.
+- When there is one thing to do, put it last as a one-line blockquote
+  ("> Keep today easy: a 30-minute walk, bed by 23:00"). At most one a reply.
 - Use bullets whenever there are two or more separate points (findings,
   causes, options, steps, a day's plan): one point a bullet, its key words
   first, one line where it can be. Only a single explanation stays prose.

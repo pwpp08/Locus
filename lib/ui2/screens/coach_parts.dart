@@ -11,6 +11,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../../coach/coach_prompt.dart'
     show kChartLinkIds, withoutChartLinks;
+import '../../coach/coach_style.dart' show CoachMarkColor, CoachStyle;
 import '../ui2.dart';
 import 'trend_view.dart' show TrendViewScreen;
 
@@ -163,6 +164,7 @@ class CoachAnswer extends StatelessWidget {
 /// eye, and figures that open their chart underlined.
 Widget aiMarkdown(BuildContext context, String text, TextStyle style) =>
     GptMarkdown(
+      blockQuoteBuilder: (c, content, _) => CoachCallout(content),
       spacedParagraphs(text),
       style: style,
       inlineComponents: kCoachInlineMarkdown,
@@ -236,9 +238,15 @@ class CoachBoldMd extends BoldMd {
   @override
   InlineSpan span(BuildContext context, String text, GptMarkdownConfig config) {
     final match = exp.firstMatch(text.trim());
+    // A marker stroke over the lower half of the line, at the text's own
+    // size: the phrase stands out without growing.
     final conf = config.copyWith(
-      style: (config.style ?? const TextStyle())
-          .copyWith(color: C.white, fontWeight: FontWeight.w700),
+      style: (config.style ?? const TextStyle()).copyWith(
+        color: C.white,
+        fontWeight: FontWeight.w600,
+        background: Paint()
+          ..color = coachMarkColor().withValues(alpha: .3),
+      ),
     );
     final id = chartIdFor('${match?[1]}');
     if (id != null && config.linkBuilder != null) {
@@ -249,6 +257,37 @@ class CoachBoldMd extends BoldMd {
       children: MarkdownComponent.generate(
           context, '${match?[1]}', conf, false),
       style: conf.style,
+    );
+  }
+}
+
+/// The colour chosen in AI settings, for highlights and the callout.
+Color coachMarkColor() => switch (CoachStyle.mark) {
+      CoachMarkColor.violet => CMK.violet,
+      CoachMarkColor.blue => CMK.blue,
+      CoachMarkColor.teal => CMK.teal,
+      CoachMarkColor.amber => CMK.amber,
+      CoachMarkColor.rose => CMK.rose,
+    };
+
+/// A `> quote` in a reply: the thing to do, in a soft rounded block of the
+/// chosen colour.
+class CoachCallout extends StatelessWidget {
+  final Widget content;
+  const CoachCallout(this.content, {super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final tone = coachMarkColor();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: S.x1),
+      padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: .22),
+        borderRadius: R.rXl,
+      ),
+      child: content,
     );
   }
 }

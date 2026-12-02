@@ -470,6 +470,15 @@ class _AiSettingsState extends State<AiSettings> {
           onChanged: (i) =>
               setState(() => CoachStyle.tone = CoachTone.values[i]),
         ),
+        SetDropdown(
+          LucideIcons.highlighter,
+          'Highlight colour',
+          [for (final x in CoachMarkColor.values) x.label],
+          CoachStyle.mark.index,
+          sub: 'For key phrases and the advice box in answers',
+          onChanged: (i) =>
+              setState(() => CoachStyle.mark = CoachMarkColor.values[i]),
+        ),
         SetRow(LucideIcons.smile, C.dialStrain, 'Emojis',
             sub: 'Let answers use a few emojis',
             switchValue: CoachStyle.emojis,
