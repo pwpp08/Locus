@@ -109,7 +109,8 @@ void main() {
     );
     t.widget<ScrubArea>(find.byType(ScrubArea)).onScrub(3);
     await t.pump();
-    expect(find.text('THU, AUG 13'), findsNWidgets(2));
+    // Home's card: the touched date takes the range's place, once.
+    expect(find.text('THU, AUG 13'), findsOneWidget);
   });
 
   testWidgets('the pager steps back a week and forward again', (t) async {
@@ -122,15 +123,44 @@ void main() {
         }),
         today: _today,
         pair: ('hrv', 'resting_hr'),
+        bare: true,
       ),
     );
-    expect(find.text('AUG 10 - AUG 16'), findsOneWidget);
+    expect(find.text('AUG 10 - AUG 16, 26'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Earlier'));
     await t.pumpAndSettle();
-    expect(find.text('AUG 3 - AUG 9'), findsOneWidget);
+    expect(find.text('AUG 3 - AUG 9, 26'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Later'));
     await t.pumpAndSettle();
-    expect(find.text('AUG 10 - AUG 16'), findsOneWidget);
+    expect(find.text('AUG 10 - AUG 16, 26'), findsOneWidget);
+  });
+
+  testWidgets('in Trend View, M reads thirty days of both', (t) async {
+    await _pump(
+      t,
+      CompareMetricsCard(
+        loader: _Loader({
+          'hrv': _days((i) => 60.0),
+          'resting_hr': _days((i) => 50.0),
+        }),
+        today: _today,
+        pair: ('hrv', 'resting_hr'),
+        bare: true,
+      ),
+    );
+    // No card and no title of its own: the page's pill is the title.
+    expect(find.text('COMPARE METRICS'), findsNothing);
+    await t.tap(find.text('M'));
+    await t.pumpAndSettle();
+    expect(find.text('JUL 18 - AUG 16, 26'), findsOneWidget);
+    expect(t.widget<ScrubArea>(find.byType(ScrubArea)).count, 30);
+  });
+
+  test('a weekly metric still gives a value per day of a month', () {
+    final bars = compareBars(trendMetricOf('zones_13')!,
+        _days((i) => 30.0), _today, 30);
+    expect(bars.length, 30);
+    expect(bars.last.to, _today);
   });
 
   testWidgets('choosing the other slot\'s metric swaps the two', (t) async {
@@ -142,7 +172,7 @@ void main() {
         pair: ('hrv', 'resting_hr'),
       ),
     );
-    await t.tap(find.text('HRV').first);
+    await t.tap(find.text('AVG. HRV').first);
     await t.pumpAndSettle();
     await t.tap(find.text('Resting heart rate').last);
     await t.pumpAndSettle();

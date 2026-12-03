@@ -1,10 +1,22 @@
-// Compare metrics: two metrics' weeks on ONE chart, each in its own Trend View
-// shape — a line for HRV, columns for steps, zones stacked in their colours,
-// nights as ranges on a clock — the first read on the left axis in strain blue
-// and the second on the right in grey, as Strain & Recovery draws its two. Two column metrics stand
-// side by side in each day's slot; a line runs over any columns. Touching a
-// day reads it out for both. A week pager under the chart steps back through
-// earlier weeks. Tapping either figure's name picks another metric for it.
+// Compare metrics: two metrics on ONE chart, drawn the way Trend View draws
+// one (2026-12-03 redesign: the user found the old boxed card "not even close
+// to our apps and charts design").
+//
+// In Trend View it stands where one metric's chart stands, with that page's
+// own anatomy: the figures on the left as Trend View states two figures
+// (`_MultiReadout`'s shape: the number in its series colour, its name under
+// it), the W / M switch beside them, the window pager on its own row, then the
+// chart edge to edge. On Home it is the same, inside the card every expanded
+// dashboard metric uses, always this week.
+//
+// The chart is Trend View's chart with a second series: the first metric on
+// the left axis in strain blue with the soft fill under its line and its
+// values in chips over the points, the second on the right axis in grey with
+// its values under its points (the Strain & Recovery card's pairing). Each
+// metric keeps its own shape: a line, columns, zones stacked in their
+// colours, nights as ranges on a clock. Two column metrics stand side by side
+// in each day's slot; a line runs over any columns. A touch reads the day for
+// both. Tapping either name picks another metric for it.
 
 import 'dart:math' as math;
 
@@ -46,6 +58,9 @@ typedef CompareData = ({
 /// glance whatever the metrics are.
 const kCompareColour = C.dialStrain;
 
+/// The windows Compare metrics reads: a week, or thirty days.
+const _windows = [7, 30];
+
 class CompareMetricsCard extends StatefulWidget {
   final TrendLoader loader;
   final String today;
@@ -53,6 +68,10 @@ class CompareMetricsCard extends StatefulWidget {
 
   /// The door into Trend View (Home); null where the card already is there.
   final VoidCallback? onOpen;
+
+  /// Trend View: no card and no title (the page's metric pill is the title),
+  /// the W / M switch and the window pager. Home's card is always this week.
+  final bool bare;
 
   /// The pair to start on, for a test; the saved one when null.
   final (String, String)? pair;
@@ -63,6 +82,7 @@ class CompareMetricsCard extends StatefulWidget {
     required this.today,
     this.firstDay,
     this.onOpen,
+    this.bare = false,
     this.pair,
   });
 
@@ -74,10 +94,13 @@ class _CompareMetricsCardState extends State<CompareMetricsCard> {
   late (String, String) _pair = widget.pair ?? comparePairOf();
   final _data = <String, CompareData>{};
 
-  /// Weeks behind this one.
+  /// Windows behind this one.
   int _back = 0;
 
-  /// The day under a finger, on either chart.
+  /// Days in the window: 7 or 30. Home is always the week.
+  int _days = 7;
+
+  /// The day under a finger.
   int? _at;
 
   @override
@@ -136,28 +159,140 @@ class _CompareMetricsCardState extends State<CompareMetricsCard> {
     if (id != null && id != current) _set(slot, id);
   }
 
-  String get _end => shiftDay(widget.today, -7 * _back);
+  String get _end => shiftDay(widget.today, -_days * _back);
+
+  /// The window's figure as Trend View states it: a weekly metric's total,
+  /// anything else's average with the day still in progress left out.
+  double? _figure(TrendMetric m, CompareData d, String end) {
+    final bars = compareBars(m, d.daily, end, _days,
+        firstDay: widget.firstDay, skip: m.weekly ? null : widget.today);
+    final vs = [for (final b in bars) ?b.v];
+    if (vs.isEmpty) return null;
+    return m.weekly ? vs.fold<double>(0, (a, b) => a + b) : trendAverage(bars);
+  }
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final end = _end;
-    final first = DateTime.parse(shiftDay(end, -6)), last = DateTime.parse(end);
-    final range =
-        '${monthShortName(first.month, l)} ${first.day} - '
-        '${monthShortName(last.month, l)} ${last.day}';
+    final first = DateTime.parse(shiftDay(end, -(_days - 1)));
+    final last = DateTime.parse(end);
+    String short(DateTime d) => '${monthShortName(d.month, l)} ${d.day}';
     final earliest = widget.firstDay;
     final canEarlier =
-        earliest == null || shiftDay(end, -7).compareTo(earliest) >= 0;
+        earliest == null || shiftDay(end, -_days).compareTo(earliest) >= 0;
     final a = trendMetricOf(_pair.$1)!, b = trendMetricOf(_pair.$2)!;
     final da = _data[a.id], db = _data[b.id];
     final (ca, cb) = (kCompareColour, p.ink2);
+    final at = _at;
+    final day = at == null ? null : DateTime.parse(shiftDay(end, at - _days + 1));
 
-    // The Strain & Recovery card's anatomy: the title in capitals with its
-    // door on the right, then the two figures, the chart, and the week.
+    // A figure for one series: the touched day's, or the window's.
+    ({String value, String unit}) figure(TrendMetric m, CompareData? d) {
+      if (d == null) return (value: ' ', unit: '');
+      double? v;
+      if (at != null) {
+        final bars = compareBars(m, d.daily, end, _days, firstDay: earliest);
+        v = at < bars.length ? bars[at].v : null;
+      } else {
+        v = _figure(m, d, end);
+      }
+      return (value: trendFormat(m, v), unit: v == null ? '' : m.unit ?? '');
+    }
+
+    final caption = day != null
+        ? '${weekdayShortName(day.weekday, l)}, ${short(day)}'
+        : null;
+    String nameOf(TrendMetric m) => at != null
+        ? compareChipName(m)
+        : '${m.weekly ? (_days == 7 ? 'Weekly total' : 'Total') : 'Avg.'} '
+            '${compareChipName(m)}';
+
+    final readout = _Figures(
+      caption: caption,
+      captionLine: widget.bare,
+      rows: [
+        (
+          figure: figure(a, da),
+          name: nameOf(a),
+          color: ca,
+          onPick: () => _choose(c, 0),
+          semantic: '${a.title}. Change',
+        ),
+        (
+          figure: figure(b, db),
+          name: nameOf(b),
+          color: cb,
+          onPick: () => _choose(c, 1),
+          semantic: '${b.title}. Change',
+        ),
+      ],
+    );
+
+    final chart = da == null || db == null
+        ? const SizedBox(height: _CompareChart.height)
+        : _CompareChart(
+            a: compareSeriesOf(a, da,
+                end: end, firstDay: widget.firstDay, days: _days),
+            b: compareSeriesOf(b, db,
+                end: end, firstDay: widget.firstDay, days: _days),
+            ca: ca,
+            cb: cb,
+            end: end,
+            onScrub: (i) => setState(() => _at = i),
+          );
+
+    if (widget.bare) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: readout),
+              const SizedBox(width: S.x3),
+              RangeSegments(
+                const ['W', 'M'],
+                _windows.indexOf(_days),
+                (i) => setState(() {
+                  _days = _windows[i];
+                  _back = 0;
+                  _at = null;
+                }),
+                width: S.x16 * 1.6,
+              ),
+            ],
+          ),
+          const SizedBox(height: S.x2),
+          Align(
+            alignment: Alignment.centerRight,
+            child: WindowPager(
+              '${short(first)} - ${short(last)}, '
+              '${(last.year % 100).toString().padLeft(2, '0')}',
+              onEarlier: canEarlier
+                  ? () => setState(() {
+                        _back++;
+                        _at = null;
+                      })
+                  : null,
+              onLater: _back == 0
+                  ? null
+                  : () => setState(() {
+                        _back--;
+                        _at = null;
+                      }),
+            ),
+          ),
+          const SizedBox(height: S.x4),
+          chart,
+        ],
+      );
+    }
+
+    // Home: the card every expanded dashboard metric uses.
     return Container(
-      padding: const EdgeInsets.all(S.x5),
+      padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
       decoration: BoxDecoration(color: p.card, borderRadius: R.rXl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,218 +305,125 @@ class _CompareMetricsCardState extends State<CompareMetricsCard> {
             child: SizedBox(
               height: S.tap,
               child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'COMPARE METRICS',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.caps.copyWith(
-                      color: p.ink,
-                      fontWeight: FontWeight.w700,
+                children: [
+                  Icon(LucideIcons.gitCompareArrows, size: I.md, color: p.ink3),
+                  const SizedBox(width: S.x3),
+                  Expanded(
+                    child: Text(
+                      'COMPARE METRICS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: F.caps.copyWith(color: p.ink),
                     ),
                   ),
-                ),
-                if (widget.onOpen != null)
-                  BoldChevron(
-                    left: false,
-                    color: p.ink2,
-                    height: S.x3 + S.half,
-                  ),
-              ],
-            ),
-            ),
-          ),
-          const SizedBox(height: S.x2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Readout(
-                  m: a,
-                  data: da,
-                  color: ca,
-                  end: end,
-                  today: widget.today,
-                  firstDay: widget.firstDay,
-                  at: _at,
-                  onPick: () => _choose(c, 0),
-                ),
+                  if (widget.onOpen != null)
+                    BoldChevron(
+                        left: false, color: p.ink3, height: S.x3 + S.half),
+                ],
               ),
-              const SizedBox(width: S.x4),
-              Expanded(
-                child: _Readout(
-                  m: b,
-                  data: db,
-                  color: cb,
-                  end: end,
-                  today: widget.today,
-                  firstDay: widget.firstDay,
-                  at: _at,
-                  right: true,
-                  onPick: () => _choose(c, 1),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: S.x2),
-          if (da == null || db == null)
-            const SizedBox(height: _CompareChart.height)
-          else
-            _CompareChart(
-              a: compareSeriesOf(a, da, end: end, firstDay: widget.firstDay),
-              b: compareSeriesOf(b, db, end: end, firstDay: widget.firstDay),
-              ca: ca,
-              cb: cb,
-              end: end,
-              onScrub: (i) => setState(() => _at = i),
-            ),
-          const SizedBox(height: S.x2),
-          Center(
-            child: WindowPager(
-              range,
-              onEarlier: canEarlier
-                  ? () => setState(() {
-                      _back++;
-                      _at = null;
-                    })
-                  : null,
-              onLater: _back == 0
-                  ? null
-                  : () => setState(() {
-                      _back--;
-                      _at = null;
-                    }),
             ),
           ),
+          const SizedBox(height: S.x1),
+          readout,
+          Text(
+            (caption ?? '${short(first)} - ${short(last)}').toUpperCase(),
+            textAlign: TextAlign.right,
+            style: F.over.copyWith(
+                color: p.ink2, fontWeight: FontWeight.w800, letterSpacing: 1),
+          ),
+          const SizedBox(height: S.x3),
+          chart,
         ],
       ),
     );
   }
 }
 
-/// One metric's figure over the chart, and the way to change the metric: its
-/// colour and name with a caret (tap to pick another), the week's figure (or
-/// the touched day's), and what that figure is. The first metric reads from
-/// the left, the second from the right, as their axes do.
-class _Readout extends StatelessWidget {
-  final TrendMetric m;
-  final CompareData? data;
-  final Color color;
-  final String end, today;
-  final String? firstDay;
-  final int? at;
-  final bool right;
-  final VoidCallback onPick;
+/// The two figures, as Trend View states two: a date over them while a day is
+/// touched, then each figure in its series colour with its name under it.
+/// The name is the way to change the metric (a caret beside it).
+class _Figures extends StatelessWidget {
+  final String? caption;
+  final List<
+      ({
+        ({String value, String unit}) figure,
+        String name,
+        Color color,
+        VoidCallback onPick,
+        String semantic,
+      })> rows;
 
-  const _Readout({
-    required this.m,
-    required this.data,
-    required this.color,
-    required this.end,
-    required this.today,
-    required this.firstDay,
-    required this.at,
-    required this.onPick,
-    this.right = false,
-  });
+  /// Keep a line for [caption] at rest too, so a touch does not move the
+  /// figures. Off on Home, where the touched date takes the range's place.
+  final bool captionLine;
+
+  const _Figures(
+      {required this.caption, required this.rows, this.captionLine = true});
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final d = data;
-    final bars = d == null
-        ? const <TrendBar>[]
-        : trendBars(m, d.daily, TrendRange.week, end, firstDay: firstDay);
-    final sel = at != null && at! < bars.length ? bars[at!] : null;
-    // The week's figure as Trend View states it: a weekly metric's total,
-    // anything else's average with the day still in progress left out.
-    double? figure;
-    if (d != null) {
-      if (m.weekly) {
-        final vs = [for (final b in bars) ?b.v];
-        figure = vs.isEmpty ? null : vs.fold<double>(0, (x, y) => x + y);
-      } else {
-        figure = trendAverage(
-          trendBars(
-            m,
-            d.daily,
-            TrendRange.week,
-            end,
-            firstDay: firstDay,
-            skip: today,
-          ),
-        );
-      }
-    }
-    final v = sel != null ? sel.v : figure;
-    final dt = sel == null ? null : DateTime.parse(sel.to);
-    final caption = dt != null
-        ? '${weekdayShortName(dt.weekday, l)}, ${monthShortName(dt.month, l)} ${dt.day}'
-        : (m.weekly ? 'Weekly total' : 'Average');
-    final align = right ? CrossAxisAlignment.end : CrossAxisAlignment.start;
-    return Pressable(
-      onTap: onPick,
-      semanticLabel: '${m.title}. Change',
-      child: ConstrainedBox(
-        // Full width, so each figure sits on its own axis's side.
-        constraints: const BoxConstraints(
-            minHeight: S.tap, minWidth: double.infinity),
-        child: Column(
-          crossAxisAlignment: align,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: S.x2,
-                  height: S.x2,
-                  decoration: BoxDecoration(
-                    color: p.fill(color),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: S.x2),
-                Flexible(
-                  child: Text(
-                    compareChipName(m).toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.over.copyWith(
-                      color: p.ink2,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: S.x1),
-                Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink3),
-              ],
-            ),
-            const SizedBox(height: S.x1),
-            Text.rich(
-              TextSpan(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (captionLine) ...[
+          Text((caption ?? '').toUpperCase(),
+              style: F.over.copyWith(color: p.ink2)),
+          const SizedBox(height: S.x1),
+        ],
+        for (final r in rows)
+          Pressable(
+            onTap: r.onPick,
+            semanticLabel: r.semantic,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: S.x2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextSpan(
-                    text: d == null ? ' ' : trendFormat(m, v),
-                    style: F.num(
-                      F.n24,
-                    ).copyWith(color: p.ink, fontWeight: FontWeight.w700),
-                  ),
-                  if (v != null && m.unit != null)
-                    TextSpan(
-                      text: ' ${m.unit}',
-                      style: F.cap.copyWith(color: p.ink3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          r.figure.value,
+                          style: F.n34.copyWith(
+                              color: r.color, fontWeight: FontWeight.w700),
+                        ),
+                        if (r.figure.unit.isNotEmpty) ...[
+                          const SizedBox(width: S.x1),
+                          Text(
+                            r.figure.unit,
+                            style: F.head.copyWith(
+                                color: r.color, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          r.name.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: F.over.copyWith(color: p.ink2),
+                        ),
+                      ),
+                      const SizedBox(width: S.half),
+                      Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink3),
+                    ],
+                  ),
                 ],
               ),
-              maxLines: 1,
             ),
-            Text(caption.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
@@ -389,9 +431,37 @@ class _Readout extends StatelessWidget {
 /// How a metric is drawn on the shared chart: its own Trend View shape.
 enum CompareShape { line, columns, stacked, ranges }
 
-/// One metric's week, ready for the shared chart: a value per day (a stack of
-/// layers, or a night's bed-to-wake range, where that is the metric's shape),
-/// and the axis it is read on.
+/// [days] days of [m] ending [end], a value per day. A weekly metric too: its
+/// days, not its weeks, so two metrics always share one x axis. [skip] leaves
+/// a day out (today, for an average).
+List<TrendBar> compareBars(
+  TrendMetric m,
+  Map<String, double> daily,
+  String end,
+  int days, {
+  String? firstDay,
+  String? skip,
+}) =>
+    [
+      for (var i = days - 1; i >= 0; i--)
+        () {
+          final d = shiftDay(end, -i);
+          final double? v = d == skip
+              ? null
+              : daily[d] ??
+                  (m.zeroFill &&
+                          firstDay != null &&
+                          d.compareTo(firstDay) >= 0 &&
+                          d.compareTo(end) <= 0
+                      ? 0
+                      : null);
+          return (from: d, to: d, v: v);
+        }(),
+    ];
+
+/// One metric's window, ready for the shared chart: a value per day (a stack
+/// of layers, or a night's bed-to-wake range, where that is the metric's
+/// shape), and the axis it is read on.
 class CompareSeries {
   final TrendMetric m;
   final CompareShape shape;
@@ -428,6 +498,19 @@ class CompareSeries {
           ? '${t.round()}%'
           : trendTickText(m, t);
 
+  /// The value written on day [i]: the figure, or a night's bedtime.
+  String label(int i) {
+    if (shape == CompareShape.ranges) {
+      final r = ranges[i];
+      return r == null ? '' : trendClockText(r.from);
+    }
+    final v = values[i];
+    if (v == null) return '';
+    return shape == CompareShape.stacked && m.stackPercent
+        ? '${v.round()}%'
+        : trendFormat(m, v);
+  }
+
   /// Where [v] sits in [plot] on this series' axis.
   double y(double v, Rect plot) {
     final span = axis.hi - axis.lo;
@@ -436,14 +519,15 @@ class CompareSeries {
   }
 }
 
-/// [m]'s week ending [end], in the shape Trend View draws it in.
+/// [m]'s [days] days ending [end], in the shape Trend View draws it in.
 CompareSeries compareSeriesOf(
   TrendMetric m,
   CompareData d, {
   required String end,
   String? firstDay,
+  int days = 7,
 }) {
-  final bars = trendBars(m, d.daily, TrendRange.week, end, firstDay: firstDay);
+  final bars = compareBars(m, d.daily, end, days, firstDay: firstDay);
   final values = [for (final b in bars) b.v];
   final spans = d.spans;
   if (m.kind == TrendKind.floating && spans != null) {
@@ -464,8 +548,7 @@ CompareSeries compareSeriesOf(
   final layers = d.layers;
   if (m.kind == TrendKind.stacked && layers != null && layers.isNotEmpty) {
     final layerBars = [
-      for (final lm in layers)
-        trendBars(m, lm, TrendRange.week, end, firstDay: firstDay),
+      for (final lm in layers) compareBars(m, lm, end, days, firstDay: firstDay),
     ];
     final stacks = <List<double>?>[];
     final totals = <double?>[];
@@ -505,7 +588,7 @@ CompareSeries compareSeriesOf(
 /// The two series on one plot: [a] on the left axis, [b] on the right.
 class _CompareChart extends StatelessWidget {
   static const height = S.x16 * 3 + S.x12;
-  static const _inset = EdgeInsets.fromLTRB(S.x10, S.x3, S.x10, S.x10);
+  static const _inset = EdgeInsets.fromLTRB(S.x10, S.x6, S.x10, S.x8);
 
   final CompareSeries a, b;
   final Color ca, cb;
@@ -525,9 +608,11 @@ class _CompareChart extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    final n = a.values.length;
     final days = [
-      for (var i = 6; i >= 0; i--) DateTime.parse(shiftDay(end, -i)),
+      for (var i = n - 1; i >= 0; i--) DateTime.parse(shiftDay(end, -i)),
     ];
+    final week = n <= 7;
     String say(CompareSeries s, int i) {
       if (s.shape == CompareShape.ranges) {
         final r = s.ranges[i];
@@ -544,14 +629,14 @@ class _CompareChart extends StatelessWidget {
         height: height,
         child: Center(
           child: Text(
-            'Nothing recorded for either this week.',
+            'Nothing recorded for either in these days.',
             style: F.num(F.cap).copyWith(color: p.ink3),
           ),
         ),
       );
     }
     return ScrubArea(
-      count: 7,
+      count: n,
       inset: _inset,
       height: height,
       onScrub: onScrub,
@@ -562,24 +647,21 @@ class _CompareChart extends StatelessWidget {
       builder: (c, at) => CustomPaint(
         size: Size.infinite,
         painter: _ComparePainter(
+          p: p,
           a: a,
           b: b,
           ca: p.fill(ca),
           cb: p.fill(cb),
-          line: p.line,
-          card: p.bg,
-          band: p.ink.withValues(alpha: .10),
+          // A week reads each day; a month every seventh, back from the last.
           xLabels: [
-            for (final d in days) '${weekdayShortName(d.weekday, l)}\n${d.day}',
+            for (final (i, d) in days.indexed)
+              week
+                  ? '${weekdayShortName(d.weekday, l)}\n${d.day}'
+                  : (n - 1 - i) % 7 == 0
+                      ? '${monthShortName(d.month, l)}\n${d.day}'
+                      : '',
           ],
-          axisA: F.num(F.over)
-              .copyWith(color: p.on(ca), fontWeight: FontWeight.w700),
-          axisB: F.num(F.over)
-              .copyWith(color: p.on(cb), fontWeight: FontWeight.w700),
-          xStyle: F.num(F.over).copyWith(
-              color: p.ink3, fontWeight: FontWeight.w600, height: 1.2),
-          xOn: F.num(F.over).copyWith(
-              color: p.ink, fontWeight: FontWeight.w800, height: 1.2),
+          week: week,
           at: at,
           inset: _inset,
         ),
@@ -589,125 +671,115 @@ class _CompareChart extends StatelessWidget {
 }
 
 class _ComparePainter extends CustomPainter {
+  final P p;
   final CompareSeries a, b;
-  final Color ca, cb, line, card, band;
+  final Color ca, cb;
   final List<String> xLabels;
-  final TextStyle axisA, axisB, xStyle, xOn;
+  final bool week;
   final int? at;
   final EdgeInsets inset;
 
   _ComparePainter({
+    required this.p,
     required this.a,
     required this.b,
     required this.ca,
     required this.cb,
-    required this.line,
-    required this.card,
-    required this.band,
     required this.xLabels,
-    required this.axisA,
-    required this.axisB,
-    required this.xStyle,
-    required this.xOn,
+    required this.week,
     required this.at,
     required this.inset,
   });
 
-  void _text(
-    Canvas cv,
-    String s,
-    TextStyle st,
-    Offset o, {
-    double ax = 0,
-    double ay = .5,
-    TextAlign align = TextAlign.left,
-  }) {
-    final tp = TextPainter(
-      text: TextSpan(text: s, style: st),
-      textAlign: align,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(cv, o - Offset(tp.width * ax, tp.height * ay));
+  TextPainter _text(String s, TextStyle st, {double? width}) => TextPainter(
+        text: TextSpan(text: s, style: st),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: width ?? double.infinity);
+
+  Color _colour(CompareSeries s) => identical(s, a) ? ca : cb;
+
+  /// A value in a chip, Trend View's: a dark pill, the figure in the series
+  /// colour (white on the touched day), over or under [pt].
+  void _chip(Canvas cv, String s, Color colour, Offset pt, double slot,
+      Rect plot,
+      {required bool above, required bool on}) {
+    if (s.isEmpty) return;
+    final tp = _text(
+      s,
+      F.num(F.cap)
+          .copyWith(color: on ? p.ink : colour, fontWeight: FontWeight.w700),
+      width: slot * 2,
+    );
+    // Under a point near the floor there is no room before the day names:
+    // the value goes over it instead.
+    final under = !above && pt.dy + S.x5 + tp.height + S.half <= plot.bottom;
+    final dy = under ? S.x5 + tp.height / 2 : -(S.x5 + tp.height / 2);
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+          center: pt + Offset(0, dy),
+          width: tp.width + S.x2,
+          height: tp.height + S.x1),
+      const Radius.circular(R.sm),
+    );
+    cv.drawRRect(pill, Paint()..color = p.bg.withValues(alpha: .45));
+    tp.paint(cv, Offset(pt.dx - tp.width / 2, pill.center.dy - tp.height / 2));
   }
 
   @override
   void paint(Canvas cv, Size size) {
     final plot = plotRect(size, inset);
-    const n = 7;
+    final n = a.values.length;
+    if (n == 0) return;
     final slot = plot.width / n;
     double cx(int i) => plot.left + (i + .5) * slot;
-    // Untouched, the newest day carries the column band; a touch moves it to
-    // the ScrubArea, which draws it behind this chart.
-    final focus = at ?? n - 1;
-    if (at == null) {
-      final w = math.min(slot * .8, S.x12);
-      cv.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(cx(focus) - w / 2, math.max(0.0, plot.top - S.x3),
-              cx(focus) + w / 2, size.height),
-          const Radius.circular(S.x1),
-        ),
-        Paint()..color = band,
-      );
-    }
 
-    // Gridlines on the left metric's ticks (the right one's when the left has
-    // nothing this week); each axis labelled in its own metric's colour.
+    // The grid on the left metric's ticks (the right one's when the left has
+    // nothing in the window); each axis labelled in its own metric's colour.
     final grid = a.empty ? b : a;
     final gp = Paint()
-      ..color = line
-      ..strokeWidth = S.hair;
+      ..color = p.line
+      ..strokeWidth = 1;
     for (final t in grid.axis.ticks) {
       final y = grid.y(t, plot);
       cv.drawLine(Offset(plot.left, y), Offset(plot.right, y), gp);
     }
-    if (!a.empty) {
-      for (final t in a.axis.ticks) {
-        _text(
-          cv,
-          a.tick(t),
-          axisA,
-          Offset(plot.left - S.x2, a.y(t, plot)),
-          ax: 1,
-        );
-      }
-    }
-    if (!b.empty) {
-      for (final t in b.axis.ticks) {
-        _text(cv, b.tick(t), axisB, Offset(plot.right + S.x2, b.y(t, plot)));
+    TextStyle tick(Color c) =>
+        F.num(F.over).copyWith(color: c, fontWeight: FontWeight.w600);
+    for (final (s, left) in [(a, true), (b, false)]) {
+      if (s.empty) continue;
+      final st = tick(left ? p.on(ca) : p.ink3);
+      for (final t in s.axis.ticks) {
+        final tp = _text(s.tick(t), st);
+        final y = s.y(t, plot) - tp.height / 2;
+        tp.paint(
+            cv,
+            Offset(left ? plot.left - S.x2 - tp.width : plot.right + S.x2, y));
       }
     }
 
-    // Columns: side by side when both are columns, centred when one is.
+    // Columns: side by side when both are columns, centred when one is. The
+    // grey ones dimmed, as Strain & Recovery dims its grey line.
     final cols = [if (a.bars && !a.empty) a, if (b.bars && !b.empty) b];
-    // Slim, as the trend columns are; the grey ones dimmed, as Strain &
-    // Recovery dims its grey line, so the blue leads.
-    final w = slot * (cols.length == 2 ? .22 : .36);
-    final gap = cols.length == 2 ? S.half : 0.0;
+    final w = slot * (cols.length == 2 ? .3 : .5);
+    final gap = cols.length == 2 ? math.min(S.half, slot * .04) : 0.0;
     final r = Radius.circular(math.min(w / 2, R.sm));
     for (final (k, s) in cols.indexed) {
-      final colour = identical(s, a) ? ca : cb.withValues(alpha: .55);
-      final dx = cols.length == 2
-          ? (k == 0 ? -(w / 2 + gap) : w / 2 + gap)
-          : 0.0;
+      final colour = identical(s, a) ? ca : cb.withValues(alpha: .6);
+      final dx = cols.length == 2 ? (k == 0 ? -(w / 2 + gap) : w / 2 + gap) : 0.0;
       Rect rect(double x, double y0, double y1) => Rect.fromLTRB(
-        x - w / 2,
-        math.min(y0, y1),
-        x + w / 2,
-        math.max(y0, y1),
-      );
+          x - w / 2, math.min(y0, y1), x + w / 2, math.max(y0, y1));
       for (var i = 0; i < n; i++) {
         final x = cx(i) + dx;
+        final dim = at != null && at != i;
         switch (s.shape) {
           case CompareShape.ranges:
             final g = s.ranges[i];
             if (g == null) continue;
             cv.drawRRect(
               RRect.fromRectAndRadius(
-                rect(x, s.y(g.from, plot), s.y(g.to, plot)),
-                r,
-              ),
-              Paint()..color = colour,
+                  rect(x, s.y(g.from, plot), s.y(g.to, plot)), r),
+              Paint()..color = colour.withValues(alpha: dim ? .35 : colour.a),
             );
           case CompareShape.stacked:
             final st = s.stacks[i];
@@ -715,24 +787,17 @@ class _ComparePainter extends CustomPainter {
             final base = s.y(math.max(s.axis.lo, 0), plot);
             final total = st.fold<double>(0, (x, y) => x + y);
             cv.save();
-            cv.clipRRect(
-              RRect.fromRectAndCorners(
+            cv.clipRRect(RRect.fromRectAndCorners(
                 rect(x, s.y(total, plot), base),
                 topLeft: r,
-                topRight: r,
-              ),
-            );
+                topRight: r));
             var acc = 0.0;
             for (final (j, part) in st.indexed) {
               final y0 = s.y(acc, plot), y1 = s.y(acc + part, plot);
               acc += part;
-              cv.drawRect(
-                rect(x, y1, y0),
-                Paint()
-                  ..color = j < s.layerColours.length
-                      ? s.layerColours[j]
-                      : colour,
-              );
+              final lc = j < s.layerColours.length ? s.layerColours[j] : colour;
+              cv.drawRect(rect(x, y1, y0),
+                  Paint()..color = lc.withValues(alpha: dim ? .35 : 1));
             }
             cv.restore();
           case CompareShape.columns:
@@ -741,106 +806,163 @@ class _ComparePainter extends CustomPainter {
             if (v == null) continue;
             final base = s.y(math.max(s.axis.lo, 0), plot);
             cv.drawRRect(
-              RRect.fromRectAndCorners(
-                rect(x, s.y(v, plot), base),
-                topLeft: r,
-                topRight: r,
-              ),
-              Paint()..color = colour,
+              RRect.fromRectAndCorners(rect(x, s.y(v, plot), base),
+                  topLeft: r, topRight: r),
+              Paint()..color = colour.withValues(alpha: dim ? .35 : colour.a),
             );
         }
       }
     }
 
-    // Lines over any columns: a break where a day is missing, a dot on every
-    // day that has one.
+    // Lines over any columns, as Trend View draws one: the first with its soft
+    // fill, a break where a day is missing, a ring on every day of a week.
     for (final s in [a, b]) {
       if (s.shape != CompareShape.line || s.empty) continue;
-      final colour = identical(s, a) ? ca : cb;
-      final path = Path();
-      var pen = false;
+      final colour = _colour(s);
+      final runs = <List<int>>[];
+      var run = <int>[];
       for (var i = 0; i < n; i++) {
-        final v = s.values[i];
-        if (v == null) {
-          pen = false;
+        if (s.values[i] == null) {
+          if (run.isNotEmpty) runs.add(run);
+          run = <int>[];
           continue;
         }
-        final pt = Offset(cx(i), s.y(v, plot));
-        if (pen) {
-          path.lineTo(pt.dx, pt.dy);
-        } else {
-          path.moveTo(pt.dx, pt.dy);
-        }
-        pen = true;
+        run.add(i);
       }
-      cv.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = S.half + .2
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round
-          ..color = identical(s, a) ? colour : colour.withValues(alpha: .7),
-      );
+      if (run.isNotEmpty) runs.add(run);
+      for (final ru in runs) {
+        if (ru.length < 2) continue;
+        final path = Path()..moveTo(cx(ru.first), s.y(s.values[ru.first]!, plot));
+        for (final i in ru.skip(1)) {
+          path.lineTo(cx(i), s.y(s.values[i]!, plot));
+        }
+        if (identical(s, a)) {
+          final area = Path.from(path)
+            ..lineTo(cx(ru.last), plot.bottom)
+            ..lineTo(cx(ru.first), plot.bottom)
+            ..close();
+          cv.drawPath(
+            area,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  colour.withValues(alpha: .22),
+                  colour.withValues(alpha: 0)
+                ],
+              ).createShader(plot),
+          );
+        }
+        cv.drawPath(
+          path,
+          Paint()
+            ..color = colour.withValues(alpha: week ? .55 : .9)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = week ? 2.5 : 2
+            ..strokeJoin = StrokeJoin.round
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      if (!week) continue;
       for (var i = 0; i < n; i++) {
         final v = s.values[i];
         if (v == null) continue;
         final pt = Offset(cx(i), s.y(v, plot));
-        // The ring the Strain & Recovery card marks its days with.
-        cv.drawCircle(pt, S.x1 + S.x1 * .625, Paint()..color = card);
+        cv.drawCircle(pt, S.x1 + S.half, Paint()..color = p.bg);
         cv.drawCircle(
           pt,
-          S.x1 + S.hair,
+          S.x1 + S.half - 1,
           Paint()
             ..color = colour
             ..style = PaintingStyle.stroke
-            ..strokeWidth = S.half + .4,
+            ..strokeWidth = 3,
         );
       }
     }
 
-    for (var i = 0; i < n; i++) {
-      _text(
-        cv,
+    // The values. A week: every day of a line; columns only on the touched
+    // day, where there is room. A month: only the touched day. Of two lines,
+    // the point higher on the day takes its value above and the lower one
+    // below, as Strain & Recovery writes its two, so they never meet.
+    double? lineY(CompareSeries s, int i) =>
+        s.shape == CompareShape.line && s.values[i] != null
+            ? s.y(s.values[i]!, plot)
+            : null;
+    for (final s in [a, b]) {
+      if (s.empty) continue;
+      final colour = _colour(s);
+      final other = identical(s, a) ? b : a;
+      for (var i = 0; i < n; i++) {
+        final mine = lineY(s, i), theirs = lineY(other, i);
+        final over = mine == null ||
+            theirs == null ||
+            mine < theirs ||
+            (mine == theirs && identical(s, a));
+        final every = week && s.shape == CompareShape.line;
+        if (!every && i != at) continue;
+        final double? top = switch (s.shape) {
+          CompareShape.ranges => s.ranges[i] == null
+              ? null
+              : s.y(s.ranges[i]!.from, plot),
+          _ => s.values[i] == null ? null : s.y(s.values[i]!, plot),
+        };
+        if (top == null) continue;
+        final dx = s.bars && cols.length == 2
+            ? (identical(s, cols.first) ? -(w / 2 + gap) : w / 2 + gap)
+            : 0.0;
+        // A column's value always over its top.
+        final above = s.bars || over;
+        _chip(cv, s.label(i), colour, Offset(cx(i) + dx, top),
+            slot * (week ? 1 : 3), plot,
+            above: above, on: i == at);
+      }
+    }
+
+    // The x labels, pulled inside the edges.
+    for (var i = 0; i < n && i < xLabels.length; i++) {
+      if (xLabels[i].isEmpty) continue;
+      final focus = i == at;
+      final tp = _text(
         xLabels[i],
-        i == focus ? xOn : xStyle,
-        Offset(cx(i), plot.bottom + S.x3),
-        ax: .5,
-        ay: 0,
-        align: TextAlign.center,
+        F.num(F.over).copyWith(
+          color: focus ? p.ink : p.ink3,
+          fontWeight: focus ? FontWeight.w800 : FontWeight.w600,
+          height: 1.15,
+        ),
+        width: math.max(slot, S.x12 * 1.5),
       );
+      final x = (cx(i) - tp.width / 2)
+          .clamp(0.0, math.max(0.0, size.width - tp.width))
+          .toDouble();
+      tp.paint(cv, Offset(x, plot.bottom + S.x1));
     }
   }
 
   @override
   bool shouldRepaint(_ComparePainter o) =>
-      o.a != a ||
-      o.b != b ||
-      o.at != at ||
-      o.ca != ca ||
-      o.cb != cb ||
-      o.band != band;
+      o.a != a || o.b != b || o.at != at || o.ca != ca || o.cb != cb;
 }
 
 /// A metric's name short enough for half a row.
 String compareChipName(TrendMetric m) => switch (m.id) {
-  'hrv' => 'HRV',
-  'resting_hr' => 'Resting HR',
-  'avg_hr' => 'Average HR',
-  'resp_rate' => 'Resp. rate',
-  'sleep_perf' => 'Sleep perf.',
-  'hvn_hours' => 'Hours vs. need',
-  'hvn_pct' => 'Hours vs. need %',
-  'restorative_pct' => 'Restorative %',
-  'restorative_hours' => 'Restorative h',
-  'zones_13' => 'Zones 1-3',
-  'zones_45' => 'Zones 4-5',
-  'zones_all' => 'HR zones',
-  'strength_time' => 'Strength time',
-  'volume_load' => 'Volume load',
-  'vo2max' => 'VO₂ max',
-  _ => m.title,
-};
+      'hrv' => 'HRV',
+      'resting_hr' => 'Resting HR',
+      'avg_hr' => 'Average HR',
+      'resp_rate' => 'Resp. rate',
+      'sleep_perf' => 'Sleep perf.',
+      'hvn_hours' => 'Hours vs. need',
+      'hvn_pct' => 'Hours vs. need %',
+      'restorative_pct' => 'Restorative %',
+      'restorative_hours' => 'Restorative h',
+      'zones_13' => 'Zones 1-3',
+      'zones_45' => 'Zones 4-5',
+      'zones_all' => 'HR zones',
+      'strength_time' => 'Strength time',
+      'volume_load' => 'Volume load',
+      'vo2max' => 'VO₂ max',
+      _ => m.title,
+    };
 
 /// Every metric that can be drawn, by group; pops the chosen id.
 class _MetricList extends StatelessWidget {

@@ -2519,6 +2519,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   loader: _loader!,
                   today: _today,
                   firstDay: _firstDay,
+                  bare: true,
                 ),
               const SizedBox(height: S.x8),
               _AboutCard(
