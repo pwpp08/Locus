@@ -4566,6 +4566,28 @@ class AppState extends ChangeNotifier {
   bool get alarmShakeWatching => _shakeWatching;
   bool _shakeWatching = false;
 
+  /// When the open watch's buzz starts (ms since epoch): the armed alarm's
+  /// time, or the moment the band reported a buzz (test, smart wake, FIRED),
+  /// whichever is first. Only from then may a shake stop anything. The watch
+  /// opens [kAlarmShakeLead] early so the stream is flowing when the buzz
+  /// starts, and a "shake" in that lead used to send STOP_HAPTICS to a silent
+  /// band, see no end-of-buzz, and CANCEL the alarm before it ever rang
+  /// (2026-12-03, 05:30: no buzz at all). It is the clock, not the band's
+  /// FIRED event, that opens it: on a WHOOP 4 that event reached the phone
+  /// only after the buzz was over (07:33 test the same morning).
+  int? _shakeRingsAtMs;
+
+  /// Whether a shake would stop the buzz right now.
+  bool get alarmShakeCanStop => _shakeCanStopAt(DateTime.now().millisecondsSinceEpoch);
+  bool _shakeCanStopAt(int nowMs) {
+    final at = _shakeRingsAtMs;
+    return _shakeWatching && at != null && nowMs >= at;
+  }
+
+  /// Whether the frames fed so far were already inside the buzz; the first
+  /// frame inside it drops the jolts counted in the lead.
+  bool _shakeInBuzz = false;
+
   /// The open watch's evidence, written to [AlarmManager.lastShakeWatch].
   DateTime? _shakeOpenedAt;
   int _shakeFrames = 0;
@@ -4599,14 +4621,25 @@ class AppState extends ChangeNotifier {
   /// Hold the motion stream until [until] and stop the buzz on a shake. An
   /// open watch is extended, never restarted, so a second trigger for the
   /// same buzz does not throw away jolts already counted.
+  ///
+  /// The buzz is taken to start [kAlarmShakeTail] before [until]: the armed
+  /// time for a pre-armed watch, now for one a reported buzz opens. An earlier
+  /// start wins when a watch is extended.
   void _openAlarmShakeWatch(DateTime until) {
     final left = until.difference(DateTime.now());
     if (left.isNegative) return;
     _shakeWatchClose?.cancel();
     _shakeWatchClose = Timer(left, _endAlarmShakeWatch);
+    final ringsAt = until.subtract(kAlarmShakeTail).millisecondsSinceEpoch;
+    final had = _shakeRingsAtMs;
+    if (!_shakeWatching || had == null || ringsAt < had) {
+      _shakeRingsAtMs = ringsAt;
+    }
     if (_shakeWatching) return;
     _shakeDetector.reset();
     _shakeWatching = true;
+    _shakeInBuzz = false;
+    _shakeRingsAtMs = ringsAt;
     _shakeOpenedAt = DateTime.now();
     _shakeFrames = 0;
     _shakeStopped = false;
@@ -4627,6 +4660,8 @@ class AppState extends ChangeNotifier {
     _shakeWatchClose = null;
     if (!_shakeWatching) return;
     _shakeWatching = false;
+    _shakeRingsAtMs = null;
+    _shakeInBuzz = false;
     _liveStreamController.setAlarmShakeWindow(false);
     final at = _shakeOpenedAt;
     if (at != null) {
@@ -4654,11 +4689,24 @@ class AppState extends ChangeNotifier {
     _openAlarmShakeWatch(DateTime.now().add(kAlarmShakeTail));
   }
 
-  /// Fed every live accel frame while the watch is open.
+  /// Fed every live accel frame while the watch is open. Before the buzz
+  /// starts the frames only teach the detector the resting level: a shake
+  /// then is turning over in bed, and acting on it silenced the alarm.
   void _feedAlarmShake(proto.ImuFrame f, int nowMs) {
     if (!_shakeWatching || _shakeStopping) return;
     _shakeFrames++;
+    final inBuzz = _shakeCanStopAt(nowMs);
+    if (inBuzz && !_shakeInBuzz) {
+      // Jolts counted in the lead were movement in bed, not an answer to the
+      // buzz; the resting level learned from them is kept.
+      _shakeInBuzz = true;
+      _shakeDetector.clearJolts();
+    }
     if (!_shakeDetector.add(f.mags, nowMs, xs: f.xs, ys: f.ys, zs: f.zs)) {
+      return;
+    }
+    if (!inBuzz) {
+      _log('[alarm] movement before the buzz — ignored');
       return;
     }
     _log('[alarm] wrist shake — stopping the buzz');
@@ -4670,19 +4718,18 @@ class AppState extends ChangeNotifier {
 
   bool _shakeStopping = false;
 
-  /// Stop the buzz and make sure of it. One STOP_HAPTICS can be lost, or land
-  /// between two rounds of the alarm's pattern, and the watch used to close
-  /// the moment it was sent, so the shake got exactly one try. So ask up to
-  /// three times until the band reports the buzz ended; if it never does,
-  /// cancel the armed alarm itself and arm the next occurrence again.
+  /// Stop the buzz. STOP_HAPTICS is asked once; a WHOOP 4 answers it with
+  /// status 03 and keeps buzzing, even mid-alarm (every 0x7A on 2026-12-03),
+  /// and three tries 700 ms apart left the wrist buzzing for seconds after
+  /// the shake, which read as "shake does nothing". If the band has not
+  /// reported the buzz ended shortly after, cancel the armed alarm, which is
+  /// what silences it there, and arm the next occurrence again.
   Future<void> _stopBuzzAfterShake() async {
     final before = engine.hapticsTerminations;
     try {
-      for (var i = 0; i < 3 && !_disposed; i++) {
-        await engine.stopHaptics();
-        await Future<void>.delayed(const Duration(milliseconds: 700));
-        if (engine.hapticsTerminations != before) return;
-      }
+      await engine.stopHaptics();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (_disposed || engine.hapticsTerminations != before) return;
       _log('[alarm] no end-of-buzz from the band — cancelling the alarm');
       await engine.disableAlarm();
       await _armNextAlarmOccurrence(force: true);

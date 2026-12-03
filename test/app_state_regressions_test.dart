@@ -397,6 +397,60 @@ void main() {
       expect(app.alarmShakeWatching, isFalse);
     });
 
+    // 2026-12-03, 05:30: the watch opened 20 s early, a turn in bed read as a
+    // shake, STOP_HAPTICS went to a silent band, no end-of-buzz came back and
+    // the fallback CANCELLED the alarm. It never rang. And at 07:33 the same
+    // morning the band's FIRED event reached the phone only after the buzz,
+    // so the buzz has to be known from the armed time, not from that event.
+    Future<AppState> shakeApp() async {
+      SharedPreferences.setMockInitialValues({'alarm_shake_to_stop': true});
+      await silenceOsPresent();
+      final app = AppState.forTesting();
+      addTearDown(app.dispose);
+      await app.alarmManager.setShakeToStop(true);
+      return app;
+    }
+
+    // Three sharp jolts 100 ms apart inside one frame, on a 1 g rest.
+    void shakeAt(AppState app, int atMs) {
+      app.debugFeedLiveAccel(List.filled(50, 1.0), atMs: atMs - 500);
+      app.debugFeedLiveAccel(
+          [for (var i = 0; i < 50; i++) i % 10 == 0 ? 2.0 : 1.0],
+          atMs: atMs);
+    }
+
+    test('a shake before the alarm time is ignored; at it, with no FIRED '
+        'event yet, it stops the buzz', () async {
+      final app = await shakeApp();
+      final ringsAt =
+          DateTime.now().add(const Duration(seconds: 10)).millisecondsSinceEpoch ~/
+              1000;
+      app.debugScheduleAlarmShakeWatch(ringsAt);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(app.alarmShakeWatching, isTrue);
+      expect(app.alarmShakeCanStop, isFalse);
+
+      // The lead: movement in bed changes nothing.
+      shakeAt(app, ringsAt * 1000 - 3000);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(app.alarmShakeWatching, isTrue);
+
+      // The buzz has started by the clock; no event 57 has come in.
+      shakeAt(app, ringsAt * 1000 + 2000);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(app.alarmShakeWatching, isFalse);
+    });
+
+    test('a buzz the band reports (test buzz, FIRED) can be shaken off at once',
+        () async {
+      final app = await shakeApp();
+      app.debugHandleAlarmEvent(57);
+      expect(app.alarmShakeCanStop, isTrue);
+      shakeAt(app, DateTime.now().millisecondsSinceEpoch + 500);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(app.alarmShakeWatching, isFalse);
+    });
+
     test('EXECUTED (event 57) clears the armed alarm and its persisted epoch',
         () async {
       SharedPreferences.setMockInitialValues({'alarm_epoch': 1785000000});

@@ -88,6 +88,14 @@ class AlarmShakeDetector {
     peak = 0;
   }
 
+  /// Forget the jolts counted so far, keeping the learned resting level:
+  /// the buzz has just started, and only jolts from here on answer it.
+  void clearJolts() {
+    _joltsMs.clear();
+    _side = 0;
+    _swinging = false;
+  }
+
   /// Feed one live frame of |a| samples (g) that arrived at [nowMs]. The
   /// samples are taken as evenly spaced at [kShakeSamplePeriodMs], ending at
   /// [nowMs]. Returns true when the jolts seen so far make a shake; the
