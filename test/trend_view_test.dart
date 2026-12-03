@@ -442,6 +442,38 @@ void main() {
     expect(find.text('Not available'), findsNothing);
   });
 
+  testWidgets('VO2 max has no week chart: M and 6M only, opening on the month',
+      (t) async {
+    t.view.physicalSize = const Size(800, 4000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: TrendViewScreen(
+          initial: 'vo2max', today: _today, loader: _Loader(const {})),
+    ));
+    await t.pump();
+    await t.pump();
+    expect(find.text('W'), findsNothing);
+    expect(find.text('M'), findsOneWidget);
+    expect(find.text('6M'), findsOneWidget);
+  });
+
+  testWidgets('the non-activity and sleep stress charts are listed and read '
+      'like total day stress', (t) async {
+    Map<String, double> days(double v) =>
+        {for (var i = 0; i < 7; i++) shiftDay(_today, -i): v};
+    for (final id in ['non_activity_stress', 'sleep_stress']) {
+      await pumpTrend(
+          t,
+          id,
+          _Loader({id: days(90)},
+              layered: {id: [days(60), days(30), days(10)]}));
+      expect(find.text('HIGH'), findsWidgets, reason: id);
+      expect(t.takeException(), isNull, reason: id);
+    }
+  });
+
   testWidgets('total day stress columns never pass 100 %', (t) async {
     // Layers that do not add up (a share missing a day, or rounding): each
     // column is still drawn as a whole day, exactly 100 %.

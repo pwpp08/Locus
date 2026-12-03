@@ -55,4 +55,54 @@ void main() {
     expect(w.week, 50);
     expect(w.usual, 62);
   });
+
+  group('the fun ones', () {
+    Map<String, double> series(double Function(int i) f, [int n = 84]) =>
+        {for (var i = 0; i < n; i++) back(i): f(i)};
+
+    test('recovery after hard days against easy ones', () {
+      // Strain alternates hard (16) and easy (6); the next morning's recovery
+      // is 50 after hard and 80 after easy.
+      final strain = series((i) => i.isEven ? 16 : 6);
+      final rec = series((i) => back(i + 1) == back(i + 1) && (i + 1).isEven ? 50 : 80);
+      final g = recoveryAfterStrain(strain, rec, today)!;
+      expect(g.a, 50);
+      expect(g.b, 80);
+      expect(g.na, greaterThanOrEqualTo(kGroupMinDays));
+    });
+
+    test('too few of either kind of day says nothing', () {
+      final strain = series((i) => 8); // never hard
+      expect(recoveryAfterStrain(strain, series((i) => 60), today), isNull);
+      expect(sleepWeekdayVsWeekend(series((i) => 420, 3), today), isNull);
+    });
+
+    test('weekday and weekend sleep split on the day the night ended', () {
+      final sleep = series((i) =>
+          DateTime.parse(back(i)).weekday >= 6 ? 480 : 420);
+      final g = sleepWeekdayVsWeekend(sleep, today)!;
+      expect((g.a, g.b), (420, 480));
+    });
+
+    test('recovery by the night before it', () {
+      final sleep = series((i) => i.isEven ? 450 : 360);
+      final rec = series((i) => i.isEven ? 75 : 45);
+      final g = recoveryBySleep(sleep, rec, today)!;
+      expect((g.a, g.b), (75, 45));
+    });
+
+    test('the strain mix counts days by band and waits for two weeks', () {
+      expect(strainMix(series((i) => 12, 10), today), isNull);
+      final m = strainMix(series((i) => [5.0, 12.0, 16.0, 19.0][i % 4], 40), today)!;
+      expect(m, [10, 10, 10, 10]);
+    });
+
+    test('twelve weekly means, oldest first, a thin week left out', () {
+      final w = weeklyMeans(series((i) => i < 7 ? 70 : 50), today)!;
+      expect(w.length, kPatternWeeks);
+      expect(w.last, 70);
+      expect(w.first, 50);
+      expect(weeklyMeans(series((i) => 60, 10), today), isNull);
+    });
+  });
 }

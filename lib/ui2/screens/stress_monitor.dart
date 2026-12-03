@@ -7,7 +7,6 @@
 // high it is. Under it, how long the day spent at each level against a typical
 // one. When there is no baseline yet the screen says so; it does not guess.
 
-import '../../state/duration_format.dart';
 import 'dart:async';
 import 'dart:isolate';
 
@@ -54,6 +53,29 @@ String _levelName(StressLevel l) => switch (l) {
 
 String _clock(int minuteOfDay) => formatAxisClock(minuteOfDay);
 
+/// Which minutes of a day a stress card reads: all of them, the awake ones
+/// outside workouts, or the ones asleep (the reference's Total day, Non
+/// activity and Sleep cards).
+enum StressPart { total, nonActivity, sleep }
+
+/// A minute's place in the day, for [StressPart].
+const _kAwakeMin = 0, _kSleepMin = 1, _kActiveMin = 2;
+
+/// [scores] with every minute outside [part] left unscored.
+List<double?> _only(List<double?> scores, List<int> mask, StressPart part) {
+  if (part == StressPart.total) return scores;
+  final want = part == StressPart.sleep ? _kSleepMin : _kAwakeMin;
+  return [
+    for (var i = 0; i < scores.length; i++)
+      i < mask.length && mask[i] == want ? scores[i] : null,
+  ];
+}
+
+/// Scored minutes a part needs before its share is read at all.
+const kStressPartMinScored = 30;
+
+int _scoredIn(List<double?> s) => s.where((x) => x != null).length;
+
 /// A workout on the day, in minutes since midnight.
 class StressSession {
   final int from, to;
@@ -76,9 +98,14 @@ class StressMonitorData {
   final List<StressSession> sessions;
   final ({int low, int medium, int high}) minutes;
 
+  /// The same minutes outside workouts and sleep, and during sleep.
+  final ({int low, int medium, int high}) nonActivity, asleep;
+
   /// The average day's minutes at each level over the days before, or null
   /// with fewer than three days to average.
   final ({double low, double medium, double high})? typical;
+  final ({double low, double medium, double high})? typicalNonActivity,
+      typicalSleep;
 
   /// With no baseline yet: how many of the days before it could use, out of
   /// [kStressBaselineDays].
@@ -91,7 +118,11 @@ class StressMonitorData {
     this.sleep = const [],
     this.sessions = const [],
     this.minutes = (low: 0, medium: 0, high: 0),
+    this.nonActivity = (low: 0, medium: 0, high: 0),
+    this.asleep = (low: 0, medium: 0, high: 0),
     this.typical,
+    this.typicalNonActivity,
+    this.typicalSleep,
     this.usableDays = 0,
   });
 
@@ -223,11 +254,58 @@ class StressSource {
   /// Each of [days]' minutes at each level, on the same terms as
   /// [highPctByDay]: Trend View's total-day stress.
   Future<Map<String, ({int low, int medium, int high})>> minutesByDay(
-          List<String> days) =>
-      _perDay(days, stressMinutes);
+          List<String> days,
+          {StressPart part = StressPart.total}) =>
+      _perDay(days, stressMinutes, part: part);
+
+  /// Each of [days]' minute-by-minute place in the day (awake, asleep or in
+  /// a workout), for the cards that read a part of it. A night belongs to
+  /// the day it ended on or the evening it began.
+  Future<Map<String, List<int>>> _masks(Iterable<String> days) async {
+    final list = days.toList();
+    final nights = await _nights({
+      for (final d in list) ...[d, shiftDay(d, 1)],
+    });
+    final out = <String, List<int>>{};
+    for (final d in list) {
+      final input = await _input(d);
+      if (input == null) continue;
+      final asleep = [...input.asleep];
+      _markNights(input, nights, asleep);
+      out[d] = [for (final a in asleep) a ? _kSleepMin : _kAwakeMin];
+    }
+    if (list.isEmpty) return out;
+    // Workouts, in one read over the whole span.
+    final first = localDayStartSec(list.reduce((a, b) => a.compareTo(b) < 0 ? a : b));
+    final lastDay = list.reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    final end = localDayEndSec(lastDay);
+    if (first == null || end == null) return out;
+    try {
+      final rows = await repo.getSessions(
+          from: first, to: end - 1, includeDetected: false);
+      for (final r in rows) {
+        final a = r['start_ts'], b = r['end_ts'];
+        if (a is! num || b is! num) continue;
+        for (final d in list) {
+          final m = out[d], ds = localDayStartSec(d);
+          if (m == null || ds == null) continue;
+          final from = math.max(a.toInt(), ds), to = math.min(b.toInt(), ds + 86400);
+          for (var t = from; t < to; t += 60) {
+            final i = (t - ds) ~/ 60;
+            if (i >= 0 && i < m.length && m[i] == _kAwakeMin) m[i] = _kActiveMin;
+          }
+        }
+      }
+    } catch (_) {
+      // Without the workouts the card reads every awake minute.
+    }
+    return out;
+  }
 
   Future<Map<String, T>> _perDay<T>(
-      List<String> days, T Function(List<double?>) read) async {
+      List<String> days, T Function(List<double?>) read,
+      {StressPart part = StressPart.total}) async {
+    final masks = part == StressPart.total ? null : await _masks(days);
     final inputs = <String, StressDayInput>{};
     final need = {
       for (final d in days)
@@ -250,8 +328,12 @@ class StressSource {
         final base = stressBaseline([for (final p in prior[d]!) ?inputs[p]]);
         if (base == null) continue;
         final scores = stressScores(today, base);
-        if (scores.where((s) => s != null).length >= kStressDayMinScored) {
-          out[d] = read(scores);
+        if (_scoredIn(scores) < kStressDayMinScored) continue;
+        final mask = masks?[d];
+        if (part != StressPart.total && mask == null) continue;
+        final sub = mask == null ? scores : _only(scores, mask, part);
+        if (part == StressPart.total || _scoredIn(sub) >= kStressPartMinScored) {
+          out[d] = read(sub);
         }
       }
       return out;
@@ -280,20 +362,36 @@ class StressSource {
     final asleep = [...today.asleep];
     _markNights(today, nights, asleep);
 
-    // How a typical day splits, from the days before, on the same baseline.
-    final spent = [
-      for (final d in prior) stressScores(d, baseline),
-    ]
-        .where((s) => s.where((x) => x != null).length >= kStressDayMinScored)
-        .map(stressMinutes)
-        .toList();
-    final typical = spent.length < 3
-        ? null
-        : (
-            low: spent.fold<double>(0, (a, m) => a + m.low) / spent.length,
-            medium: spent.fold<double>(0, (a, m) => a + m.medium) / spent.length,
-            high: spent.fold<double>(0, (a, m) => a + m.high) / spent.length,
-          );
+    // How a typical day splits, from the days before, on the same baseline,
+    // and the same for the minutes outside workouts and the ones asleep.
+    final priorDays = [for (var i = 1; i <= 14; i++) shiftDay(day, -i)];
+    final masks = await _masks([day, ...priorDays]);
+    final priorScores = [
+      for (final (i, d) in priorDays.indexed)
+        if (fetched[i + 2] != null)
+          (scores: stressScores(fetched[i + 2]!, baseline), mask: masks[d]),
+    ].where((x) => _scoredIn(x.scores) >= kStressDayMinScored).toList();
+    ({double low, double medium, double high})? typicalOf(StressPart part) {
+      final spent = [
+        for (final x in priorScores)
+          if (part == StressPart.total)
+            stressMinutes(x.scores)
+          else if (x.mask != null &&
+              _scoredIn(_only(x.scores, x.mask!, part)) >= kStressPartMinScored)
+            stressMinutes(_only(x.scores, x.mask!, part)),
+      ];
+      return spent.length < 3
+          ? null
+          : (
+              low: spent.fold<double>(0, (a, m) => a + m.low) / spent.length,
+              medium: spent.fold<double>(0, (a, m) => a + m.medium) / spent.length,
+              high: spent.fold<double>(0, (a, m) => a + m.high) / spent.length,
+            );
+    }
+
+    final mask = masks[day];
+    ({int low, int medium, int high}) partOf(StressPart part) =>
+        mask == null ? (low: 0, medium: 0, high: 0) : stressMinutes(_only(scores, mask, part));
 
     final sleep = <(int, int)>[];
     int? from;
@@ -313,7 +411,11 @@ class StressSource {
       sleep: sleep,
       sessions: await _sessions(day),
       minutes: stressMinutes(scores),
-      typical: typical,
+      nonActivity: partOf(StressPart.nonActivity),
+      asleep: partOf(StressPart.sleep),
+      typical: typicalOf(StressPart.total),
+      typicalNonActivity: typicalOf(StressPart.nonActivity),
+      typicalSleep: typicalOf(StressPart.sleep),
     );
   }
 
@@ -488,6 +590,16 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
                   fix: '', icon: LucideIcons.heartOff)
             else
               _chart(p, d, last),
+            // Total day, then the two parts of it (the reference's order), and
+            // the 30-day average last.
+            if (d != null && d.baseline != null && last != null) ...[
+              const SizedBox(height: S.x8),
+              _levelCard(p, d, date, l, StressPart.total),
+              const SizedBox(height: S.x4),
+              _levelCard(p, d, date, l, StressPart.nonActivity),
+              const SizedBox(height: S.x4),
+              _levelCard(p, d, date, l, StressPart.sleep),
+            ],
             if (_source != null) ...[
               const SizedBox(height: S.x8),
               StressTrendCard(
@@ -496,10 +608,6 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
                 day: _day,
                 today: _today,
               ),
-            ],
-            if (d != null && d.baseline != null && last != null) ...[
-              const SizedBox(height: S.x8),
-              _totalDay(p, d, date, l),
             ],
           ],
         ]),
@@ -678,9 +786,40 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
   }
 
   // ── the day by level, against a typical one ──────────────────────────────
-  Widget _totalDay(P p, StressMonitorData d, DateTime date, AppLocalizations? l) {
-    final m = d.minutes;
-    final t = d.typical;
+
+  /// One of the three cards (Total day, Non activity, Sleep), laid out as the
+  /// reference's: the title with its icon, the day's date over "vs. typical
+  /// day", two bars (today's, the typical day's under it), the time at each
+  /// level with its change, a line on what it covers, and SEE TRENDS.
+  Widget _levelCard(P p, StressMonitorData d, DateTime date,
+      AppLocalizations? l, StressPart part) {
+    final (title, icon, covers, trend, m, t) = switch (part) {
+      StressPart.total => (
+          'TOTAL DAY',
+          LucideIcons.gauge,
+          'Stress experienced throughout the day including sleep and '
+              'activities.',
+          'day_stress',
+          d.minutes,
+          d.typical,
+        ),
+      StressPart.nonActivity => (
+          'NON ACTIVITY',
+          LucideIcons.personStanding,
+          'Stress experienced outside of Strain activities and sleep.',
+          'non_activity_stress',
+          d.nonActivity,
+          d.typicalNonActivity,
+        ),
+      StressPart.sleep => (
+          'SLEEP',
+          LucideIcons.moon,
+          'Stress experienced during sleep.',
+          'sleep_stress',
+          d.asleep,
+          d.typicalSleep,
+        ),
+    };
     final bands = [
       (StressLevel.low, m.low, t?.low),
       (StressLevel.medium, m.medium, t?.medium),
@@ -697,27 +836,30 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
                 flex: math.max(1, (parts[i] / total * 1000).round()),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: stressLevelColor(StressLevel.values[i]).withValues(alpha: alpha),
+                    color: stressLevelColor(StressLevel.values[i])
+                        .withValues(alpha: alpha),
                     borderRadius: BorderRadius.circular(R.sm / 3),
                   ),
                 ),
               ),
-              const SizedBox(width: S.half),
+              if (i < 2) const SizedBox(width: S.half),
             ],
         ]),
       );
     }
 
-    String hm(int min) => durationText(min);
+    // The reference writes a time as hours:minutes, "14:09".
+    String hm(int min) => '${min ~/ 60}:${(min % 60).toString().padLeft(2, '0')}';
+    final any = m.low + m.medium + m.high > 0;
 
     return Container(
       padding: const EdgeInsets.all(S.x5),
       decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(LucideIcons.gauge, size: I.md, color: p.ink2),
+          Icon(icon, size: I.md, color: p.ink2),
           const SizedBox(width: S.x3),
-          Text('TOTAL DAY',
+          Text(title,
               style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: S.x5),
@@ -731,7 +873,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
               style: F.over.copyWith(color: p.ink3, fontWeight: FontWeight.w700)),
         ])),
         const SizedBox(height: S.x3),
-        if (m.low + m.medium + m.high > 0)
+        if (any)
           bar([m.low.toDouble(), m.medium.toDouble(), m.high.toDouble()], alpha: 1),
         if (t != null) ...[
           const SizedBox(height: S.x2),
@@ -745,20 +887,40 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
                 Text(hm(mins),
                     style: F.n24.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
                 const SizedBox(height: S.x1),
-                Text(_levelName(lvl),
-                    style: F.over.copyWith(color: stressLevelColor(lvl), fontWeight: FontWeight.w700)),
-                if (typ != null && typ > 0) ...[
-                  const SizedBox(height: S.x2),
-                  _VsTypical(today: mins.toDouble(), typical: typ),
-                ],
+                // The change's slot is kept when there is none, so the three
+                // levels' labels sit on one line.
+                SizedBox(
+                  height: S.x6 + S.half,
+                  child: typ != null && typ > 0
+                      ? Align(
+                          alignment: Alignment.centerLeft,
+                          child: _VsTypical(today: mins.toDouble(), typical: typ))
+                      : null,
+                ),
+                const SizedBox(height: S.x2),
+                // A coloured square and the level in grey, as the reference.
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: S.x2 + S.half,
+                    height: S.x2 + S.half,
+                    decoration: BoxDecoration(
+                        color: stressLevelColor(lvl), borderRadius: R.rSm / 3),
+                  ),
+                  const SizedBox(width: S.x1 + S.half),
+                  Text(_levelName(lvl),
+                      style: F.over.copyWith(
+                          color: p.ink3, fontWeight: FontWeight.w700)),
+                ]),
               ]),
             ),
         ]),
         const SizedBox(height: S.x5),
+        Text(covers, style: F.body.copyWith(color: p.ink2, height: 1.4)),
+        const SizedBox(height: S.x5),
         // Its trend: the share of each day at each level, week by week.
         Pressable(
-          semanticLabel: 'See total day stress trends',
-          onTap: () => go(context, const TrendViewScreen(initial: 'day_stress')),
+          semanticLabel: 'See ${title.toLowerCase()} stress trends',
+          onTap: () => go(context, TrendViewScreen(initial: trend)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('SEE TRENDS',
                 style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
@@ -804,11 +966,11 @@ class _VsTypical extends StatelessWidget {
       decoration: BoxDecoration(color: p.card2, borderRadius: R.rSm),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (pct != 0) ...[
-          DeltaTriangle(up: pct > 0, color: p.ink2, size: S.x3),
+          DeltaTriangle(up: pct > 0, color: p.ink, size: S.x3),
           const SizedBox(width: S.x1),
         ],
         Text('${pct.abs()}%',
-            style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w700)),
+            style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
       ]),
     );
   }

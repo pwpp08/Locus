@@ -538,6 +538,9 @@ const _notComponents = {
   // The window chart's bpm gutter: drawn against the chart's own plot rect,
   // meaningless on its own.
   'WindowTicks',
+  // A Home tile's picture: one painter per metric, drawn inside the tile (whose
+  // own figure and semantics it never replaces).
+  'DashTileArt',
   // Strain's training readiness: reads five series, the load and the last
   // 72 h of sessions. Its body, TrainingReadinessView, is in the gallery.
   'TrainingReadinessCard',

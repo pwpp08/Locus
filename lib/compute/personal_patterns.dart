@@ -9,6 +9,9 @@
 //     the next morning's Recovery after morning against evening sessions.
 //   * THIS WEEK AGAINST YOUR USUAL: the last 7 days' means against the
 //     [kPatternWeeks] weeks before them.
+//   * THE FUN ONES (2026-12-03): recovery after hard days against easy ones,
+//     recovery after long nights against short ones, weekday against weekend
+//     sleep, the mix of strain across days, and twelve weeks of recovery.
 // The body clock (chronotype, social jetlag) is the analytics rollup's and is
 // read where it is shown, not recomputed here.
 //
@@ -186,3 +189,106 @@ String weekdayName(int weekday) => const [
       'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
       'Sunday',
     ][weekday - 1];
+
+// ── the fun ones ──────────────────────────────────────────────────────────
+
+/// Days a group needs before its mean is compared with the other's.
+const int kGroupMinDays = 4;
+
+/// Two groups of days and a mean of something over each.
+typedef GroupMeans = ({double a, double b, int na, int nb});
+
+double _mean(List<double> xs) => xs.reduce((a, b) => a + b) / xs.length;
+
+Iterable<MapEntry<DateTime, double>> _within(
+    Map<String, double> series, String today) sync* {
+  final end = DateTime.parse(today);
+  final start = DateTime(end.year, end.month, end.day - kPatternWeeks * 7);
+  for (final e in series.entries) {
+    final d = DateTime.tryParse(e.key);
+    if (d == null || d.isBefore(start) || d.isAfter(end)) continue;
+    yield MapEntry(d, e.value);
+  }
+}
+
+/// Recovery the morning after a hard day (strain [hard] or more) against
+/// after an easy one (under [easy]). Null while either has fewer than
+/// [kGroupMinDays] days.
+GroupMeans? recoveryAfterStrain(
+  Map<String, double> strain,
+  Map<String, double> recovery,
+  String today, {
+  double hard = 14,
+  double easy = 10,
+}) {
+  final h = <double>[], e = <double>[];
+  for (final s in _within(strain, today)) {
+    final r = recovery[dayLabelOf(DateTime(s.key.year, s.key.month, s.key.day + 1))];
+    if (r == null) continue;
+    if (s.value >= hard) {
+      h.add(r);
+    } else if (s.value < easy) {
+      e.add(r);
+    }
+  }
+  if (h.length < kGroupMinDays || e.length < kGroupMinDays) return null;
+  return (a: _mean(h), b: _mean(e), na: h.length, nb: e.length);
+}
+
+/// Recovery on days after a night of [longMin] minutes or more against after
+/// a shorter one. Null while either has fewer than [kGroupMinDays] days.
+GroupMeans? recoveryBySleep(
+  Map<String, double> sleepMin,
+  Map<String, double> recovery,
+  String today, {
+  double longMin = 420,
+}) {
+  final l = <double>[], s = <double>[];
+  for (final e in _within(sleepMin, today)) {
+    final r = recovery[dayLabelOf(e.key)];
+    if (r == null) continue;
+    (e.value >= longMin ? l : s).add(r);
+  }
+  if (l.length < kGroupMinDays || s.length < kGroupMinDays) return null;
+  return (a: _mean(l), b: _mean(s), na: l.length, nb: s.length);
+}
+
+/// Sleep on weekdays (Monday to Friday) against weekends, by the day the
+/// night ended, in minutes. Null while either has fewer than [kGroupMinDays].
+GroupMeans? sleepWeekdayVsWeekend(Map<String, double> sleepMin, String today) {
+  final wd = <double>[], we = <double>[];
+  for (final e in _within(sleepMin, today)) {
+    (e.key.weekday >= 6 ? we : wd).add(e.value);
+  }
+  if (wd.length < kGroupMinDays || we.length < kGroupMinDays) return null;
+  return (a: _mean(wd), b: _mean(we), na: wd.length, nb: we.length);
+}
+
+/// Days of the last [kPatternWeeks] weeks by strain band: under 10, 10 to
+/// 14, 14 to 18, 18 and over. Null under 14 days.
+List<int>? strainMix(Map<String, double> strain, String today) {
+  final out = [0, 0, 0, 0];
+  var n = 0;
+  for (final e in _within(strain, today)) {
+    out[e.value < 10 ? 0 : e.value < 14 ? 1 : e.value < 18 ? 2 : 3]++;
+    n++;
+  }
+  return n < 14 ? null : out;
+}
+
+/// The mean of [series] in each of the last [kPatternWeeks] weeks, oldest
+/// first, null for a week with under 3 days. Null with fewer than 4 weeks.
+List<double?>? weeklyMeans(Map<String, double> series, String today) {
+  final end = DateTime.parse(today);
+  final out = <double?>[];
+  for (var w = kPatternWeeks - 1; w >= 0; w--) {
+    final vs = <double>[];
+    for (var i = 0; i < 7; i++) {
+      final d = DateTime(end.year, end.month, end.day - w * 7 - i);
+      final v = series[dayLabelOf(d)];
+      if (v != null) vs.add(v);
+    }
+    out.add(vs.length >= 3 ? _mean(vs) : null);
+  }
+  return out.whereType<double>().length < 4 ? null : out;
+}

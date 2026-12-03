@@ -56,12 +56,13 @@ LocusValue _hours(double h) => _hmmMinutes(h * 60);
 LocusValue _percent(double v) => (value: '${v.round()}%', unit: '');
 
 /// Locus Age reads no lower than this on screen: a figure under it shows as
-/// "Under 18". The pace and the weekly history keep the real value.
+/// "<18.0" (the reference's own text). The pace and the weekly history keep
+/// the real value.
 const int kLocusAgeFloor = 18;
 
-/// The Locus Age figure as shown: one decimal, or "Under 18" under the floor.
+/// The Locus Age figure as shown: one decimal, or "<18.0" under the floor.
 String locusAgeText(double age) =>
-    age < kLocusAgeFloor ? 'Under $kLocusAgeFloor' : age.toStringAsFixed(1);
+    age < kLocusAgeFloor ? '<$kLocusAgeFloor.0' : age.toStringAsFixed(1);
 
 LocusValue _percent1(double v) => (value: '${v.toStringAsFixed(1)}%', unit: '');
 LocusValue _vo2(double v) => (value: '${v.round()}', unit: 'mL/kg/min');
@@ -248,24 +249,28 @@ String _capital(String s) => s[0].toUpperCase() + s.substring(1);
     return (AC.lockedTop, AC.lockedBottom, DC.ink3);
   }
   // Four bands, as the reference's blobs run: amber older, blue into teal
-  // on track, green over blue a little younger, all green well younger.
+  // when about on track (a year younger is still teal-blue), green over blue
+  // a good deal younger, all green well younger. Under the floor the figure
+  // is hidden and the blob is all green, as the reference's "<18.0".
+  if (age < kLocusAgeFloor) return (AC.greenTop, AC.greenBottom, AC.greenText);
   final delta = age - base;
   if (delta >= .5) return (AC.blobOldTop, AC.blobOldBottom, AC.blobOldText);
-  if (delta > -.5) return (AC.blobEvenTop, AC.blobEvenBottom, AC.blobEvenText);
-  if (delta > -3) {
+  if (delta > -2) return (AC.blobEvenTop, AC.blobEvenBottom, AC.blobEvenText);
+  if (delta > -4) {
     return (AC.blobYoungTop, AC.blobYoungBottom, AC.blobYoungText);
   }
   return (AC.greenTop, AC.greenBottom, AC.greenText);
 }
 
-/// How lumpy the blob sits for a reading (BlobSim.roughness): jagged three
-/// years older and past, a soft wobble about even, a near circle four years
-/// younger and past.
+/// How lumpy the blob sits for a reading (BlobSim.roughness): by the pace of
+/// aging (the user, 2026-12-03). A slow pace (0.4x and under) is a round
+/// edge, about one year per year a soft wobble, and the faster it ages the
+/// more it deforms.
 double locusRoughness(WhoopAgeResult r) {
-  final age = r.whoopAge, base = r.age;
-  if (age == null || base == null) return .35;
-  final t = ((age - base + 4) / 7).clamp(0.0, 1.0);
-  return .8 * math.pow(t, 1.5).toDouble();
+  final pace = r.pace;
+  if (pace == null) return .35;
+  final t = ((pace - .4) / 2.1).clamp(0.0, 1.0);
+  return .8 * math.pow(t, .9).toDouble();
 }
 
 // ─────────────────────────────── screen ─────────────────────────────────

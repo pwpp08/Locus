@@ -32,6 +32,7 @@ import 'dial_parts.dart' show kDialGround;
 import 'home/home_dashboard_edit.dart' show DashItem, DashSize, DashboardGrid;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
+import 'tile_art.dart';
 import 'home_screen.dart'
     show
         monthShortName,
@@ -41,7 +42,7 @@ import 'home_screen.dart'
         thousands,
         weekdayShortName;
 import 'sleep_planner.dart' show hMm;
-import 'stress_monitor.dart' show StressSource;
+import 'stress_monitor.dart' show StressPart, StressSource;
 
 enum TrendGroup { strain, recovery, sleep }
 
@@ -206,6 +207,30 @@ const kTrendCatalogue = <TrendMetric>[
     'Total day stress',
     TrendGroup.recovery,
     LucideIcons.gauge,
+    TrendFmt.hmm,
+    unit: 'hr',
+    higherBetter: false,
+    kind: TrendKind.stacked,
+    stackPercent: true,
+  ),
+  // The same split over the awake minutes outside workouts and over sleep
+  // (Stress Monitor's Non activity and Sleep cards).
+  TrendMetric(
+    'non_activity_stress',
+    'Non activity stress',
+    TrendGroup.recovery,
+    LucideIcons.personStanding,
+    TrendFmt.hmm,
+    unit: 'hr',
+    higherBetter: false,
+    kind: TrendKind.stacked,
+    stackPercent: true,
+  ),
+  TrendMetric(
+    'sleep_stress',
+    'Sleep stress',
+    TrendGroup.recovery,
+    LucideIcons.moon,
     TrendFmt.hmm,
     unit: 'hr',
     higherBetter: false,
@@ -430,6 +455,18 @@ const kCompareTile = 'compare_metrics';
 /// The day's Stress Monitor line, as a tile of My Dashboard.
 const kStressTile = 'stress_monitor';
 
+/// The Trend View metrics that split a day's stress by level: all of it, the
+/// awake minutes outside workouts, and sleep.
+const kStressTrendIds = ['day_stress', 'non_activity_stress', 'sleep_stress'];
+
+/// Which minutes of the day a stress trend metric reads, or null.
+StressPart? stressPartOf(String id) => switch (id) {
+      'day_stress' => StressPart.total,
+      'non_activity_stress' => StressPart.nonActivity,
+      'sleep_stress' => StressPart.sleep,
+      _ => null,
+    };
+
 /// A recovery column's colour in Trend View: the same bands as the dials
 /// (67 and 34), in the recovery ring's own colours.
 Color trendRecoveryColor(double v) =>
@@ -506,7 +543,7 @@ Set<String>? dashboardMetricsOf() =>
         ...dashboardTilesOf(),
         // The Stress Monitor tile is the day's line; its days, split by
         // level, are Total day stress.
-        if (dashboardTilesOf().contains(kStressTile)) 'day_stress',
+        if (dashboardTilesOf().contains(kStressTile)) ...kStressTrendIds,
       };
 
 String trendGroupName(TrendGroup g) => switch (g) {
@@ -1083,32 +1120,34 @@ class TrendLoader {
         ];
       case 'hvn_hours':
         return [await _chart('sleep_need_min'), await _chart('tst_min')];
-      case 'day_stress':
+      case 'day_stress' || 'non_activity_stress' || 'sleep_stress':
         // A day with no minutes scored has no shares: 0/0 is not a column.
-        final m = {
-          for (final e in (await _stressMinutes()).entries)
+        final days = {
+          for (final e in (await _stressMinutes(stressPartOf(m.id)!)).entries)
             if (e.value.low + e.value.medium + e.value.high > 0) e.key: e.value,
         };
         double pct(int part, ({int low, int medium, int high}) x) =>
             part / (x.low + x.medium + x.high) * 100;
         return [
-          {for (final e in m.entries) e.key: pct(e.value.low, e.value)},
-          {for (final e in m.entries) e.key: pct(e.value.medium, e.value)},
-          {for (final e in m.entries) e.key: pct(e.value.high, e.value)},
+          {for (final e in days.entries) e.key: pct(e.value.low, e.value)},
+          {for (final e in days.entries) e.key: pct(e.value.medium, e.value)},
+          {for (final e in days.entries) e.key: pct(e.value.high, e.value)},
         ];
       default:
         return const [];
     }
   }
 
-  Future<Map<String, ({int low, int medium, int high})>>? _stress;
+  final _stress = <StressPart, Future<Map<String, ({int low, int medium, int high})>>>{};
 
-  /// Every day's minutes at each stress level, for total-day stress: scored
-  /// once, from the first day with data to today.
+  /// Every day's minutes at each stress level, for total-day stress (or its
+  /// non-activity and sleep parts): scored once, from the first day with
+  /// data to today.
   // ponytail: scores every day since the first, ~15 timelines per day of
   // lookback on first open; cache per day in the database if it gets slow.
-  Future<Map<String, ({int low, int medium, int high})>> _stressMinutes() =>
-      _stress ??= () async {
+  Future<Map<String, ({int low, int medium, int high})>> _stressMinutes(
+          [StressPart part = StressPart.total]) =>
+      _stress[part] ??= () async {
         final r = repo;
         if (r == null) return const <String, ({int low, int medium, int high})>{};
         final today = todayLabel();
@@ -1116,16 +1155,16 @@ class TrendLoader {
         final days = latestDays(first, today, 400);
         final clock = Stopwatch()..start();
         try {
-          final out = await StressSource(r).minutesByDay(days);
+          final out = await StressSource(r).minutesByDay(days, part: part);
           debugPrint('[OpenStrap] [trend] day stress: ${out.length} of '
               '${days.length} days in ${clock.elapsedMilliseconds} ms');
           // An empty answer is not kept: the next ask reads again, rather than
           // showing "not enough" for as long as the screen lives.
-          if (out.isEmpty) _stress = null;
+          if (out.isEmpty) _stress.remove(part);
           return out;
         } catch (e, st) {
           debugPrint('[OpenStrap] [trend] day stress failed: $e $st');
-          _stress = null;
+          _stress.remove(part);
           return const <String, ({int low, int medium, int high})>{};
         }
       }();
@@ -1158,7 +1197,10 @@ class TrendLoader {
             e.key: e.value < 0 ? 0.0 : e.value,
         };
       case 'vo2max':
-        return (await vo2max()).measured;
+        // The held weekly figure on every day of its week, so a level that
+        // has not moved for a month still draws as a line (the user,
+        // 2026-12-03: 51.1 for three weeks showed nothing).
+        return (await vo2max()).byDay;
       case 'pace_of_aging':
         return paceOfAging();
       case 'zones_13':
@@ -1167,10 +1209,10 @@ class TrendLoader {
         return _zones(const [4, 5]);
       case 'zones_all':
         return _zones(const [1, 2, 3, 4, 5]);
-      case 'day_stress':
+      case 'day_stress' || 'non_activity_stress' || 'sleep_stress':
         // Time in high stress, in minutes as every hmm metric is kept.
         return {
-          for (final e in (await _stressMinutes()).entries)
+          for (final e in (await _stressMinutes(stressPartOf(m.id)!)).entries)
             e.key: e.value.high.toDouble(),
         };
       case 'strength_time':
@@ -1437,11 +1479,16 @@ class DashboardRows extends StatelessWidget {
                     style: F.num(F.cap)
                         .copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
             ]);
-    final columns = ExcludeSemantics(
-      child: CustomPaint(
-        size: Size.infinite,
-        painter: Bars(week, C.dialStrain, highlight: 6),
-      ),
+    final columns = DashTileArt(
+      id: m.id,
+      week: week,
+      color: switch (m.group) {
+        TrendGroup.sleep => C.dialSleep,
+        TrendGroup.recovery => m.id == 'recovery' ? C.optimal : C.dialStrain,
+        _ => C.dialStrain,
+      },
+      colorOf: m.id == 'recovery' ? trendRecoveryColor : null,
+      max: m.axisMax,
     );
     return SizedBox(
       // Grown with the text: a tile at 2× type is a taller tile, not a
@@ -2011,18 +2058,23 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   String get _intraWant => '${_m.id}|$_dayShown';
   bool get _hasDay => _m.intraday != TrendIntraday.none;
 
+  /// VO₂ max moves weekly, so it has no week chart: it opens on the month.
   List<TrendRange> get _ranges => [
     if (_hasDay) TrendRange.day,
-    TrendRange.week,
+    if (_m.id != 'vo2max') TrendRange.week,
     TrendRange.month,
     TrendRange.sixMonths,
   ];
+
+  /// The range a chart opens on, and falls back to.
+  TrendRange get _homeRange =>
+      _ranges.contains(TrendRange.week) ? TrendRange.week : TrendRange.month;
 
   @override
   void initState() {
     super.initState();
     // Every chart opens on the week, the day view included one tap away.
-    _range = TrendRange.week;
+    _range = _homeRange;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
       if (_picking) _centrePicked();
@@ -2082,7 +2134,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       // Nothing to draw for today and the user has not chosen: the week is
       // the useful default, not an empty chart.
       if (_auto && r == null) {
-        _range = TrendRange.week;
+        _range = _homeRange;
         _back = 0;
       }
     });
@@ -2135,7 +2187,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       _intraKey = null;
       _layers = null;
       _spans = null;
-      if (_range == TrendRange.day && !_hasDay) _range = TrendRange.week;
+      if (!_ranges.contains(_range)) _range = _homeRange;
     });
     _load();
   }
@@ -2255,7 +2307,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     'zones_13' => const ['Zone 1', 'Zone 2', 'Zone 3'],
     'zones_45' => const ['Zone 4', 'Zone 5'],
     'zones_all' => const ['Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5'],
-    'day_stress' => const ['Low', 'Medium', 'High'],
+    'day_stress' ||
+    'non_activity_stress' ||
+    'sleep_stress' => const ['Low', 'Medium', 'High'],
     _ => const ['REM', 'SWS (Deep)'],
   };
 
@@ -2263,7 +2317,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     'zones_13' => _zoneColours.sublist(0, 3),
     'zones_45' => _zoneColours.sublist(3, 5),
     'zones_all' => _zoneColours,
-    'day_stress' => const [C.stressLow, C.stressMedium, C.stressHigh],
+    'day_stress' ||
+    'non_activity_stress' ||
+    'sleep_stress' => const [C.stressLow, C.stressMedium, C.stressHigh],
     // REM under deep, as the layers come.
     _ => const [C.trendRem, C.trendSws],
   };
@@ -2364,7 +2420,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     } else {
       caption = m.weekly
           ? (_range == TrendRange.week ? 'Weekly total' : 'Avg. weekly total')
-          : m.id == 'day_stress'
+          : stressPartOf(m.id) != null
           ? 'Avg. high stress'
           : 'Average';
       value = trendFormat(m, avg);
@@ -2591,7 +2647,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   _legend(p, [
                     (label: 'SLEEP', color: C.dialSleep.withValues(alpha: .4)),
                   ]),
-                if (!isDay && m.id == 'day_stress')
+                if (!isDay && stressPartOf(m.id) != null)
                   _legend(p, const [
                     (label: 'HIGH', color: C.stressHigh),
                     (label: 'MEDIUM', color: C.stressMedium),
@@ -2682,7 +2738,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                     m.kind == TrendKind.stacked &&
                     m.id != 'restorative_hours' &&
                     m.id != 'restorative_pct' &&
-                    m.id != 'day_stress') ...[
+                    stressPartOf(m.id) == null) ...[
                   const SizedBox(height: S.x4),
                   Row(
                     children: [
@@ -3449,7 +3505,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           '${m.unit == null ? '' : ' ${m.unit}'}.';
     }
     final word = _range.word;
-    if (m.id == 'day_stress') {
+    if (stressPartOf(m.id) case final part?) {
       if (avg == null) return 'Not enough of a day scored for stress this $word.';
       final span = switch (_range) {
         TrendRange.week => 'this week',
@@ -3465,8 +3521,14 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           ? ''
           : ', ${trendFormat(m, avg) == trendFormat(m, prev) ? 'the same as' : avg > prev ? 'above' : 'below'} '
               'your previous $days average (${trendFormat(m, prev)})';
+      final counts = switch (part) {
+        StressPart.total => 'Sleep and activities count towards it.',
+        StressPart.nonActivity =>
+          'Time asleep and in activities is left out.',
+        StressPart.sleep => 'Only the time you were asleep counts.',
+      };
       return 'You spent ${trendFormat(m, avg)} hours a day on average in high '
-          'stress $span$was. Sleep and activities count towards it.';
+          'stress $span$was. $counts';
     }
     if (m.kind == TrendKind.dual &&
         layerBars != null &&

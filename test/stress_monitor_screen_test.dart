@@ -58,11 +58,13 @@ class _Repo extends LocalRepository {
   Future<List<Map<String, dynamic>>> getSessions(
           {int? from, int? to, bool includeDetected = true}) async =>
       [
-        {
-          'start_ts': from! + 17 * 3600,
-          'end_ts': from + 18 * 3600,
-          'type': 'Cycling',
-        },
+        // One ride a day at five, for every day the window covers.
+        for (var t = from!; t < to!; t += 86400)
+          {
+            'start_ts': t + 17 * 3600,
+            'end_ts': t + 18 * 3600,
+            'type': 'Cycling',
+          },
       ];
 }
 
@@ -93,8 +95,12 @@ void main() {
     // The last reading of the day is the evening, at rest: low.
     expect(find.text(formatClockMinute(22 * 60 + 41)), findsWidgets);
     expect(find.text('LOW'), findsWidgets);
+    // Total day, then its two parts, as the reference lays them out.
     expect(find.text('TOTAL DAY'), findsOneWidget);
-    expect(find.textContaining('VS. TYPICAL DAY'), findsOneWidget);
+    expect(find.text('NON ACTIVITY'), findsOneWidget);
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(find.textContaining('VS. TYPICAL DAY'), findsNWidgets(3));
+    expect(find.text('SEE TRENDS'), findsNWidgets(3));
     expect(t.takeException(), isNull);
   });
 
@@ -118,7 +124,8 @@ void main() {
     await _show(t, _Repo());
     // The night is the shaded stretch at the start of the day; the cycling
     // session is the one at five. Each has its icon over the middle of it.
-    expect(find.byIcon(LucideIcons.moon), findsOneWidget);
+    // (The Sleep card's own icon is the second moon.)
+    expect(find.byIcon(LucideIcons.moon), findsNWidgets(2));
     expect(find.byIcon(ActIcons.directionsBike), findsOneWidget);
   });
 
@@ -176,5 +183,22 @@ void main() {
     expect(hard.weights, [1.0, 1.0, 1.0]);
     expect(hard.share, 1);
     expect(hard.fraction(1.5), closeTo(.5, 1e-9));
+  });
+
+  testWidgets('the parts split the day: non activity and sleep leave the '
+      'workout and each other out', (t) async {
+    final src = StressSource(_Repo());
+    final d = await t.runAsync(() => src.load(today));
+    expect(d, isNotNull);
+    int total(({int low, int medium, int high}) m) => m.low + m.medium + m.high;
+    // 00:00-06:30 is asleep, 17:00-18:00 a workout, the day ends 22:41.
+    expect(total(d!.asleep), inInclusiveRange(380, 391));
+    expect(total(d.nonActivity), lessThan(total(d.minutes) - total(d.asleep)));
+    expect(total(d.nonActivity) + total(d.asleep), lessThan(total(d.minutes)));
+    expect(d.typicalSleep, isNotNull);
+    expect(d.typicalNonActivity, isNotNull);
+    final sleepByDay = await t.runAsync(() =>
+        src.minutesByDay([today, shiftDay(today, -1)], part: StressPart.sleep));
+    expect(sleepByDay!.keys, contains(today));
   });
 }
