@@ -56,7 +56,7 @@ class FlowWelcomeView extends StatelessWidget {
 enum AccountMode { create, logIn }
 
 /// The account's first page: what an account is for and that it can wait,
-/// which way in, the email, and Google.
+/// which way in and the email.
 class FlowEmailView extends StatefulWidget {
   final AccountMode mode;
   final ValueChanged<AccountMode>? onMode;
@@ -64,7 +64,7 @@ class FlowEmailView extends StatefulWidget {
   final bool busy;
   final String? error;
   final ValueChanged<String>? onNext;
-  final VoidCallback? onSkip, onBack, onHelp, onGoogle;
+  final VoidCallback? onSkip, onBack, onHelp;
 
   const FlowEmailView({
     super.key,
@@ -77,7 +77,6 @@ class FlowEmailView extends StatefulWidget {
     this.onSkip,
     this.onBack,
     this.onHelp,
-    this.onGoogle,
   });
 
   @override
@@ -130,11 +129,6 @@ class _FlowEmailViewState extends State<FlowEmailView> {
         if (widget.error != null) ...[
           const SizedBox(height: S.x3),
           FlowError(widget.error!),
-        ],
-        if (widget.onGoogle != null) ...[
-          const SizedBox(height: S.x4),
-          FlowPill('Continue with Google',
-              outline: true, onTap: widget.busy ? null : widget.onGoogle),
         ],
       ],
       foot: FlowArrowFoot(

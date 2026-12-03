@@ -10,10 +10,8 @@
 // ([uploadScores] works out which). The server decides who reads what.
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/day_label.dart';
@@ -30,7 +28,7 @@ import 'leaderboard.dart';
 const String kCommunityUrl = 'https://oyxjhxrlgrexbsvyohzv.supabase.co';
 const String kCommunityKey = 'sb_publishable_m5WqPpPZTDNVszvJO_XTYw_lsSWYIIZ';
 
-/// Where Google sends the person back to after they sign in.
+/// Where a sign-in or password-reset email link opens the app.
 const String kCommunityRedirect = 'wtf.openstrap.locus://login-callback';
 
 /// Who sees a profile field: everyone signed in, followers, or nobody.
@@ -586,33 +584,6 @@ class CommunityService extends ChangeNotifier {
 
   /// An anonymous account cannot be signed back into once signed out.
   bool get anonymous => user?.isAnonymous ?? false;
-
-  /// Which ways in are switched on in the project. Each button only shows
-  /// when its way is, so neither leads to "anonymous sign-ins are disabled"
-  /// or "provider is not enabled". Null when the project cannot be reached.
-  Future<({bool anonymous, bool google})?> signInMethods() async {
-    try {
-      final r = await http.get(Uri.parse('$kCommunityUrl/auth/v1/settings'),
-          headers: {'apikey': kCommunityKey}).timeout(const Duration(seconds: 8));
-      if (r.statusCode != 200) return null;
-      final j = jsonDecode(r.body);
-      final ext = j is Map ? j['external'] : null;
-      if (ext is! Map) return null;
-      return (
-        anonymous: ext['anonymous_users'] == true,
-        google: ext['google'] == true,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> signInWithGoogle() async {
-    await ensureReady();
-    await _db.auth.signInWithOAuth(OAuthProvider.google,
-        redirectTo: kCommunityRedirect,
-        authScreenLaunchMode: LaunchMode.externalApplication);
-  }
 
   Future<void> signOut() async {
     if (!_ready) return;

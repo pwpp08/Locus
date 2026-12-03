@@ -54,11 +54,35 @@ class OpenStrapApp extends StatefulWidget {
   State<OpenStrapApp> createState() => _OpenStrapAppState();
 }
 
+/// The root navigator: a password-reset link must open its page over
+/// whatever is showing, setup as much as the app.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver {
+  bool _resetShowing = false;
+
+  /// A reset link landed: the new-password page, once, over whatever is
+  /// showing. Listened for at the root, not in the main shell: the link is
+  /// most often tapped from the sign-in page during setup, where no shell
+  /// exists, and the app then just reopened on that same page. Checked once
+  /// at start too, for a link that cold-launched the app.
+  void _resetPassword() {
+    if (_resetShowing || !CommunityService.instance.passwordRecovery.value) {
+      return;
+    }
+    final nav = rootNavigatorKey.currentState;
+    if (nav == null) return;
+    _resetShowing = true;
+    unawaited(nav
+        .push(MaterialPageRoute<void>(builder: (_) => const NewPasswordScreen()))
+        .whenComplete(() => _resetShowing = false));
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    CommunityService.instance.passwordRecovery.addListener(_resetPassword);
     // Hand the BYOK provider config to AppState (briefing generation + the
     // key-aware AI notification schedule live there).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,12 +91,14 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
 
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
+      _resetPassword();
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    CommunityService.instance.passwordRecovery.removeListener(_resetPassword);
     super.dispose();
   }
 
@@ -132,6 +158,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         MediaQuery.alwaysUse24HourFormatOf(context));
     return MaterialApp(
       title: 'Locus',
+      navigatorKey: rootNavigatorKey,
       debugShowCheckedModeBanner: false,
       // Dark, always: there is one theme and no appearance setting.
       theme: buildTheme(),
@@ -504,8 +531,6 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     _app!.navRequest.addListener(_consumeSoon);
     _app!.screenRequest.addListener(_consumeSoon);
     _app!.relaunch.addListener(_startOver);
-    // A password-reset link opened the app: ask for the new password.
-    CommunityService.instance.passwordRecovery.addListener(_resetPassword);
     // Cold launch from a tapped notification: the route may already be set
     // before this shell mounted (so the listener never fired). Consume it once
     // attached.
@@ -530,13 +555,6 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && mounted) {
       UpdateService.instance.checkOnStartup(context);
     }
-  }
-
-  /// A reset link landed: the new-password page, once.
-  void _resetPassword() {
-    if (!mounted || !CommunityService.instance.passwordRecovery.value) return;
-    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const NewPasswordScreen())));
   }
 
   /// Reopened after being swiped away: a fresh Home, with nothing open over it
@@ -614,7 +632,6 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     _app?.navRequest.removeListener(_consumeSoon);
     _app?.screenRequest.removeListener(_consumeSoon);
     _app?.relaunch.removeListener(_startOver);
-    CommunityService.instance.passwordRecovery.removeListener(_resetPassword);
     super.dispose();
   }
 

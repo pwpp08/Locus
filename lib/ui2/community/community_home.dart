@@ -72,6 +72,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
         body: _CommunityIntro(onDone: _reload, tab: widget.tab),
       );
     }
+    // The first open: a username, and a picture if they like.
+    if (_svc.signedIn && _svc.profile != null && _svc.profile!.username == null) {
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: _ProfileStart(onDone: _reload, tab: widget.tab),
+      );
+    }
     // The doors sit [CM.doorInset] further in than everything else, as on
     // the reference.
     Widget door(Widget w) => Padding(

@@ -1071,8 +1071,8 @@ class EditProfileView extends StatefulWidget {
 class _EditProfileViewState extends State<EditProfileView> {
   late final UnitsController _u =
       widget.units ?? UnitsController.seed(UnitSystem.metric);
-  late var _names = nameFields(namesOf(widget.initial).first,
-      namesOf(widget.initial).last, namesOf(widget.initial).user);
+  late var _names = nameFields(
+      namesOf(widget.initial).first, namesOf(widget.initial).last);
   late final _age =
       TextEditingController(text: _s(widget.initial['age']));
   late DateTime? _birth = birthDateOf(widget.initial);
@@ -1264,8 +1264,6 @@ class _EditProfileViewState extends State<EditProfileView> {
     final rows = <Widget>[
       _Line('Name',
           value: (_names['name'] as String?) ?? '', onTap: _editName),
-      _Line('Username',
-          value: (_names['username'] as String?) ?? '', onTap: _editName),
       _Line('Sex',
           value: _sexWord(l), onTap: _editSex),
       _Line('Birthday', value: _birthWord(), onTap: _editBirthday),

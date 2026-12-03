@@ -220,6 +220,8 @@ Every numeral is height 1.0 and tabular, so a changing value never shifts the la
 | Bottom of a pushed screen | `S.x16 + S.x8` (96) via `pad` |
 | Header | top 12, bottom 16 |
 
+**Captions under a card are centred.** A grey line that sits under a card or a list (a hint such as "Hold a device and drag it to change the order.", a footnote on what a setting does) uses `TextAlign.center`; left-aligned it reads as if it had slipped. An intro paragraph above the cards stays left-aligned with the cards.
+
 Touch targets are never smaller than 44 even when the drawing is: the pager is drawn 32 tall and touched over 44, `BoldChevron` sits in a 36 × 44 box, the three-dot button is 52 × 44.
 
 ---

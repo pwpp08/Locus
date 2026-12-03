@@ -108,9 +108,20 @@ class SetupFrame extends StatelessWidget {
                             ),
                     ),
                   ),
+                  // With the keyboard up the page keeps its size and
+                  // scrolls; otherwise it shrinks as one piece to fit. The
+                  // same widgets either way, so a field keeps its focus.
                   Expanded(
                     child: LayoutBuilder(
-                      builder: (c, room) => FittedBox(
+                      builder: (c, room) => SingleChildScrollView(
+                        physics: typing
+                            ? const ClampingScrollPhysics()
+                            : const NeverScrollableScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                              maxHeight:
+                                  typing ? double.infinity : room.maxHeight),
+                          child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.topCenter,
                         child: SizedBox(
@@ -152,6 +163,8 @@ class SetupFrame extends StatelessWidget {
                               ...children,
                             ],
                           ),
+                        ),
+                      ),
                         ),
                       ),
                     ),
@@ -468,16 +481,20 @@ class _SetupWheelState extends State<SetupWheel> {
     super.dispose();
   }
 
+  // A label wider than a narrowed wheel shrinks to fit, never clips.
   Widget _row(int i) => Center(
         child: SizedBox(
           width: widget.width,
-          child: Text(
-            widget.label(i),
-            textAlign: widget.align,
-            maxLines: 1,
-            style: i == _at
-                ? widget.on.copyWith(color: DC.pure)
-                : widget.off.copyWith(color: OB.wheelInk),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              widget.label(i),
+              textAlign: widget.align,
+              maxLines: 1,
+              style: i == _at
+                  ? widget.on.copyWith(color: DC.pure)
+                  : widget.off.copyWith(color: OB.wheelInk),
+            ),
           ),
         ),
       );

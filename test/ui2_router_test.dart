@@ -293,11 +293,12 @@ void main() {
         home: ProfileSetupView(onSave: (f) async => saved = f),
       ));
 
-      // The name page will not go on without a first name and a username.
+      // The name page will not go on without a first name. No username:
+      // the community asks for one on its first open.
       await next(tester);
       expect(find.text('Welcome to Locus!'), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
       await tester.enterText(find.byType(TextField).at(0), 'Max');
-      await tester.enterText(find.byType(TextField).at(2), 'maxs');
       await tester.pump();
       await next(tester);
 
@@ -318,7 +319,7 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!['sex'], 'f');
       expect(saved!['first_name'], 'Max');
-      expect(saved!['username'], 'maxs');
+      expect(saved!.containsKey('username'), isFalse);
       expect(saved!['name'], 'Max');
       expect(saved!['birth_date'], isA<String>());
       expect(saved!['height_cm'], 170.0);
@@ -337,10 +338,9 @@ void main() {
     });
 
     test('a name splits into its parts and back', () {
-      expect(nameFields(' Max ', 'Smyth', 'maxs'), {
+      expect(nameFields(' Max ', 'Smyth'), {
         'first_name': 'Max',
         'last_name': 'Smyth',
-        'username': 'maxs',
         'name': 'Max Smyth',
       });
       // A profile from before the split keeps its one name.

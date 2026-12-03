@@ -136,7 +136,6 @@ class _SetupFlowState extends State<SetupFlow> {
   bool _creating = false;
   bool _busy = false;
   String? _error;
-  bool _google = false;
 
   WhoopGen _gen = WhoopGen.four;
   bool _pairFailed = false;
@@ -163,7 +162,6 @@ class _SetupFlowState extends State<SetupFlow> {
     super.initState();
     Prefs.setBool(SetupFlow.kRunning, true);
     unawaited(_readPhone());
-    unawaited(_readSignInMethods());
   }
 
   @override
@@ -180,11 +178,6 @@ class _SetupFlowState extends State<SetupFlow> {
           : (await info.iosInfo).name;
       if (mounted && name.trim().isNotEmpty) setState(() => _phone = name);
     } catch (_) {}
-  }
-
-  Future<void> _readSignInMethods() async {
-    final m = await CommunityService.instance.signInMethods();
-    if (mounted) setState(() => _google = m?.google ?? false);
   }
 
   // ── moving between pages ──────────────────────────────────────────────
@@ -302,17 +295,6 @@ class _SetupFlowState extends State<SetupFlow> {
             'We sent a link to $_email. Open it on this phone to set a new '
             'password.');
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = _say(e));
-    }
-  }
-
-  Future<void> _withGoogle() async {
-    try {
-      await CommunityService.instance.signInWithGoogle();
-      if (!mounted) return;
-      _creating = false;
-      _go(SetupStep.terms);
     } catch (e) {
       if (mounted) setState(() => _error = _say(e));
     }
@@ -609,7 +591,6 @@ class _SetupFlowState extends State<SetupFlow> {
           onHelp: () => AppSheet.open<void>(c,
               scroll: true,
               builder: (_) => const SafeArea(child: FlowAccountHelp())),
-          onGoogle: _google ? _withGoogle : null,
           onSkip: () {
             _creating = false;
             _go(SetupStep.terms);
@@ -880,16 +861,8 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
   SetupStep _step = SetupStep.email;
   AccountMode _mode = AccountMode.create;
   String _email = '', _password = '';
-  bool _busy = false, _google = false;
+  bool _busy = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(CommunityService.instance.signInMethods().then((m) {
-      if (mounted) setState(() => _google = m?.google ?? false);
-    }));
-  }
 
   void _to(SetupStep s) => setState(() {
         _step = s;
@@ -963,10 +936,6 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
           onHelp: () => AppSheet.open<void>(c,
               scroll: true,
               builder: (_) => const SafeArea(child: FlowAccountHelp())),
-          onGoogle: _google
-              ? () => _run(
-                  CommunityService.instance.signInWithGoogle, SetupStep.email)
-              : null,
           onNext: (e) {
             _email = e;
             _to(_mode == AccountMode.create

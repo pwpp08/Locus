@@ -10,6 +10,8 @@
 // a value from the start (a wheel always points at something), and the
 // person moves it to theirs.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -44,8 +46,8 @@ class ProfileSetupScreen extends StatelessWidget {
   }
 }
 
-/// The profile's names as written: first and last, and the one the person
-/// goes by in the community.
+/// The profile's names as written, first and last. The community asks for
+/// a username itself, on its first open.
 ({String first, String last, String user}) namesOf(Map<String, dynamic> u) {
   final first = (u['first_name'] as String?)?.trim() ?? '';
   final last = (u['last_name'] as String?)?.trim() ?? '';
@@ -68,13 +70,12 @@ class ProfileSetupScreen extends StatelessWidget {
 
 /// The fields a name page writes: the parts, and the whole name the rest of
 /// the app reads ("Hi Max", the profile header).
-Map<String, dynamic> nameFields(String first, String last, String user) {
-  final f = first.trim(), l = last.trim(), u = user.trim();
+Map<String, dynamic> nameFields(String first, String last) {
+  final f = first.trim(), l = last.trim();
   final whole = [f, l].where((e) => e.isNotEmpty).join(' ');
   return {
     'first_name': f.isEmpty ? null : f,
     'last_name': l.isEmpty ? null : l,
-    'username': u.isEmpty ? null : u,
     'name': whole.isEmpty ? null : whole,
   };
 }
@@ -158,8 +159,7 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
   }
 }
 
-/// "Welcome to Locus!" — the first name, the last, and the name for the
-/// community.
+/// "Welcome to Locus!" — the first name and the last.
 class NamePage extends StatefulWidget {
   final Map<String, dynamic> initial;
   final ValueChanged<Map<String, dynamic>> onDone;
@@ -186,18 +186,15 @@ class _NamePageState extends State<NamePage> {
   late final _n = namesOf(widget.initial);
   late final _first = TextEditingController(text: _n.first);
   late final _last = TextEditingController(text: _n.last);
-  late final _user = TextEditingController(text: _n.user);
 
   @override
   void dispose() {
     _first.dispose();
     _last.dispose();
-    _user.dispose();
     super.dispose();
   }
 
-  bool get _ready =>
-      _first.text.trim().isNotEmpty && _user.text.trim().isNotEmpty;
+  bool get _ready => _first.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext c) {
@@ -211,17 +208,14 @@ class _NamePageState extends State<NamePage> {
       action: widget.action,
       onBack: widget.onBack,
       onNext: _ready
-          ? () => widget.onDone(nameFields(_first.text, _last.text, _user.text))
+          ? () => widget.onDone(nameFields(_first.text, _last.text))
           : null,
       children: [
         const SizedBox(height: S.x6 + S.x1),
         SetupField(_first, label: 'First name', onChanged: changed),
         const SizedBox(height: S.x6 + S.x1),
-        SetupField(_last, label: 'Last name', onChanged: changed),
-        const SizedBox(height: S.x6 + S.x1),
-        SetupField(_user,
-            label: 'Username',
-            capital: TextCapitalization.none,
+        SetupField(_last,
+            label: 'Last name',
             action: TextInputAction.done,
             onChanged: changed),
       ],
@@ -290,18 +284,30 @@ class _BirthdayPageState extends State<BirthdayPage> {
       onNext: () => widget.onDone(birthFields(_birth)),
       children: [
         const SizedBox(height: S.x10 + S.x1 + S.half),
-        SetupWheels(
+        // Centred in the row, and narrowed on a screen too small for the
+        // reference's widths, so neither end is cut off.
+        LayoutBuilder(builder: (c, box) {
+          const natural = [
+            S.x16 + S.x2 - S.hair,
+            S.x16 * 2 - S.x3 - S.hair,
+            S.x16 * 2 - S.x4 - S.hair,
+          ];
+          final total = natural.reduce((a, b) => a + b);
+          final k = math.min(1.0, (box.maxWidth - S.x4) / total);
+          final w = [for (final n in natural) n * k];
+          final left = (box.maxWidth - total * k) / 2;
+          return SetupWheels(
           height: S.x16 * 3 + S.x8 + S.x1,
-          bands: const [(S.x6 + S.x1 + S.hair, S.x16 * 4 + S.x12 - S.x1)],
+          bands: [(left, total * k)],
           wheels: [
-            const SizedBox(width: S.x6 + S.x1 + S.hair),
+            SizedBox(width: left),
             SetupWheel(
               count: 31,
               initial: _day - 1,
               loop: true,
               squeeze: 1.57,
               rowHeight: S.x8,
-              width: S.x16 + S.x2 - S.hair,
+              width: w[0],
               label: (i) => '${i + 1}',
               onChanged: (i) => setState(() => _day = i + 1),
             ),
@@ -311,7 +317,7 @@ class _BirthdayPageState extends State<BirthdayPage> {
               loop: true,
               squeeze: 1.57,
               rowHeight: S.x8,
-              width: S.x16 * 2 - S.x3 - S.hair,
+              width: w[1],
               label: (i) => _monthNames[i],
               onChanged: (i) => setState(() => _month = i + 1),
             ),
@@ -320,12 +326,13 @@ class _BirthdayPageState extends State<BirthdayPage> {
               initial: year,
               squeeze: 1.57,
               rowHeight: S.x8,
-              width: S.x16 * 2 - S.x4 - S.hair,
+              width: w[2],
               label: (i) => '${_y0 + i}',
               onChanged: (i) => setState(() => _year = _y0 + i),
             ),
           ],
-        ),
+          );
+        }),
       ],
     );
   }
@@ -379,11 +386,6 @@ class _BodyPageState extends State<BodyPage> {
 
   @override
   Widget build(BuildContext c) {
-    // The bands sit where the reference puts them: height from 38, weight
-    // from 188, both 135 wide.
-    const hLeft = S.x8 + S.x1 + S.hair, bandW = S.x16 * 2 + S.x3 - S.hair;
-    const wLeft = S.x16 * 3 - S.x1;
-    const half = bandW / 2;
     return SetupFrame(
       picture: const ClipboardPicture(),
       pictureTop: S.x16 + S.x5 + S.half,
@@ -409,14 +411,23 @@ class _BodyPageState extends State<BodyPage> {
           },
         ),
         const SizedBox(height: S.x8 + S.half),
+        // Each column sits centred under its half of the switch above
+        // (IMPERIAL over height, METRIC over weight), at any screen width.
+        LayoutBuilder(builder: (c, box) {
+          final halfW = (box.maxWidth - 2 * S.x1) / 2;
+          final bandW = math.min(S.x16 * 2 + S.x3 - S.hair, halfW - S.x4);
+          final hLeft = S.x1 + (halfW - bandW) / 2;
+          final wLeft = S.x1 + halfW + (halfW - bandW) / 2;
+          final half = bandW / 2;
+          return Column(children: [
         Row(children: [
-          const SizedBox(width: hLeft),
+          SizedBox(width: hLeft),
           SizedBox(
               width: bandW,
               child: Text('HEIGHT',
                   textAlign: TextAlign.center,
                   style: OB.caps.copyWith(color: OB.label))),
-          const SizedBox(width: wLeft - hLeft - bandW),
+          SizedBox(width: wLeft - hLeft - bandW),
           SizedBox(
               width: bandW,
               child: Text('WEIGHT',
@@ -426,10 +437,10 @@ class _BodyPageState extends State<BodyPage> {
         SetupWheels(
           height: S.x16 * 2 + S.x10 + S.x1 + S.half,
           bandHeight: S.x8 + S.x1 - S.hair,
-          bandRadius: const BorderRadius.all(Radius.circular(S.half)),
-          bands: const [(hLeft, bandW), (wLeft, bandW)],
+          bandRadius: R.rMd,
+          bands: [(hLeft, bandW), (wLeft, bandW)],
           wheels: [
-            const SizedBox(width: hLeft),
+            SizedBox(width: hLeft),
             if (_imperial) ...[
               SetupWheel(
                 key: const ValueKey('ft'),
@@ -468,7 +479,7 @@ class _BodyPageState extends State<BodyPage> {
                 label: (i) => '${_cm0 + i} cm',
                 onChanged: (i) => setState(() => _cm = (_cm0 + i).toDouble()),
               ),
-            const SizedBox(width: wLeft - hLeft - bandW),
+            SizedBox(width: wLeft - hLeft - bandW),
             if (_imperial)
               SetupWheel(
                 key: const ValueKey('lb'),
@@ -498,6 +509,8 @@ class _BodyPageState extends State<BodyPage> {
               ),
           ],
         ),
+          ]);
+        }),
       ],
     );
   }

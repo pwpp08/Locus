@@ -128,6 +128,8 @@ class DataSourcesView extends StatelessWidget {
                 for (final use in kSourceUseTitles.keys) _list(c, use),
                 Text(
                   uiText(c, 'Hold a device and drag it to change the order.'),
+                  // A caption under a card is centred (DESIGN.md).
+                  textAlign: TextAlign.center,
                   style: F.over.copyWith(color: p.ink3),
                 ),
                 if (devices.isNotEmpty) ...[
@@ -175,6 +177,7 @@ class DataSourcesView extends StatelessWidget {
                 Text(
                   uiText(c,
                       'A change recalculates the days it moves. Turning a device on that has not been checked on real hardware is experimental.'),
+                  textAlign: TextAlign.center,
                   style: F.over.copyWith(color: p.ink3, height: 1.5),
                 ),
                 if (busy)

@@ -444,6 +444,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                     l?.metricDetailHistoryKeepsSource ??
                         'Days already finished keep the source they were '
                             'calculated with.',
+                    textAlign: TextAlign.center,
                     style: F.over.copyWith(color: p.ink3),
                   ),
                   ],

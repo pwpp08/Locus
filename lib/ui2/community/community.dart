@@ -40,6 +40,7 @@ import '../ui2.dart';
 
 part 'community_parts.dart';
 part 'community_intro.dart';
+part 'community_profile_start.dart';
 part 'community_home.dart';
 part 'team_join.dart';
 part 'team_create.dart';
