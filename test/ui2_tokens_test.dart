@@ -475,7 +475,7 @@ const _notComponents = {
   // repository data, or executing home navigation drill-downs)
   // My Dashboard's edit mode and its add sheet: dashboard_expanded_test
   // drives them through DashboardRows.
-  'HomeSwipeAway', 'DashboardGrid', 'DashboardAddSheet', 'HomeDials',
+  'HomeSwipeAway', 'DashboardGrid', 'DashboardAddScreen', 'HomeDials',
   'HomeScoreDial',
   'HomeDeviceStatus', 'HomeSyncArrow', 'HomeMonitors',
   'HomeSectionHead', 'HomeMyDay', 'HomeActivityRow', 'HomeNoSleepRow',
@@ -540,7 +540,7 @@ const _notComponents = {
   'WindowTicks',
   // A Home tile's picture: one painter per metric, drawn inside the tile (whose
   // own figure and semantics it never replaces).
-  'DashTileArt',
+  'DashTileArt', 'LoadSplitBar', 'MyDayStrip', 'CoachHere', 'CoachPill',
   // Strain's training readiness: reads five series, the load and the last
   // 72 h of sessions. Its body, TrainingReadinessView, is in the gallery.
   'TrainingReadinessCard',

@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../grammar.dart' show HoldDrag, Pressable, TapAway;
-import '../../theme.dart' show C, F, I, Motion, P, R, S, motion;
+import '../../theme.dart' show C, F, HS, I, Motion, P, R, S, motion;
 import '../../ui2.dart' show LucideIcons;
 
 /// How big a metric sits on My Dashboard, smallest first: a slim row, a
@@ -498,50 +498,161 @@ class _SizeBubble extends StatelessWidget {
   }
 }
 
-/// The cards not on the dashboard, to add one: ids with their names and
-/// icons. Pops the chosen id.
-class DashboardAddSheet extends StatelessWidget {
+/// CUSTOMIZE DASHBOARD (the user's reference, 2026-12-03): a page under an X,
+/// the cards not on the dashboard as dark rows (line icon, tracked caps name,
+/// a + on the right) under ADD TO MY DASHBOARD, and a blue-rimmed SAVE. A tap
+/// marks a row (its + turns into a check); SAVE pops the marked ids, in the
+/// order they were marked, and the X pops nothing.
+class DashboardAddScreen extends StatefulWidget {
   final List<(String, String, IconData)> hidden;
-  const DashboardAddSheet(this.hidden, {super.key});
+  const DashboardAddScreen(this.hidden, {super.key});
+
+  @override
+  State<DashboardAddScreen> createState() => _DashboardAddScreenState();
+}
+
+class _DashboardAddScreenState extends State<DashboardAddScreen> {
+  final List<String> _picked = [];
+
+  void _toggle(String id) => setState(
+      () => _picked.contains(id) ? _picked.remove(id) : _picked.add(id));
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(S.gutter, S.x5, S.gutter, S.x4),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('ADD TO MY DASHBOARD', style: F.caps.copyWith(color: p.ink)),
-          const SizedBox(height: S.x3),
-          if (hidden.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: S.x4),
-              child: Text('Everything is on your dashboard already.',
-                  style: F.body.copyWith(color: p.ink3)),
-            )
-          else
-            ConstrainedBox(
-              constraints:
-                  BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .6),
-              child: ListView(shrinkWrap: true, children: [
-                for (final (id, title, icon) in hidden)
-                  Pressable(
-                    onTap: () => Navigator.of(c).pop(id),
-                    semanticLabel: 'Add $title',
-                    child: SizedBox(
-                      height: S.tap + S.x2,
-                      child: Row(children: [
-                        Icon(icon, size: I.md, color: p.ink2),
-                        const SizedBox(width: S.x3),
-                        Expanded(
-                          child: Text(title, style: F.body.copyWith(color: p.ink)),
-                        ),
-                        Icon(LucideIcons.plusCircle, size: I.md, color: p.ink3),
-                      ]),
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(S.x3, S.x2, S.x3, 0),
+            child: SizedBox(
+              height: S.tap,
+              child: Stack(alignment: Alignment.center, children: [
+                Semantics(
+                  header: true,
+                  child: Text('CUSTOMIZE DASHBOARD',
+                      style: F.caps.copyWith(color: p.ink, letterSpacing: 1.6)),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Pressable(
+                    onTap: () => Navigator.of(c).pop(),
+                    semanticLabel: 'Close',
+                    child: SizedBox.square(
+                      dimension: S.tap,
+                      child: Icon(LucideIcons.x, size: I.lg, color: p.ink),
                     ),
                   ),
+                ),
               ]),
             ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(S.gutter, S.x5, S.gutter, S.x4),
+              children: [
+                Row(children: [
+                  Text('ADD TO MY DASHBOARD',
+                      style: F.over.copyWith(color: p.ink2)),
+                  const SizedBox(width: S.x3),
+                  Expanded(
+                    child: Container(
+                      height: S.hair,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [
+                          p.ink.withValues(alpha: .25),
+                          p.ink.withValues(alpha: 0),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: S.x3),
+                if (widget.hidden.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: S.x4),
+                    child: Text('Everything is on your dashboard already.',
+                        textAlign: TextAlign.center,
+                        style: F.body.copyWith(color: p.ink3)),
+                  )
+                else
+                  for (final (id, title, icon) in widget.hidden)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: S.x2),
+                      child: _AddRow(
+                        icon: icon,
+                        title: title,
+                        picked: _picked.contains(id),
+                        onTap: () => _toggle(id),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(S.gutter, S.x2, S.gutter, S.x4),
+            child: Pressable(
+              onTap: () => Navigator.of(c).pop(List<String>.of(_picked)),
+              semanticLabel: 'Save',
+              child: Container(
+                height: S.x12,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: R.rPill,
+                  border: Border.all(color: HS.link, width: S.half),
+                ),
+                child: Text('SAVE',
+                    style: F.body.copyWith(
+                        color: p.ink,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4)),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AddRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool picked;
+  final VoidCallback onTap;
+  const _AddRow({
+    required this.icon,
+    required this.title,
+    required this.picked,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: '${picked ? 'Remove' : 'Add'} $title',
+      child: Container(
+        height: S.x12 + S.x2,
+        padding: const EdgeInsets.symmetric(horizontal: S.x4),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(p.ink.withValues(alpha: .06), p.card),
+          borderRadius: R.rXxl,
+          border: picked ? Border.all(color: HS.link, width: S.half) : null,
+        ),
+        child: Row(children: [
+          Icon(icon, size: I.md, color: p.ink),
+          const SizedBox(width: S.x4),
+          Expanded(
+            child: Text(title.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
+          ),
+          Icon(picked ? LucideIcons.check : LucideIcons.plus,
+              size: I.md, color: picked ? HS.link : p.ink),
         ]),
       ),
     );

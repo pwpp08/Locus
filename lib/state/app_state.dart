@@ -88,6 +88,7 @@ import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'alarm_mode.dart';
 import '../models/alarm_item.dart' show AlarmItem;
+import 'ai_master.dart';
 import 'prefs.dart';
 import '../health/watch_step_reference.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
@@ -2177,7 +2178,7 @@ class AppState extends ChangeNotifier {
   Future<void> _maybeGenerateBriefing({DateTime? now}) async {
     final cfg = coachConfig;
     final r = repo;
-    if (cfg == null || !cfg.configured || r == null) return;
+    if (cfg == null || !cfg.configured || r == null || !AiMaster.on) return;
     final at = now ?? DateTime.now();
     if (at.millisecondsSinceEpoch - _lastBriefingAttemptMs < 10 * 60 * 1000) {
       return; // one attempt per 10 min — never a retry storm
@@ -3030,7 +3031,7 @@ class AppState extends ChangeNotifier {
       await NotificationCenter.instance.scheduleAiReminders(
         prefs,
         ai,
-        aiConfigured: coachConfig?.hasKey ?? false,
+        aiConfigured: AiMaster.on && (coachConfig?.hasKey ?? false),
         bedtimeMinOfDay: cd.bedtimeMin,
         journalDoneToday: BriefingStore.journalDoneToday(),
         sweepHeadline: await _sweepHeadlineNow(),

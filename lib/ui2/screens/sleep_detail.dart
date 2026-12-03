@@ -32,6 +32,7 @@ import 'home_screen.dart';
 import 'metric_detail.dart';
 import 'movement_lane.dart';
 import 'nap_detail.dart' show NapDetailScreen;
+import 'review_topics.dart' show sleepReviewTopic;
 import '../../compute/stress_monitor.dart' show StressLevel;
 import 'stress_monitor.dart'
     show StressMonitorScreen, StressSource, stressLevelColor;
@@ -515,7 +516,11 @@ class _SleepDetailState extends State<SleepDetail> {
     final n = d.night;
     final staged = _deviceNight(d);
     final night = staged ?? n;
-    return DialScaffold(title: title, children: [
+    return DialScaffold(
+        title: title,
+        review: () => sleepReviewTopic(d, shown),
+        autoReview: true,
+        children: [
       _SleepHero(d: d, stress: _stress[d.day]),
       if (n['provisional'] == true)
         Padding(

@@ -37,7 +37,7 @@ Future<bool> startStrengthSession(BuildContext c,
   } catch (_) {
     return false;
   }
-  final a = activityByName('Weight training');
+  final a = activityByName('Weightlifting');
   if (a == null || app.activeWorkout != null) return false;
   final nav = Navigator.of(c);
   final repo = repoOf(c);

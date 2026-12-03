@@ -58,7 +58,7 @@ void main() {
     expect(genericSport(_features(b)), 'cycling');
   });
 
-  test('sets and rests read as weight training', () {
+  test('sets and rests read as weightlifting', () {
     // Two minutes of work (heart up, wrist busy), one of rest (wrist still):
     // the wrist is still about a third of the time, as in a logged session.
     final b = _bout(
@@ -69,7 +69,7 @@ void main() {
     );
     final f = _features(b);
     expect(f.stillShare, closeTo(1 / 3, .05));
-    expect(genericSport(f), 'weight_training');
+    expect(genericSport(f), 'weightlifting');
   });
 
   test('a wrist that never rests, without steps, stays unnamed', () {

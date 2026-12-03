@@ -36,6 +36,7 @@ import '../../ai/briefing.dart';
 import '../../ai/briefing_engine.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart';
+import '../../state/ai_master.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'ai_briefing.dart';
@@ -67,6 +68,7 @@ const Color kCoachAccent = C.dialStrain;
 /// process just could not read it through a locked keychain, and hiding the
 /// button there would tell a configured user their coach had vanished.
 bool coachReady(BuildContext c) {
+  if (!AiMaster.on) return false;
   try {
     final cfg = c.watch<CoachConfig>();
     return cfg.configured || cfg.keyUnreadable;
@@ -81,6 +83,7 @@ bool coachReady(BuildContext c) {
 /// that into a plain "not configured" — so a tap handler asking [coachReady]
 /// sends a fully configured user to the setup form every time.
 bool coachReadyNow(BuildContext c) {
+  if (!AiMaster.on) return false;
   try {
     final cfg = c.read<CoachConfig>();
     return cfg.configured || cfg.keyUnreadable;
@@ -118,7 +121,10 @@ Future<void> openCoachSheet(
   String? initialMessage,
   BriefingPeriod? outlook,
   String? sessionId,
+  CoachSeed? seed,
 }) {
+  // AI switched off in settings: nothing opens.
+  if (!AiMaster.on) return Future.value();
   if (!coachReadyNow(c)) {
     go(c, const CoachSetup());
     return Future.value();
@@ -130,8 +136,16 @@ Future<void> openCoachSheet(
     builder: (_) => CoachScreen(
         initialMessage: initialMessage,
         outlook: outlook,
-        sessionId: sessionId),
+        sessionId: sessionId,
+        seed: seed),
   );
+}
+
+/// An answer the app has already written (a review of the screen the coach
+/// button was pressed on), opened as the coach's first turn.
+class CoachSeed {
+  final String question, answer, title;
+  const CoachSeed(this.question, this.answer, {this.title = ''});
 }
 
 /// The most of the screen the coach sheet grows to.
@@ -163,11 +177,15 @@ class CoachScreen extends StatefulWidget {
   /// Open on this past chat (from the history) instead of a new one.
   final String? sessionId;
 
+  /// Open with this answer as the coach's first turn.
+  final CoachSeed? seed;
+
   const CoachScreen({
     super.key,
     this.initialMessage,
     this.outlook,
     this.sessionId,
+    this.seed,
   });
 
   @override
@@ -234,6 +252,14 @@ class _CoachScreenState extends State<CoachScreen> {
     if (widget.sessionId case final id?) await _openSession(id);
     if (widget.outlook case final period?) {
       await _openOutlook(engine, period);
+    }
+    if (widget.seed case final s?) {
+      engine.seedAnswer(s.question, s.answer, title: s.title);
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(engine.transcript);
+      });
     }
     final first = widget.initialMessage;
     if (first != null && first.trim().isNotEmpty && !_sentInitial) {

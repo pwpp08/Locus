@@ -2,7 +2,6 @@
 // coach screen's own header, which is no longer the shared nav bar.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -41,11 +40,12 @@ void main() {
       t,
       DailyOutlookRow(evening: false, onOutlook: () => taps.add('outlook')),
     );
-    expect(find.text('Daily Outlook'), findsOneWidget);
+    expect(find.text('DAILY OUTLOOK'), findsOneWidget);
     expect(find.byType(AiOrb), findsNothing, reason: 'no coloured circle');
     final strip = t.getSize(find.byType(DailyOutlookRow));
     expect(strip.width, closeTo(390, 1), reason: 'as wide as the row');
-    await t.tap(find.text('Daily Outlook'));
+    expect(strip.height, 48 + 12, reason: 'the strip and its gap under it');
+    await t.tap(find.text('DAILY OUTLOOK'));
     expect(taps, ['outlook']);
   });
 
@@ -53,35 +53,35 @@ void main() {
       (t) async {
     await pump(
       t,
-      DailyOutlookRow(
-          name: 'Greg', evening: false, read: true, onOutlook: () {}),
+      DailyOutlookRow(evening: false, read: true, onOutlook: () {}),
     );
-    expect(find.text('Locus Coach'), findsOneWidget);
-    expect(find.textContaining('Daily Outlook'), findsNothing);
+    expect(find.text('LOCUS COACH'), findsOneWidget);
+    expect(find.textContaining('DAILY OUTLOOK'), findsNothing);
   });
 
-  testWidgets('the strip carries the first name, at the reference proportions',
+  testWidgets('Your Day In Review is the same strip, in sentence case',
       (t) async {
-    await pump(
-      t,
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: DailyOutlookRow(
-            name: 'Greg Smith', evening: false, onOutlook: () {}),
-      ),
-    );
-    final text = find.text("Greg's Daily Outlook");
-    expect(text, findsOneWidget);
-    // The reference: the strip 48 tall, the words at 17 starting after a
-    // 16 inset, the sun and a 12 gap, about three strip-heights long.
-    final strip = t.getRect(find.byType(DailyOutlookRow));
-    expect(strip.height, 48 + 12, reason: 'the strip and its gap under it');
-    final words = t.getRect(text);
-    expect(words.left - strip.left, closeTo(16 + I.md + 12, 2));
-    final ink = (t.renderObject(text) as RenderParagraph)
-        .getMaxIntrinsicWidth(double.infinity);
-    expect(ink, closeTo(150, 14));
-    expect(t.takeException(), isNull);
+    var opened = 0;
+    await pump(t, DayReviewRow(onOpen: () => opened++));
+    expect(find.text('Your Day In Review'), findsOneWidget);
+    expect(t.getSize(find.byType(DayReviewRow)).width, closeTo(390, 1));
+    await t.tap(find.text('Your Day In Review'));
+    expect(opened, 1);
+  });
+
+  test('the review shows from 90 minutes before the usual bedtime', () {
+    const bed = 23 * 60; // 23:00
+    expect(DayReviewRow.due(21 * 60 + 29, bed), isFalse);
+    expect(DayReviewRow.due(21 * 60 + 30, bed), isTrue);
+    expect(DayReviewRow.due(23 * 60 + 40, bed), isTrue);
+    expect(DayReviewRow.due(3 * 60, bed), isTrue, reason: 'still tonight');
+    expect(DayReviewRow.due(5 * 60, bed), isFalse, reason: 'a new day');
+    expect(DayReviewRow.due(15 * 60, bed), isFalse);
+    // A bedtime after midnight still counts from the evening.
+    expect(DayReviewRow.due(22 * 60 + 30, 60), isFalse);
+    expect(DayReviewRow.due(23 * 60 + 45, 60), isTrue);
+    // No usual bedtime known: nothing is guessed.
+    expect(DayReviewRow.due(23 * 60, null), isFalse);
   });
 
   testWidgets('the coach screen header: the name, the model tag (here: not set up) and History',

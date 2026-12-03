@@ -580,7 +580,8 @@ A stack of small cards, each one thing worth a sentence today, read off stored s
 ### 11.5 My Day
 
 - **Section head:** "My Day" in `F.t1`. The trailing `PlusButton` opens the plus menu (§11.6).
-- **Daily Outlook card** (today only), directly under the head: one full-width `Surface`, 56 tall, padding 16 across: a sunrise glyph (sunset from 17:00) at I.lg in **ink3, no colour**, 12, "Daily Outlook" in `F.head` w500 ink, and a chevron at I.lg ink3. No coach orb beside it. It opens the coach on today's outlook (§14.10).
+- **Daily Outlook strip** (today only, and only with AI on), directly under the head: one full-width strip, 48 tall, radius 12, a 1.5 rim running violet (`DC.stripRimA`) to ice blue (`DC.stripRimC`) round a ground of violet-navy going to teal-navy (`DC.outlookFillA` to `C`). A sunrise glyph (sunset from 17:00) at I.md in white, 12, "DAILY OUTLOOK" in `F.caps` tracked 1.4 white, and a blue chevron (`DC.outlookChevron`) at the right. No coach button beside it. Once read it says LOCUS COACH. It opens the coach on today's outlook (§14.10).
+- **Your Day In Review strip** (today only): the same strip with the review ground (`DC.reviewFillA` to `C`), a moon glyph and "Your Day In Review" in sentence case. It stands in place of the outlook from 90 minutes before the usual bedtime (the sleep planner's, else the learned one) until 04:00; with no usual bedtime it never shows. It opens the coach's evening review, and with AI off the day's heart-rate breakdown.
 - **ACTIVITIES card:** a `Surface` with padding 16/8/16/16.
   - **Header:** `ACTIVITIES` in `F.caps` tracking .6 (indented 4). On the right, a `maximize2` icon (I.md ink3) in a 44 box opens the sideways day-HR screen (§14.3).
   - **Rows:** last night's sleep first, then the day's sessions oldest first, 12 apart. The empty state is "Nothing recorded for this day yet." in `F.body` ink3.
@@ -620,9 +621,7 @@ Home is a `CustomScrollView` with `kPullPhysics` (always scrollable, bouncing) a
 ### 11.7 My Dashboard
 
 - **Section head:** "My Dashboard" with `CUSTOMIZE` (`F.caps`) and a pencil (I.md) on the right.
-- **Editor:** a scrolling sheet titled `MY DASHBOARD`, with the sub-line "Choose what to show and drag to reorder."
-  - A reorderable list, 55 % of the screen tall. Each row: a grip handle in a 44 box, the metric icon at I.md ink2, the title in `F.body`, and an `AppSwitch`.
-  - **Save** is a white `BigButton`.
+- **Add screen:** a page, not a sheet, titled `CUSTOMIZE DASHBOARD` with a close X at the left. Under `ADD TO MY DASHBOARD` (`F.over` ink2, then a rule fading to nothing) the cards not on the dashboard, one per row: a rounded dark row (`R.xxl`, ink 6 % over `card`) 56 tall with the line icon at I.md, the name in `F.caps` tracked 1, and a plus at the right. A tap marks a row (blue rim, plus turns to a check). SAVE is a 48 tall pill with a blue rim (`HS.link`) at the foot; it adds every marked card in the order marked. Cards are rearranged, resized and removed in place on Home (long press), and the back gesture leaves that edit mode first.
 - **Default tiles:** Strain & Recovery chart, HRV, resting HR, steps, zones 1–3, zones 4–5, sleep performance.
 - **Metric row:** a `Surface` with padding 16 that opens Trend View on that metric.
   - The icon at I.md ink3, 12, then the title in `F.caps` (2 lines).
@@ -1274,3 +1273,10 @@ The first two weeks, while Locus learns your normal. Each metric unlocks on its 
 - **Compare metrics** draws its two series in strain blue (`kCompareColour`, `C.dialStrain`) and grey (`p.ink2`), whatever the metrics: the pairing Strain & Recovery draws its two lines in. No amber.
 - **Paired line labels** (`ScrubPair`): on each day the higher value is labelled above its point and the lower below, so close values never print over each other.
 - **My workouts:** the saved workouts come first, then Generate with AI and Build a workout, then Start a Workout.
+
+### 14.14 AI everywhere, and off
+
+- **Master switch:** AI settings opens with `AI features`. Off, nothing in the app talks to a model: the floating button, the Daily Outlook strip, the reviews and the briefings are gone, and every screen works without them. Under it, `Automatic reviews` (in the AI button group) controls the unasked reviews.
+- **The coach button on a screen** (`CoachHere`, bottom right or where the AI button is set to sit): on an opened activity, night or nap it reviews the screen by itself, the round button growing into an "Analyzing…" pill with a light running round its rim, then into a bar with the first two lines of the review and a chevron that folds back after eight seconds; a tap opens the coach with the review as its first turn. On a chart or a day's strain it waits to be pressed, then does the same and opens the coach when the answer is back. On Home and the other tabs it only opens the chat. The review is told only the numbers the screen shows and is kept per screen and numbers, so reopening costs nothing.
+- **Activity summary:** a strength-type session with a strain shows CARDIO and MUSCULAR as a split bar with a white tick and the percentages under each end (`LoadSplitBar`), worked out from the strain it has and the minutes it worked.
+

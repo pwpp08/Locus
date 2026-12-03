@@ -209,7 +209,7 @@ String genericSport(BoutFeatures f) {
   if (cad != null && cad >= 30) return kUnknownSport;
   if (still >= .55 && med < kStillSecond && f.minutes >= 10) return 'cycling';
   if (still >= .15 && still <= .45 && med >= .12) {
-    return f.hrrMean >= .65 ? 'hiit' : 'weight_training';
+    return f.hrrMean >= .65 ? 'hiit' : 'weightlifting';
   }
   return kUnknownSport;
 }
@@ -434,7 +434,8 @@ const double kEndShare = .6;
 
 /// Sports whose heart rate climbs and falls with sets and rests.
 const Set<String> kIntervalSports = {
-  'weight_training', 'hiit', 'powerlifting', 'bodyweight', 'calisthenics',
+  'weightlifting', 'weight_training', 'hiit', 'powerlifting', 'bodyweight',
+  'calisthenics',
   'kettlebell', 'crossfit', 'circuit_training', 'functional',
 };
 

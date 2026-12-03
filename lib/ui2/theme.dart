@@ -900,15 +900,21 @@ class DC {
   static const dim = Color(0xFF465058);
   static const shade = Color(0x8C0B0D10);
 
-  /// The Daily Outlook strip: warm tan into slate, sampled off the reference,
-  /// and the near-white of its two glyphs.
-  static const outlookWarm = Color(0xFF8F8574);
-  static const outlookMid = Color(0xFF6A6B6C);
-  static const outlookSlate = Color(0xFF46586A);
+  /// The purple-gradient strips (Daily Outlook, Your Day In Review), sampled
+  /// off the reference: a ground of violet-navy going to deep teal-navy, a
+  /// rim from violet to ice blue, a white glyph and a blue chevron. The review
+  /// strip's ground is a shade lighter.
+  static const stripRimA = Color(0xFF8174CC);
+  static const stripRimB = Color(0xFF7F93C4);
+  static const stripRimC = Color(0xFF93C1D9);
+  static const outlookFillA = Color(0xFF262247);
+  static const outlookFillB = Color(0xFF283043);
+  static const outlookFillC = Color(0xFF1E4556);
+  static const reviewFillA = Color(0xFF302B53);
+  static const reviewFillB = Color(0xFF2F344A);
+  static const reviewFillC = Color(0xFF254552);
   static const outlookGlyph = Color(0xE6FFFFFF);
-
-  /// The strip's chevron: warm sand, the one coloured glyph on it.
-  static const outlookChevron = Color(0xFFE6D3A8);
+  static const outlookChevron = Color(0xFF6FA6EE);
 
   static const stageAwake = Color(0xFFC8C8C8);
   static const stageLight = Color(0xFFA4A2F2);
@@ -1961,6 +1967,9 @@ class Motion {
 
   /// One pass of the three dots while the coach is thinking (the coach thinking dots).
   static const typing = Duration(milliseconds: 1200);
+
+  /// One sweep of light round the coach button's rim while it analyses.
+  static const sweep = Duration(milliseconds: 1800);
   static const linger = Duration(milliseconds: 1300);
 
   /// White filling the word LOCUS on the pull to refresh ([WordmarkFill]).

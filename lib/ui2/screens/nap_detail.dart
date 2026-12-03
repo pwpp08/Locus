@@ -24,7 +24,9 @@ import '../../models/activity_suggestion.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../ui2.dart';
+import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart' show repoOf;
+import 'review_topics.dart' show napReviewTopic;
 import 'log_workout.dart' show bumpInsights;
 import 'movement_lane.dart';
 import 'sleep_detail.dart' show NapStagesCard;
@@ -505,7 +507,11 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
     final d = _d ?? NapDetailData.bare(_nap, day: widget.day);
     return Scaffold(
       backgroundColor: p.bg,
-      body: SafeArea(
+      body: CoachHere(
+        // A nap still waiting for Save is not reviewed: nothing is kept yet.
+        auto: widget.pending == null,
+        topic: () => _d == null ? null : napReviewTopic(d),
+        child: SafeArea(
         child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -560,6 +566,7 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

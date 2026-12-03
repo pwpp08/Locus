@@ -32,6 +32,7 @@ import 'dial_parts.dart' show kDialGround;
 import 'home/home_dashboard_edit.dart' show DashItem, DashSize, DashboardGrid;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
+import 'coach_here.dart' show CoachHere, ReviewTopic;
 import 'tile_art.dart';
 import 'home_screen.dart'
     show
@@ -2534,7 +2535,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     // The dial screens' ground: slate at the top falling to near black.
     return Scaffold(
       backgroundColor: DC.bgFoot,
-      body: DecoratedBox(
+      body: CoachHere(
+        topic: _reviewTopic,
+        child: DecoratedBox(
         decoration: kDialGround,
         child: SafeArea(
         child: ListView(
@@ -2787,6 +2790,46 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         ),
       ),
       ),
+      ),
+    );
+  }
+
+  /// What the coach is told about the chart on screen: the metric, the window
+  /// and the days' values in it. Null while there is nothing to read.
+  ReviewTopic? _reviewTopic() {
+    final daily = _daily;
+    if (_compare || daily == null) return null;
+    final end = shiftDay(_today, -_back * _win);
+    final values = <(String, double)>[
+      for (var i = _win - 1; i >= 0; i--)
+        if (daily[shiftDay(end, -i)] case final v?) (shiftDay(end, -i), v),
+    ];
+    if (values.isEmpty) return null;
+    final nums = [for (final (_, v) in values) v];
+    final mean = nums.reduce((a, b) => a + b) / nums.length;
+    String f(double v) => v.toStringAsFixed(v.abs() >= 100 ? 0 : 1);
+    final unit = _m.unit == null ? '' : ' ${_m.unit}';
+    final window = switch (_range) {
+      TrendRange.day => 'one day',
+      TrendRange.week => 'the last 7 days',
+      TrendRange.month => 'the last 30 days',
+      TrendRange.sixMonths => 'the last 6 months',
+    };
+    final lines = <String>[
+      'Chart: ${_m.title}, over $window ending $end',
+      'Days with a value: ${values.length} of $_win',
+      'Average: ${f(mean)}$unit',
+      'Lowest: ${f(nums.reduce(math.min))}$unit',
+      'Highest: ${f(nums.reduce(math.max))}$unit',
+      // The days themselves, up to a month of them.
+      if (values.length <= 31)
+        'By day: ${[for (final (d, v) in values) '$d ${f(v)}'].join(', ')}',
+    ];
+    return ReviewTopic(
+      key: 'trend:${_m.id}:${_range.name}:$end',
+      title: '${_m.title} review',
+      question: 'What do you make of my ${_m.title.toLowerCase()}?',
+      facts: lines.join('\n'),
     );
   }
 

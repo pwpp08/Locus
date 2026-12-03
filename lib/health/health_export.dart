@@ -1737,6 +1737,7 @@ HealthWorkoutActivityType healthActivityForType(
     case 'lifting':
     // The catalogue's stored keys (`Activity.typeKey`). Without them a
     // 'Weight training' session landed in Apple Health as Other, #184 again.
+    case 'weightlifting':
     case 'weight_training':
     case 'powerlifting':
     case 'kettlebell':

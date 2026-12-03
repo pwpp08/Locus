@@ -36,6 +36,7 @@ import '../../models/metric.dart' show whyFromNote;
 import '../screens/home_screen.dart'
     show monthShortName, repoOf, weekdayShortName;
 import '../screens/metric_detail.dart' show detailScaffold;
+import '../screens/review_topics.dart' show strainReviewTopic;
 import '../screens/trend_view.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../screens/training_readiness_card.dart' show TrainingReadinessCard;
@@ -459,6 +460,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
               _inputs(p, l, d)),
         ],
       ],
+      review: () => strainReviewTopic(d),
     );
   }
 

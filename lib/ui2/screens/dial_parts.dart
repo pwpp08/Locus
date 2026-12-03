@@ -11,6 +11,7 @@ import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
+import 'coach_here.dart' show CoachHere, ReviewTopic;
 import 'home_screen.dart' show monthShortName, pointsOf, weekdayShortName;
 import 'trend_view.dart' show TrendViewScreen, shiftDay;
 
@@ -94,6 +95,12 @@ class DialScaffold extends StatefulWidget {
   /// its foot.
   final bool band;
 
+  /// What the coach button on this screen reviews (coach_here.dart); null
+  /// leaves the screen without one. [autoReview] writes the review as the
+  /// screen opens instead of when the button is pressed.
+  final ReviewTopic? Function()? review;
+  final bool autoReview;
+
   const DialScaffold({
     super.key,
     required this.title,
@@ -103,6 +110,8 @@ class DialScaffold extends StatefulWidget {
     this.titleAt = 32,
     this.backdrop,
     this.band = false,
+    this.review,
+    this.autoReview = false,
   });
 
   @override
@@ -120,9 +129,7 @@ class _DialScaffoldState extends State<DialScaffold> {
 
   @override
   Widget build(BuildContext c) {
-    return Scaffold(
-        backgroundColor: DC.bgFoot,
-        body: Stack(children: [
+    final page = Stack(children: [
           const Positioned.fill(child: DecoratedBox(decoration: kDialGround)),
           ?widget.backdrop,
           if (widget.band)
@@ -194,8 +201,14 @@ class _DialScaffoldState extends State<DialScaffold> {
               ),
             ]),
           ),
-        ]),
-      );
+        ]);
+    return Scaffold(
+      backgroundColor: DC.bgFoot,
+      body: widget.review == null
+          ? page
+          : CoachHere(
+              auto: widget.autoReview, topic: widget.review!, child: page),
+    );
   }
 }
 

@@ -9,6 +9,7 @@ import 'coach/coach_config.dart';
 import 'l10n/app_localizations.dart';
 import 'notify/notification_service.dart';
 import 'notify/tap_router.dart';
+import 'state/ai_master.dart';
 import 'state/app_state.dart';
 import 'state/clock_format.dart';
 import 'state/locale_controller.dart';
@@ -640,23 +641,28 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     // SELECT, not watch: a bool that flips twice a workout, not the ~1 Hz
     // AppState tick.
     final live = context.select<AppState, bool>((a) => a.activeWorkout != null);
-    return AppShell(
-      key: ValueKey(_rev),
-      initial: _domain,
-      banner: live ? const _LiveSessionBar() : null,
-      onSelect: (d) => _domain = d,
-      onAction: (c) => openActionSheet(c),
-      // The floating coach button, once there is a model to ask.
-      onAi: coachReady(context) ? openCoachSheet : null,
-      onAiHold: (c) => Navigator.of(c).push(MaterialPageRoute<void>(
-          builder: (_) => const AiButtonSettings())),
-      builder: (c, d) => switch (d) {
-        ShellDomain.today => const HomeScreen(),
-        ShellDomain.strength => const StrengthTrainerScreen(tabMode: true),
-        ShellDomain.health => const HealthTab(),
-        ShellDomain.more => const ProfileHome(tab: true),
-        ShellDomain.community => const CommunityScreen(tab: true),
-      },
+    // The AI switch in settings takes the coach button away (or brings it
+    // back) at once.
+    return ValueListenableBuilder<int>(
+      valueListenable: AiMaster.changed,
+      builder: (context, _, _) => AppShell(
+        key: ValueKey(_rev),
+        initial: _domain,
+        banner: live ? const _LiveSessionBar() : null,
+        onSelect: (d) => _domain = d,
+        onAction: (c) => openActionSheet(c),
+        // The floating coach button, once there is a model to ask.
+        onAi: coachReady(context) ? openCoachSheet : null,
+        onAiHold: (c) => Navigator.of(c).push(MaterialPageRoute<void>(
+            builder: (_) => const AiButtonSettings())),
+        builder: (c, d) => switch (d) {
+          ShellDomain.today => const HomeScreen(),
+          ShellDomain.strength => const StrengthTrainerScreen(tabMode: true),
+          ShellDomain.health => const HealthTab(),
+          ShellDomain.more => const ProfileHome(tab: true),
+          ShellDomain.community => const CommunityScreen(tab: true),
+        },
+      ),
     );
   }
 }

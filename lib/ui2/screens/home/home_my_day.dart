@@ -33,16 +33,79 @@ class HomeSectionHead extends StatelessWidget {
   }
 }
 
-/// Under the My Day title: one full-width strip that opens the day's
-/// briefing, "{first name}'s Daily Outlook" on a warm-to-slate ground.
-/// Measured off the reference: 44 tall, a 20 pt sun 9 in, the words 14 pt
-/// medium, slightly tight, a 22 pt chevron 10 from the right.
+/// One of the My Day strips: full width, 48 tall, a ground of purple-navy
+/// going to teal-navy under a thin rim running violet to ice blue (the
+/// user's reference, 2026-12-03). A glyph at the left, the words, and a blue
+/// chevron at the right.
+class MyDayStrip extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  /// The grounds (three stops, left to right): the outlook's or the review's.
+  final List<Color> fill;
+  final VoidCallback onTap;
+
+  /// Tracked capitals (the outlook) or sentence case (the review).
+  final bool caps;
+  const MyDayStrip({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.fill,
+    required this.onTap,
+    this.caps = false,
+  });
+
+  static const height = S.x12;
+  static const rim = LinearGradient(
+    colors: [DC.stripRimA, DC.stripRimB, DC.stripRimC],
+  );
+
+  @override
+  Widget build(BuildContext c) {
+    final inner = BorderRadius.all(Radius.circular(R.lg - S.half + S.hair));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x3),
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: title,
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.all(S.hair + S.hair / 2),
+          decoration: const BoxDecoration(gradient: rim, borderRadius: R.rLg),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: fill, stops: const [0, .5, 1]),
+              borderRadius: inner,
+            ),
+            child: Row(children: [
+              Icon(icon, size: I.md, color: DC.outlookGlyph),
+              const SizedBox(width: S.x3),
+              Expanded(
+                child: Text(caps ? title.toUpperCase() : title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: caps
+                        ? F.caps.copyWith(color: C.white, letterSpacing: 1.4)
+                        : F.dOutlook.copyWith(color: C.white)),
+              ),
+              const Icon(LucideIcons.chevronRight,
+                  size: I.md + S.hair + S.hair, color: DC.outlookChevron),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Under the My Day title: the day's briefing as one full-width purple strip,
+/// "DAILY OUTLOOK", no coach button beside it. After it has been read it
+/// reads "LOCUS COACH" and opens the coach.
 class DailyOutlookRow extends StatelessWidget {
   final bool evening;
   final VoidCallback onOutlook;
-
-  /// The user's name from their profile; only its first word is used.
-  final String? name;
 
   /// Today's outlook has been read: the strip is now the way into the coach
   /// and says so.
@@ -51,54 +114,53 @@ class DailyOutlookRow extends StatelessWidget {
     super.key,
     required this.evening,
     required this.onOutlook,
-    this.name,
     this.read = false,
   });
 
   /// The day whose outlook was last opened, as a day label.
   static const readPref = 'outlook.read_day';
 
-  static const height = S.x12;
-  static const ground = LinearGradient(
-    colors: [DC.outlookWarm, DC.outlookMid, DC.outlookSlate],
-    stops: [0, .4, 1],
-  );
+  static const height = MyDayStrip.height;
 
   @override
-  Widget build(BuildContext c) {
-    final first = name?.trim().split(RegExp(r'\s+')).first ?? '';
-    final title = read
-        ? 'Locus Coach'
-        : first.isEmpty
-            ? 'Daily Outlook'
-            : "$first's Daily Outlook";
-    const ink = DC.outlookGlyph;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: S.x3),
-      child: Pressable(
+  Widget build(BuildContext c) => MyDayStrip(
+        icon: evening ? LucideIcons.sunset : LucideIcons.sunrise,
+        title: read ? 'Locus Coach' : 'Daily Outlook',
+        fill: const [DC.outlookFillA, DC.outlookFillB, DC.outlookFillC],
         onTap: onOutlook,
-        semanticLabel: title,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: S.x4),
-          decoration: const BoxDecoration(gradient: ground, borderRadius: R.rLg),
-          child: Row(children: [
-            Icon(evening ? LucideIcons.sunset : LucideIcons.sun,
-                size: I.md, color: ink),
-            const SizedBox(width: S.x3),
-            Expanded(
-              child: Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: F.dOutlook.copyWith(color: C.white)),
-            ),
-            const Icon(LucideIcons.chevronRight, size: I.md + S.hair + S.hair,
-                color: DC.outlookChevron),
-          ]),
-        ),
-      ),
-    );
+        caps: true,
+      );
+}
+
+/// "Your Day In Review": the evening strip, with the outlook's rim. Shown
+/// from about an hour and a half before the usual bedtime.
+class DayReviewRow extends StatelessWidget {
+  final VoidCallback onOpen;
+  const DayReviewRow({super.key, required this.onOpen});
+
+  /// How long before the usual bedtime the strip appears.
+  static const leadMin = 90;
+
+  /// Whether it is time to show it: [nowMin] is the minute of the day and
+  /// [bedMin] the usual bedtime's, both counted from midnight. Shown from
+  /// [leadMin] before bed until 04:00; null while the usual bedtime is not
+  /// known (nothing is guessed).
+  static bool due(int nowMin, int? bedMin) {
+    if (bedMin == null) return false;
+    // A bedtime after midnight is the evening's too: count from 12:00.
+    int shift(int m) => (m - 12 * 60) % 1440;
+    final start = shift(bedMin - leadMin);
+    final now = shift(nowMin);
+    return now >= start && now < shift(4 * 60);
   }
+
+  @override
+  Widget build(BuildContext c) => MyDayStrip(
+        icon: LucideIcons.moon,
+        title: 'Your Day In Review',
+        fill: const [DC.reviewFillA, DC.reviewFillB, DC.reviewFillC],
+        onTap: onOpen,
+      );
 }
 
 class HomeMyDay extends StatelessWidget {

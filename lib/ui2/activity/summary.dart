@@ -32,6 +32,9 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../data/db.dart';
+import 'load_split.dart';
+import '../screens/coach_here.dart' show CoachHere;
+import '../screens/review_topics.dart' show activityReviewTopic;
 import '../../gps/gpx_export.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -1026,7 +1029,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final iconCount = 1 + (canChangeType ? 1 : 0);
     return Scaffold(
       backgroundColor: p.bg,
-      body: SafeArea(
+      body: CoachHere(
+        // A session that did not save has nothing to review yet.
+        auto: true,
+        topic: () => unsaved ? null : activityReviewTopic(r, a),
+        child: SafeArea(
         child: Column(
           children: [
             Padding(
@@ -1120,6 +1127,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -1176,6 +1184,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       ..._definingObject(c, p),
       const SizedBox(height: S.x5),
       SessionStats(r),
+      ..._loadSplit(p),
       // TS-09 — directly under the measurements, because that is what it is
       // being asked against, and directly where the answer lands: once rated,
       // this card is gone and 'Your rating' is the last row of the card above.
@@ -1867,6 +1876,27 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             Arch.basic:
         return const [];
     }
+  }
+
+  /// CARDIO / MUSCULAR for a strength-type session that has a strain: how
+  /// much of its load was the heart and how much the lifting (load_split.dart).
+  List<Widget> _loadSplit(P p) {
+    final active = r.zoneMinutes.length == 5
+        ? r.zoneMinutes.fold<double>(0, (a, b) => a + b)
+        : r.hr.whereType<double>().length.toDouble();
+    final share = muscularShare(
+        type: a.typeKey, strain: r.strain, activeMinutes: active);
+    if (share == null) return const [];
+    return [
+      const SizedBox(height: S.x3),
+      Surface(child: LoadSplitBar(muscular: share)),
+      const SizedBox(height: S.x2),
+      Text(
+          'Cardio is what your heart did. Muscular is the load from lifting, '
+          'estimated from how long you worked.',
+          textAlign: TextAlign.center,
+          style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+    ];
   }
 
   List<Widget> _zoneSection(P p) => r.zoneMinutes.length != 5

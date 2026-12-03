@@ -1317,6 +1317,12 @@ class LocalDb {
     await _createObservation(db);
     await _createCycleSymptom(db);
     await _ensureSessionSchema(db);
+    // Weight training and powerlifting became one activity, weightlifting
+    // (2026-12-03). Cheap and idempotent; the catalogue also reads the old
+    // keys, for imports and backups that still carry them.
+    await db.execute(
+        "UPDATE sessions SET type = 'weightlifting' WHERE type IN "
+        "('weight_training', 'powerlifting', 'Weight training', 'Powerlifting')");
     await _ensureSyncStateSchema(db);
     await _createWorkoutSuggestions(db);
     await _createSleepOverride(db);

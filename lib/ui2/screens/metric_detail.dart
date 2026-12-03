@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'advanced.dart';
+import 'coach_here.dart' show CoachHere, ReviewTopic;
 import 'day_steps.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
@@ -1863,11 +1864,12 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
 /// in one function is the reason the back affordance is in the same place on
 /// all of them.
 Widget detailScaffold(BuildContext c, String title, List<Widget> body,
-    {String sub = '', Widget? trailing}) {
+    {String sub = '',
+    Widget? trailing,
+    ReviewTopic? Function()? review,
+    bool autoReview = false}) {
   final p = P.of(c);
-  return Scaffold(
-    backgroundColor: p.bg,
-    body: SafeArea(
+  final page = SafeArea(
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -1882,7 +1884,12 @@ Widget detailScaffold(BuildContext c, String title, List<Widget> body,
               children: body),
         ),
       ]),
-    ),
+    );
+  return Scaffold(
+    backgroundColor: p.bg,
+    body: review == null
+        ? page
+        : CoachHere(auto: autoReview, topic: review, child: page),
   );
 }
 

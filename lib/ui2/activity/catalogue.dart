@@ -152,8 +152,9 @@ const activityLibrary = <ActGroup>[
     Activity('Jump rope', ActIcons.jumpRope, C.dialStrain, Track.interval, 12.3),
   ]),
   ActGroup('Strength', LucideIcons.dumbbell, [
-    Activity('Weight training', ActIcons.fitnessCenter, C.dialStrain, Track.sets, 6.0),
-    Activity('Powerlifting', ActIcons.fitnessCenter, C.dialStrain, Track.sets, 6.0),
+    // One entry for weight training, powerlifting and weightlifting (the
+    // user, 2026-12-03); the old keys resolve to it through _importedNames.
+    Activity('Weightlifting', ActIcons.fitnessCenter, C.dialStrain, Track.sets, 6.0),
     Activity(
         'Bodyweight', ActIcons.sportsGymnastics, C.dialStrain, Track.sets, 4.5),
     Activity(
@@ -345,7 +346,7 @@ String zonesWhy(String? source, num? maxHr, [AppLocalizations? l]) => maxHr == n
 const quickStart = <Activity>[
   Activity('Running', ActIcons.directionsRun, C.dialStrain, Track.distance, 9.8,
       gps: true, gait: true),
-  Activity('Weight training', ActIcons.fitnessCenter, C.dialStrain, Track.sets, 6.0),
+  Activity('Weightlifting', ActIcons.fitnessCenter, C.dialStrain, Track.sets, 6.0),
   Activity('Cycling', ActIcons.directionsBike, C.dialStrain, Track.distance, 8.0, gps: true),
   Activity('Walking', ActIcons.directionsWalk, C.dialStrain, Track.distance, 3.5,
       gps: true, gait: true),
@@ -372,7 +373,8 @@ final Map<String, Activity> _byKey = {
 /// a sport the catalogue lacks stays unknown.
 const Map<String, String> _importedNames = {
   'soccer': 'football',
-  'weightlifting': 'weight_training',
+  'weight_training': 'weightlifting',
+  'powerlifting': 'weightlifting',
   'functional_fitness': 'functional',
   'spin': 'indoor_bike',
   'hiking/rucking': 'hiking',

@@ -23,6 +23,7 @@ import '../../telemetry/health_uploader.dart'
 import '../../l10n/app_localizations.dart';
 import '../../live/live_activity.dart';
 import '../../notify/notification_prefs.dart';
+import '../../state/ai_master.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../../state/units_controller.dart';
@@ -439,6 +440,22 @@ class _AiSettingsState extends State<AiSettings> {
     final host = Uri.tryParse(cfg.baseUrl)?.host ?? '';
     return settingsPage(c, 'AI settings', [
       const SizedBox(height: S.x4),
+      // The master switch: off, and nothing in the app talks to a model. The
+      // coach, its button, the outlook and the reviews are gone; everything
+      // else works as before.
+      SwitchHead('AI features', AiMaster.on,
+          onTap: () => setState(() => AiMaster.setOn(!AiMaster.on))),
+      const SizedBox(height: S.x2),
+      Text(
+        'Turn this off to use Locus without any AI. The coach, the floating '
+        'button, the Daily Outlook and the reviews go away, and nothing is '
+        'sent to a model.',
+        style: F.cap.copyWith(color: p.ink3, height: 1.5),
+      ),
+      const SizedBox(height: S.x4),
+      if (!AiMaster.on) const SizedBox(height: S.x8) else ...[
+      const DashedRule(),
+      const SizedBox(height: S.x4),
       SwitchHead('Memory', CoachMemory.enabled,
           onTap: () =>
               setState(() => CoachMemory.enabled = !CoachMemory.enabled)),
@@ -503,6 +520,11 @@ class _AiSettingsState extends State<AiSettings> {
         SetRow(LucideIcons.messageCircle, C.dialStrain, 'AI button',
             sub: 'The floating button that opens the coach anywhere',
             onTap: () => goto(c, const AiButtonSettings())),
+        SetRow(LucideIcons.fileText, C.dialStrain, 'Automatic reviews',
+            sub: 'A short review when you open an activity, a night or a nap',
+            switchValue: AiMaster.autoReviews,
+            onTap: () => setState(
+                () => AiMaster.setAutoReviews(!AiMaster.autoReviews))),
       ]),
       const SizedBox(height: S.x8),
       InfoCard(
@@ -521,6 +543,7 @@ class _AiSettingsState extends State<AiSettings> {
                 : 'Not set up. Add a provider to turn the coach on',
             onTap: () => goto(c, const CoachSetup())),
       ]),
+      ],
     ]);
   }
 }

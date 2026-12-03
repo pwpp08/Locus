@@ -2273,7 +2273,7 @@ final _sessions = <String, ActivityResult>{
     distanceKm: 8.02,
   ),
   'strength': ActivityResult(
-    activityByName('Weight training')!,
+    activityByName('Weightlifting')!,
     start: DateTime(2026, 8, 11, 18, 40),
     duration: Motion.tick * 3320,
     avgHr: 112,
@@ -2493,8 +2493,8 @@ Map<String, Widget> _listCases() => {
           isBand: true,
         ),
       ),
-      'daily_outlook_row': DailyOutlookRow(
-          name: 'Alex', evening: false, onOutlook: () {}),
+      'daily_outlook_row': DailyOutlookRow(evening: false, onOutlook: () {}),
+      'day_review_row': DayReviewRow(onOpen: () {}),
       'nav_bar_editor': const NavBarEditor(tabs: kDefaultTabs),
       'tier_row': const Column(children: [
         TierRow(SourceTier.wristOptical, filled: true),
