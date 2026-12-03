@@ -429,7 +429,7 @@ class _OutlinePill extends StatelessWidget {
         height: CM.button,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          borderRadius: R.rPill,
+          borderRadius: R.rButton,
           border: Border.all(color: _rim(c), width: S.hair),
         ),
         child: Text(text.toUpperCase(),

@@ -527,7 +527,7 @@ class _StrengthWorkoutScreenState extends State<StrengthWorkoutScreen> {
                 height: S.x12 + S.x1 + S.half,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  borderRadius: R.rPill,
+                  borderRadius: R.rButton,
                   border: Border.all(
                       color: _ex.isEmpty
                           ? C.optimal.withValues(alpha: .35)

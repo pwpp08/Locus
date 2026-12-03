@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -42,7 +43,10 @@ class _Repo extends LocalRepository {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({'journal.asked': true});
+    await Prefs.ensureLoaded();
+  });
 
   testWidgets('save keeps a strap-logged glass and tag', (t) async {
     t.view.physicalSize = const Size(390 * 3, 2400 * 3);

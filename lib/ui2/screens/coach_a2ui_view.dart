@@ -299,7 +299,7 @@ class _A2uiSurfaceViewState extends State<A2uiSurfaceView> {
             ? null
             : BoxDecoration(
                 color: primary ? C.white : C.white.withValues(alpha: .1),
-                borderRadius: R.rPill,
+                borderRadius: R.rButton,
               ),
         child: Text(label,
             textAlign: TextAlign.center,

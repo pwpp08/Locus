@@ -47,6 +47,9 @@ class MyDayStrip extends StatelessWidget {
 
   /// Tracked capitals (the outlook) or sentence case (the review).
   final bool caps;
+
+  /// The plain coach strip: the beige-to-slate ground, no rim.
+  final bool coach;
   const MyDayStrip({
     super.key,
     required this.icon,
@@ -54,6 +57,7 @@ class MyDayStrip extends StatelessWidget {
     required this.fill,
     required this.onTap,
     this.caps = false,
+    this.coach = false,
   });
 
   static const height = S.x12;
@@ -72,11 +76,16 @@ class MyDayStrip extends StatelessWidget {
         child: Container(
           height: height,
           padding: const EdgeInsets.all(S.hair + S.hair / 2),
-          decoration: const BoxDecoration(gradient: rim, borderRadius: R.rLg),
+          decoration: BoxDecoration(
+              gradient: coach ? null : rim, borderRadius: R.rLg),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: fill, stops: const [0, .5, 1]),
+              gradient: LinearGradient(
+                  colors: coach
+                      ? const [DC.coachWarm, DC.coachMid, DC.coachSlate]
+                      : fill,
+                  stops: coach ? const [0, .4, 1] : const [0, .5, 1]),
               borderRadius: inner,
             ),
             child: Row(children: [
@@ -90,8 +99,9 @@ class MyDayStrip extends StatelessWidget {
                         ? F.caps.copyWith(color: C.white, letterSpacing: 1.4)
                         : F.dOutlook.copyWith(color: C.white)),
               ),
-              const Icon(LucideIcons.chevronRight,
-                  size: I.md + S.hair + S.hair, color: DC.outlookChevron),
+              Icon(LucideIcons.chevronRight,
+                  size: I.md + S.hair + S.hair,
+                  color: coach ? DC.coachChevron : DC.outlookChevron),
             ]),
           ),
         ),
@@ -129,6 +139,7 @@ class DailyOutlookRow extends StatelessWidget {
         fill: const [DC.outlookFillA, DC.outlookFillB, DC.outlookFillC],
         onTap: onOutlook,
         caps: true,
+        coach: read,
       );
 }
 

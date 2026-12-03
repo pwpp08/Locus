@@ -722,7 +722,10 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
             child: Opacity(
               opacity: sides,
               child: _sideStat(
-                delta == null ? '--' : delta.abs().toStringAsFixed(1),
+                // The blob's own line hides the gap under the floor; so does this.
+                delta == null || age! < kLocusAgeFloor
+                    ? '--'
+                    : delta.abs().toStringAsFixed(1),
                 delta == null
                     ? 'YEARS'
                     : delta > 0
@@ -1073,14 +1076,28 @@ class _InsightCard extends StatelessWidget {
     required this.onCoach,
   });
 
+  // The reference's card: a grey ground lighter at the top, easing towards the
+  // page but not into it, so the bottom edge still shows; the notch is the
+  // top's colour.
+  static const _top = DC.insightTop;
+  static const _bottom = DC.insightBottom;
+
   @override
   Widget build(BuildContext c) => Column(
     children: [
-      const CustomPaint(size: Size(S.x4, S.x2), painter: _NotchPainter()),
+      const CustomPaint(size: Size(S.x4, S.x2), painter: _NotchPainter(_top)),
       Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x4),
-        decoration: washCard(AC.coach, AC.card),
+        decoration: BoxDecoration(
+          borderRadius: R.rXl,
+          border: Border.all(color: DC.line, width: S.hair),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_top, _bottom],
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1088,7 +1105,7 @@ class _InsightCard extends StatelessWidget {
             const SizedBox(height: S.x3),
             Text(body, style: AC.body.copyWith(color: DC.ink2)),
             const SizedBox(height: S.x3),
-            _LinkLabel('ASK THE COACH ABOUT THIS', AC.coach, onCoach),
+            _LinkLabel('ASK THE COACH ABOUT THIS', onCoach),
           ],
         ),
       ),
@@ -1097,7 +1114,8 @@ class _InsightCard extends StatelessWidget {
 }
 
 class _NotchPainter extends CustomPainter {
-  const _NotchPainter();
+  final Color colour;
+  const _NotchPainter(this.colour);
   @override
   void paint(Canvas canvas, Size s) => canvas.drawPath(
     Path()
@@ -1105,18 +1123,23 @@ class _NotchPainter extends CustomPainter {
       ..lineTo(s.width / 2, 0)
       ..lineTo(s.width, s.height)
       ..close(),
-    Paint()
-      ..color = Color.alphaBlend(AC.coach.withValues(alpha: .24), AC.card),
+    Paint()..color = colour,
   );
   @override
-  bool shouldRepaint(_NotchPainter old) => false;
+  bool shouldRepaint(_NotchPainter old) => old.colour != colour;
 }
 
+/// The coach link: violet running to blue in the letters, a blue arrow.
 class _LinkLabel extends StatelessWidget {
   final String label;
-  final Color colour;
   final VoidCallback onTap;
-  const _LinkLabel(this.label, this.colour, this.onTap);
+
+  /// One plain colour; null is the violet-to-blue of the coach link.
+  final Color? colour;
+  const _LinkLabel(this.label, this.onTap, {this.colour});
+
+  static const _violet = DC.linkViolet;
+  static const _blue = DC.linkBlue;
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -1128,10 +1151,19 @@ class _LinkLabel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(label, style: F.dLabel.copyWith(color: colour)),
+            child: colour != null
+                ? Text(label, style: F.dLabel.copyWith(color: colour))
+                : ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (r) => const LinearGradient(
+                      colors: [_violet, _blue],
+                    ).createShader(r),
+                    child: Text(label,
+                        style: F.dLabel.copyWith(color: C.white)),
+                  ),
           ),
           const SizedBox(width: S.x2),
-          Icon(LucideIcons.arrowRight, size: I.sm, color: colour),
+          Icon(LucideIcons.arrowRight, size: I.sm, color: colour ?? _blue),
         ],
       ),
     ),
@@ -1440,7 +1472,7 @@ class _Contributor extends StatelessWidget {
                     ),
                     if (row.key != 'lean_mass') ...[
                       const SizedBox(height: S.x3),
-                      _LinkLabel('VIEW TREND', AC.olderText, onTrend),
+                      _LinkLabel('VIEW TREND', onTrend, colour: AC.olderText),
                     ],
                   ],
                 ),

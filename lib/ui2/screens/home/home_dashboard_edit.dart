@@ -599,7 +599,7 @@ class _DashboardAddScreenState extends State<DashboardAddScreen> {
                 height: S.x12,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  borderRadius: R.rPill,
+                  borderRadius: R.rButton,
                   border: Border.all(color: HS.link, width: S.half),
                 ),
                 child: Text('SAVE',

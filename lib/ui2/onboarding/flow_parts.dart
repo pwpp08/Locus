@@ -289,7 +289,7 @@ class FlowPill extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: ground,
-          borderRadius: R.rPill,
+          borderRadius: R.rButton,
           border: outline ? Border.all(color: OV.faint, width: S.hair) : null,
         ),
         child: busy

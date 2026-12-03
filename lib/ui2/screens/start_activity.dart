@@ -559,7 +559,7 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
                             decoration: BoxDecoration(
                               color: C.dialStrain
                                   .withValues(alpha: _starting ? .5 : 1),
-                              borderRadius: R.rPill,
+                              borderRadius: R.rButton,
                             ),
                             child: Text(
                                 running

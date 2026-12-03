@@ -436,7 +436,7 @@ class NotificationService {
     }
   }
 
-  NotificationDetails _details(NotifCategory c) {
+  NotificationDetails _details(NotifCategory c, {bool ongoing = false}) {
     final ch = _channelFor(c);
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -454,6 +454,9 @@ class NotificationService {
         // DeviceAlerts/ChargeAlertPolicy; this just stops a redundant update
         // from making noise. iOS has no equivalent on DarwinNotificationDetails.
         onlyAlertOnce: c == NotifCategory.device,
+        // The on-the-charger card cannot be swiped away; DeviceAlerts cancels
+        // it when the charge is over.
+        ongoing: ongoing,
       ),
       iOS: const DarwinNotificationDetails(),
     );
@@ -486,7 +489,7 @@ class NotificationService {
         e.osId ?? await NotificationIds.instance.idFor(e),
         e.title,
         e.body.isEmpty ? null : e.body,
-        _details(e.category),
+        _details(e.category, ongoing: e.osId == idCharging),
         payload: e.route,
       );
       return true;

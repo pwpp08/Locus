@@ -552,6 +552,23 @@ const kJournalStarterBehaviors = [
   'bhv_outdoors',
 ];
 
+/// What a journal asks first, offered on its first open: the ten questions
+/// that, for most people, move the next day's recovery the most. Alcohol,
+/// caffeine, a late meal, a screen in bed, stress, being ill, water, travel,
+/// working late and morning light. Everything else sits under them.
+const kJournalRecoveryTen = [
+  'alcohol_units',
+  'caffeine_mg',
+  'bhv_late_meal',
+  'bhv_screen_in_bed',
+  'stress',
+  'bhv_sick',
+  'water_ml',
+  'bhv_travel',
+  'bhv_worked_late',
+  'bhv_sunlight',
+];
+
 /// The catalogue entry that a preset journal tag now answers to, if any.
 JournalBehavior? journalBehaviorForTag(String tag) {
   for (final b in kJournalBehaviors) {

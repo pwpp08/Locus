@@ -48,7 +48,7 @@ void main() {
         body: ActivityChooser(onPick: (c) => picked = c, onBack: () {}),
       ),
     ));
-    await t.tap(find.text('CREATE ACTIVITY TYPE'));
+    await t.tap(find.bySemanticsLabel('Create activity type'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).last, 'Climbing gym');
     await t.tap(find.text('CREATE'));

@@ -3010,7 +3010,7 @@ class BigButton extends StatelessWidget {
         alignment: compact && !fill ? null : Alignment.center,
         decoration: BoxDecoration(
             color: ground,
-            borderRadius: compact ? R.rMd : R.rPill,
+            borderRadius: compact ? R.rMd : R.rButton,
             border: outline ? Border.all(color: p.ink, width: S.half) : null),
         child: Row(
           mainAxisSize: MainAxisSize.min,

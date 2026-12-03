@@ -455,7 +455,7 @@ class _InviteSheetState extends State<_InviteSheet> {
               child: Container(
                 height: S.x12,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.card2, borderRadius: R.rPill),
+                decoration: BoxDecoration(color: p.card2, borderRadius: R.rButton),
                 child: SelectableText(widget.team.code,
                     style: F.head.copyWith(
                         color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 3)),

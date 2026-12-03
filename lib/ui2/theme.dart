@@ -913,6 +913,16 @@ class DC {
   static const reviewFillA = Color(0xFF302B53);
   static const reviewFillB = Color(0xFF2F344A);
   static const reviewFillC = Color(0xFF254552);
+  // The Locus Age insight card and its coach link.
+  static const insightTop = Color(0xFF2A2D32);
+  static const insightBottom = Color(0xFF1C1F23);
+  static const linkViolet = Color(0xFF9B8CFF);
+  static const linkBlue = Color(0xFF6FA6EE);
+  // The coach strip (after the outlook is read): the original beige ground.
+  static const coachWarm = Color(0xFF8F8574);
+  static const coachMid = Color(0xFF6A6B6C);
+  static const coachSlate = Color(0xFF46586A);
+  static const coachChevron = Color(0xFFE6D3A8);
   static const outlookGlyph = Color(0xE6FFFFFF);
   static const outlookChevron = Color(0xFF6FA6EE);
 
@@ -1005,6 +1015,20 @@ class PH {
   static const pickGap = 7.0;
   static const pickPad = 14.67;
   static const ruleToPick = 14.0;
+
+  // The activity list (Add Activity, Start Activity), measured off the
+  // reference at a 400 wide screen: row 64.5 tall, 9.2 apart, 18.4 in from
+  // the sides, 16.4 round; the search box 53 tall.
+  static const chooseRow = 64.5;
+  static const chooseGap = 9.2;
+  static const chooseMargin = 18.4;
+  static const chooseRadius = 16.4;
+  static const chooseSearch = 53.0;
+  static const chooseIcon = 26.0;
+  static const chooseIconGap = 19.8;
+  static const chooseRowFill = Color(0xFF31383E);
+  static const chooseTop = Color(0xFF2B3A41);
+  static const chooseBottom = Color(0xFF1A2225);
   static const pickToRule = 18.0;
 
   // Activity Summary.
@@ -1907,6 +1931,11 @@ class R {
   static const rXl = BorderRadius.all(Radius.circular(xl));
   static const rXxl = BorderRadius.all(Radius.circular(xxl));
   static const rPill = BorderRadius.all(Radius.circular(pill));
+
+  /// Every full-size button: a rounded rectangle, not a pill (the reference's
+  /// Save button, 2026-12-03). The radius is about 0.3 of a 56 tall button.
+  static const button = 17.0;
+  static const rButton = BorderRadius.all(Radius.circular(button));
 }
 
 /// ── ICON SIZES ── five steps; every `Icon(size:)` in lib/ui2 uses one ────

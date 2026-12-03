@@ -815,7 +815,7 @@ class ProfileHomeView extends StatelessWidget {
               height: S.x10,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                borderRadius: R.rPill,
+                borderRadius: R.rButton,
                 border: Border.all(color: p.ink3, width: S.half),
               ),
               child: Text(

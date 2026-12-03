@@ -175,7 +175,7 @@ class _SheetFrame extends StatelessWidget {
     final p = P.of(c);
     final top = compact
         ? PH.pickTop
-        : Color.alphaBlend(C.dialSleep.withValues(alpha: .10), p.card);
+        : PH.chooseTop;
     return FractionallySizedBox(
       heightFactor: compact ? .92 : .86,
       alignment: Alignment.bottomCenter,
@@ -187,7 +187,7 @@ class _SheetFrame extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [top, compact ? PH.pickGround : p.bg],
+            colors: [top, compact ? PH.pickGround : PH.chooseBottom],
             stops: const [0, .55],
           ),
         ),
@@ -745,31 +745,33 @@ class _ActivityChooserState extends State<ActivityChooser> {
     VoidCallback onTap, {
     VoidCallback? onLongPress,
   }) => Padding(
-    padding: EdgeInsets.only(bottom: _detected ? PH.pickGap : S.x3),
+    padding: EdgeInsets.only(bottom: _detected ? PH.pickGap : PH.chooseGap),
     child: Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: name,
       child: Container(
-        height: _detected ? PH.pickRow : S.x16 + S.x3,
+        height: _detected ? PH.pickRow : PH.chooseRow,
         padding: EdgeInsets.symmetric(
-          horizontal: _detected ? PH.pickPad : S.x5,
+          horizontal: _detected ? PH.pickPad : PH.chooseMargin,
         ),
         decoration: BoxDecoration(
-          color: p.ink.withValues(alpha: _detected ? .06 : .09),
-          borderRadius: _detected ? R.rMd : R.rXl,
+          color: _detected ? p.ink.withValues(alpha: .06) : PH.chooseRowFill,
+          borderRadius: _detected
+              ? R.rMd
+              : BorderRadius.circular(PH.chooseRadius),
         ),
         child: Row(
           children: [
             SizedBox(
-              width: _detected ? I.md : S.x8,
+              width: _detected ? I.md : PH.chooseIcon,
               child: Icon(
                 icon,
                 size: _detected ? I.md : I.lg,
                 color: p.ink3,
               ),
             ),
-            SizedBox(width: _detected ? PH.pickPad : S.x5),
+            SizedBox(width: _detected ? PH.pickPad : PH.chooseIconGap),
             Expanded(
               child: Text(
                 name.toUpperCase(),
@@ -830,12 +832,6 @@ class _ActivityChooserState extends State<ActivityChooser> {
     final recent =
         widget.recent?.typeKey == guess?.typeKey ? null : widget.recent;
     final head = <Widget>[
-      // The person's own type, made here and picked at once.
-      if (q.isEmpty && !sleepTab)
-        _row(c, p, LucideIcons.plus, 'Create activity type', () async {
-          final a = await createCustomActivity(c);
-          if (a != null) widget.onPick((activity: a, sleep: null));
-        }),
       if (_detected) ...[
         if (guess != null && q.isEmpty) ...[
           _detectedRule(p, 'BEST GUESS'),
@@ -874,34 +870,50 @@ class _ActivityChooserState extends State<ActivityChooser> {
           leading: widget.close ? LucideIcons.x : LucideIcons.chevronLeft,
           onLeading: widget.onBack,
           titleStyle: _detected ? PH.pickTitle : null,
-          trailing: widget.onDiscard == null
-              ? null
-              : Pressable(
-                  onTap: widget.onDiscard,
-                  semanticLabel:
-                      AppLocalizations.of(c)?.activityNotAWorkout ??
-                      'Not a workout',
-                  child: SizedBox(
-                    width: S.tap,
-                    height: S.tap,
-                    child: Icon(LucideIcons.trash2, size: I.md, color: p.ink3),
-                  ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            // The person's own type, made here and picked at once.
+            Pressable(
+              onTap: () async {
+                final a = await createCustomActivity(c);
+                if (a != null) widget.onPick((activity: a, sleep: null));
+              },
+              semanticLabel: 'Create activity type',
+              child: SizedBox(
+                width: S.tap,
+                height: S.tap,
+                child: Icon(LucideIcons.plus, size: I.lg, color: p.ink),
+              ),
+            ),
+            if (widget.onDiscard != null)
+              Pressable(
+                onTap: widget.onDiscard,
+                semanticLabel:
+                    AppLocalizations.of(c)?.activityNotAWorkout ??
+                    'Not a workout',
+                child: SizedBox(
+                  width: S.tap,
+                  height: S.tap,
+                  child: Icon(LucideIcons.trash2, size: I.md, color: p.ink3),
                 ),
+              ),
+          ]),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            S.x4,
+            _detected ? S.x4 : PH.chooseMargin,
             _detected ? S.x2 + S.hair : S.x5,
-            S.x4,
+            _detected ? S.x4 : PH.chooseMargin,
             _detected ? 0 : S.x3,
           ),
-          child: _detected
-              ? Container(
-                  height: PH.pickSearch,
-                  padding: const EdgeInsets.symmetric(horizontal: S.x3 + S.half),
+          child: Container(
+                  height: _detected ? PH.pickSearch : PH.chooseSearch,
+                  padding: EdgeInsets.symmetric(
+                      horizontal: _detected ? S.x3 + S.half : S.x4),
                   decoration: BoxDecoration(
                     color: PH.pickGround,
-                    borderRadius: R.rMd,
+                    borderRadius: _detected
+                        ? R.rMd
+                        : BorderRadius.circular(PH.chooseRadius),
                     border: Border.all(
                       color: p.ink.withValues(alpha: .08),
                       width: PH.hair,
@@ -921,17 +933,6 @@ class _ActivityChooserState extends State<ActivityChooser> {
                         ),
                       ),
                     ],
-                  ),
-                )
-              : Container(
-                  decoration: BoxDecoration(
-                    color: C.char.withValues(alpha: .55),
-                    borderRadius: R.rXl,
-                  ),
-                  child: AppField(
-                    autofocus: false,
-                    onChanged: (v) => setState(() => _q = v),
-                    hint: 'Search for Activities',
                   ),
                 ),
         ),
@@ -955,26 +956,28 @@ class _ActivityChooserState extends State<ActivityChooser> {
                     semanticLabel: _tabs[i],
                     child: SizedBox(
                       height: S.tap,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _tabs[i].toUpperCase(),
-                              style: F.caps.copyWith(
-                                color: i == _tab ? p.ink : p.ink2,
+                      child: Center(
+                        child: IntrinsicWidth(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                _tabs[i].toUpperCase(),
+                                textAlign: TextAlign.center,
+                                style: F.caps.copyWith(
+                                  color: i == _tab ? p.ink : p.ink2,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: S.x1),
-                            Container(
-                              height: 2,
-                              width: S.x6,
-                              color: i == _tab
-                                  ? p.ink
-                                  : const Color(0x00000000),
-                            ),
-                          ],
+                              const SizedBox(height: S.x1),
+                              Container(
+                                height: 2,
+                                color: i == _tab
+                                    ? p.ink
+                                    : const Color(0x00000000),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -985,7 +988,8 @@ class _ActivityChooserState extends State<ActivityChooser> {
         ),
         if (!_detected)
           Padding(
-            padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x2),
+            padding: const EdgeInsets.fromLTRB(
+                PH.chooseMargin, S.x2, PH.chooseMargin, S.x2),
             child: _rule(p, sleepTab ? 'Sleep' : 'All A-Z'),
           ),
         Expanded(
@@ -999,7 +1003,8 @@ class _ActivityChooserState extends State<ActivityChooser> {
                 )
               : sleepTab
               ? ListView(
-                  padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x6),
+                  padding: const EdgeInsets.fromLTRB(
+                      PH.chooseMargin, S.x2, PH.chooseMargin, S.x6),
                   children: [
                     for (final (k, icon, name) in sleeps)
                       _row(
@@ -1013,9 +1018,9 @@ class _ActivityChooserState extends State<ActivityChooser> {
                 )
               : ListView.builder(
                   padding: EdgeInsets.fromLTRB(
-                    S.x4,
+                    _detected ? S.x4 : PH.chooseMargin,
                     _detected ? S.x1 : S.x2,
-                    S.x4,
+                    _detected ? S.x4 : PH.chooseMargin,
                     S.x6,
                   ),
                   itemCount: head.length + pinned.length + items.length,
@@ -1081,7 +1086,7 @@ class _SaveButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: enabled ? p.ink : const Color(0x00000000),
-          borderRadius: R.rPill,
+          borderRadius: R.rButton,
           border: Border.all(
             color: enabled ? p.ink : p.ink.withValues(alpha: .3),
             width: 2,

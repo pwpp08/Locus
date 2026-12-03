@@ -445,7 +445,7 @@ void paintSleepMoon(Canvas canvas, double x1, double x2, double top,
 const double kSleepMoonRoom = S.x5;
 
 /// How strongly a sleep zone is filled: clearly a block, not a hint.
-Color sleepZoneFill(Color ink) => ink.withValues(alpha: .16);
+Color sleepZoneFill(Color ink) => ink.withValues(alpha: .34);
 
 class _TicksPainter extends CustomPainter {
   final double level;

@@ -38,6 +38,9 @@ import 'select_behaviors_sheet.dart';
 /// Where the chosen questions are kept, in the order the journal asks them.
 const kJournalSelectionPref = 'journal.behaviors';
 
+/// Set once the first-open question picker has been shown.
+const kJournalAskedPref = 'journal.asked';
+
 /// How far back the day strip reaches.
 const kJournalStripDays = 30;
 
@@ -145,6 +148,7 @@ class _JournalComposeState extends State<JournalCompose> {
       if ((await repo.getJournalMetrics(d)).isNotEmpty) logged.add(d);
     }
     var selected = _storedSelection();
+    var askFirst = false;
     if (selected == null) {
       // Never chosen: ask what was logged before, so an update does not hide
       // a question someone answers every day.
@@ -162,7 +166,11 @@ class _JournalComposeState extends State<JournalCompose> {
           if (journalBehaviorForTag(t) case final b? when !used.contains(b.key))
             b.key,
       ];
-      if (selected.isEmpty) selected = [...kJournalStarterBehaviors];
+      if (selected.isEmpty) {
+        // A journal nobody has set up: it asks which questions, below.
+        selected = [...kJournalRecoveryTen];
+        askFirst = !Prefs.getBool(kJournalAskedPref, false);
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -173,6 +181,7 @@ class _JournalComposeState extends State<JournalCompose> {
         ..addAll(logged);
     });
     await _openDay(_date);
+    if (askFirst && mounted) await _edit(first: true);
   }
 
   List<String>? _storedSelection() {
@@ -356,17 +365,29 @@ class _JournalComposeState extends State<JournalCompose> {
     }
   }
 
-  Future<void> _edit() async {
+  Future<void> _edit({bool first = false}) async {
+    if (first) Prefs.setBool(kJournalAskedPref, true);
     final next = await openSelectBehaviors(
       context,
       selected: _selected,
+      recommended: first ? kJournalRecoveryTen : null,
+      intro: first
+          ? 'Pick what you want to answer each day. These ten matter most '
+              'for recovery.'
+          : null,
       custom: [
         for (final s in _specs)
           if (s.custom) s,
       ],
       onWriteOwn: _writeOwn,
     );
-    if (next == null || !mounted) return;
+    if (next == null || !mounted) {
+      // Closed on the first open: the ten stay, and are kept.
+      if (first && mounted) {
+        Prefs.setString(kJournalSelectionPref, jsonEncode(_selected));
+      }
+      return;
+    }
     Prefs.setString(kJournalSelectionPref, jsonEncode(next));
     setState(() => _selected = next);
   }
@@ -1221,7 +1242,7 @@ class JournalPillButton extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: onTap == null ? JC.dotLogged : JC.chosen,
-        borderRadius: R.rPill,
+        borderRadius: R.rButton,
       ),
       child: Text(label, style: JC.title.copyWith(color: JC.onChosen)),
     ),

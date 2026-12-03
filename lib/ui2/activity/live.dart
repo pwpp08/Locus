@@ -945,7 +945,7 @@ class LiveShellState extends State<LiveShell> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                         color: widget.footer == null ? C.dialStrain : p.card2,
-                        borderRadius: R.rPill),
+                        borderRadius: R.rButton),
                     child: Icon(
                         paused ? LucideIcons.play : LucideIcons.pause,
                         size: I.lg,
@@ -2161,7 +2161,7 @@ class _LiveStrengthState extends State<LiveStrength> {
             decoration: BoxDecoration(
               color: open == null ? null : C.optimal.withValues(alpha: .14),
               border: Border.all(color: C.optimal, width: 1.5),
-              borderRadius: R.rPill,
+              borderRadius: R.rButton,
             ),
             child: open == null
                 ? Text(label.toUpperCase(),

@@ -525,6 +525,8 @@ class DeviceAlerts {
       }
     }
     if (fireFull) {
+      // The charge is over: the card that cannot be swiped goes.
+      await _io(() => _notes.cancel(NotificationService.idCharging));
       final dropped = await _showWasDropped(() => _notes.show(_event(
             osId: NotificationService.idFullyCharged,
             // One per charge: the latch above is the identity. The day prefix

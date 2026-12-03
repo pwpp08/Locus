@@ -22,6 +22,8 @@ Future<List<String>?> openSelectBehaviors(
   required List<String> selected,
   required List<JournalFieldSpec> custom,
   required Future<JournalFieldSpec?> Function(BuildContext) onWriteOwn,
+  List<String>? recommended,
+  String? intro,
 }) => AppSheet.open<List<String>>(
   c,
   scroll: true,
@@ -34,6 +36,8 @@ Future<List<String>?> openSelectBehaviors(
       selected: selected,
       custom: custom,
       onWriteOwn: onWriteOwn,
+      recommended: recommended,
+      intro: intro,
     ),
 );
 
@@ -44,7 +48,16 @@ class SelectBehaviorsSheet extends StatefulWidget {
     required this.custom,
     required this.onWriteOwn,
     this.top = JC.sheetTop,
+    this.recommended,
+    this.intro,
   });
+
+  /// The first open: these lead the list under "TOP 10 FOR RECOVERY", the rest
+  /// below them. Null is the plain sheet.
+  final List<String>? recommended;
+
+  /// A line under the title, saying what the sheet is asking.
+  final String? intro;
 
   /// How far below the top of the screen the sheet starts.
   final double top;
@@ -130,6 +143,18 @@ class _SelectBehaviorsSheetState extends State<SelectBehaviorsSheet> {
         if (!_selected.contains(b.key)) b,
     ];
     final searching = _search.text.trim().isNotEmpty;
+    final rec = widget.recommended;
+    final first = rec != null && !searching && _tab == null;
+    final top = [
+      if (rec != null)
+        for (final k in rec)
+          for (final b in shown)
+            if (b.key == k) b,
+    ];
+    final rest = [
+      for (final b in shown)
+        if (!top.contains(b)) b,
+    ];
     final offerOwn = searching
         ? shown.isEmpty
         : _tab == null || _tab == JournalBehaviorCategory.custom;
@@ -165,6 +190,14 @@ class _SelectBehaviorsSheetState extends State<SelectBehaviorsSheet> {
                 style: JC.title.copyWith(color: JC.ink),
               ),
             ),
+            if (widget.intro case final intro?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    JC.gutter + S.hair, S.x3, JC.gutter + S.hair, 0),
+                child: Text(uiText(c, intro),
+                    textAlign: TextAlign.center,
+                    style: F.cap.copyWith(color: JC.sectionInk, height: 1.4)),
+              ),
             const SizedBox(height: S.x6 - S.hair),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -203,6 +236,22 @@ class _SelectBehaviorsSheetState extends State<SelectBehaviorsSheet> {
                     ),
                     const SizedBox(height: S.x3),
                   ],
+                  if (first) ...[
+                    JournalSectionLabel(
+                      uiText(c, 'TOP 10 FOR RECOVERY'),
+                      color: JC.sectionInk,
+                    ),
+                    const SizedBox(height: S.x5 - S.hair / 2),
+                    for (final b in top) _pick(c, b, _selected.contains(b.key)),
+                    const SizedBox(height: S.x4 + S.x1 / 2),
+                    JournalSectionLabel(
+                      uiText(c, 'EVERYTHING ELSE'),
+                      color: JC.sectionInk,
+                    ),
+                    const SizedBox(height: S.x5 - S.hair / 2),
+                    for (final b in rest)
+                      _pick(c, b, _selected.contains(b.key)),
+                  ] else ...[
                   if (on.isNotEmpty) ...[
                     JournalSectionLabel(
                       uiText(c, 'CURRENTLY SELECTED'),
@@ -219,6 +268,7 @@ class _SelectBehaviorsSheetState extends State<SelectBehaviorsSheet> {
                     ),
                     const SizedBox(height: S.x5 - S.hair / 2),
                     for (final b in off) _pick(c, b, false),
+                  ],
                   ],
                   const SizedBox(height: S.x4),
                 ],
