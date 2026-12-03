@@ -51,23 +51,16 @@ void main() {
     await Prefs.ensureLoaded();
   });
 
-  test('each metric keeps its own shape; zones stack in colour', () {
+  test('every metric is a line, even one Trend View stacks', () {
     final hrv = compareSeriesOf(
-        trendMetricOf('hrv')!,
-        (daily: _days((i) => 60.0 + i % 5), layers: null, spans: null),
+        trendMetricOf('hrv')!, (daily: _days((i) => 60.0 + i % 5)),
         end: _today);
-    expect(hrv.shape, CompareShape.line);
+    expect(hrv.values.whereType<double>(), hasLength(7));
     final zones = compareSeriesOf(
-        trendMetricOf('zones_13')!,
-        (
-          daily: _days((i) => 30.0),
-          layers: [for (var z = 0; z < 3; z++) _days((i) => 10.0)],
-          spans: null,
-        ),
+        trendMetricOf('zones_13')!, (daily: _days((i) => 30.0)),
         end: _today);
-    expect(zones.shape, CompareShape.stacked);
-    expect(zones.layerColours, [C.refZone1, C.refZone2, C.refZone3]);
     expect(zones.values.last, 30);
+    expect(zones.label(6), isNotEmpty);
   });
 
   test('the first series is strain blue, whatever the metrics', () {

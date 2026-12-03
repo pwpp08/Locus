@@ -12,11 +12,11 @@
 // The chart is Trend View's chart with a second series: the first metric on
 // the left axis in strain blue with the soft fill under its line and its
 // values in chips over the points, the second on the right axis in grey with
-// its values under its points (the Strain & Recovery card's pairing). Each
-// metric keeps its own shape: a line, columns, zones stacked in their
-// colours, nights as ranges on a clock. Two column metrics stand side by side
-// in each day's slot; a line runs over any columns. A touch reads the day for
-// both. Tapping either name picks another metric for it.
+// its values under its points (the Strain & Recovery card's pairing). Every
+// metric is a line here, even one Trend View draws in columns, stacks or
+// night ranges: two lines read against each other, columns side by side did
+// not (the user, 2026-12-03). A touch reads the day for both. Tapping either
+// name picks another metric for it.
 
 import 'dart:math' as math;
 
@@ -45,13 +45,8 @@ const kComparePairDefault = ('hrv', 'resting_hr');
   return kComparePairDefault;
 }
 
-/// What a metric's charts are drawn from: its daily figure, and the layers or
-/// the nights its shape needs.
-typedef CompareData = ({
-  Map<String, double> daily,
-  List<Map<String, double>>? layers,
-  Map<String, ({double bed, double wake})>? spans,
-});
+/// What a metric's line is drawn from: its daily figure.
+typedef CompareData = ({Map<String, double> daily});
 
 /// The first series' colour. The second is ink2, the grey: the pairing the
 /// Strain & Recovery card draws its two lines in, so the two read apart at a
@@ -124,14 +119,8 @@ class _CompareMetricsCardState extends State<CompareMetricsCard> {
       if (_data.containsKey(id)) continue;
       final m = trendMetricOf(id)!;
       final daily = await widget.loader.daily(m);
-      final layers = m.kind == TrendKind.stacked || m.kind == TrendKind.dual
-          ? await widget.loader.layers(m)
-          : null;
-      final spans = m.kind == TrendKind.floating
-          ? await widget.loader.sleepSpans()
-          : null;
       if (!mounted) return;
-      setState(() => _data[id] = (daily: daily, layers: layers, spans: spans));
+      setState(() => _data[id] = (daily: daily));
     }
   }
 
@@ -428,9 +417,6 @@ class _Figures extends StatelessWidget {
   }
 }
 
-/// How a metric is drawn on the shared chart: its own Trend View shape.
-enum CompareShape { line, columns, stacked, ranges }
-
 /// [days] days of [m] ending [end], a value per day. A weekly metric too: its
 /// days, not its weeks, so two metrics always share one x axis. [skip] leaves
 /// a day out (today, for an average).
@@ -459,67 +445,39 @@ List<TrendBar> compareBars(
         }(),
     ];
 
-/// One metric's window, ready for the shared chart: a value per day (a stack
-/// of layers, or a night's bed-to-wake range, where that is the metric's
-/// shape), and the axis it is read on.
+/// One metric's window, ready for the shared chart: a value per day and the
+/// axis it is read on.
 class CompareSeries {
   final TrendMetric m;
-  final CompareShape shape;
   final List<double?> values;
-  final List<List<double>?> stacks;
-  final List<({double from, double to})?> ranges;
-
-  /// The layers' colours, for a stacked metric.
-  final List<Color> layerColours;
   final ({double lo, double hi, List<double> ticks}) axis;
 
   const CompareSeries({
     required this.m,
-    required this.shape,
     required this.values,
     required this.axis,
-    this.stacks = const [],
-    this.ranges = const [],
-    this.layerColours = const [],
   });
 
-  bool get bars => shape != CompareShape.line;
+  bool get empty => values.every((v) => v == null);
 
-  /// Nights run down the clock: bedtime above wake.
-  bool get down => shape == CompareShape.ranges;
+  String tick(double t) => trendTickText(m, t);
 
-  bool get empty => shape == CompareShape.ranges
-      ? ranges.every((r) => r == null)
-      : values.every((v) => v == null);
-
-  String tick(double t) => shape == CompareShape.ranges
-      ? trendClockText(t)
-      : shape == CompareShape.stacked && m.stackPercent
-          ? '${t.round()}%'
-          : trendTickText(m, t);
-
-  /// The value written on day [i]: the figure, or a night's bedtime.
+  /// The value written on day [i].
   String label(int i) {
-    if (shape == CompareShape.ranges) {
-      final r = ranges[i];
-      return r == null ? '' : trendClockText(r.from);
-    }
     final v = values[i];
-    if (v == null) return '';
-    return shape == CompareShape.stacked && m.stackPercent
-        ? '${v.round()}%'
-        : trendFormat(m, v);
+    return v == null ? '' : trendFormat(m, v);
   }
 
   /// Where [v] sits in [plot] on this series' axis.
   double y(double v, Rect plot) {
     final span = axis.hi - axis.lo;
     final f = span <= 0 ? 0.0 : ((v - axis.lo) / span).clamp(0.0, 1.0);
-    return down ? plot.top + f * plot.height : plot.bottom - f * plot.height;
+    return plot.bottom - f * plot.height;
   }
 }
 
-/// [m]'s [days] days ending [end], in the shape Trend View draws it in.
+/// [m]'s [days] days ending [end] as a line, whatever shape Trend View gives
+/// it: its daily figure on a line axis.
 CompareSeries compareSeriesOf(
   TrendMetric m,
   CompareData d, {
@@ -527,61 +485,13 @@ CompareSeries compareSeriesOf(
   String? firstDay,
   int days = 7,
 }) {
-  final bars = compareBars(m, d.daily, end, days, firstDay: firstDay);
-  final values = [for (final b in bars) b.v];
-  final spans = d.spans;
-  if (m.kind == TrendKind.floating && spans != null) {
-    final ranges = <({double from, double to})?>[
-      for (final b in bars)
-        spans[b.to] == null
-            ? null
-            : (from: spans[b.to]!.bed, to: spans[b.to]!.wake),
-    ];
-    return CompareSeries(
-      m: m,
-      shape: CompareShape.ranges,
-      values: values,
-      ranges: ranges,
-      axis: trendClockAxis(ranges),
-    );
-  }
-  final layers = d.layers;
-  if (m.kind == TrendKind.stacked && layers != null && layers.isNotEmpty) {
-    final layerBars = [
-      for (final lm in layers) compareBars(m, lm, end, days, firstDay: firstDay),
-    ];
-    final stacks = <List<double>?>[];
-    final totals = <double?>[];
-    for (var i = 0; i < bars.length; i++) {
-      final parts = [for (final lb in layerBars) lb[i].v];
-      var ps = [for (final v in parts) v != null && v.isFinite ? v : 0.0];
-      final sum = ps.fold<double>(0, (a, b) => a + b);
-      if (parts.every((v) => v == null) || sum <= 0) {
-        stacks.add(null);
-        totals.add(null);
-      } else {
-        // Shares of a day stand at exactly 100 %, as in Trend View.
-        if (m.stackPercent) ps = [for (final v in ps) v / sum * 100];
-        stacks.add(ps);
-        totals.add(ps.fold<double>(0, (a, b) => a + b));
-      }
-    }
-    return CompareSeries(
-      m: m,
-      shape: CompareShape.stacked,
-      values: totals,
-      stacks: stacks,
-      layerColours: trendLayerColours(m),
-      axis: m.stackPercent
-          ? (lo: 0.0, hi: 100.0, ticks: const [0.0, 25.0, 50.0, 75.0, 100.0])
-          : trendAxis(m, [for (final t in totals) ?t], line: false),
-    );
-  }
+  final values = [
+    for (final b in compareBars(m, d.daily, end, days, firstDay: firstDay)) b.v
+  ];
   return CompareSeries(
     m: m,
-    shape: m.line ? CompareShape.line : CompareShape.columns,
     values: values,
-    axis: trendAxis(m, [for (final v in values) ?v], line: m.line),
+    axis: trendAxis(m, [for (final v in values) ?v], line: true),
   );
 }
 
@@ -614,12 +524,6 @@ class _CompareChart extends StatelessWidget {
     ];
     final week = n <= 7;
     String say(CompareSeries s, int i) {
-      if (s.shape == CompareShape.ranges) {
-        final r = s.ranges[i];
-        return r == null
-            ? 'no night'
-            : '${trendClockText(r.from)} to ${trendClockText(r.to)}';
-      }
       final v = s.values[i];
       return v == null ? 'not recorded' : trendFormat(s.m, v);
     }
@@ -758,66 +662,10 @@ class _ComparePainter extends CustomPainter {
       }
     }
 
-    // Columns: side by side when both are columns, centred when one is. The
-    // grey ones dimmed, as Strain & Recovery dims its grey line.
-    final cols = [if (a.bars && !a.empty) a, if (b.bars && !b.empty) b];
-    final w = slot * (cols.length == 2 ? .3 : .5);
-    final gap = cols.length == 2 ? math.min(S.half, slot * .04) : 0.0;
-    final r = Radius.circular(math.min(w / 2, R.sm));
-    for (final (k, s) in cols.indexed) {
-      final colour = identical(s, a) ? ca : cb.withValues(alpha: .6);
-      final dx = cols.length == 2 ? (k == 0 ? -(w / 2 + gap) : w / 2 + gap) : 0.0;
-      Rect rect(double x, double y0, double y1) => Rect.fromLTRB(
-          x - w / 2, math.min(y0, y1), x + w / 2, math.max(y0, y1));
-      for (var i = 0; i < n; i++) {
-        final x = cx(i) + dx;
-        final dim = at != null && at != i;
-        switch (s.shape) {
-          case CompareShape.ranges:
-            final g = s.ranges[i];
-            if (g == null) continue;
-            cv.drawRRect(
-              RRect.fromRectAndRadius(
-                  rect(x, s.y(g.from, plot), s.y(g.to, plot)), r),
-              Paint()..color = colour.withValues(alpha: dim ? .35 : colour.a),
-            );
-          case CompareShape.stacked:
-            final st = s.stacks[i];
-            if (st == null) continue;
-            final base = s.y(math.max(s.axis.lo, 0), plot);
-            final total = st.fold<double>(0, (x, y) => x + y);
-            cv.save();
-            cv.clipRRect(RRect.fromRectAndCorners(
-                rect(x, s.y(total, plot), base),
-                topLeft: r,
-                topRight: r));
-            var acc = 0.0;
-            for (final (j, part) in st.indexed) {
-              final y0 = s.y(acc, plot), y1 = s.y(acc + part, plot);
-              acc += part;
-              final lc = j < s.layerColours.length ? s.layerColours[j] : colour;
-              cv.drawRect(rect(x, y1, y0),
-                  Paint()..color = lc.withValues(alpha: dim ? .35 : 1));
-            }
-            cv.restore();
-          case CompareShape.columns:
-          case CompareShape.line:
-            final v = s.values[i];
-            if (v == null) continue;
-            final base = s.y(math.max(s.axis.lo, 0), plot);
-            cv.drawRRect(
-              RRect.fromRectAndCorners(rect(x, s.y(v, plot), base),
-                  topLeft: r, topRight: r),
-              Paint()..color = colour.withValues(alpha: dim ? .35 : colour.a),
-            );
-        }
-      }
-    }
-
-    // Lines over any columns, as Trend View draws one: the first with its soft
-    // fill, a break where a day is missing, a ring on every day of a week.
+    // The lines, as Trend View draws one: the first with its soft fill, a
+    // break where a day is missing, a ring on every day of a week.
     for (final s in [a, b]) {
-      if (s.shape != CompareShape.line || s.empty) continue;
+      if (s.empty) continue;
       final colour = _colour(s);
       final runs = <List<int>>[];
       var run = <int>[];
@@ -881,39 +729,24 @@ class _ComparePainter extends CustomPainter {
       }
     }
 
-    // The values. A week: every day of a line; columns only on the touched
-    // day, where there is room. A month: only the touched day. Of two lines,
-    // the point higher on the day takes its value above and the lower one
-    // below, as Strain & Recovery writes its two, so they never meet.
+    // The values: every day of a week, only the touched day of a month. Of
+    // the two, the point higher on the day takes its value above and the
+    // lower one below, as Strain & Recovery writes its two, so they never
+    // meet.
     double? lineY(CompareSeries s, int i) =>
-        s.shape == CompareShape.line && s.values[i] != null
-            ? s.y(s.values[i]!, plot)
-            : null;
+        s.values[i] == null ? null : s.y(s.values[i]!, plot);
     for (final s in [a, b]) {
       if (s.empty) continue;
       final colour = _colour(s);
       final other = identical(s, a) ? b : a;
       for (var i = 0; i < n; i++) {
+        if (!week && i != at) continue;
         final mine = lineY(s, i), theirs = lineY(other, i);
-        final over = mine == null ||
-            theirs == null ||
+        if (mine == null) continue;
+        final above = theirs == null ||
             mine < theirs ||
             (mine == theirs && identical(s, a));
-        final every = week && s.shape == CompareShape.line;
-        if (!every && i != at) continue;
-        final double? top = switch (s.shape) {
-          CompareShape.ranges => s.ranges[i] == null
-              ? null
-              : s.y(s.ranges[i]!.from, plot),
-          _ => s.values[i] == null ? null : s.y(s.values[i]!, plot),
-        };
-        if (top == null) continue;
-        final dx = s.bars && cols.length == 2
-            ? (identical(s, cols.first) ? -(w / 2 + gap) : w / 2 + gap)
-            : 0.0;
-        // A column's value always over its top.
-        final above = s.bars || over;
-        _chip(cv, s.label(i), colour, Offset(cx(i) + dx, top),
+        _chip(cv, s.label(i), colour, Offset(cx(i), mine),
             slot * (week ? 1 : 3), plot,
             above: above, on: i == at);
       }
