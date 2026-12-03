@@ -116,6 +116,10 @@ class HomeMyDay extends StatelessWidget {
   final List<ActivitySuggestion> detected;
   final void Function(ActivitySuggestion s)? onDetected;
 
+  /// No night on the record for the day: a NO SLEEP row leads the list, and
+  /// its ADD SLEEP does this. Null shows no such row.
+  final VoidCallback? onAddSleep;
+
   const HomeMyDay({
     super.key,
     required this.day,
@@ -130,6 +134,7 @@ class HomeMyDay extends StatelessWidget {
     this.onStart,
     this.detected = const [],
     this.onDetected,
+    this.onAddSleep,
   });
 
   @override
@@ -230,7 +235,11 @@ class HomeMyDay extends StatelessWidget {
       }
     }
     items.sort((a, b) => a.start.compareTo(b.start));
-    final rows = [for (final it in items) it.widget];
+    final rows = [
+      // Where the night would be: first.
+      if (tst == null && onAddSleep != null) HomeNoSleepRow(onAdd: onAddSleep!),
+      for (final it in items) it.widget,
+    ];
     return Surface(
       pad: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -303,6 +312,58 @@ Widget homeDayButton(P p, IconData icon, String label, VoidCallback onTap) =>
         ),
       ),
     );
+
+/// The night's row when there is no night: the sleep block with only its
+/// moon, NO SLEEP, and an outlined ADD SLEEP at the end. Same row ground and
+/// block as [HomeActivityRow], so the list keeps one rhythm.
+class HomeNoSleepRow extends StatelessWidget {
+  final VoidCallback onAdd;
+  const HomeNoSleepRow({super.key, required this.onAdd});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Container(
+      padding:
+          const EdgeInsets.fromLTRB(S.x2, S.x1 + S.half, S.x2, S.x1 + S.half),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(p.ink.withValues(alpha: .08), p.card),
+        borderRadius: R.rXxl,
+      ),
+      child: Row(children: [
+        Container(
+          width: 82.0,
+          height: 38.0,
+          decoration: const BoxDecoration(
+              color: C.blockSleep,
+              borderRadius: BorderRadius.all(Radius.circular(R.md + S.hair))),
+          child: const Icon(LucideIcons.moon, size: I.md, color: C.white),
+        ),
+        const SizedBox(width: S.x4),
+        Expanded(
+          child: Text('NO SLEEP',
+              style: F.caps.copyWith(color: p.ink, letterSpacing: 1.2)),
+        ),
+        Pressable(
+          onTap: onAdd,
+          semanticLabel: 'Add sleep',
+          child: Container(
+            height: 38.0,
+            padding: const EdgeInsets.symmetric(horizontal: S.x3),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: R.rMd,
+              border: Border.all(color: p.ink, width: 1.5),
+            ),
+            child: Text('ADD SLEEP',
+                textScaler: const TextScaler.linear(.85),
+                style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
 
 class HomeActivityRow extends StatelessWidget {
   final Color color;

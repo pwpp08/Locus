@@ -36,7 +36,10 @@ import '../profile/wearable_numbers.dart'
     show WearableCells, kHomeWearableRows;
 import '../ui2.dart';
 import '../../ai/briefing.dart' show BriefingPeriod, currentBriefingPeriod;
-import 'add_activity.dart' show openAddActivity;
+import 'add_activity.dart' show openAddActivity, saveRestWindow;
+import 'log_workout.dart' show appOf;
+import 'time_in_bed_sheet.dart' show openTimeInBed;
+import 'window_editor.dart' show WindowKind;
 import 'calibration.dart' show Calibration, CalibrationCard;
 import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
@@ -59,7 +62,7 @@ import '../../compute/insights_unlocked.dart';
 import 'home/home_daily_cards.dart';
 import 'home/home_healthspan.dart' show healthspanCard;
 import 'home/home_weekly_story.dart' show weeklyStoryCard;
-import 'home/home_dashboard_editor.dart';
+import 'home/home_dashboard_edit.dart';
 import 'home/home_data.dart';
 import 'home/home_dials.dart';
 import 'home/home_header.dart';
@@ -92,7 +95,7 @@ import 'workout_detail.dart';
 export 'home/home_card_deck.dart';
 export 'home/home_cards.dart';
 export 'home/home_daily_cards.dart';
-export 'home/home_dashboard_editor.dart';
+export 'home/home_dashboard_edit.dart';
 export 'home/home_data.dart';
 export 'home/home_dials.dart';
 export 'home/home_header.dart';
@@ -1015,10 +1018,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         WearableCells(kHomeWearableRows, date: isToday ? null : _day),
       ],
 
-      // A past day has no cards or monitors under its dials, so the dials'
-      // own foot is gap enough before what follows.
-      if (isToday) const SizedBox(height: S.x3),
-
+      // No spacer here: the section head's own top margin is the gap, on a
+      // past day and under today's cards alike.
       _SectionHead(
         'My Day',
         trailing: Builder(builder: (b) {
@@ -1130,6 +1131,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           if (await openAddActivity(c) == true) _load();
         },
         onStart: isToday ? () => go(c, const StartActivityScreen()) : null,
+        onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),
       ),
       if (isToday) ...[
         const SizedBox(height: S.x3),
@@ -1193,31 +1195,26 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
       _SectionHead(
         'My Dashboard',
-        // A salmon-to-violet pill, as the reference's.
-        trailing: Pressable(
-          onTap: _editDashboard,
-          semanticLabel: 'Customize My Dashboard',
-          child: SizedBox(
-            height: S.tap,
-            child: Center(
-              child: Container(
-                height: S.x6 + S.x1,
-                padding: const EdgeInsets.symmetric(horizontal: S.x3),
-                decoration: const BoxDecoration(
-                  borderRadius: R.rMd,
-                  gradient: LinearGradient(colors: [CB.pillA, CB.pillB]),
+        // A salmon-to-violet pill, as the reference's. In edit mode: a + to
+        // add a card and Done.
+        trailing: _dashEditing
+            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                Pressable(
+                  onTap: _addDashboardCard,
+                  semanticLabel: 'Add to My Dashboard',
+                  child: SizedBox.square(
+                    dimension: S.tap,
+                    child: Icon(LucideIcons.plus,
+                        size: I.md, color: P.of(c).ink),
+                  ),
                 ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('CUSTOMIZE',
-                      style: F.dLabel.copyWith(
-                          color: C.white, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: S.x2),
-                  const Icon(LucideIcons.pencil, size: I.sm, color: C.white),
-                ]),
-              ),
-            ),
-          ),
-        ),
+                _dashPill('DONE', LucideIcons.check,
+                    'Done editing My Dashboard',
+                    () => setState(() => _dashEditing = false)),
+              ])
+            : _dashPill('CUSTOMIZE', LucideIcons.pencil,
+                'Customize My Dashboard',
+                () => setState(() => _dashEditing = true)),
       ),
       // Before the first night: what the dashboard is waiting for.
       if (firstWeeks && cal.nights == 0) ...[
@@ -1235,6 +1232,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         today: d.dayId ?? todayLabel(widget.now),
         firstDay: _firstDay,
         onOpen: (k) => go(c, TrendViewScreen(initial: k)),
+        editing: _dashEditing,
+        onStartEdit: () => setState(() => _dashEditing = true),
+        onReorder: (ids) => _saveDashboard(tiles: ids),
+        onRemove: (id) =>
+            _saveDashboard(tiles: [..._tiles]..remove(id)),
+        onResize: _resizeDashboardCard,
         tiles: {
           if (_loader != null)
             kCompareTile: CompareMetricsCard(
@@ -1418,31 +1421,113 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     );
   }
 
-  Future<void> _editDashboard() async {
-    final next = await AppSheet.open<DashboardChoice>(
-      context,
-      scroll: true,
-      builder: (_) =>
-          HomeDashboardEditor(
-              selected: _tiles,
-              expanded: _expanded,
-              small: _small,
-              wide: _wide),
-    );
-    if (next == null || !mounted) return;
-    Prefs.setString(Prefs.dashboardTiles, next.tiles.join(','));
-    Prefs.setString(Prefs.dashboardExpanded, next.expanded.join(','));
-    Prefs.setString(Prefs.dashboardSmall, next.small.join(','));
-    Prefs.setString(Prefs.dashboardWide, next.wide.join(','));
+  /// ADD SLEEP on a day with no night: the night that ends on [day], first
+  /// guessed as 23:00 to 07:00 (never past now), set on the time-in-bed sheet.
+  Future<void> _addSleep(BuildContext c, String day) async {
+    final d = DateTime.parse(day);
+    final now = DateTime.now();
+    var wake = DateTime(d.year, d.month, d.day, 7);
+    if (wake.isAfter(now)) {
+      wake = DateTime(now.year, now.month, now.day, now.hour, now.minute ~/ 5 * 5);
+    }
+    var bed = DateTime(d.year, d.month, d.day - 1, 23);
+    if (!bed.isBefore(wake.subtract(const Duration(minutes: 30)))) {
+      bed = wake.subtract(const Duration(hours: 8));
+    }
+    final got = await openTimeInBed(c, bed: bed, wake: wake);
+    if (got == null || !mounted) return;
+    await saveRestWindow(appOf(context), WindowKind.sleep, got.$1, got.$2);
+    if (mounted) _load();
+  }
+
+  /// My Dashboard is being edited in place (home_dashboard_edit.dart).
+  bool _dashEditing = false;
+
+  /// The section head's pill: CUSTOMIZE, or DONE while editing.
+  Widget _dashPill(
+          String word, IconData icon, String label, VoidCallback onTap) =>
+      Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: SizedBox(
+          height: S.tap,
+          child: Center(
+            child: Container(
+              height: S.x6 + S.x1,
+              padding: const EdgeInsets.symmetric(horizontal: S.x3),
+              decoration: const BoxDecoration(
+                borderRadius: R.rMd,
+                gradient: LinearGradient(colors: [CB.pillA, CB.pillB]),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(word,
+                    style: F.dLabel
+                        .copyWith(color: C.white, fontWeight: FontWeight.w800)),
+                const SizedBox(width: S.x2),
+                Icon(icon, size: I.sm, color: C.white),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  /// Every edit is kept the moment it is made; there is no Save.
+  void _saveDashboard({
+    List<String>? tiles,
+    Set<String>? expanded,
+    Set<String>? small,
+    Set<String>? wide,
+    bool reload = false,
+  }) {
+    setState(() {
+      _tiles = tiles ?? _tiles;
+      _expanded = expanded ?? _expanded;
+      _small = small ?? _small;
+      _wide = wide ?? _wide;
+    });
+    Prefs.setString(Prefs.dashboardTiles, _tiles.join(','));
+    Prefs.setString(Prefs.dashboardExpanded, _expanded.join(','));
+    Prefs.setString(Prefs.dashboardSmall, _small.join(','));
+    Prefs.setString(Prefs.dashboardWide, _wide.join(','));
     Prefs.setBool(Prefs.dashboardChartChosen, true);
     Prefs.setBool(Prefs.dashboardStressChosen, true);
-    setState(() {
-      _tiles = next.tiles;
-      _expanded = next.expanded;
-      _small = next.small;
-      _wide = next.wide;
-    });
-    _load();
+    // A new card, or a week chart, may need data not read yet.
+    if (reload) _load();
+  }
+
+  void _resizeDashboardCard(String id, DashSize to) {
+    Set<String> sized(Set<String> was, DashSize z) =>
+        {for (final k in was) if (k != id) k, if (to == z) id};
+    _saveDashboard(
+      expanded: sized(_expanded, DashSize.large),
+      small: sized(_small, DashSize.small),
+      wide: sized(_wide, DashSize.wide),
+      reload: to == DashSize.large,
+    );
+  }
+
+  Future<void> _addDashboardCard() async {
+    final hidden = [
+      for (final k in [
+        kStressTile,
+        kStrainRecoveryTile,
+        kCompareTile,
+        for (final m in kTrendCatalogue) m.id,
+      ])
+        if (!_tiles.contains(k))
+          switch (trendMetricOf(k)) {
+            final m? => (k, m.title, m.icon),
+            null => switch (k) {
+                kCompareTile => (k, 'Compare metrics', LucideIcons.gitCompareArrows),
+                kStressTile => (k, 'Stress Monitor', LucideIcons.brain),
+                _ => (k, 'Strain & Recovery', LucideIcons.chartColumn),
+              },
+          },
+    ];
+    final id = await AppSheet.open<String>(context,
+        scroll: true, builder: (_) => DashboardAddSheet(hidden));
+    if (id == null || !mounted) return;
+    _saveDashboard(tiles: [..._tiles, id], reload: true);
   }
 
   static List<Widget>? _bodyWatch(BuildContext c, HomeData d, String today) {

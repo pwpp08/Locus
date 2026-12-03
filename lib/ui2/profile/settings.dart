@@ -16,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../compute/profile.dart' show birthDateOf, wholeYearsOn;
 import '../../data/day_label.dart';
@@ -37,6 +36,8 @@ import '../../updater/update_service.dart';
 import '../onboarding/profile_setup.dart'
     show BirthdayPage, BodyPage, NamePage, SexPage, nameFields, namesOf;
 import 'band_notifications.dart' show BandNotifications;
+import 'notices.dart' show NoticesScreen;
+import '../../theme/theme_switcher.dart' show themedRoute;
 import 'data.dart' show DataScreen;
 import 'gestures.dart' show BandGestures;
 import 'storage_screen.dart' show StorageScreen;
@@ -403,9 +404,9 @@ class AboutView extends StatelessWidget {
             l?.settingsNoticesLicencesRowTitle ?? 'Notices and licences',
             sub: l?.settingsNoticesLicencesRowSub ??
                 'Who this app is not, and whose data it uses',
-            onTap: () => launchUrl(
-                Uri.parse('https://openstrap.github.io/edge/notice.html'),
-                mode: LaunchMode.externalApplication)),
+            onTap: () => Navigator.of(c).push(themedRoute(
+                (_) => const NoticesScreen(),
+                name: 'NoticesScreen'))),
         if (version.isNotEmpty)
           SetRow(LucideIcons.info, C.dialStrain,
               l?.settingsVersionRowTitle ?? 'Version',

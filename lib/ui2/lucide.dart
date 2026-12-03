@@ -162,6 +162,7 @@ class LucideIcons {
   static const IconData mapPin = base.LucideIcons.mapPin300;
   static const IconData mapPinOff = base.LucideIcons.mapPinOff300;
   static const IconData maximize2 = base.LucideIcons.maximize2300;
+  static const IconData minimize2 = base.LucideIcons.minimize2300;
   static const IconData medal = base.LucideIcons.medal300;
   static const IconData meh = base.LucideIcons.meh300;
   static const IconData menu = base.LucideIcons.menu300;

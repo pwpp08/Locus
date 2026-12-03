@@ -662,6 +662,88 @@ class SideDrag extends StatelessWidget {
       );
 }
 
+/// A sideways drag that reports where the finger IS, not how far it moved:
+/// the handles on a chart, which follow the finger (the time-in-bed sheet's
+/// bed and wake handles). No semantics of its own: whatever it moves must also
+/// be settable by a tap, as that sheet's time chips are.
+class SideDragAt extends StatelessWidget {
+  /// The finger's position in the child, as the drag starts and as it moves.
+  final ValueChanged<Offset> onStart, onMove;
+
+  /// The finger lifted, or the drag was taken away.
+  final VoidCallback onEnd;
+  final Widget child;
+
+  const SideDragAt({
+    super.key,
+    required this.onStart,
+    required this.onMove,
+    required this.onEnd,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onHorizontalDragStart: (d) => onStart(d.localPosition),
+        onHorizontalDragUpdate: (d) => onMove(d.localPosition),
+        onHorizontalDragEnd: (_) => onEnd(),
+        onHorizontalDragCancel: onEnd,
+        child: child,
+      );
+}
+
+/// Press and hold, then move without lifting: a card picked up to be carried
+/// (My Dashboard's edit mode). Reports the hold and every move with the
+/// finger's place on screen. No semantics of its own: what it does must also
+/// be reachable by a tap, as the dashboard's remove badge and its size bubble
+/// are.
+class HoldDrag extends StatelessWidget {
+  final ValueChanged<Offset> onHold, onMove;
+
+  /// The finger lifted, or the hold was taken away.
+  final VoidCallback onEnd;
+  final Widget child;
+
+  const HoldDrag({
+    super.key,
+    required this.onHold,
+    required this.onMove,
+    required this.onEnd,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onLongPressStart: (d) => onHold(d.globalPosition),
+        onLongPressMoveUpdate: (d) => onMove(d.globalPosition),
+        onLongPressEnd: (_) => onEnd(),
+        onLongPressCancel: onEnd,
+        child: child,
+      );
+}
+
+/// A tap on anything that does not take taps itself puts a popover away (My
+/// Dashboard's Enlarge / Shrink bubble). Its children keep their own taps.
+/// Null [onTap] leaves every tap to the children.
+class TapAway extends StatelessWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const TapAway({super.key, required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: onTap,
+        child: child,
+      );
+}
+
 /// How much a dark card is graded from its top-left corner to its bottom-right.
 enum PanelTone {
   /// A hint of light in one corner: every ordinary card.

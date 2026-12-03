@@ -28,9 +28,11 @@ import '../locus_age.dart' show LocusAgeScreen;
 const _peek = S.x2 + S.half;
 const _inset = S.x3;
 
-/// The air over the deck and under it.
+/// The air over the deck and under it. Little under it: the section head
+/// that follows brings its own margin, and the two together left a hole
+/// (2026-12-03).
 const _above = S.x6;
-const _below = S.x5;
+const _below = S.x1;
 
 /// A throw: this fast (px/s) away from rest, or this share of the width.
 const _flingSpeed = 700.0;

@@ -155,6 +155,11 @@ class C {
   static const refZone4 = Color(0xFFFBAC5D);
   static const refZone5 = Color(0xFFFF6422);
 
+  /// A route on the natural (light) map: one bold orange line, as the
+  /// reference's (2026-12-03), and the land colour under tiles still loading.
+  static const routeLine = Color(0xFFFC5A1E);
+  static const mapLand = Color(0xFFF4F2EE);
+
   // Stress Monitor: the three levels, and the warm stop the line and gauge pass
   // through between green and orange.
   static const stressLow = Color(0xFF70AADA);

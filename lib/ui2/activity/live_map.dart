@@ -1,7 +1,9 @@
-// live_map.dart — the dark map behind a session: the start screen (where you
-// are), the live MAP tab (the route so far and where you are now). Real tiles
-// through tiles.dart when they may be fetched and arrive; the drawn line on
-// the card's own ground when they do not, so offline still shows the shape.
+// live_map.dart — the map behind a session: the start screen (where you
+// are), the live MAP tab (the route so far and where you are now). A light,
+// natural map (tiles.dart, MapStyle.natural) under one bold orange line, as
+// the person's reference (2026-12-03); the drawn line on the card's own
+// ground when tiles may not be fetched or do not arrive, so offline still
+// shows the shape.
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -29,7 +31,7 @@ class LiveMap extends StatefulWidget {
       {super.key,
       this.route = const [],
       this.here,
-      this.ink = C.dialStrain,
+      this.ink = C.routeLine,
       this.pad = .18});
 
   /// Widget tests have no network and must not leave a fetch timer behind.
@@ -56,8 +58,7 @@ class _LiveMapState extends State<LiveMap> {
 
   /// Refetch when there is no map, the box changed, or where the person is
   /// has walked off the middle of it — at most every 30 s.
-  /// ponytail: one still mosaic refetched whole, not a tiled pannable map;
-  /// tiles are drawn at 1:1 logical pixels (soft on a dense screen).
+  /// ponytail: one still mosaic refetched whole, not a tiled pannable map.
   void _maybeFetch(Size size) {
     if (_busy || !LiveMap.fetch || !mapTilesAllowed) return;
     final h = _here;
@@ -92,7 +93,8 @@ class _LiveMapState extends State<LiveMap> {
             height: size.height.round(),
             bg: C.char,
             ink: p.ink3,
-            pad: widget.pad)
+            pad: widget.pad,
+            style: MapStyle.natural)
         .then((got) {
       _busy = false;
       if (!mounted) {
@@ -130,8 +132,11 @@ class _LiveMapState extends State<LiveMap> {
           Positioned(
             right: S.x2,
             bottom: S.x1,
-            child: Text(kOsmAttribution,
-                style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
+            child: Text(mapAttribution(m.style),
+                style: F.over.copyWith(
+                    color: m.style == MapStyle.natural
+                        ? C.char.withValues(alpha: .55)
+                        : C.white.withValues(alpha: .45))),
           ),
       ]);
     });
@@ -156,7 +161,11 @@ class _MapPainter extends CustomPainter {
     final m = mosaic;
     late final Offset Function((double, double)) at;
     if (m != null && m.project != null) {
-      cv.drawImage(m.image, Offset.zero, Paint());
+      cv.drawImageRect(
+          m.image,
+          Rect.fromLTWH(0, 0, m.image.width.toDouble(), m.image.height.toDouble()),
+          Rect.fromLTWH(0, 0, m.width, m.height),
+          Paint()..filterQuality = FilterQuality.medium);
       at = (g) => m.project!(g.$1, g.$2);
     } else {
       cv.drawRect(Offset.zero & s, Paint()..color = ground);
@@ -182,11 +191,12 @@ class _MapPainter extends CustomPainter {
         final o = at(g);
         path.lineTo(o.dx, o.dy);
       }
+      // One bold line, rounded at every turn, as the reference draws it.
       cv.drawPath(
           path,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
+            ..strokeWidth = 5
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round
             ..color = ink);

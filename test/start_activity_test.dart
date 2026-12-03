@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/screens/start_activity.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,12 +97,24 @@ void main() {
     expect(log, ['up', 'down', 'tap']);
   });
 
+  testWidgets('opened from the plus menu it starts on Sleep', (t) async {
+    t.view.physicalSize = const Size(411 * 2, 890 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(const StartActivityScreen()));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sleep'), findsOneWidget);
+    expect(find.text('START SLEEP'), findsOneWidget);
+    expect(find.text('TRACK ROUTE'), findsNothing);
+  });
+
   testWidgets('start: the pulse beats, the dock opens, the dial sets a target',
       (t) async {
     t.view.physicalSize = const Size(411 * 2, 890 * 2);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(_app(const StartActivityScreen()));
+    await t.pumpWidget(
+        _app(StartActivityScreen(initial: activityByName('Running'))));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.text('RUNNING'), findsNothing);
     expect(find.text('Running'), findsOneWidget);

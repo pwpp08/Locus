@@ -29,6 +29,13 @@
 // under a dark card would be a white slab, so the mosaic is tinted to the
 // surface it lands on — see [_themeFilter]. Tinting is a display transform of
 // our own copy; it does not touch the source data or the credit.
+//
+// [MapStyle.natural] is the other way: the same tiles left light, only calmed
+// ([_softFilter]), behind a session's route (2026-12-03, the person's
+// reference: a pale map, soft greens, one bold orange line). CARTO's light
+// tiles were tried first; without an account they now come back stamped
+// "API KEY REQUIRED", so this stays on OpenStreetMap's own tiles, credit and
+// policy.
 
 import 'dart:async';
 import 'dart:io';
@@ -44,6 +51,36 @@ import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
 const kOsmAttribution = '© OpenStreetMap contributors';
+
+/// How a basemap looks.
+enum MapStyle {
+  /// OpenStreetMap's standard tiles pulled onto a dark card's own colours:
+  /// the share posters.
+  tinted,
+
+  /// The same tiles left light and calmed: greens and water kept, the loud
+  /// orange and yellow main roads faded so one orange route reads over them
+  /// (the start screen, the live map).
+  natural,
+}
+
+/// The credit a map of [style] must carry. Both are OpenStreetMap's tiles.
+String mapAttribution(MapStyle style) => kOsmAttribution;
+
+/// A light map, calmed: 45 % of its colour taken out and a tenth of the way
+/// to white, so parks stay green and water blue but nothing outshouts the
+/// route drawn on top.
+ColorFilter _softFilter() {
+  const s = .55, lift = .10, k = 1 - lift, o = 255 * lift;
+  const rw = .2126, gw = .7152, bw = .0722;
+  const r0 = rw * (1 - s), g0 = gw * (1 - s), b0 = bw * (1 - s);
+  return const ColorFilter.matrix([
+    (r0 + s) * k, g0 * k, b0 * k, 0, o, //
+    r0 * k, (g0 + s) * k, b0 * k, 0, o, //
+    r0 * k, g0 * k, (b0 + s) * k, 0, o, //
+    0, 0, 0, 1, 0,
+  ]);
+}
 
 /// Whether the user has said the basemap may be fetched.
 ///
@@ -108,8 +145,11 @@ class RouteMosaic {
   /// Puts any other point (a fix that arrived after the fetch) on [image].
   final Offset Function(double lat, double lng)? project;
 
+  /// The style it was drawn in, for its credit.
+  final MapStyle style;
+
   const RouteMosaic(this.image, this.path, this.width, this.height,
-      {this.project});
+      {this.project, this.style = MapStyle.tinted});
 
   void dispose() => image.dispose();
 }
@@ -218,7 +258,7 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
   try {
     final res = await client
         .get(Uri.parse('https://tile.openstreetmap.org/$z/$x/$y.png'),
-            headers: const {'User-Agent': _userAgent})
+            headers: {'User-Agent': _userAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     try {
@@ -323,7 +363,9 @@ Future<RouteMosaic?> buildRouteMosaic(
   required Color bg,
   required Color ink,
   double pad = .02,
+  MapStyle style = MapStyle.tinted,
 }) async {
+  final natural = style == MapStyle.natural;
   // The consent boundary, at the door rather than at each caller. The tile
   // request encodes where the session was, so nothing may ask for one until
   // the user has said it may.
@@ -401,13 +443,13 @@ Future<RouteMosaic?> buildRouteMosaic(
   final originX = centre.x - halfW, originY = centre.y - halfH;
 
   final rec = ui.PictureRecorder();
-  final canvas = Canvas(
-      rec, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+  final canvas =
+      Canvas(rec, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
   canvas.drawRect(
       Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-      Paint()..color = bg);
+      Paint()..color = natural ? C.mapLand : bg);
   final paint = Paint()
-    ..colorFilter = _themeFilter(bg, ink)
+    ..colorFilter = natural ? _softFilter() : _themeFilter(bg, ink)
     ..filterQuality = FilterQuality.medium
     ..isAntiAlias = true;
   fetched.forEach((k, img) {
@@ -443,5 +485,6 @@ Future<RouteMosaic?> buildRouteMosaic(
       final p = tileXY(lat, lng, z);
       return Offset((p.x - originX) * _tileSize, (p.y - originY) * _tileSize);
     },
+    style: style,
   );
 }

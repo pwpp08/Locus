@@ -26,6 +26,7 @@ import '../activity/catalogue.dart' show activityByName, kUnknownActivityIcon;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'calibration.dart' show CalibrationStrip, Milestone;
+import 'home/home_energy.dart' show sleepZoneFill;
 import 'home_screen.dart' show go, monthShortName, pad, repoOf, weekdayShortName;
 import 'trend_view.dart' show TrendViewScreen, shiftDay;
 
@@ -597,7 +598,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
           final x1 = xOf(math.max(a, from) - from), x2 = xOf(math.min(b, to) - from);
           if (b <= from || a > to || x2 <= x1) continue;
           canvas.drawRect(Rect.fromLTRB(x1, plot.top, x2, plot.bottom),
-              Paint()..color = p.ink.withValues(alpha: .05));
+              Paint()..color = sleepZoneFill(C.stressLow));
           canvas.drawLine(Offset(x1, plot.top), Offset(x2, plot.top),
               Paint()..color = C.stressLow..strokeWidth = 2);
         }

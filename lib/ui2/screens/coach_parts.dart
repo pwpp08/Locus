@@ -408,9 +408,25 @@ final _boldRoundLink =
     RegExp(r'\*\*\s*(\[[^\]]*\]\(chart:[a-z0-9_]+\))\s*\*\*');
 final _boldInLink = RegExp(r'\[\*\*([^\]*]*)\*\*\](?=\(chart:)');
 
+/// Two bold runs with only spaces between ("**54** **bpm**"): models write a
+/// figure and its unit that way, and each run became its own pill.
+final _boldPair =
+    RegExp(r'\*\*([^*\[\]\n]+?)\*\*([  ]+)\*\*([^*\[\]\n]+?)\*\*');
+
+/// [line] with every run of adjacent bold phrases made one phrase.
+String joinBoldRuns(String line) {
+  for (;;) {
+    final next = line.replaceFirstMapped(
+        _boldPair, (m) => '**${m[1]}${m[2]}${m[3]}**');
+    if (next == line) return line;
+    line = next;
+  }
+}
+
 /// [md] laid out to be skimmed, outside code fences: one blank line between
 /// blocks and round a list, none between a list's own items. Bold around or
-/// inside a chart link is dropped (the link is bold already).
+/// inside a chart link is dropped (the link is bold already), and adjacent
+/// bold runs join into one ([joinBoldRuns]).
 String spacedParagraphs(String md) {
   final out = StringBuffer();
   var fenced = false;
@@ -426,9 +442,9 @@ String spacedParagraphs(String md) {
     // An indented line under an item belongs to it.
     final continues = wasItem && !item && line.startsWith('  ');
     if (!fenced && !fence) {
-      line = line
+      line = joinBoldRuns(line
           .replaceAllMapped(_boldRoundLink, (m) => m[1]!)
-          .replaceAllMapped(_boldInLink, (m) => '[${m[1]}]');
+          .replaceAllMapped(_boldInLink, (m) => '[${m[1]}]'));
     }
     if (out.isNotEmpty) {
       final gap = !fenced &&

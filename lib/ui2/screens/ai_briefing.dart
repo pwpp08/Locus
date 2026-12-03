@@ -128,7 +128,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                           Text(
                             b.oneLiner == 'Nothing stood out tonight.'
                                 ? uiText(c, b.oneLiner)
-                                : b.oneLiner,
+                                : plainOneLiner(b.oneLiner),
                             style: F.body.copyWith(color: p.ink, height: 1.5),
                           ),
                           if (b.breakdownMd.isNotEmpty) ...[

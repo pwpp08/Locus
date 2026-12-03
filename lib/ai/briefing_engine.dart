@@ -601,6 +601,15 @@ String buildBriefingUserPrompt(
   return b.toString().trimRight();
 }
 
+/// [s] with its inline markdown emphasis taken off: the one-liner is shown and
+/// notified as plain text, and a model that bolds its figures there
+/// ("**84**") printed the asterisks. Also run on stored briefings at display.
+String plainOneLiner(String s) => s
+    .replaceAllMapped(RegExp(r'(\*\*|__)(.+?)\1'), (m) => m[2]!)
+    .replaceAllMapped(RegExp(r'(?<![\w*])\*([^*\s][^*]*?)\*(?!\w)'), (m) => m[1]!)
+    .replaceAll('`', '')
+    .trim();
+
 /// Split the model's reply into (one-liner, markdown breakdown). Lenient: the
 /// contract is line-1 + `---` + bullets, but a model that skips the separator
 /// still parses (first non-empty line becomes the one-liner).
@@ -628,10 +637,11 @@ String buildBriefingUserPrompt(
     one = firstIdx < 0 ? '' : lines[firstIdx];
     rest = firstIdx < 0 ? '' : lines.skip(firstIdx + 1).join('\n');
   }
-  // One-liner is plain text: drop bullet/heading markers, clamp length.
-  one = withoutChartLinks(one)
-      .replaceFirst(RegExp(r'^\s*[-*#>]+\s*'), '')
-      .trim();
+  // One-liner is plain text: emphasis first (a title that opens in bold
+  // would otherwise lose its opening `**` as a bullet and keep the closing
+  // one), then bullet/heading markers; clamp length.
+  one = plainOneLiner(withoutChartLinks(one))
+      .replaceFirst(RegExp(r'^\s*[-*#>]+\s*'), '');
   if (one.length > 200) one = '${one.substring(0, 199)}…';
   rest = rest.trim();
   // A model that returns a single line (no bullets) has no distinct breakdown.

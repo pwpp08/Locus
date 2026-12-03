@@ -283,7 +283,7 @@ class _CoachScreenState extends State<CoachScreen> {
     if (b == null || !mounted) return;
     final text = b.oneLiner == 'Nothing stood out tonight.'
         ? uiText(context, b.oneLiner)
-        : b.oneLiner;
+        : plainOneLiner(b.oneLiner);
     // The outlook itself opens with its greeting; the one-liner above it is
     // the home card's. An older, bullets-only one keeps its one-liner.
     final body = b.breakdownMd.trim();

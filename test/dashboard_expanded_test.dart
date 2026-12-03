@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_edge/ui2/screens/home/home_dashboard_editor.dart';
+import 'package:openstrap_edge/ui2/screens/home/home_dashboard_edit.dart';
 import 'package:openstrap_edge/ui2/screens/trend_view.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,43 +73,74 @@ void main() {
     expect(find.byType(ScrubColumns), findsOneWidget);
   });
 
-  testWidgets('the editor saves which metrics are expanded', (t) async {
-    DashboardChoice? got;
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(),
-      home: Builder(
-        builder: (c) => Scaffold(
-          body: Center(
-            child: TextButton(
-              onPressed: () async {
-                got = await Navigator.of(c).push<DashboardChoice>(
-                  MaterialPageRoute(
-                    builder: (_) => const Scaffold(
-                      body: HomeDashboardEditor(
-                          selected: ['strain_recovery', 'hrv', 'steps']),
-                    ),
-                  ),
-                );
-              },
-              child: const Text('open'),
-            ),
+  // Edit mode, on Home itself: a long press starts it; a minus takes a card
+  // off, Enlarge steps a metric up a size, and a dragged card takes the place
+  // of the one it is dropped past.
+  group('editing in place', () {
+    late List<String> ids;
+    var editing = false;
+    String? removed;
+    (String, DashSize)? resized;
+
+    Widget board(StateSetter set) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: DashboardRows(
+            ids: ids,
+            today: _today,
+            daily: {
+              'hrv': _days((i) => 60.0 + i),
+              'resting_hr': _days((i) => 54.0),
+              'steps': _days((i) => 6000.0),
+            },
+            onOpen: (_) {},
+            editing: editing,
+            onStartEdit: () => set(() => editing = true),
+            onReorder: (next) => set(() => ids = next),
+            onRemove: (id) => removed = id,
+            onResize: (id, z) => resized = (id, z),
           ),
-        ),
-      ),
-    ));
-    await t.tap(find.text('open'));
-    await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel(
-        RegExp('Show Heart rate variability as a 2 by 2 week chart')));
-    await t.pump();
-    await t.tap(find.bySemanticsLabel(RegExp(r'Show Steps.* as a 1 by 1 tile')));
-    await t.pump();
-    await t.tap(find.text('SAVE'));
-    await t.pumpAndSettle();
-    expect(got?.tiles, ['strain_recovery', 'hrv', 'steps']);
-    expect(got?.expanded, {'hrv'});
-    expect(got?.small, {'steps'});
-    expect(got?.wide, isEmpty);
+        );
+
+    Future<void> pumpBoard(WidgetTester t) async {
+      ids = ['hrv', 'resting_hr', 'steps'];
+      editing = false;
+      removed = null;
+      resized = null;
+      await _pump(t, StatefulBuilder(builder: (c, set) => board(set)));
+    }
+
+    testWidgets('a long press starts editing and offers Enlarge', (t) async {
+      await pumpBoard(t);
+      expect(find.bySemanticsLabel('Remove from dashboard'), findsNothing);
+      await t.longPress(find.text('HEART RATE VARIABILITY'));
+      await t.pumpAndSettle();
+      expect(editing, isTrue);
+      expect(find.bySemanticsLabel('Remove from dashboard'), findsNWidgets(3));
+      // A row can only grow.
+      expect(find.text('Enlarge'), findsOneWidget);
+      expect(find.text('Shrink'), findsNothing);
+      await t.tap(find.text('Enlarge'));
+      expect(resized, ('hrv', DashSize.small));
+      await t.tap(find.bySemanticsLabel('Remove from dashboard').first);
+      expect(removed, 'hrv');
+    });
+
+    testWidgets('a card dragged past another takes its place', (t) async {
+      await pumpBoard(t);
+      final from = t.getCenter(find.text('HEART RATE VARIABILITY'));
+      final past = t.getRect(find.textContaining('STEPS'));
+      final g = await t.startGesture(from);
+      await t.pump(const Duration(milliseconds: 600));
+      // Down in steps, so each line is crossed on its own.
+      for (var y = from.dy; y < past.bottom + 8; y += 12) {
+        await g.moveTo(Offset(from.dx, y));
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await g.up();
+      await t.pumpAndSettle();
+      expect(ids.first, isNot('hrv'));
+      expect(ids.last, 'hrv');
+    });
   });
 
   testWidgets('1×1 tiles pair up two to a line; a 2×1 takes the width',

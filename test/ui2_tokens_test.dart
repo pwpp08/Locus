@@ -340,6 +340,15 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'AboutSettings', 'AboutView',
+  // Notices and licences: Scaffold routes; the licence list reads Flutter's
+  // LicenseRegistry
+  'NoticesScreen', 'OpenSourceLicences',
+  // Add sleep / edit time in bed: a sheet that reads the night's heart rate
+  // and movement from the database
+  'TimeInBedSheet',
+  // Gesture primitives with no look of their own: whatever they wrap is what
+  // the gallery shows (the time-in-bed chart, My Dashboard's cards).
+  'SideDragAt', 'HoldDrag', 'TapAway',
   // The settings tree: each a Scaffold route of settings groups.
   'MyAccountSettings', 'AppSettings', 'ActivitySettings',
   'ActivityDetectionScreen', 'AiSettings', 'IntegrationsSettings',
@@ -464,9 +473,13 @@ const _notComponents = {
   'SleepDetail', 'SleepTab', 'CircadianDetail', 'DayStrainDetail',
   // HomeScreen sub-sections (screen subcomponents reading AppState,
   // repository data, or executing home navigation drill-downs)
-  'HomeSwipeAway', 'HomeDashboardEditor', 'HomeDials', 'HomeScoreDial',
+  // My Dashboard's edit mode and its add sheet: dashboard_expanded_test
+  // drives them through DashboardRows.
+  'HomeSwipeAway', 'DashboardGrid', 'DashboardAddSheet', 'HomeDials',
+  'HomeScoreDial',
   'HomeDeviceStatus', 'HomeSyncArrow', 'HomeMonitors',
-  'HomeSectionHead', 'HomeMyDay', 'HomeActivityRow', 'HomeTonightsSleep',
+  'HomeSectionHead', 'HomeMyDay', 'HomeActivityRow', 'HomeNoSleepRow',
+  'HomeTonightsSleep',
   // The live heart rate and the five overnight vitals: owns the realtime-HR
   // stream while it is open and reads the day bundle and five series.
   'HealthMonitorScreen',

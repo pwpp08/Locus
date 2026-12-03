@@ -29,6 +29,7 @@ import '../../state/prefs.dart';
 import '../activity/catalogue.dart' show Track, activityByName;
 import 'compare_metrics.dart';
 import 'dial_parts.dart' show kDialGround;
+import 'home/home_dashboard_edit.dart' show DashItem, DashSize, DashboardGrid;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'home_screen.dart'
@@ -1287,6 +1288,14 @@ class DashboardRows extends StatelessWidget {
   /// Bed and wake per night, for the expanded charts drawn on a clock.
   final Map<String, ({double bed, double wake})>? spans;
 
+  /// Edit mode ([DashboardGrid]): a long press starts it; cards are then
+  /// dragged, resized and taken off through these.
+  final bool editing;
+  final VoidCallback? onStartEdit;
+  final ValueChanged<List<String>>? onReorder;
+  final ValueChanged<String>? onRemove;
+  final void Function(String id, DashSize size)? onResize;
+
   const DashboardRows({
     super.key,
     required this.ids,
@@ -1300,6 +1309,11 @@ class DashboardRows extends StatelessWidget {
     this.wide = const {},
     this.layers = const {},
     this.spans,
+    this.editing = false,
+    this.onStartEdit,
+    this.onReorder,
+    this.onRemove,
+    this.onResize,
   });
 
   /// A 1×1 and a 2×1 tile's height: two 64 pt rows and the gap between.
@@ -1308,14 +1322,17 @@ class DashboardRows extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    // Each item, and whether it is a half-width tile.
-    final items = <(Widget, bool)>[
+    // Each card, its size, and whether it is a half-width tile. Half-width
+    // tiles pair up in order, as phone widgets do; one with no partner keeps
+    // its half and leaves the other empty.
+    final items = <DashItem>[
       for (final id in ids)
         if (tiles[id] != null)
-          (tiles[id]!, false)
+          DashItem(id, tiles[id]!)
         else if (trendMetricOf(id) case final m?)
           if (expanded.contains(id) && m.absent == null)
-            (
+            DashItem(
+              id,
               ExpandedTrendCard(
                 m: m,
                 daily: daily[m.id] ?? const {},
@@ -1325,38 +1342,17 @@ class DashboardRows extends StatelessWidget {
                 spans: spans,
                 onOpen: () => onOpen(m.id),
               ),
-              false,
+              size: DashSize.large,
             )
           else if (small.contains(id))
-            (_tile(c, p, m, wide: false), true)
+            DashItem(id, _tile(c, p, m, wide: false),
+                half: true, size: DashSize.small)
           else if (wide.contains(id))
-            (_tile(c, p, m, wide: true), false)
+            DashItem(id, _tile(c, p, m, wide: true), size: DashSize.wide)
           else
-            (_row(c, p, m), false),
+            DashItem(id, _row(c, p, m), size: DashSize.row),
     ];
-    // Half-width tiles pair up in order, as phone widgets do; one with no
-    // partner keeps its half and leaves the other empty.
-    final shown = <Widget>[];
-    Widget? half;
-    Widget pair(Widget a, Widget? b) => Row(children: [
-          Expanded(child: a),
-          const SizedBox(width: S.x3),
-          Expanded(child: b ?? const SizedBox.shrink()),
-        ]);
-    for (final (w, isHalf) in items) {
-      if (!isHalf) {
-        if (half != null) shown.add(pair(half, null));
-        half = null;
-        shown.add(w);
-      } else if (half == null) {
-        half = w;
-      } else {
-        shown.add(pair(half, w));
-        half = null;
-      }
-    }
-    if (half != null) shown.add(pair(half, null));
-    if (shown.isEmpty) {
+    if (items.isEmpty) {
       return Surface(
         child: Text(
           'No metrics on your dashboard. Tap Customize to add some.',
@@ -1364,15 +1360,15 @@ class DashboardRows extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      children: [
-        // The reference's rhythm, measured off its screenshot: 64 pt rows
-        // 12 pt apart.
-        for (var i = 0; i < shown.length; i++) ...[
-          if (i > 0) const SizedBox(height: S.x3),
-          shown[i],
-        ],
-      ],
+    // The reference's rhythm, measured off its screenshot: 64 pt rows 12 pt
+    // apart.
+    return DashboardGrid(
+      items: items,
+      editing: editing,
+      onStartEdit: onStartEdit,
+      onReorder: onReorder,
+      onRemove: onRemove,
+      onResize: onResize,
     );
   }
 

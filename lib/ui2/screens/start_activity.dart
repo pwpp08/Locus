@@ -63,8 +63,9 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       widget.initial ?? activityByName('Running') ?? allActivities.first;
 
   /// A sleep or a nap chosen in place of an activity, and when it began once it
-  /// has.
-  WindowKind? _rest;
+  /// has. Sleep is what the screen opens on, unless it was opened for a
+  /// particular activity (2026-12-03).
+  late WindowKind? _rest = widget.initial == null ? WindowKind.sleep : null;
   DateTime? _restSince;
   Timer? _tick;
 

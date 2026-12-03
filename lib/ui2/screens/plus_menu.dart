@@ -47,8 +47,8 @@ class PlusButton extends StatelessWidget {
   final bool open;
   const PlusButton({super.key, required this.onTap, this.open = false});
 
-  /// The button's side.
-  static const size = S.x10 + S.x1;
+  /// The button's side: 15% under the 44 it was (2026-12-03).
+  static const size = (S.x10 + S.x1) * .85;
 
   @override
   Widget build(BuildContext c) {

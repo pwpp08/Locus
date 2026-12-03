@@ -144,8 +144,12 @@ class _SleepCard extends StatefulWidget {
 class _SleepCardState extends State<_SleepCard> {
   // Held across Home's reloads: the card is rebuilt whenever the day
   // refreshes, and a fresh state offered END SLEEP again before recovery was
-  // ready, so it had to be pressed twice.
-  late bool _ended = Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel();
+  // ready, so it had to be pressed twice. Read on every build, not once: a
+  // sleep ended on Start activity's own screen (Home still under it) or added
+  // by hand marks the day too, and this card must not then ask again.
+  bool _endedHere = false;
+  bool get _ended =>
+      _endedHere || Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel();
 
   Future<void> _end() async {
     final app = context.read<AppState>();
@@ -161,7 +165,7 @@ class _SleepCardState extends State<_SleepCard> {
     );
     if (!mounted) return;
     if (ok) {
-      setState(() => _ended = true);
+      setState(() => _endedHere = true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('There is no night to end yet.')));

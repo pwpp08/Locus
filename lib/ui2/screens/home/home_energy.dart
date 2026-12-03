@@ -277,7 +277,8 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
                 return '${_clockOf(t)}, ${_levelAt(t).round()} percent';
               },
               child: CustomPaint(
-                size: const Size(double.infinity, S.x16 * 1.6),
+                size: const Size(
+                    double.infinity, S.x16 * 1.6 + kSleepMoonRoom),
                 painter: _ChartPainter(
                   data,
                   midnight,
@@ -410,7 +411,8 @@ class _ActivitiesStripState extends State<_ActivitiesStrip> {
   }
 }
 
-/// The moon over a sleep zone [x1, x2], just under the zone's top bar. Held
+/// The moon over a sleep zone [x1, x2], sitting just ABOVE the zone's top bar
+/// at [top], so the chart needs [kSleepMoonRoom] of headroom over it. Held
 /// inside [minX, maxX] so a zone cut by the chart's edge still shows it.
 void paintSleepMoon(Canvas canvas, double x1, double x2, double top,
     double minX, double maxX, Color color) {
@@ -435,9 +437,15 @@ void paintSleepMoon(Canvas canvas, double x1, double x2, double top,
     return;
   }
   final cx = ((x1 + x2) / 2).clamp(minX + half, maxX - half);
-  tp.paint(canvas, Offset(cx - half, top + S.x1));
+  tp.paint(canvas, Offset(cx - half, top - tp.height - S.half));
   tp.dispose();
 }
+
+/// The headroom [paintSleepMoon] needs above a sleep zone's bar.
+const double kSleepMoonRoom = S.x5;
+
+/// How strongly a sleep zone is filled: clearly a block, not a hint.
+Color sleepZoneFill(Color ink) => ink.withValues(alpha: .16);
 
 class _TicksPainter extends CustomPainter {
   final double level;
@@ -492,14 +500,15 @@ class _ChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = S.x8, bottom = S.x6;
+    // [top] is the moon's strip over the sleep zones.
+    const left = S.x8, bottom = S.x6, top = kSleepMoonRoom;
     final h = size.height - bottom;
     final w = size.width - left;
     // The day's own length: 23 or 25 hours on a clock-change day.
     final day = _nextMidnight(midnight) - midnight;
     final start = DateTime.fromMillisecondsSinceEpoch(midnight * 1000);
     double x(int t) => left + (t - midnight) / day * w;
-    double y(double v) => S.x1 + (h - S.x2) * (1 - v / 100);
+    double y(double v) => top + S.x1 + (h - top - S.x2) * (1 - v / 100);
 
     void label(String s, Offset at, {bool centre = false}) {
       final t = TextPainter(
@@ -515,11 +524,11 @@ class _ChartPainter extends CustomPainter {
     for (final (a, b) in sleep) {
       final x1 = x(math.max(a, midnight)), x2 = x(math.min(b, reach));
       if (x2 <= x1) continue;
-      canvas.drawRect(Rect.fromLTRB(x1, 0, x2, h),
-          Paint()..color = axis.withValues(alpha: .14));
-      canvas.drawLine(Offset(x1, 0), Offset(x2, 0),
+      canvas.drawRect(Rect.fromLTRB(x1, top, x2, h),
+          Paint()..color = sleepZoneFill(C.stressLow));
+      canvas.drawLine(Offset(x1, top), Offset(x2, top),
           Paint()..color = C.stressLow..strokeWidth = 2);
-      paintSleepMoon(canvas, x1, x2, 0, left, size.width, axis);
+      paintSleepMoon(canvas, x1, x2, top, left, size.width, axis);
     }
     final dash = Paint()
       ..color = grid
@@ -617,7 +626,7 @@ class _ChartPainter extends CustomPainter {
     if (st != null && sl != null) {
       final gx = x(st);
       canvas.drawLine(
-          Offset(gx, 0),
+          Offset(gx, top),
           Offset(gx, h),
           Paint()
             ..color = guide

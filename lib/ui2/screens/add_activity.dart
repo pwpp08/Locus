@@ -19,6 +19,7 @@ import '../../data/db.dart' show LocalDb;
 import '../../health/health_export.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../activity/catalogue.dart';
 import '../activity/custom_activities.dart'
     show isCustomActivity, removeCustomActivity;
@@ -143,6 +144,11 @@ Future<void> saveRestWindow(
 }) async {
   if (k == WindowKind.sleep) {
     await app?.setSleepOverride(dayLabelOf(end), start, end, wait: wait);
+    // The person has just said when today's night ended: Home's SLEEP
+    // DETECTED card must not ask them to END SLEEP a second time.
+    if (dayLabelOf(end) == todayLabel()) {
+      Prefs.setString(Prefs.awakeMarkedDay, todayLabel());
+    }
   } else {
     await LocalDb.putNapEdit(
       dayId: dayLabelOf(start),
