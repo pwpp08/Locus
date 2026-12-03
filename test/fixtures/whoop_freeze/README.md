@@ -12,6 +12,8 @@ means a WHOOP number moved. Fix the change, not the golden.
 
 ## History
 
+- v121, 2026-12-03: regenerated with the owner's approval. Data sources: the day, night and workout come from the first device on each list that recorded it, and every score is Locus's own. The fixtures are one WHOOP band, so only `algo_version` moves. Generated on CI under UTC, +05:30 and -04:00 (temporary `golden-regen-v121` branch).
+
 - 2026-11-17 (algo stays 118): regenerated at the owner's request to repair
   the red run after a4b6e4bd. A detected activity's suggestion now starts and
   ends where the heart rate actually rose and settled (`refineWorkoutEdges`),
