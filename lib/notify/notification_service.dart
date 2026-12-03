@@ -118,6 +118,22 @@ class NotificationService {
     importance: Importance.defaultImportance,
   );
 
+  /// The phone's own alarm sound beside the band's buzz, for an alarm with
+  /// "Phone sound" on. A channel of its own: its sound and its ALARM audio
+  /// usage are fixed when the channel is made (Android plays it on the alarm
+  /// stream, and Do Not Disturb lets alarms through by default), and the user
+  /// can still mute it in the phone's settings apart from every other kind.
+  static const AndroidNotificationChannel _alarmSoundChannel =
+      AndroidNotificationChannel(
+    'alarm_sound',
+    'Alarm sound',
+    description: "Your phone's alarm sound, with the band's buzz",
+    importance: Importance.max,
+    sound: UriAndroidNotificationSound(kPhoneAlarmSoundUri),
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+    enableVibration: false,
+  );
+
   // ── Fixed ids: device alerts + scheduled reminders (disjoint low band) ───────
   static const int idLowBattery = 1001;
   static const int idCharging = 1002;
@@ -130,6 +146,7 @@ class NotificationService {
   static const int idAlarmLatchFailed = 2007; // immediate ("alarm not confirmed")
   static const int idAlarmNightCheck = 2008; // scheduled daily, one-shot 19:00
   static const int idAlarmHeadsUp = 2009; // one-shot, 30 min before the next alarm
+  static const int idAlarmSound = 2010; // one-shot at the next ring: the phone rings too
   static const int idStillness = 2200; // provisional one-shot ("time to move", issue #123)
   static const int idCheckIn = 2201; // daily ("how was today?" → the journal)
   static const int idCheckInLater = 2202; // one-off "remind me later" (journal)
@@ -192,6 +209,8 @@ class NotificationService {
   ///     BYOK key AND their own AI morning switch on. Its body is static (the
   ///     constraint above: no model text in the schedule); the screen it opens
   ///     computes on arrival.
+  ///   • [idAlarmSound] — armed only for the next ring of an alarm the user
+  ///     set and gave "Phone sound", at that alarm's own time.
   /// The AI journal prompt ([idJournalLog]) is none of those and is still
   /// refused. Its caller keeps CANCELLING, which is how an upgrade cleans out
   /// whatever an older build left standing.
@@ -205,6 +224,7 @@ class NotificationService {
     idCheckInLater,
     idAlarmNightCheck,
     idAlarmHeadsUp,
+    idAlarmSound,
   };
 
   /// Whether [id] is one of the hydration slots. A band rather than a set
@@ -290,6 +310,7 @@ class NotificationService {
     await androidImpl?.createNotificationChannel(_healthChannel);
     await androidImpl?.createNotificationChannel(_recoveryChannel);
     await androidImpl?.createNotificationChannel(_remindersChannel);
+    await androidImpl?.createNotificationChannel(_alarmSoundChannel);
     _inited = true;
   }
 
@@ -648,6 +669,88 @@ class NotificationService {
             UILocalNotificationDateInterpretation.absoluteTime,
         payload: payload,
       );
+    } catch (_) {}
+  }
+
+  /// The phone's alarm sound as a notification: alarm category and audio,
+  /// looping (Android's INSISTENT flag) until it is stopped, dismissed, or ten
+  /// minutes pass, with a Stop button.
+  NotificationDetails _alarmSoundDetails() => NotificationDetails(
+        android: AndroidNotificationDetails(
+          _alarmSoundChannel.id,
+          _alarmSoundChannel.name,
+          channelDescription: _alarmSoundChannel.description,
+          importance: Importance.max,
+          priority: Priority.max,
+          icon: '@mipmap/launcher_icon',
+          category: AndroidNotificationCategory.alarm,
+          sound: const UriAndroidNotificationSound(kPhoneAlarmSoundUri),
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+          enableVibration: false,
+          ongoing: true,
+          autoCancel: true,
+          timeoutAfter: kAlarmSoundMaxMin * 60 * 1000,
+          additionalFlags: Int32List.fromList(const [kFlagInsistent]),
+          actions: const [
+            AndroidNotificationAction(kAlarmActionStopSound, 'Stop',
+                cancelNotification: true, showsUserInterface: false),
+          ],
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentSound: true,
+          interruptionLevel: InterruptionLevel.timeSensitive,
+        ),
+      );
+
+  /// Arms the phone's alarm sound for [at]. An exact alarm-clock schedule, so
+  /// doze cannot push it minutes late; a phone that has not allowed exact
+  /// alarms gets the nearest schedule it allows. Never throws.
+  Future<void> scheduleAlarmSound({
+    required DateTime at,
+    required String title,
+    required String body,
+    required String payload,
+  }) async {
+    if (!_maySchedule(idAlarmSound)) return;
+    try {
+      if (!await ensurePermission(allowPrompt: false)) return;
+    } catch (_) {
+      return;
+    }
+    for (final mode in const [
+      AndroidScheduleMode.alarmClock,
+      AndroidScheduleMode.inexactAllowWhileIdle,
+    ]) {
+      try {
+        await _plugin.zonedSchedule(
+          idAlarmSound,
+          title,
+          body,
+          tz.TZDateTime.from(at, tz.local),
+          _alarmSoundDetails(),
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: payload,
+        );
+        return;
+      } catch (e) {
+        debugPrint('[alarm] phone sound schedule ($mode) failed: $e');
+      }
+    }
+  }
+
+  /// Rings the phone now: the band buzzed early (smart wake, a goal mode)
+  /// while the app was there to hear it. Never throws.
+  Future<void> showAlarmSoundNow({
+    required String title,
+    required String body,
+    required String payload,
+  }) async {
+    try {
+      if (!await ensurePermission(allowPrompt: false)) return;
+      await _plugin.show(
+          idAlarmSound, title, body, _alarmSoundDetails(), payload: payload);
     } catch (_) {}
   }
 

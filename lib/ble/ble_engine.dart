@@ -2241,6 +2241,11 @@ class BleEngine {
   int get hapticsTerminations => _hapticsTerminations;
   int _hapticsTerminations = 0;
 
+  /// Told each time the band reports a buzz ended, with its cause
+  /// (`user_double_tap` when the wearer dismissed it): the phone's alarm
+  /// sound stops with the buzz.
+  void Function(String cause)? onHapticsTerminated;
+
   // ── reconnect/offload policy ────────────────────────────────────────────────
   // Marginal-radio + post-bond-loop persist ACROSS reconnects (they count
   // consecutive bad cycles), so they live for the engine's lifetime and self-reset
@@ -6660,6 +6665,7 @@ class BleEngine {
         _hapticsTerminations++;
         _log('[ALARM] haptics terminated: cause=$_lastHapticsTermination '
             'code=${f['haptics_termination_code']} ts=${event.tsEpoch}');
+        onHapticsTerminated?.call(_lastHapticsTermination!);
         return;
       case EventId.highFreqSyncPrompt:
         _log(

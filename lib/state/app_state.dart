@@ -117,7 +117,16 @@ import '../data/models.dart';
 import '../notify/device_alerts.dart';
 import '../notify/notification_relay.dart';
 import '../notify/alarm_headsup.dart'
-    show armAlarmHeadsUp, onAlarmListChangedByAction;
+    show
+        alarmSoundPayload,
+        alarmSoundText,
+        armAlarmNotifications,
+        kAlarmRingAnswerAhead,
+        kAlarmRingAnswerBehind,
+        kAlarmSoundAnswered,
+        nextOwnRing,
+        onAlarmListChangedByAction,
+        onAlarmSoundStopped;
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
 import '../notify/water_buzzer.dart';
@@ -2812,6 +2821,17 @@ class AppState extends ChangeNotifier {
       unawaited(engine.stopHaptics().catchError((Object e) {
         _log('[alarm] stop-haptics failed: $e');
       }));
+      unawaited(_phoneSoundAnswered());
+    };
+    // The phone's alarm sound and the band's buzz stop together, whichever
+    // is stopped first.
+    onAlarmSoundStopped = () async {
+      _log('[alarm] phone sound stopped — stopping the buzz too');
+      // The stop answers the ring itself, connected or not.
+      await (isConnected ? _stopBuzzAfterShake() : _phoneSoundAnswered());
+    };
+    engine.onHapticsTerminated = (cause) {
+      if (cause == 'user_double_tap') unawaited(_phoneSoundAnswered());
     };
     // Band-gesture mapping: load the saved action + query native capabilities so the
     // settings UI knows what this platform supports. Best-effort, non-blocking.
@@ -4539,7 +4559,7 @@ class AppState extends ChangeNotifier {
   Future<void> _armAlarmHeadsUp() async {
     try {
       final sp = await SharedPreferences.getInstance();
-      await armAlarmHeadsUp(NotificationService.instance,
+      await armAlarmNotifications(NotificationService.instance,
           sp.getString(AlarmManager.kAlarmsList));
     } catch (_) {}
   }
@@ -4726,6 +4746,7 @@ class AppState extends ChangeNotifier {
   /// what silences it there, and arm the next occurrence again.
   Future<void> _stopBuzzAfterShake() async {
     final before = engine.hapticsTerminations;
+    unawaited(_phoneSoundAnswered());
     try {
       await engine.stopHaptics();
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -4738,6 +4759,47 @@ class AppState extends ChangeNotifier {
     } finally {
       _shakeStopping = false;
       if (!_disposed) _endAlarmShakeWatch();
+    }
+  }
+
+  /// The band buzzed early (Smart Wake, a goal mode) for an alarm with
+  /// "Phone sound": the phone rings now too. Its own scheduled ring at the set
+  /// time stays, as the band's fallback arm does, until the ring is answered.
+  Future<void> _ringPhoneEarly() async {
+    try {
+      final now = DateTime.now();
+      final ring = nextOwnRing(alarmManager.alarms, now);
+      if (ring == null || !ring.alarm.phoneSound) return;
+      if (ring.at.difference(now) > kAlarmRingAnswerAhead) return;
+      final text = alarmSoundText(ring.alarm, ring.at);
+      await NotificationService.instance.showAlarmSoundNow(
+        title: text.title,
+        body: text.body,
+        payload: alarmSoundPayload(ring.alarm.id),
+      );
+    } catch (e) {
+      _log('[alarm] phone sound skipped: $e');
+    }
+  }
+
+  /// The wearer answered the ring (Stop on the phone, a shake, a double tap
+  /// on the band): the phone goes quiet, and this ring is never armed again,
+  /// so a re-arm before its set time cannot make the phone ring a second time.
+  Future<void> _phoneSoundAnswered() async {
+    try {
+      final now = DateTime.now();
+      final ring = nextOwnRing(
+          alarmManager.alarms, now.subtract(kAlarmRingAnswerBehind));
+      final svc = NotificationService.instance;
+      await svc.cancel(NotificationService.idAlarmSound);
+      if (ring == null || ring.at.difference(now) > kAlarmRingAnswerAhead) {
+        return;
+      }
+      final sp = await SharedPreferences.getInstance();
+      await sp.setInt(kAlarmSoundAnswered, ring.at.millisecondsSinceEpoch);
+      await armAlarmNotifications(svc, sp.getString(AlarmManager.kAlarmsList));
+    } catch (e) {
+      _log('[alarm] answering the phone sound failed: $e');
     }
   }
 
@@ -4879,6 +4941,7 @@ class AppState extends ChangeNotifier {
       // The band only reports a RUN_ALARM buzz when it gets round to it; the
       // shake has to be watched for from the moment it starts.
       _onAlarmBuzzing();
+      unawaited(_ringPhoneEarly());
       // Marked fired before the write goes out on purpose: a write that
       // throws must not retry every 30 s for the rest of the window (that
       // would just be repeated buzzing), and the untouched fallback arm
@@ -4961,6 +5024,7 @@ class AppState extends ChangeNotifier {
     }
     _smartWakeFiredForEpoch = epoch; // before the write, as Smart Wake does
     _onAlarmBuzzing();
+    unawaited(_ringPhoneEarly());
     await engine.runAlarm();
     _log('[goal-wake] ${item.mode.name}: goal reached — early buzz.');
   }

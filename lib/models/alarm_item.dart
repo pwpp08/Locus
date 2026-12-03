@@ -50,6 +50,11 @@ class AlarmItem {
   /// ("Don't use an alarm"). It has no next ring, so every armer skips it.
   final bool ring;
 
+  /// The phone also rings: its own alarm sound, looping beside the band's
+  /// buzz until it is stopped (or the buzz is). Off by default — the band is
+  /// the alarm, and a silent wake is the point of wearing one.
+  final bool phoneSound;
+
   const AlarmItem({
     required this.id,
     required this.hour,
@@ -64,6 +69,7 @@ class AlarmItem {
     this.moveDay,
     this.moveMin = 0,
     this.ring = true,
+    this.phoneSound = false,
   });
 
   /// `YYYY-MM-DD` for [d], the form [skipDay] is kept in.
@@ -199,6 +205,7 @@ class AlarmItem {
     String? moveDay,
     int? moveMin,
     bool clearMove = false,
+    bool? phoneSound,
   }) =>
       AlarmItem(
         id: id ?? this.id,
@@ -214,6 +221,7 @@ class AlarmItem {
         moveDay: clearMove ? null : (moveDay ?? this.moveDay),
         moveMin: clearMove ? 0 : (moveMin ?? this.moveMin),
         ring: ring ?? this.ring,
+        phoneSound: phoneSound ?? this.phoneSound,
       );
 
   /// This alarm as it should be stored at [now]: an enabled ring-once alarm
@@ -258,6 +266,7 @@ class AlarmItem {
           'moveMin': moveMin,
         },
         if (!ring) 'ring': false,
+        if (phoneSound) 'phoneSound': true,
       };
 
   factory AlarmItem.fromJson(Map<String, dynamic> json) => AlarmItem(
@@ -274,6 +283,7 @@ class AlarmItem {
         moveDay: json['moveDay'] as String?,
         moveMin: (json['moveMin'] as num?)?.toInt() ?? 0,
         ring: json['ring'] != false,
+        phoneSound: json['phoneSound'] == true,
       );
 
   static List<AlarmItem> decodeList(String jsonStr) {

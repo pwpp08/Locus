@@ -28,6 +28,35 @@ const String kAlarmActionSkip = 'alarm_skip';
 const String kAlarmActionPlus15 = 'alarm_plus15';
 const String kAlarmActionPlus30 = 'alarm_plus30';
 
+/// The Stop button on the phone's alarm sound.
+const String kAlarmActionStopSound = 'alarm_stop_sound';
+
+/// The phone's own alarm sound, as the user set it in its Clock app.
+const String kPhoneAlarmSoundUri = 'content://settings/system/alarm_alert';
+
+/// Android's Notification.FLAG_INSISTENT: the sound loops until the
+/// notification goes.
+const int kFlagInsistent = 4;
+
+/// The longest the phone rings with nobody stopping it.
+const int kAlarmSoundMaxMin = 10;
+
+/// The ring the wearer last answered (stopped the phone, shook, double-tapped
+/// the band), as its set time in epoch ms. That ring's sound is never armed
+/// again: answering an early buzz must not leave the phone to ring at the set
+/// time after a re-arm.
+const String kAlarmSoundAnswered = 'alarm_sound_answered_ms';
+
+/// A stop answers the ring whose set time is at most this far ahead (an
+/// early buzz comes up to a Smart Wake window before it)…
+const Duration kAlarmRingAnswerAhead = Duration(minutes: 90);
+
+/// …or at most this far behind (the ring that is going now).
+const Duration kAlarmRingAnswerBehind = Duration(minutes: 15);
+
+/// The payload of the phone's alarm sound: which alarm it is for.
+String alarmSoundPayload(String alarmId) => 'alarm_sound:$alarmId';
+
 /// The payload of a heads-up: which alarm it is for.
 String alarmHeadsUpPayload(String alarmId) => 'alarm_headsup:$alarmId';
 
@@ -102,6 +131,75 @@ Future<void> armAlarmHeadsUp(NotificationService svc, String? storedJson,
   );
 }
 
+/// The title and body the phone's alarm sound shows for [alarm] at [at].
+({String title, String body}) alarmSoundText(AlarmItem alarm, DateTime at) {
+  final label = alarm.label.trim();
+  return (
+    title: label.isEmpty || label == 'Alarm' ? 'Alarm' : label,
+    body: formatClockOf(at),
+  );
+}
+
+/// Arms the phone's alarm sound for the next ring in [storedJson] when that
+/// alarm has "Phone sound" on; cancels it otherwise. Unlike the heads-up it
+/// is armed right up to the ring.
+Future<void> armAlarmSound(NotificationService svc, String? storedJson,
+    {DateTime? now, int? answeredMs}) async {
+  final t = now ?? DateTime.now();
+  if (storedJson == null || storedJson.isEmpty) {
+    await svc.cancel(NotificationService.idAlarmSound);
+    return;
+  }
+  final next = phoneSoundRing(AlarmItem.decodeList(storedJson), t,
+      answeredMs: answeredMs ?? await _answeredMs());
+  // Not while it rings: cancelling would silence it, and the stop that
+  // answers it re-arms anyway.
+  if (await svc.isShowing(NotificationService.idAlarmSound)) return;
+  await svc.cancel(NotificationService.idAlarmSound);
+  if (next == null) return;
+  final text = alarmSoundText(next.alarm, next.at);
+  await svc.scheduleAlarmSound(
+    at: next.at,
+    title: text.title,
+    body: text.body,
+    payload: alarmSoundPayload(next.alarm.id),
+  );
+}
+
+Future<int?> _answeredMs() async {
+  try {
+    final sp = await SharedPreferences.getInstance();
+    return sp.getInt(kAlarmSoundAnswered);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The ring the phone's sound is armed for: the next ring of [alarms] after
+/// [now], past one already answered; null when that alarm has no phone sound.
+({AlarmItem alarm, DateTime at})? phoneSoundRing(
+    List<AlarmItem> alarms, DateTime now,
+    {int? answeredMs}) {
+  var next = nextOwnRing(alarms, now);
+  if (next != null && next.at.millisecondsSinceEpoch == answeredMs) {
+    next = nextOwnRing(alarms, next.at);
+  }
+  return next != null && next.alarm.phoneSound ? next : null;
+}
+
+/// Everything the OS holds for the next ring: the heads-up and the phone's
+/// sound. Every path that re-arms one re-arms both.
+Future<void> armAlarmNotifications(NotificationService svc, String? storedJson,
+    {DateTime? now}) async {
+  await armAlarmHeadsUp(svc, storedJson, now: now);
+  await armAlarmSound(svc, storedJson, now: now);
+}
+
+/// Set by the app's main isolate: the phone's alarm sound was stopped from
+/// its notification, so stop the band's buzz too. Null in a background
+/// isolate, which has no link to the band.
+Future<void> Function()? onAlarmSoundStopped;
+
 /// Set by the app's main isolate: after a button changed the stored list,
 /// reload the live manager (which re-arms the band). Null in a background
 /// isolate, which has no manager and re-arms the band headlessly instead.
@@ -113,6 +211,14 @@ Future<void> Function()? headlessRearm;
 
 /// Runs one button. Foreground and background alike.
 Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
+  if (r.actionId == kAlarmActionStopSound) {
+    try {
+      await onAlarmSoundStopped?.call();
+    } catch (e) {
+      debugPrint('[alarm] stopping the buzz from the sound failed: $e');
+    }
+    return;
+  }
   try {
     final id = alarmIdFromPayload(r.payload);
     final action = r.actionId;
@@ -132,7 +238,7 @@ Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
     }
     final svc = NotificationService.instance;
     await svc.init();
-    await armAlarmHeadsUp(svc, updated);
+    await armAlarmNotifications(svc, updated);
   } catch (e) {
     debugPrint('[alarm] heads-up action failed: $e');
   }

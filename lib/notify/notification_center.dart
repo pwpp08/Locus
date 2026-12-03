@@ -357,7 +357,7 @@ class NotificationCenter {
     // hour boundary (19:00) a stale `nowMin` could cross mid-call.
     try {
       final sp = await SharedPreferences.getInstance();
-      await armAlarmHeadsUp(svc, sp.getString(AlarmManager.kAlarmsList));
+      await armAlarmNotifications(svc, sp.getString(AlarmManager.kAlarmsList));
     } catch (_) {}
     final freshNow = DateTime.now();
     final freshNightCheck = alarmNightCheckSlot(prefs,

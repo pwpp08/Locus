@@ -86,6 +86,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
       text: widget.alarm.label == 'Alarm' ? '' : widget.alarm.label);
   late var _smart = widget.alarm.smartWindowMinutes;
   late var _mode = widget.alarm.mode;
+  late var _sound = widget.alarm.phoneSound;
   late var _repeat = _repeatOf(widget.alarm.days);
 
   static _Repeat _repeatOf(Set<int> d) => d.isEmpty
@@ -135,6 +136,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
         days: {..._days},
         smartWindowMinutes: _smart,
         mode: _mode,
+        phoneSound: _sound,
         // Done means "wake me then": an edited alarm is on.
         enabled: true,
         // A skip was for the alarm as it stood.
@@ -245,6 +247,16 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                     if (m != null) setState(() => _smart = m);
                   },
                 ),
+              // The band's buzz is always the alarm; this adds the phone's
+              // own alarm sound beside it.
+              SetRow(
+                LucideIcons.volume2,
+                C.dialStrain,
+                'Phone sound',
+                sub: "Your phone's alarm sound with the buzz",
+                switchValue: _sound,
+                onTap: () => setState(() => _sound = !_sound),
+              ),
             ]),
           ),
           if (!widget.isNew) ...[
