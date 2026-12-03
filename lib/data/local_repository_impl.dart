@@ -1695,6 +1695,11 @@ class LocalRepositoryImpl extends LocalRepository {
       for (var i = 1; i <= 5; i++) 'z$i': (zones?['z$i'] as num?)?.toInt(),
     };
     return {
+      // Who owned each stretch of the day's heart rate (only on a day more
+      // than one device measured), and the day's device family: the scrub
+      // readout names the device a minute came from.
+      'hr_owner': (series?['coverage'] as Map?)?['hr1Hz'],
+      'device_family': b['device_family'],
       // Headline 0–21 strain (the detail screen clamps to 0..21). Raw Banister
       // TRIMP is kept as the secondary "training load" figure.
       'strain': strain,

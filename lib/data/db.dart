@@ -155,16 +155,11 @@ String derivableSourceSql([String col = 'source']) => kDerivableSources.isEmpty
 /// ([LocalDb.sessionWearableSource]), so a strap put on late leaves the
 /// minutes before it to the wrist, on the workout card as in the day.
 ///
-/// Never over the primary band: a window the band has rows in stays the
-/// band's, as the day's strain, zones and recovery are, so a band's workout
-/// and its day agree. The check is per window, not per day: on a band day, a
-/// window the band has NO rows in (taken off to charge mid-workout) is the
-/// strap's, while the day's strain and zones still read the band substrate,
-/// which leaves that gap empty.
-///
-/// ponytail: on that gap the workout screen and the day disagree; give the
-/// band day the strap's window too (or drop the override there) once the
-/// owner decides whether a strap may fill a band gap.
+/// Over the primary band only for a sensor the Workouts list puts ahead of
+/// it ([LocalDb.sessionSensorsOverBand]): the derive lays the same sensor's
+/// span over the band's day (`withStrapSessions`), so the workout and the
+/// day's strain read one heart rate. A window the band has rows in, with no
+/// such sensor in it, stays the band's.
 List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows) {
   bool derivable(Object? s) => s == null || kDerivableSources.contains(s);
   List<T> plain() => [
@@ -172,11 +167,15 @@ List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows) {
           if (derivable(r['source'])) r,
       ];
   bool worn(T r) => ((r['hr'] as num?) ?? 0) > 0;
+  final bandWindow = rows.any((r) => r['source'] == null);
+  final eligible = bandWindow
+      ? LocalDb.sessionSensorsOverBand
+      : LocalDb.sessionSensorSources;
+  if (eligible.isEmpty) return plain();
   final n = <Object?, int>{};
   for (final r in rows) {
     final s = r['source'];
-    if (s == null) return plain();
-    if (LocalDb.sessionSensorSources.contains(s) && worn(r)) {
+    if (eligible.contains(s) && worn(r)) {
       n[s] = (n[s] ?? 0) + 1;
     }
   }
@@ -235,6 +234,12 @@ class LocalDb {
   /// [sessionSensorSources]: its rows fill a session window around the
   /// strap's span ([sessionWindowRows]). Null with none.
   static String? sessionWearableSource;
+
+  /// The flagged-on workout sensors the Workouts list ranks ahead of the
+  /// primary band: they take a session over on a band's day too
+  /// ([sessionWindowRows], `withStrapSessions`). Loaded with
+  /// [sessionSensorSources].
+  static Set<String> sessionSensorsOverBand = const {};
 
   static Future<Database> get instance async {
     final db = _db;

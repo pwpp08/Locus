@@ -30,9 +30,7 @@ import '../profile/devices.dart'
     show
         DeviceFilter,
         DeviceOption,
-        declaringDeviceIds,
         liveSources,
-        showReasonSheet,
         signalCandidates,
         signalDisplayName,
         signalWinners,
@@ -1076,16 +1074,6 @@ class _MetricDetailState extends State<MetricDetail> {
     ];
   }
 
-  /// Non-null exactly when the pill row has a SELECTED, SELECTABLE device
-  /// that is not already winning EVERY required signal — the condition under
-  /// which the "Prefer this device" button does something.
-  ///
-  /// Split winners make `_preferredId` null, so the button is offered for any
-  /// selectable device there, including one that already wins some of the
-  /// signals: the tap that makes it win the rest is exactly the work left.
-  DeviceOption? _preferCandidate(MetricData d) => d.sources.firstWhereOrNull(
-      (o) => o.deviceId == _device && o.selectable && o.deviceId != _preferredId);
-
   /// Which slots to dim for the selected device, or null when there is
   /// nothing to dim.
   ///
@@ -1112,76 +1100,6 @@ class _MetricDetailState extends State<MetricDetail> {
       mask.add(out);
     }
     return any ? mask : null;
-  }
-
-  /// ONE string for the button's face and its announcement. The semantic label
-  /// used to be a hardcoded English sentence over a face that went through
-  /// `AppLocalizations` — so VoiceOver on a German install read the button out
-  /// in English. Nothing is gained by the two differing.
-  String _preferLabel(AppLocalizations? l, DeviceOption o) =>
-      l?.metricDetailPreferX(o.label) ?? 'Prefer ${o.label}';
-
-  Future<void> _prefer(DeviceOption o) async {
-    if (_d == null || !mounted) return;
-    final spec = specOf(widget.metricKey);
-    // PER SIGNAL, never per metric. "Priority for readiness" has no meaning —
-    // readiness has four inputs (final-plan §4.5). A per-metric control is
-    // therefore a mapping DOWN to that metric's signals, written for each of
-    // them, and it is the only per-metric form allowed.
-    //
-    // And the ORDER is per signal too, built from the devices that declare
-    // THAT signal — not from this metric's pills. `d.sources` is candidacy for
-    // the whole of `spec.requires`, so a chest strap that emits RR and no
-    // accelerometer is `selectable: false` on readiness; writing readiness'
-    // three signals from one selectable-filtered list deleted that strap's
-    // `rrIntervals` row, and `signal_priority`'s rows ARE the resolver's
-    // candidate list, so it also vanished from HRV — a metric this screen was
-    // never showing. `declaringDeviceIds` is the same list the priority editor
-    // ranks, so the two writers can never disagree.
-    final sources = liveSources(context.read<AppState>());
-    for (final sig in spec.requires) {
-      final declaring = declaringDeviceIds(sources, sig);
-      try {
-        // A selectable option declares every required signal, so it is in
-        // `declaring` — unless the device was unpaired between load and tap.
-        // Then this is a failed write, not a licence to insert an id no
-        // adapter backs: a phantom row is a candidate the resolver would hand
-        // a window to.
-        if (!declaring.contains(o.deviceId)) throw StateError('gone');
-        await LocalDb.setSignalPriority(sig, [
-          o.deviceId,
-          for (final id in declaring) if (id != o.deviceId) id,
-        ]);
-      } catch (_) {
-        // Readiness writes four signals, so a throw on the second leaves two
-        // written and two not. Say so and RE-READ rather than stamp
-        // `_winners` optimistically — the caption then names whatever
-        // actually persisted, which is the only thing anyone can act on, and
-        // a half-written set of signals IS the split state the caption now
-        // has words for.
-        // `SignalPriorityScreen` handles its own write the same way.
-        if (!mounted) return;
-        await showReasonSheet(
-          context,
-          AppLocalizations.of(context)?.devicesRequestNotSaved ??
-              'That request could not be saved. Please try again.',
-        );
-        await _load();
-        return;
-      }
-    }
-    // Bounded re-derive: `invalidateForPriorityChange` is M5's; M6 only calls
-    // it if present. It has not landed on this branch yet (verified via
-    // grep), so the write above stands on its own and the numbers move on the
-    // next natural derive rather than immediately — stated here rather than
-    // left for the reader to wonder.
-    // Every signal in `spec.requires` was just written to this device, so the
-    // whole set agrees — the loop above returned early if any write did not
-    // land.
-    if (mounted) {
-      setState(() =>
-          _winners = {for (final sig in spec.requires) sig: o.deviceId});
-    }
   }
 
   Widget _hero(BuildContext c, MetricSpec spec, List<ChartPoint> all,
@@ -1291,19 +1209,6 @@ class _MetricDetailState extends State<MetricDetail> {
                 ],
               ),
             ),
-            // Only offered for a SELECTED, SELECTABLE device that is not
-            // already winning. A button whose effect is already true is a
-            // button that teaches the control does nothing.
-            if (_preferCandidate(d) case final o?)
-              Pressable(
-                onTap: () => _prefer(o),
-                semanticLabel: _preferLabel(l, o),
-                child: Text(
-                  _preferLabel(l, o),
-                  style: F.cap.copyWith(
-                      color: p.on(spec.color), fontWeight: FontWeight.w600),
-                ),
-              ),
           ]),
           const SizedBox(height: S.x1),
           Text(

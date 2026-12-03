@@ -91,9 +91,10 @@ import '../onboarding/setup_parts.dart';
 import 'setup_guide.dart';
 import 'import_hub.dart';
 import '../screens/home/home_insights.dart';
-import 'source_plan.dart';
+import 'data_sources.dart';
 import '../screens/locus_age.dart' show LocusAgeTrends;
 import '../../compute/stress_monitor.dart' show StressBaseline;
+import '../../compute/inputs/source_order.dart' show SourceUse;
 import 'settings_tree.dart'
     show DashedRule, DetectionPicture, InfoCard, SwitchHead;
 
@@ -833,12 +834,26 @@ Map<String, Widget> _chartCases() {
       onOpen: () {},
       onDismiss: () {},
     ),
-    'source_plan': const SizedBox(
-      height: 520,
-      child: SourcePlanView(devices: [
-        (id: 'g1', adapter: 'garmin', label: 'Garmin watch'),
-        (id: 'o1', adapter: 'oura', label: 'Oura Ring'),
-      ], dayId: 'g1', nightId: 'o1'),
+    'data_sources': const SizedBox(
+      height: 900,
+      child: DataSourcesView(lists: {
+        SourceUse.sleep: [
+          (id: '', label: 'WHOOP', icon: DeviceGlyph.band, on: true),
+          (id: 'w1', label: 'Galaxy Watch', icon: DeviceGlyph.watch, on: true),
+        ],
+        SourceUse.workout: [
+          (id: 'h1', label: 'Polar H10', icon: DeviceGlyph.strap, on: true),
+          (id: 'w1', label: 'Galaxy Watch', icon: DeviceGlyph.watch, on: true),
+          (id: '', label: 'WHOOP', icon: DeviceGlyph.band, on: true),
+        ],
+        SourceUse.day: [
+          (id: '', label: 'WHOOP', icon: DeviceGlyph.band, on: true),
+          (id: 'w1', label: 'Galaxy Watch', icon: DeviceGlyph.watch, on: true),
+        ],
+      }, devices: [
+        (id: 'w1', label: 'Galaxy Watch', icon: DeviceGlyph.watch, on: true),
+        (id: 'h1', label: 'Polar H10', icon: DeviceGlyph.strap, on: true),
+      ]),
     ),
     'zone_knob_bar': const Surface(
       child: ZoneKnobBar(hr: 141, lowerBpm: [95, 114, 133, 152, 171], maxHr: 190),
@@ -1846,10 +1861,6 @@ Map<String, Widget> _stateCases() => {
           {'class': 'ours', 'value': 52, 'method': 'hr_1min',
               'device_value': 54},
           device: 'Garmin watch'),
-      'wearable_side_by_side': const WearableCell('resting_hr',
-          {'class': 'ours', 'value': 52, 'method': 'hr_1min',
-              'device_value': 54},
-          device: 'Garmin watch', sideBySide: true),
       'wearable_estimated': const WearableCell('strain',
           {'class': 'estimated', 'value': 9.4, 'method': 'hr_5min'},
           device: 'Ultrahuman Ring Air'),

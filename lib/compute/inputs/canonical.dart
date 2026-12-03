@@ -25,6 +25,7 @@ import 'colmi_inputs.dart';
 import 'garmin_inputs.dart';
 import 'miband_inputs.dart';
 import 'oura_inputs.dart';
+import 'source_order.dart';
 import 'pebble_inputs.dart';
 import 'ultrahuman_inputs.dart';
 import 'validation_bands.dart';
@@ -88,15 +89,18 @@ enum Why {
 /// ring's `hrv_avg` and a watch's `hrv_last_night_avg` are both the night's
 /// RMSSD as the device computed it (a Colmi's is the mean of its own readings
 /// over its own night; an Ultrahuman's stored day mean is swapped for the
-/// night's in [dayCells]). `calories` is the device's own daily figure.
+/// night's in [dayCells]).
+///
+/// MEASUREMENTS ONLY (the user, 2026-12-03: "same calculations for all of
+/// them"). A device's own calculations, its daily calories and its stress
+/// index as much as its readiness or sleep score, have no slot: every one of
+/// those numbers is ours, from the device's heart rate, or not shown.
 const Map<String, String> kDeviceValueSlot = {
-  'calories': 'calories',
   'hrv_avg': 'rmssd',
   'hrv_last_night_avg': 'rmssd',
   'resting_hr': 'rhr',
   'respiration_avg': 'resp_rate',
   'spo2_avg': 'spo2',
-  'stress_avg': 'stress',
   'skin_temp_avg': 'skin_temp_c',
   'steps': 'steps',
   'sleep_deep_min': 'deep_min',
@@ -185,12 +189,204 @@ Future<(String, String)?> sleepWearable() async {
   return activeWearable();
 }
 
-/// The one or two wearables in use: the day's and, when it is another device,
-/// the night's. The day source first.
+/// The wearables in use: every flagged-on wearable on the Day or Sleep list
+/// ([sourceChain]), in the Day list's order, the night's own after. Each is
+/// a fallback: the derive walks the list and a day or night is the first
+/// one's that recorded it. Before any list was arranged this is the day's
+/// wearable and, when it is another device, the night's, as it always was.
 Future<List<(String, String)>> wearablesInUse() async {
+  final out = <(String, String)>[];
+  for (final use in const [SourceUse.day, SourceUse.sleep]) {
+    for (final d in await sourceChain(use)) {
+      if (isWearableSource(d) && !out.any((w) => w.$1 == d.id)) {
+        out.add((d.id, d.adapter));
+      }
+    }
+  }
   final day = await activeWearable();
   final night = await sleepWearable();
-  return [?day, if (night != null && night.$1 != day?.$1) night];
+  for (final w in [?day, ?night]) {
+    if (!out.any((o) => o.$1 == w.$1)) out.add(w);
+  }
+  return out;
+}
+
+// ── The Data sources lists ([SourceUse]) ────────────────────────────────────
+
+/// Every paired device a list can hold: the primary band, the wearables and
+/// the workout sensors. Most recently seen first, except that the wearables
+/// chosen the old way lead their kind ([use] decides which: the night's
+/// wearable first for Sleep, the day's for the rest), so a list nobody
+/// arranged keeps the day and the night exactly where they were.
+Future<List<SourceDevice>> sourceDevices([SourceUse use = SourceUse.day]) async {
+  final all = [
+    for (final r in await LocalDb.deviceRows())
+      if (r['adapter_id'] case final String adapter)
+        if (sourceFits(SourceUse.workout,
+            (id: r['id'] as String, adapter: adapter)))
+          (id: r['id'] as String, adapter: adapter),
+  ];
+  // The primary band's rows are read whether or not its device row exists
+  // yet (an install restored from a backup, a test), so the lists always
+  // hold it; the page leaves out one with no row ([kNoBandAdapter]).
+  if (!all.any(isPrimarySource)) {
+    all.insert(0, (id: LocalDb.kPrimaryDeviceId, adapter: kNoBandAdapter));
+  }
+  final day = await activeWearableId();
+  final night = (await sleepWearable())?.$1;
+  final lead = [
+    ...use == SourceUse.sleep ? [night, day] : [day, night],
+  ].nonNulls.toList();
+  int rank(SourceDevice d) {
+    final i = lead.indexOf(d.id);
+    return i < 0 ? lead.length : i;
+  }
+  final indexed = [for (final (i, d) in all.indexed) (i, d)]
+    ..sort((a, b) {
+      final r = rank(a.$2).compareTo(rank(b.$2));
+      return r != 0 ? r : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, d) in indexed) d];
+}
+
+/// The day's source off the Day list ([chain], [sourceChain]): the first
+/// wearable on it that [recorded] the day, with the substrate [load] gave,
+/// or null for the band's own rows. The band is taken where it stands on
+/// the list when [bandRecorded]; a list without the band (it is not paired
+/// here) still puts its rows first, as a band's day always was.
+Future<((String, String), Substrate)?> pickDaySource(
+  List<SourceDevice> chain, {
+  required bool bandRecorded,
+  required Future<Substrate> Function((String, String) w) load,
+  required bool Function(Substrate sub) recorded,
+}) async {
+  if (bandRecorded && !chain.any(isPrimarySource)) return null;
+  for (final d in chain) {
+    if (isPrimarySource(d)) {
+      if (bandRecorded) return null;
+      continue;
+    }
+    if (!isWearableSource(d)) continue;
+    final sub = await load((d.id, d.adapter));
+    if (recorded(sub)) return ((d.id, d.adapter), sub);
+  }
+  return null;
+}
+
+/// The night's source off the Sleep list, as [pickDaySource] picks the
+/// day's: the first device on it that recorded the night's window (a
+/// wearable whose substrate [load] gave is not empty, the band when
+/// [bandRecorded]). Null is the band's own rows. When nothing on the list
+/// recorded it, the day's wearable ([dayWearable]) keeps the night, as one
+/// wearable at a time always did.
+Future<((String, String), Substrate)?> pickNightSource(
+  List<SourceDevice> chain, {
+  required (String, String)? dayWearable,
+  required bool bandRecorded,
+  required Future<Substrate> Function((String, String) w) load,
+}) async {
+  if (bandRecorded && !chain.any(isPrimarySource)) return null;
+  for (final d in chain) {
+    if (isPrimarySource(d)) {
+      if (bandRecorded) return null;
+      continue;
+    }
+    if (!isWearableSource(d)) continue;
+    final w = (d.id, d.adapter);
+    final sub = await load(w);
+    if (!sub.isEmpty) return (w, sub);
+  }
+  if (dayWearable != null) return (dayWearable, await load(dayWearable));
+  return null;
+}
+
+/// The list as the user last arranged it, or empty when they never did.
+Future<List<String>> storedSourceOrder(SourceUse use) async {
+  final raw = await LocalDb.getCursor(sourceOrderCursor(use));
+  if (raw == null || raw.isEmpty) return const [];
+  try {
+    return [for (final id in jsonDecode(raw) as List) id as String];
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// [use]'s list over the paired devices, flag on or off: what the Data
+/// sources page shows.
+Future<List<String>> sourceOrder(SourceUse use) async => sourceOrderOf(
+    use, await sourceDevices(use), await storedSourceOrder(use));
+
+/// Whether [d] may supply anything (rule R6): the band always, any other
+/// device with its adapter's flag on.
+Future<bool> sourceOn(SourceDevice d) async =>
+    isPrimarySource(d) || await wearableEnabled(d.adapter);
+
+/// [use]'s list as the derive walks it: in order, only the devices that may
+/// supply something ([sourceOn]).
+Future<List<SourceDevice>> sourceChain(SourceUse use) async {
+  final devices = await sourceDevices(use);
+  final out = <SourceDevice>[];
+  for (final id in sourceOrderOf(use, devices, await storedSourceOrder(use))) {
+    final d = devices.firstWhere((d) => d.id == id);
+    if (await sourceOn(d)) out.add(d);
+  }
+  return out;
+}
+
+/// Stores [ids] as [use]'s list and re-derives what that moves. The first
+/// wearable on the Day list becomes the day's wearable and the first on the
+/// Sleep list the night's, so every reader of those two cursors follows the
+/// lists; the derive itself walks the whole list for its fallback.
+Future<Set<String>> setSourceOrder(SourceUse use, List<String> ids) =>
+    _rederiveAround(() async {
+      await LocalDb.setCursor(sourceOrderCursor(use), jsonEncode(ids));
+      await _syncWearableCursors();
+      await refreshSessionSensorSources();
+    }, sensorDays: use == SourceUse.workout);
+
+/// Turns paired device [d]'s flag on or off from the Data sources page and
+/// re-derives what that moves.
+Future<Set<String>> setSourceOn(SourceDevice d, bool on) =>
+    _rederiveAround(() async {
+      await LocalDb.setCursor(wearableEnabledCursor(d.adapter), on ? '1' : '0');
+      await _syncWearableCursors();
+      await refreshSessionSensorSources();
+    }, sensorDays: isWorkoutSensorSource(d));
+
+/// The day's and the night's wearable cursors from the lists: each the first
+/// flagged-on wearable on its list. Untouched while the user never arranged
+/// a list, so an install that chose its wearables the old way keeps them.
+Future<void> _syncWearableCursors() async {
+  if ((await storedSourceOrder(SourceUse.day)).isEmpty &&
+      (await storedSourceOrder(SourceUse.sleep)).isEmpty) {
+    return;
+  }
+  final day = (await sourceChain(SourceUse.day))
+      .where(isWearableSource)
+      .firstOrNull;
+  await LocalDb.setCursor(kActiveWearableCursor, day?.id ?? kNoActiveWearable);
+  final night = (await sourceChain(SourceUse.sleep))
+      .where(isWearableSource)
+      .firstOrNull;
+  await LocalDb.setCursor(
+      kSleepWearableCursor, night == null || night.id == day?.id ? '' : night.id);
+}
+
+/// Every day a workout sensor recorded a session in, for a Workouts change:
+/// those sessions move between the sensor and the band.
+Future<Set<String>> _sensorSessionDays() async {
+  final db = await LocalDb.instance;
+  final out = <String>{};
+  for (final r in await db.rawQuery(
+      'SELECT DISTINCT s.start_ts AS t FROM sessions s '
+      'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
+      'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) '
+      "WHERE d.source IN (${kSourceWorkoutSensors.map((s) => "'$s'").join(', ')}) "
+      'AND d.hr > 0')) {
+    out.add(dayLabelOf(
+        DateTime.fromMillisecondsSinceEpoch((r['t'] as num).toInt() * 1000)));
+  }
+  return out;
 }
 
 /// Called with the days a wearable change moved, to re-derive them. Set by
@@ -232,7 +428,8 @@ Future<Set<String>> substrateDays() async => {
 /// ponytail: every shared day is re-derived on a toggle, a full history pass
 /// on a long mixed install; narrow it to the days a staged night touched if
 /// the toggle gets slow.
-Future<Set<String>> _rederiveAround(Future<void> Function() change) async {
+Future<Set<String>> _rederiveAround(Future<void> Function() change,
+    {bool sensorDays = false}) async {
   final before = await _wearableDays();
   final beforeShaped = await _wearableShapedDays();
   await refreshSessionSensorSources();
@@ -261,6 +458,7 @@ Future<Set<String>> _rederiveAround(Future<void> Function() change) async {
     ...{...beforeShaped.keys, ...afterShaped.keys}.intersection(band),
     // A day whose derive credited a session a now-toggled sensor scored (the
     // workout-gap calories) follows the flag too.
+    if (sensorDays) ...(await _sensorSessionDays()).intersection(band),
     ...(await _stampedSessionDays(sensorsBefore
             .difference(LocalDb.sessionSensorSources)
             .union(LocalDb.sessionSensorSources.difference(sensorsBefore))))
@@ -409,6 +607,22 @@ Future<void> refreshSessionSensorSources() async {
       if (await wearableEnabled(id)) id,
   };
   LocalDb.sessionWearableSource = (await activeWearable())?.$2;
+  LocalDb.sessionSensorsOverBand = await sensorsOverBand();
+}
+
+/// The flagged-on workout sensors (adapter ids) the Workouts list puts ahead
+/// of the primary band: inside a session they record, they supply the
+/// session on a band's day too, so the workout and the day's strain read the
+/// same heart rate. Every flagged-on sensor by default (a strap leads the
+/// list); none once the user puts the band first.
+Future<Set<String>> sensorsOverBand() async {
+  final ahead = aheadOfBand([
+    for (final d in await sourceChain(SourceUse.workout)) d.id,
+  ]);
+  return {
+    for (final d in await sourceChain(SourceUse.workout))
+      if (isWorkoutSensorSource(d) && ahead.contains(d.id)) d.adapter,
+  };
 }
 
 /// The active wearable's rows over `[from, to]` as a substrate, for a day the
@@ -463,8 +677,19 @@ const int kStrapTailSec = 180;
 /// Two sensors worn together are never blended: each session is the sensor's
 /// that recorded most of it, and each [kBeatSourceBucketMs] of beats the
 /// source's with most beats in it ([ownerBy]).
-Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
-  final ids = LocalDb.sessionSensorSources;
+///
+/// On a band's day ([bandDay]) only the sensors the Workouts list ranks
+/// ahead of the band take part ([LocalDb.sessionSensorsOverBand]), and the
+/// band's seconds inside the strap's span keep everything but their heart
+/// rate (motion, temperature, the band's own flags): the strap replaces the
+/// HR the band measured, never the rest. A band second the strap has no
+/// reading for has none (0, "no usable heart rate"), so the two are never
+/// interleaved.
+Future<Substrate> withStrapSessions(Substrate sub, int from, int to,
+    {bool bandDay = false}) async {
+  final ids = bandDay
+      ? LocalDb.sessionSensorsOverBand
+      : LocalDb.sessionSensorSources;
   if (ids.isEmpty) return sub;
   final db = await LocalDb.instance;
   final beats = await db.rawQuery(
@@ -505,10 +730,15 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     'spo2_red': 0, 'spo2_ir': 0, 'skin_temp': 0, 'skin_contact': 0,
     'step_count': -1, 'hr_valid': -1, 'band_sleep_state': -1,
   };
+  final kept = <int>{};
   final order = [
     for (var i = 0; i < sub.length; i++)
-      if (!covered(sub.tsSec[i])) (sub.tsSec[i], i),
-    for (final t in strap.keys) (t, -1),
+      if (!covered(sub.tsSec[i]))
+        (sub.tsSec[i], i)
+      else if (bandDay && kept.add(sub.tsSec[i]))
+        (sub.tsSec[i], i),
+    for (final t in strap.keys)
+      if (!kept.contains(t)) (t, -1),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
   final j = sub.toJson();
   for (final MapEntry(key: k, value: none) in absent.entries) {
@@ -516,7 +746,9 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     if (src.length != sub.length) continue;
     j[k] = [
       for (final (t, i) in order)
-        i >= 0 ? src[i] : (k == 'ts_sec' ? t : k == 'hr' ? strap[t] : none),
+        i >= 0
+            ? (k == 'hr' && covered(t) ? (strap[t] ?? 0) : src[i])
+            : (k == 'ts_sec' ? t : k == 'hr' ? strap[t] : none),
     ];
   }
   return _withStrapBeats(Substrate.fromJson(j), beats);
@@ -572,37 +804,71 @@ Substrate _withStrapBeats(Substrate sub, List<Map<String, Object?>> beats) {
 /// alone, off a Colmi's or an Oura's HR ([colmiNight], [ouraNight]), which
 /// comes after the ring's own night and stands only where that one does not. Null otherwise, which is
 /// every WHOOP-only install.
-Future<VendorNight?> wearableNight(int from, int to) async =>
-    switch (await sleepWearable()) {
+Future<VendorNight?> wearableNight(int from, int to) async {
+  // Down the Sleep list (Data sources): the first wearable that has a night
+  // here stages it, the next is the fallback.
+  final chain = [
+    for (final d in await sourceChain(SourceUse.sleep))
+      if (isWearableSource(d)) (d.id, d.adapter),
+    ?await sleepWearable(),
+  ];
+  for (final w in chain) {
+    final n = await switch (w) {
       (final id, kUltrahumanFamily) => ultrahumanNight(id, from, to),
       (final id, kColmiFamily) => colmiNight(id, from, to),
       (final id, kOuraFamily) => ouraNight(id, from, to),
-      _ => null,
+      _ => Future<VendorNight?>.value(),
     };
+    if (n != null) return n;
+  }
+  return null;
+}
 
-/// [nights] less every one from a device that is not the active wearable
-/// ([activeWearable]: chosen, and its adapter's flag on). Rule R6: flag off =
-/// nothing from it, so a watch nobody turned on never stages a night the
-/// primary band did not see; and numbers come from one wearable at a time,
-/// so a flagged-on device someone switched away from stages none either. The
+/// [nights] less every one from a device that is not on the Sleep list with
+/// its flag on ([sourceChain]), in the list's order: the derive tries them
+/// in turn, so the first device that recorded the night stages it and the
+/// next is the fallback. Rule R6: flag off = nothing from it, so a watch
+/// nobody turned on never stages a night the primary band did not see. The
 /// primary's own are kept.
 Future<List<VendorNight>> enabledVendorNights(List<VendorNight> nights) async {
-  final active = (await sleepWearable())?.$1;
-  return [
-    for (final n in nights)
-      if (n.deviceId == LocalDb.kPrimaryDeviceId || n.deviceId == active) n,
+  final order = [
+    LocalDb.kPrimaryDeviceId,
+    for (final d in await sourceChain(SourceUse.sleep))
+      if (isWearableSource(d)) d.id,
+    ?(await sleepWearable())?.$1,
   ];
+  int rank(VendorNight n) => order.indexOf(n.deviceId);
+  final kept = [
+    for (final (i, n) in nights.indexed)
+      if (rank(n) >= 0) (i, n),
+  ]..sort((a, b) {
+      final r = rank(a.$2).compareTo(rank(b.$2));
+      return r != 0 ? r : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, n) in kept) n];
+}
+
+/// The wearables the Sleep list puts ahead of the primary band: their own
+/// night stages it even where the band recorded it too.
+Future<Set<String>> sleepAheadOfBand() async {
+  final chain = await sourceChain(SourceUse.sleep);
+  if (!chain.any(isPrimarySource)) return const {};
+  return aheadOfBand([for (final d in chain) d.id]);
 }
 
 /// End of the newest banked vendor sleep epoch of the primary or the active
 /// wearable ([enabledVendorNights]), or null when neither has one.
 Future<int?> enabledVendorSleepEndTs() async {
-  final active = (await sleepWearable())?.$1;
+  final active = {
+    for (final d in await sourceChain(SourceUse.sleep))
+      if (isWearableSource(d)) d.id,
+    ?(await sleepWearable())?.$1,
+  };
   int? last;
   for (final MapEntry(key: id, value: t)
       in (await LocalDb.lastVendorSleepEndTsByDevice()).entries) {
     if ((last == null || t > last) &&
-        (id == LocalDb.kPrimaryDeviceId || id == active)) {
+        (id == LocalDb.kPrimaryDeviceId || active.contains(id))) {
       last = t;
     }
   }
@@ -1194,20 +1460,29 @@ Map<String, MetricClass> capabilities(Map<String, Cell> column) => {
         : MetricClass.unavailable,
 };
 
-/// The day's served cells for the active wearable, or null when none is
-/// chosen, the band saw the day, or the stored day is another device's. SERVE time only: the device's values come from the display read
-/// and sit beside ours; nothing here feeds a derive.
+/// The day's served cells for the wearable that supplies it (the first on
+/// the Day list in use, [wearablesInUse], whose family derived the stored
+/// day), or null when none does, the band saw the day and outranks it, or
+/// the stored day is another device's. SERVE time only: the device's values
+/// come from the display read and sit beside ours; nothing here feeds a
+/// derive.
 Future<Map<String, Map<String, Object?>>?> dayCells(String date) async {
-  final wearable = await activeWearable();
+  final stored = _decode((await LocalDb.dayResult(date))?['payload_json']);
+  final inUse = await wearablesInUse();
+  // A stored day no wearable in use derived (the band covers it and wins)
+  // is not a wearable column's: its numbers would read as the wearable's.
+  final wearable = stored.isNotEmpty
+      ? inUse.where((w) => w.$2 == stored['device_family']).firstOrNull
+      : inUse.firstOrNull;
   final column = columnFor(wearable?.$2);
   if (wearable == null || column == null) return null;
-  final stored = _decode((await LocalDb.dayResult(date))?['payload_json']);
-  // A stored day the wearable did not derive (the band covers it and wins)
-  // is not this column's: its numbers would read as the wearable's. Nor is a
-  // day the band saw and the derive has not reached yet (right after a sync).
-  if ((stored.isNotEmpty && stored['device_family'] != wearable.$2) ||
-      await _bandSawDay(date)) {
-    return null;
+  // Nor is a day the band saw and outranks the wearable on, which the
+  // derive has not reached yet (right after a sync).
+  if (await _bandSawDay(date)) {
+    final order = [for (final d in await sourceChain(SourceUse.day)) d.id];
+    final band = order.indexOf(LocalDb.kPrimaryDeviceId);
+    final mine = order.indexOf(wearable.$1);
+    if (band >= 0 && (mine < 0 || band < mine)) return null;
   }
   final day = {...stored, 'strap_sessions': await strapSessionCount(date)};
   // A watch with no HR sensor (Pebble 2 SE) never derives a day, so no
@@ -1466,23 +1741,6 @@ Future<Map> crossDayAsOf(String date) async {
         : buildCrossDayBundle(days, const {});
   });
 }
-
-/// [deviceId]'s own values on [date] that have no slot of ours — a vendor's
-/// proprietary scores. They belong on that device's page and never in one of
-/// our cells, which only read [kDeviceValueSlot] keys. The latest value per key.
-Future<Map<String, ({num value, String? unit})>> deviceOwnScores(
-  String deviceId,
-  String date,
-) async => {
-  // Latest per key: the read is ordered by attribution, not time.
-  for (final o in [...await LocalDb.observationsForDay(date)]
-    ..sort((a, b) => (a['ts_ms'] as int).compareTo(b['ts_ms'] as int)))
-    if (o['device_id'] == deviceId && _ownScore(o) && o['value'] is num)
-      o['vendor_key'] as String: (
-        value: o['value'] as num,
-        unit: o['unit'] as String?,
-      ),
-};
 
 /// A device's per-period minutes (one row per walk, run or nap): events
 /// for the day timeline, not a daily score; a page showing only the latest

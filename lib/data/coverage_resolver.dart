@@ -250,3 +250,38 @@ String priorityKey(Map<InputSignal, List<String>> priority) =>
           ..sort((a, b) => a.key.name.compareTo(b.key.name)))
         .map((e) => '${e.key.name}=${e.value.join('|')}')
         .join(';');
+
+/// Which device each minute of a day came from, for a scrub readout: one
+/// `(fromMinute, toMinute, deviceId)` per owned stretch of [spans], minutes
+/// counted from [dayStartSec]. When [spans] is empty and the whole day is a
+/// wearable's ([dayDeviceId]), one stretch over the day. Empty for a day
+/// only the primary band recorded: nothing to tell apart there.
+List<(int, int, String)> minuteSources(
+  List<OwnedSpan> spans, {
+  required int dayStartSec,
+  String? dayDeviceId,
+  int minutes = 1440,
+}) {
+  if (spans.isEmpty) {
+    return dayDeviceId == null ? const [] : [(0, minutes, dayDeviceId)];
+  }
+  final ids = {for (final s in spans) ?s.deviceId};
+  if (ids.length < 2 && !ids.any((id) => id.isNotEmpty)) return const [];
+  return [
+    for (final s in spans)
+      if (s.deviceId case final id?)
+        (
+          ((s.start - dayStartSec) ~/ 60).clamp(0, minutes),
+          ((s.end - dayStartSec + 59) ~/ 60).clamp(0, minutes),
+          id,
+        ),
+  ];
+}
+
+/// The device id [sources] ([minuteSources]) give minute [m], or null.
+String? sourceAtMinute(List<(int, int, String)> sources, int m) {
+  for (final (a, b, id) in sources) {
+    if (m >= a && m < b) return id;
+  }
+  return null;
+}

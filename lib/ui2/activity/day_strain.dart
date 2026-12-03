@@ -25,7 +25,10 @@ import 'package:flutter/material.dart';
 
 import '../../compute/strain_projection.dart';
 import '../../compute/whoop_scores.dart' show whoopStrainTarget;
+import '../../data/coverage_resolver.dart'
+    show coverageFromJson, minuteSources, sourceAtMinute;
 import '../../data/day_label.dart';
+import '../../data/db.dart' show LocalDb;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
@@ -86,6 +89,14 @@ class DayStrainData {
   /// the screen then says exactly that.
   final String? note;
 
+  /// Which device each stretch of the day came from, as (from minute, to
+  /// minute, device name): what the scrub readout names. Empty on a day only
+  /// the band recorded.
+  final List<(int, int, String)> sources;
+
+  /// The device minute [m] came from, or null.
+  String? sourceAt(int m) => sourceAtMinute(sources, m);
+
   const DayStrainData({
     this.day,
     this.curve = const [],
@@ -99,6 +110,7 @@ class DayStrainData {
     this.wornMin,
     this.coveragePct,
     this.note,
+    this.sources = const [],
   });
 
   bool get hasCurve => curve.any((v) => v != null);
@@ -172,8 +184,36 @@ class DayStrainData {
         ? [for (var i = 1; i <= 5; i++) (z['z$i'] as num).toInt()]
         : null;
 
+    // Which device each minute came from (Data sources): its owner spans on a
+    // day two devices measured, or the whole day a wearable's.
+    var sources = const <(int, int, String)>[];
+    if (day != null) {
+      try {
+        final rows = await LocalDb.deviceRows();
+        final family = s['device_family'] as String?;
+        final wearableDay = family != null && family != 'gen4' && family != 'gen5'
+            ? rows.where((r) => r['adapter_id'] == family).firstOrNull
+            : null;
+        final ids = minuteSources(
+          coverageFromJson(s['hr_owner']),
+          dayStartSec: day.millisecondsSinceEpoch ~/ 1000,
+          dayDeviceId: wearableDay?['id'] as String?,
+        );
+        String name(String id) => switch (
+            rows.where((r) => r['id'] == id).firstOrNull) {
+          final r? => (r['label'] as String?) ??
+              (id == LocalDb.kPrimaryDeviceId ? 'WHOOP' : 'Device'),
+          null => id == LocalDb.kPrimaryDeviceId ? 'WHOOP' : 'Device',
+        };
+        sources = [for (final (a, b, id) in ids) (a, b, name(id))];
+      } catch (_) {
+        // No device rows to read (a test's fake repository): no names.
+      }
+    }
+
     final hr = s['hr'];
     return DayStrainData(
+      sources: sources,
       day: day,
       curve: grid,
       strain: (s['strain'] as num?)?.toDouble(),
@@ -737,6 +777,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
         strain: d.strain,
         day: d.day,
         sessions: _t.sessions,
+        sourceAt: d.sources.isEmpty ? null : d.sourceAt,
         projection: _projection(d),
         title: l?.dayStrainChartTitle ?? 'Strain through the day',
         footnote: l?.dayStrainChartFootnote(drawn) ??
@@ -1061,6 +1102,10 @@ class _CurveCard extends StatefulWidget {
   final DateTime? day;
   final List<Map<String, dynamic>> sessions;
 
+  /// The device a minute came from, named in the scrub readout; null on a
+  /// one-device day.
+  final String? Function(int minute)? sourceAt;
+
   /// Where today usually goes from here: one value per minute from [from] to
   /// midnight, off [days] earlier days. Drawn dotted.
   final ({int from, List<double> values, int days})? projection;
@@ -1070,6 +1115,7 @@ class _CurveCard extends StatefulWidget {
     required this.strain,
     this.day,
     this.sessions = const [],
+    this.sourceAt,
     this.projection,
     required this.title,
     required this.footnote,
@@ -1111,7 +1157,7 @@ class _CurveCardState extends State<_CurveCard> {
               ? widget.title
               : ahead
                   ? '${_clock(at)} · projected'
-                  : _clock(at),
+                  : [_clock(at), ?widget.sourceAt?.call(at)].join(' · '),
           value: at == null
               ? (widget.strain == null ? '--' : widget.strain!.toStringAsFixed(1))
               : (v == null ? '--' : v.toStringAsFixed(1)),

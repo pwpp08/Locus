@@ -14,6 +14,7 @@ import 'package:openstrap_edge/ble/garmin_link.dart';
 import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart';
+import 'package:openstrap_edge/compute/inputs/source_order.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -183,8 +184,9 @@ void main() {
       await LocalDb.close();
     });
 
-    test("a flagged-on strap never takes a session window off the band's "
-        'rows, so the workout and the day read the same seconds', () async {
+    test('a strap ahead of the band on the Workouts list takes a session '
+        "window off the band's rows, as the day's derive does; the band put "
+        'first keeps it', () async {
       final t0 = SyntheticDay.sec(DateTime(2026, 10, 4, 12));
       final band = [
         for (final r in await LocalDb.hrSamplesInRange(t0, t0 + 1)) r['hr'],
@@ -198,9 +200,17 @@ void main() {
       await useDevice(_strap, 'ble_hrs', true);
       try {
         expect([
+          for (final r in await LocalDb.hrSamplesInRange(t0, t0 + 1))
+            r['source'],
+        ], everyElement('ble_hrs'),
+            reason: 'a strap leads the Workouts list by default');
+        await setSourceOrder(
+            SourceUse.workout, [LocalDb.kPrimaryDeviceId, _strap]);
+        expect([
           for (final r in await LocalDb.hrSamplesInRange(t0, t0 + 1)) r['hr'],
         ], band);
       } finally {
+        await LocalDb.setCursor(sourceOrderCursor(SourceUse.workout), '');
         await useDevice(_strap, 'ble_hrs', false);
       }
     });

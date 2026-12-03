@@ -1,15 +1,16 @@
 // A non-WHOOP wearable's numbers, served cell by cell off its column of the
 // metric x device table (lib/compute/inputs/canonical.dart, PLAN §7).
 //
-// TWO PRESENTATIONS, one setting, so the UX call can be made on real screens:
-// "one number" draws the primary value by Ours > Device > Estimated > Not
-// available with a quiet source line, and a tap opens the device's own value;
-// "side by side" draws ours and the device's together. Nothing here decides a
-// class: the cell arrives with it, and this file only words it.
+// ONE NUMBER per row, the same experience whatever device it came from (the
+// user, 2026-12-03): the primary value by Ours > Device > Estimated > Not
+// available with a quiet source line saying which device it came from. A
+// device value is only ever a measurement it made (its sleep stages, its
+// HRV reading); nothing here decides a class: the cell arrives with it, and
+// this file only words it.
 //
-// The device's proprietary scores never get one of our cards. They have no
-// slot of ours ([kDeviceValueSlot]) and are drawn only in [WearableDayView]'s
-// own-scores section, which is that device's page.
+// The device's own scores (its readiness, sleep score, body battery, stress)
+// are never shown: every score is ours. They have no slot of ours
+// ([kDeviceValueSlot]).
 
 import 'package:flutter/material.dart';
 
@@ -31,13 +32,7 @@ class WearableDisplay extends ChangeNotifier {
   WearableDisplay._();
   static final WearableDisplay instance = WearableDisplay._();
 
-  bool get sideBySide => Prefs.getBool(Prefs.wearableSideBySide, false);
   bool get showEstimates => Prefs.getBool(Prefs.wearableShowEstimates, true);
-
-  void setSideBySide(bool on) {
-    Prefs.setBool(Prefs.wearableSideBySide, on);
-    notifyListeners();
-  }
 
   void setShowEstimates(bool on) {
     Prefs.setBool(Prefs.wearableShowEstimates, on);
@@ -333,14 +328,13 @@ class WearableCell extends StatelessWidget {
 
   /// The wearable's name, as [wearableName] gives it.
   final String device;
-  final bool sideBySide, showEstimates;
+  final bool showEstimates;
 
   const WearableCell(
     this.row,
     this.cell, {
     super.key,
     required this.device,
-    this.sideBySide = false,
     this.showEstimates = true,
   });
 
@@ -359,28 +353,7 @@ class WearableCell extends StatelessWidget {
       return StatusCard(label, whyText(l, cell['reason'] as String?, device));
     }
     final value = cell['value'] as num;
-    // The device's own number: beside ours, or the primary when it is all
-    // there is.
-    final devValue = cls == MetricClass.device
-        ? value
-        : cell['device_value'] as num?;
-    return sideBySide
-        ? _SideBySide(
-            label: label,
-            ours: cls == MetricClass.device
-                ? null
-                : formatCell(l, row, value, method: method),
-            estimated: cls == MetricClass.estimated,
-            provisional: cell['provisional'] == true,
-            deviceValue: devValue == null
-                ? null
-                : formatCell(l, row, devValue, device: true),
-            device: device,
-            // How ours was made (its source line and band) is on the detail.
-            onTap: () => showWearableDetail(c,
-                row: row, cell: cell, device: device),
-          )
-        : _OneNumber(
+    return _OneNumber(
             label: label,
             value: formatCell(l, row, value,
                 method: method, device: cls == MetricClass.device),
@@ -389,7 +362,7 @@ class WearableCell extends StatelessWidget {
             source: sourceLine(l, cls, method, device),
             onTap: () => showWearableDetail(c,
                 row: row, cell: cell, device: device),
-          );
+    );
   }
 }
 
@@ -428,58 +401,6 @@ class _OneNumber extends StatelessWidget {
         _Value(value),
         const SizedBox(height: S.x1),
         Text(source, style: F.cap.copyWith(color: p.ink3)),
-      ]),
-    );
-  }
-}
-
-class _SideBySide extends StatelessWidget {
-  final String label, device;
-  final (String, String)? ours, deviceValue;
-  final bool estimated, provisional;
-  final VoidCallback onTap;
-
-  const _SideBySide({
-    required this.label,
-    required this.ours,
-    required this.estimated,
-    this.provisional = false,
-    required this.deviceValue,
-    required this.device,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final l = _l(c);
-    Widget side(String who, (String, String)? v) => Expanded(
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(who, style: F.cap.copyWith(color: p.ink3)),
-                const SizedBox(height: S.x1),
-                v == null
-                    ? Text(l.wearableNotAvailable,
-                        style: F.body.copyWith(color: p.ink3))
-                    : _Value(v),
-              ]),
-        );
-    return Surface(
-      onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-              child: Text(label, style: F.cap.copyWith(color: p.ink2))),
-          if (estimated) Pill(l.wearableEstimated, C.strainDown),
-          if (provisional) Pill(l.wearableProvisional, C.strainDown),
-        ]),
-        const SizedBox(height: S.x2),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          side(l.wearableOurs, ours),
-          const SizedBox(width: S.x4),
-          side(device, deviceValue),
-        ]),
       ]),
     );
   }
@@ -717,7 +638,6 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
             device: _device!,
             rows: widget.rows,
             cells: _cells,
-            sideBySide: WearableDisplay.instance.sideBySide,
             showEstimates: WearableDisplay.instance.showEstimates,
           ),
         );
@@ -729,14 +649,13 @@ class WearableCellsCard extends StatelessWidget {
   final String device;
   final List<String> rows;
   final Map<String, Map<String, Object?>> cells;
-  final bool sideBySide, showEstimates;
+  final bool showEstimates;
 
   const WearableCellsCard({
     super.key,
     required this.device,
     required this.rows,
     required this.cells,
-    this.sideBySide = false,
     this.showEstimates = true,
   });
 
@@ -751,9 +670,7 @@ class WearableCellsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: S.x3),
             child: WearableCell(r, cells[r]!,
-                device: device,
-                sideBySide: sideBySide,
-                showEstimates: showEstimates),
+                device: device, showEstimates: showEstimates),
           ),
       ]),
     );
@@ -767,12 +684,6 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
         final l = _l(c);
         final d = WearableDisplay.instance;
         return settingsGroup(c, l.wearableSettingsGroup, [
-          SetRow(LucideIcons.columns2, C.dialSleep, l.wearablePresentationRowTitle,
-              sub: l.wearablePresentationRowSub,
-              value: d.sideBySide
-                  ? l.wearablePresentationSideBySide
-                  : l.wearablePresentationOneNumber,
-              onTap: () => d.setSideBySide(!d.sideBySide)),
           SetRow(LucideIcons.circleDashed, C.strainDown, l.wearableEstimatesRowTitle,
               sub: l.wearableEstimatesRowSub,
               switchValue: d.showEstimates,
@@ -953,7 +864,6 @@ class WearableDayScreen extends StatefulWidget {
 class _WearableDayScreenState extends State<WearableDayScreen> {
   bool _loaded = false, _active = false, _hasDay = false, _bandDay = false;
   Map<String, Map<String, Object?>> _cells = const {};
-  Map<String, ({num value, String? unit})> _scores = const {};
 
   @override
   void initState() {
@@ -963,7 +873,9 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
 
   Future<void> _load() async {
     final date = todayLabel();
-    final active = (await activeWearable())?.$1 == widget.deviceId;
+    // In use: on the Data sources lists with its flag on.
+    final active =
+        (await wearablesInUse()).any((w) => w.$1 == widget.deviceId);
     final cells = active ? await dayCells(date) : null;
     // A day the band covered is stored, but not this wearable's: no cells,
     // so it reads as no day from this wearable rather than a blank page. A
@@ -973,7 +885,6 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
             cells.values.any((c) => c['value'] != null));
     // The band's day never becomes this wearable's: say so, not "yet".
     final bandDay = active && cells == null && await bandHasDay(date);
-    final scores = await deviceOwnScores(widget.deviceId, date);
     if (!mounted) return;
     setState(() {
       _loaded = true;
@@ -981,7 +892,6 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
       _hasDay = hasDay;
       _bandDay = bandDay;
       _cells = cells ?? const {};
-      _scores = scores;
     });
   }
 
@@ -1003,8 +913,6 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
           hasDay: _hasDay,
           bandDay: _bandDay,
           cells: _cells,
-          scores: _scores,
-          sideBySide: WearableDisplay.instance.sideBySide,
           showEstimates: WearableDisplay.instance.showEstimates,
           onUse: Prefs.getBool(Prefs.devMode, false) ? _use : null,
         ),
@@ -1014,16 +922,13 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
 /// The pure half of [WearableDayScreen].
 class WearableDayView extends StatelessWidget {
   final String device;
-  final bool loaded, active, hasDay, sideBySide, showEstimates;
+  final bool loaded, active, hasDay, showEstimates;
 
   /// The band has this day ([bandHasDay]), so no day from this wearable
   /// is coming for it.
   final bool bandDay;
   final Map<String, Map<String, Object?>> cells;
 
-  /// The device's own scores, which have no slot of ours: drawn here, on
-  /// its page, and nowhere else.
-  final Map<String, ({num value, String? unit})> scores;
   final VoidCallback? onUse;
 
   const WearableDayView({
@@ -1034,8 +939,6 @@ class WearableDayView extends StatelessWidget {
     this.hasDay = true,
     this.bandDay = false,
     this.cells = const {},
-    this.scores = const {},
-    this.sideBySide = false,
     this.showEstimates = true,
     this.onUse,
   });
@@ -1071,38 +974,8 @@ class WearableDayView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: S.x3),
                       child: WearableCell(row, cell,
-                          device: device,
-                          sideBySide: sideBySide,
-                          showEstimates: showEstimates),
+                          device: device, showEstimates: showEstimates),
                     ),
-                if (scores.isNotEmpty)
-                  Section(
-                    l.wearableScoresTitle(device),
-                    Surface(
-                      child: Column(children: [
-                        for (final MapEntry(key: k, value: v)
-                            in scores.entries)
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(vertical: S.x1),
-                            child: Row(children: [
-                              // The device's own number, under its own
-                              // name, worded ([deviceScoreLabel]).
-                              Expanded(
-                                  child: Text(deviceScoreLabel(l, k),
-                                      style:
-                                          F.body.copyWith(color: p.ink2))),
-                              _Value((
-                                v.value is int
-                                    ? '${v.value}'
-                                    : v.value.toStringAsFixed(1),
-                                v.unit ?? '',
-                              )),
-                            ]),
-                          ),
-                      ]),
-                    ),
-                  ),
               ],
             ),
           ),

@@ -45,8 +45,6 @@ import 'package:provider/provider.dart';
 import '../../ble/adapters/_registry.dart'
     show
         BandEntry,
-        DeviceCategory,
-        categoryOf,
         kBandRegistry,
         kBleHrs,
         kColmi,
@@ -96,7 +94,7 @@ import '../screens/home_screen.dart' show syncedThroughLine;
 import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart' show backToRoot, settingsGround;
-import 'source_plan.dart' show SourcePlanScreen;
+import 'data_sources.dart' show DataSourcesScreen;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
 
 /// Measurement quality, which is the ONLY thing that decides precedence.
@@ -1136,8 +1134,7 @@ class _MyDevicesState extends State<MyDevices> {
       onPair: () => goto(c, const RePair()),
       onAddSensor: () => addSensor(c),
       contendedSignals: contendedSignals(app),
-      onSignalPriority: () => goto(c, const SignalPriorityScreen()),
-      onSourcePlan: () => goto(c, const SourcePlanScreen()),
+      onDataSources: () => goto(c, const DataSourcesScreen()),
     );
   }
 }
@@ -1416,11 +1413,10 @@ class MyDevicesView extends StatelessWidget {
   /// Empty on every single-device install, which keeps the priority-editor
   /// entry row absent by default (final-plan §4.5).
   final List<InputSignal> contendedSignals;
-  final VoidCallback? onSignalPriority;
 
-  /// The daytime / sleep source screen; the row shows once a watch or ring is
-  /// paired.
-  final VoidCallback? onSourcePlan;
+  /// The Data sources page (the Sleep, Workouts and day lists); the row
+  /// shows once a second device is paired.
+  final VoidCallback? onDataSources;
 
   /// `loadBatteryForecast`, for the "days left" line on the band's card.
   final BatteryForecast? bandForecast;
@@ -1437,8 +1433,7 @@ class MyDevicesView extends StatelessWidget {
     this.onAddSensor,
     this.status,
     this.contendedSignals = const [],
-    this.onSignalPriority,
-    this.onSourcePlan,
+    this.onDataSources,
   });
 
   @override
@@ -1565,32 +1560,18 @@ class MyDevicesView extends StatelessWidget {
                             'A heart-rate strap or a ring, alongside the band',
                         onTap: onAddSensor),
                   ]),
-                if (onSourcePlan != null &&
-                    sources.any((s) =>
-                        s.deviceId != null &&
-                        categoryOf(s.family) == DeviceCategory.wearable)) ...[
-                  const SizedBox(height: S.x3),
-                  Surface(
-                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                    child: SetRow(LucideIcons.sunMoon, C.dialStrain,
-                        uiText(c, 'Daytime and sleep'),
-                        sub: uiText(c,
-                            'Use a watch by day and a ring for sleep'),
-                        onTap: onSourcePlan),
-                  ),
-                ],
-                // ONLY when something can actually contend. A reorder screen
-                // over one device is a control with nothing to order, which is
-                // the empty-rung problem this screen already refuses (§6.5).
-                if (contendedSignals.isNotEmpty && onSignalPriority != null) ...[
+                // Once a second device is paired: with the band alone there is
+                // nothing to order (the empty-rung problem, §6.5).
+                if (onDataSources != null &&
+                    sources.any((s) => s.deviceId != null)) ...[
                   const SizedBox(height: S.x3),
                   Surface(
                     pad: const EdgeInsets.symmetric(horizontal: S.x4),
                     child: SetRow(LucideIcons.arrowUpDown, C.dialStrain,
-                        l?.devicesWhichSourceWins ?? 'Which source wins',
-                        sub: l?.devicesWhichSourceWinsSub ??
-                            'When two of your devices measure the same thing',
-                        onTap: onSignalPriority),
+                        uiText(c, 'Data sources'),
+                        sub: uiText(c,
+                            'Which device your sleep, workouts and day come from'),
+                        onTap: onDataSources),
                   ),
                 ],
                 ],

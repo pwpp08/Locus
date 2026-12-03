@@ -118,10 +118,10 @@ void main() {
 
       await ranksNothing('a flag-off device is no owner of any window');
       await LocalDb.setCursor(wearableEnabledCursor(f), '1');
-      // Numbers come from one wearable at a time: flag on but another
-      // device active, its night stages nothing either.
+      // Flag on, it is on the Sleep list (Data sources): a fallback for the
+      // nights the band did not stage, whichever wearable is the day's.
       await LocalDb.setCursor(kActiveWearableCursor, kNoActiveWearable);
-      expect(await source(), isNot('vendor_staged'));
+      expect(await source(), 'vendor_staged');
       await LocalDb.setCursor(kActiveWearableCursor, '$f-synthetic');
       expect(await source(), 'vendor_staged');
       expect(await shown(id), isTrue);

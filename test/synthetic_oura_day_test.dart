@@ -454,8 +454,8 @@ void main() {
     expect((await cells(night3))['hrv']!['method'], isNot(kRrStrapMethod));
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  test('the ring off, or another wearable active, takes its days away; '
-      'made active again, they derive again', () async {
+  test('the ring off takes its days away; on again, they derive again',
+      () async {
     expect(await LocalDb.dayResult(_dayId), isNotNull);
     final db = await LocalDb.instance;
     Future<void> cleared() async {
@@ -476,14 +476,12 @@ void main() {
     expect(await setWearableEnabled(kOuraFamily, false), containsAll(_dayIds));
     await cleared();
 
-    // Flag back on, but another wearable is the active one.
-    await LocalDb.setCursor(wearableEnabledCursor(kOuraFamily), '1');
-    expect(await DerivationEngine().runDays(_profile, _dayIds, force: true), 4);
+    // Flag back on: the ring is on the Day and Sleep lists again (Data
+    // sources), whichever wearable the old cursor names.
     await LocalDb.upsertDevice(
         id: 'garmin-other', adapterId: 'garmin', label: 'garmin');
-    expect(await setActiveWearable('garmin-other'), containsAll(_dayIds));
-    await cleared();
-
+    await setActiveWearable('garmin-other');
+    expect(await setWearableEnabled(kOuraFamily, true), containsAll(_dayIds));
     expect(await setActiveWearable(_ringId), containsAll(_dayIds));
     // Twice, as above: the second pass reads the nights the first stored.
     for (var i = 0; i < 2; i++) {

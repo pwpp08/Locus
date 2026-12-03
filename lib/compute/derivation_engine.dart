@@ -64,6 +64,7 @@ import '../telemetry/telemetry_service.dart';
 import 'crossday_pipeline.dart';
 import 'derive_pacing.dart';
 import 'inputs/canonical.dart';
+import 'inputs/source_order.dart';
 import 'inputs/garmin_inputs.dart'
     show
         isWearableFamily,
@@ -1884,7 +1885,17 @@ import 'vendor_sleep.dart';
 // interval runs no longer come out as several bouts minutes apart. The
 // day's bout list, HRR means and suggestions change. Days derived before 120
 // keep their stored values.
-const int kAlgoVersion = 120;
+// 120 → 121 (edge-only, multi-device installs only): the Data sources lists
+// (inputs/source_order.dart). A day is the first device on the Day list that
+// recorded it and a night the first on the Sleep list, falling through the
+// list when one was off (a wearable ranked above the band now takes the days
+// it recorded). A signal nobody ranked on its own resolves under the Day list,
+// so a second 1 Hz device fills the minutes the band missed. A chest strap
+// ranked above the band on the Workouts list supplies its sessions' heart rate
+// on a band's day too, so a workout's strain and the day's agree. A
+// single-device install is byte-identical. Days derived before 121 keep their
+// stored values.
+const int kAlgoVersion = 121;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -3682,40 +3693,54 @@ class DerivationEngine {
     // use (`decodedRecTsMaxByDay`): band rows only in the next morning's nap
     // buffer do not keep the wearable off a day it alone covers.
     final bandEmpty = napSub.slice(dayStart, dayEnd).isEmpty;
-    // THE NIGHT MAY COME FROM ANOTHER WEARABLE than the day (a watch by day, a
-    // ring to bed): [nightW] is that one. With none chosen it is the day's
-    // wearable and nothing below differs from one wearable at a time.
-    final nightW = bandEmpty ? await sleepWearable() : null;
-    var wearable = bandEmpty ? (await activeWearable() ?? nightW) : null;
+    // THE DAY LIST (Data sources, `source_order.dart`): the day is the first
+    // device on it that recorded the calendar day, whole. The band by
+    // default, so a WHOOP day stays the band's and a day it missed (charging,
+    // left at home) falls to the next wearable down the list; a wearable the
+    // user put above the band takes every day it recorded. Never mixed.
+    final dayPick = await pickDaySource(
+      await sourceChain(SourceUse.day),
+      bandRecorded: !bandEmpty,
+      load: (w) =>
+          wearableSubstrate(w, dayStart, dayEnd - 1 + napBoundaryBufferSec),
+      recorded: (sub) => !sub.slice(dayStart, dayEnd).isEmpty,
+    );
+    var wearable = dayPick?.$1;
     if (wearable != null) {
       await _resolveSparseOwnership(
           unionFrom, unionTo, wearable.$1, ownership, priority);
-      napSub = await wearableSubstrate(
-          wearable, dayStart, dayEnd - 1 + napBoundaryBufferSec);
-      // A day the day's wearable was not worn is the night wearable's whole.
-      if (nightW != null &&
-          nightW.$1 != wearable.$1 &&
-          napSub.slice(dayStart, dayEnd).isEmpty) {
-        wearable = nightW;
-        napSub = await wearableSubstrate(
-            wearable, dayStart, dayEnd - 1 + napBoundaryBufferSec);
-      }
+      napSub = dayPick!.$2;
+    } else if (!bandEmpty) {
+      // THE WORKOUTS LIST on a band's day: a chest strap ranked above the
+      // band supplies the heart rate of the sessions it recorded, as the
+      // workout card reads them (`sessionWindowRows`), so a workout's strain
+      // and the day's agree.
+      napSub = await withStrapSessions(
+          napSub, dayStart, dayEnd - 1 + napBoundaryBufferSec,
+          bandDay: true);
     }
-    final nightSrc = nightW ?? wearable;
     final daySub = napSub.slice(dayStart, dayEnd);
+    // THE SLEEP LIST: the night is the first device on it that recorded the
+    // night's window: the band by default, the next wearable when the band
+    // was off overnight, a wearable the user put above the band whenever it
+    // recorded. Null = the band's own rows.
+    (String, String)? nightSrc = wearable;
     Substrate sleepSub = Substrate.empty;
     if (candidate.present &&
         candidate.sleepOffsetSec > candidate.sleepOnsetSec) {
-      sleepSub = nightSrc != null
-          ? await wearableSubstrate(nightSrc, candidate.sleepOnsetSec,
-              candidate.sleepOffsetSec - 1)
-          : await _loadSubstrateRange(
-              candidate.sleepOnsetSec,
-              candidate.sleepOffsetSec - 1,
-              dayId: dayId,
-              stats: stats,
-              ownership: ownership,
-            );
+      final on = candidate.sleepOnsetSec, off = candidate.sleepOffsetSec - 1;
+      final bandNight = wearable == null
+          ? await _loadSubstrateRange(on, off,
+              dayId: dayId, stats: stats, ownership: ownership)
+          : Substrate.empty;
+      final night = await pickNightSource(
+        await sourceChain(SourceUse.sleep),
+        dayWearable: wearable,
+        bandRecorded: !bandNight.isEmpty,
+        load: (w) => wearableSubstrate(w, on, off),
+      );
+      nightSrc = night?.$1;
+      sleepSub = night?.$2 ?? bandNight;
     }
     // Single safe merge into the shared max-tracking diagnostics — one
     // statement, no `await` in between, so it's atomic relative to any other
@@ -3796,6 +3821,12 @@ class DerivationEngine {
     // `signal_priority` after the day computed (which could stamp an order
     // the user changed mid-derive, and cost a query per signal per day).
     final priority = <InputSignal, List<String>>{};
+    // The Day list (Data sources), the order a signal nobody ranked on its
+    // own resolves under.
+    final dayOrder = [
+      for (final d in await sourceChain(SourceUse.day))
+        if (!isPrimarySource(d)) d.id,
+    ];
     for (final sig in const [
       InputSignal.hr1Hz,
       InputSignal.rrIntervals,
@@ -3807,20 +3838,27 @@ class DerivationEngine {
       InputSignal.ppgRedIr,
       InputSignal.skinTempRaw,
     ]) {
-      // BINDING: `signal_priority` ships EMPTY by design (M3 deliberately did
-      // not seed a physics ladder). "No priority row" means "the primary
-      // device owns this window", never "skip masking" and never "let every
-      // candidate in unranked" — so an empty read here becomes a
-      // single-candidate priority list of just the primary, not the raw
-      // empty list `resolveOwnership` would otherwise read as "nothing is a
-      // candidate; abstain". A second device's rows stay excluded from the
-      // substrate until the user (or a future milestone's physics ladder)
-      // gives it a rank — the conservative default, and the one that keeps
-      // today's single-device installs byte-identical.
+      // `signal_priority` ships EMPTY by design: it is the per-measurement
+      // override on the Data sources page. "No priority row" means the Day
+      // list decides: the primary band first, then each flagged-on device of
+      // the list that covers this signal here, in its order — so a second
+      // device fills the minutes the band did not record (charging, taken
+      // off) and never a minute it did (the user, 2026-12-03: fill the gaps,
+      // never average). A single-device install resolves to the primary
+      // alone, byte-identical to before. Never the raw empty list, which
+      // `resolveOwnership` would read as "nothing is a candidate; abstain".
       final rawPriority = await LocalDb.signalPriority(sig);
       final coverage = await LocalDb.coverageIntervals(sig, from, to);
+      final covering = {for (final iv in coverage) iv.deviceId};
+      final fill = [
+        for (final id in dayOrder)
+          if (covering.contains(id)) id,
+      ];
       var resolved = rawPriority.isEmpty
-          ? const <String>[LocalDb.kPrimaryDeviceId]
+          ? (fill.isEmpty
+              ? const <String>[LocalDb.kPrimaryDeviceId]
+              : await flagOnOrPrimary(
+                  [LocalDb.kPrimaryDeviceId, ...fill], bandDay: true))
           // A device with a coverage row here is definitionally declaring
           // this signal (db.dart's own contract for `device_coverage`).
           // Union it in below the stored ranking rather than dropping it —
@@ -3996,15 +4034,23 @@ class DerivationEngine {
     // device, when our own rows never saw that night (an unclaimed night).
     // Never a device whose flag is off (rule R6), nor one that is not the
     // active wearable.
-    var vendorNights = override != null
+    // A wearable the Sleep list puts ahead of the band stages its own night
+    // even where the band recorded it (Data sources, `source_order.dart`).
+    final enabledNights = override != null
         ? const <VendorNight>[]
-        : ownedVendorNights(
-            await enabledVendorNights(
-                await LocalDb.vendorSleepNights(range.$1, range.$2)),
-            searchOwnership[InputSignal.hr1Hz] ?? const [],
-            primaryDeviceId: LocalDb.kPrimaryDeviceId,
-            ourTsSec: searchSub.tsSec,
-          );
+        : await enabledVendorNights(
+            await LocalDb.vendorSleepNights(range.$1, range.$2));
+    final ahead = override != null ? const <String>{} : await sleepAheadOfBand();
+    final owned = ownedVendorNights(
+      enabledNights,
+      searchOwnership[InputSignal.hr1Hz] ?? const [],
+      primaryDeviceId: LocalDb.kPrimaryDeviceId,
+      ourTsSec: searchSub.tsSec,
+    );
+    var vendorNights = [
+      for (final n in enabledNights)
+        if (ahead.contains(n.deviceId) || owned.contains(n)) n,
+    ];
     // A day the primary band never saw, staged by us off the active
     // wearable's own records when it keeps no hypnogram (inputs/canonical.dart).
     // "Saw" is the calendar day, the test that hands the day to the wearable
@@ -6030,13 +6076,14 @@ class DerivationEngine {
     final scalars =
         (bundle['scalars'] as Map?)?.cast<String, dynamic>() ?? const {};
     double? sc(String k) => (scalars[k] as num?)?.toDouble();
-    final nightW = await sleepWearable();
-    final ring = daySub.deviceFamily == kOuraFamily
-        ? (await activeWearable())?.$1
-        : (nightW?.$2 == kOuraFamily &&
-                day.sleepSub.deviceFamily == kOuraFamily
-            ? nightW!.$1
-            : null);
+    // The ring whose substrate this day or its night came from, off the
+    // substrate itself: with the Data sources lists it may be any ring on
+    // them, not the one the old cursor names.
+    String? soleOf(Substrate s) =>
+        s.deviceFamily == kOuraFamily && s.deviceIds.length == 1
+            ? s.deviceIds.single
+            : null;
+    final ring = soleOf(daySub) ?? soleOf(day.sleepSub);
     final strapNight = ring != null &&
         await ouraStrapOwnsNight(ring, day.sleepJson['window']);
     await LocalDb.putDayResult(

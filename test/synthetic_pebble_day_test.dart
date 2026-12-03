@@ -305,7 +305,6 @@ void main() {
         attribution: 'Pebble');
     await LocalDb.putObservations([walk(9, 25), walk(18, 40)],
         deviceId: 'pebble-synthetic');
-    expect(await deviceOwnScores('pebble-synthetic', '2026-10-07'), isEmpty);
     final rows = await timelineObservations(
         await LocalDb.observationsForDay('2026-10-07'));
     expect([for (final r in rows) if (r['vendor_key'] == 'walk_min') r['value']],

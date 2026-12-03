@@ -98,13 +98,15 @@ void main() {
       'hrv': 'device',
       'respiratory_rate': 'unavailable',
       'spo2': 'device',
-      'stress': 'device',
+      // The ring's own stress index and calories are its calculations, not
+      // measurements: never served (Data sources, 2026-12-03).
+      'stress': 'unavailable',
       'skin_temp': 'ours',
       'readiness': 'estimated',
       'irregular_rhythm': 'unavailable',
       'steps': 'device',
       'strain': 'estimated',
-      'calories': 'device',
+      'calories': 'estimated',
       'movement': 'unavailable',
       'auto_workouts': 'unavailable',
       'workouts_with_strap': 'unavailable',
@@ -160,15 +162,13 @@ void main() {
     expect(cells['skin_temp']!['device_value'] as num,
         inInclusiveRange(33.5, 35.5));
 
-    // Estimated only where the ring gives nothing: it gives calories, so
-    // those are its own (PLAN §3b: never C when V exists).
+    // Calories are ours off its heart rate, never the ring's own figure
+    // (Data sources, 2026-12-03: the device's calculations are not served).
     expect(cells['strain']!['method'], 'hr_5min');
     expect(v('strain'), inInclusiveRange(4, 15),
         reason: 'a 40-minute run at 150 bpm');
-    expect(cells['calories']!['method'], 'device');
+    expect(cells['calories']!['method'], 'hr_5min');
     expect(cells['calories']!.containsKey('band'), isFalse);
-    expect((v('calories') - _truth.stepsOn(_truth.day) / 20).abs(),
-        lessThanOrEqualTo(96), reason: 'one per 20 steps, per quarter hour');
     expect(cells['readiness']!['method'], 'rhr_only_partial');
     expect(v('readiness'), closeTo(50, 15),
         reason: 'four nights of the same physiology: no deviation to score');
@@ -177,7 +177,6 @@ void main() {
     // The ring's HRV over its own night (45 asleep), not the calendar day's
     // mean with the waking 30s in it.
     expect(v('hrv'), 45);
-    expect(v('stress'), inInclusiveRange(15, 35));
     expect(v('spo2'), inInclusiveRange(96, 98));
     expect(v('steps'), _truth.stepsOn(_truth.day));
     // WASO and awakenings off the device's own stages, against the truth
@@ -234,7 +233,7 @@ void main() {
     expect(((full['wellness'] as Map)['skin_temp'] as Map)['provisional'],
         isTrue);
     expect(cells['hrv']!['class'], 'device');
-    expect(cells['stress']!['class'], 'device');
+    expect(cells['stress']!['class'], 'unavailable');
     expect(cells['spo2']!['class'], 'device');
     // The trend charts draw neither the provisional readiness nor the
     // estimated strain as a measured point.

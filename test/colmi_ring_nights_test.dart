@@ -196,7 +196,8 @@ void main() {
     expect((cells['resting_hr']!['value'] as num) - _days.last.nightHrNadir,
         inInclusiveRange(-6, 6));
     expect(cls('strain'), 'estimated');
-    expect(cls('calories'), 'device');
+    expect(cls('calories'), 'estimated',
+        reason: "the ring's own calories are its calculation, never served");
     for (final row in kColmiNightRows) {
       expect(cls(row), 'unavailable', reason: row);
       expect(cells[row]!['reason'], Why.notDecoded.name, reason: row);
@@ -260,9 +261,9 @@ void main() {
       expect(cells[row]!['reason'], Why.noStagedNight.name, reason: row);
     }
 
-    // A day the ring stored no calories for: ours estimated, with no band
-    // (no profile in the low-resolution validation measures it).
-    expect(cells['calories']!['class'], 'device');
+    // Ours estimated, whatever the ring stored, with no band (no profile in
+    // the low-resolution validation measures it).
+    expect(cells['calories']!['class'], 'estimated');
     await (await LocalDb.instance).delete('observation',
         where: "device_id = ? AND vendor_key = 'calories'", whereArgs: [id]);
     final est = (await dayCells(_dayId))!['calories']!;

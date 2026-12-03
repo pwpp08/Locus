@@ -324,7 +324,7 @@ const _notComponents = {
   // More's Activity history: a whole page that reads the sessions table
   'ActivityHistoryScreen',
   // daytime / sleep source choice: reads paired devices and writes the choice
-  'SourcePlanScreen', 'ImportHubScreen',
+  'DataSourcesScreen', 'ImportHubScreen',
   // the Fitbit Air guide: a route that opens Health Connect and the comparison
   'HealthConnectGuideScreen',
   // the Helio key card (reads the keychain) and the Zepp sign-in route (a WebView)

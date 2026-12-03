@@ -540,8 +540,8 @@ void main() {
     expect(identical(withoutWearableEstimates(band), band), isTrue);
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  test('switching the ring off, or away and back: off, nothing of it stays '
-      'served; back, its days derive again from its own records', () async {
+  test('switching the ring off and back: off, nothing of it stays served; '
+      'back, its days derive again from its own records', () async {
     await LocalDb.setCursor(wearableEnabledCursor('ultrahuman'), '1');
     await LocalDb.setCursor(kActiveWearableCursor, 'ultrahuman-synthetic');
     await DerivationEngine().runDays(_profile, _dayIds, force: true);
@@ -568,15 +568,11 @@ void main() {
         expect((p['scalars'] as Map?)?['rhr'], isNull);
       }
       expect(await dayCells(_dayId), isNull);
-      // Back on, then away to no wearable, then back to the ring.
-      await setWearableEnabled('ultrahuman', true);
-      expect(rederived, containsAll(_dayIds));
-      expect(_payload((await LocalDb.dayResult(_dayId))!)['device_family'],
-          'ultrahuman');
+      // Back on: on the Day and Sleep lists again (Data sources), so its
+      // days are its own again, whichever wearable the old cursor names.
       await setActiveWearable(null);
-      expect(await LocalDb.dayResult(_dayId), isNull);
       rederived.clear();
-      await setActiveWearable('ultrahuman-synthetic');
+      await setWearableEnabled('ultrahuman', true);
       expect(rederived, containsAll(_dayIds));
       final full = _payload((await LocalDb.dayResult(_dayId))!);
       expect(full['device_family'], 'ultrahuman');

@@ -47,7 +47,12 @@ import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/canonical.dart'
-    show flagOnOrPrimary, onWearableDaysChanged, refreshSessionSensorSources;
+    show
+        flagOnOrPrimary,
+        onWearableDaysChanged,
+        refreshSessionSensorSources,
+        sourceChain;
+import '../compute/inputs/source_order.dart' show SourceUse;
 import '../compute/manual_session.dart' show supersededSuggestionIds;
 import '../compute/hr_max.dart';
 import '../compute/inputs/measurement_inputs.dart'
@@ -510,6 +515,9 @@ class AppState extends ChangeNotifier {
     // only when the user changes it.
     _hrPriority =
         (await LocalDb.signalPriorities())[InputSignal.hr1Hz.name] ?? const [];
+    _workoutOrder = [
+      for (final d in await sourceChain(SourceUse.workout)) d.id,
+    ];
     notifyListeners();
   }
 
@@ -3953,6 +3961,10 @@ class AppState extends ChangeNotifier {
   /// the user changes it, which is the same reason `_sensors` does not poll.
   List<String> _hrPriority = const [];
 
+  /// The Workouts list (Data sources), flagged-on devices only, highest
+  /// first: the live heart rate is the first of them streaming.
+  List<String> _workoutOrder = const [];
+
   bool _isStreaming(String id) {
     final at = _liveHrTraceAt[id];
     return at != null &&
@@ -3969,6 +3981,9 @@ class AppState extends ChangeNotifier {
     final override = _liveHrDeviceOverride;
     if (override != null && _isLive(override)) return override;
     for (final id in _hrPriority) {
+      if (_isLive(id)) return id;
+    }
+    for (final id in _workoutOrder) {
       if (_isLive(id)) return id;
     }
     // No priority row for any streaming device: fall through to the physics

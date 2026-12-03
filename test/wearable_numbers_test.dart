@@ -116,35 +116,13 @@ void main() {
     });
   });
 
-  group('side by side', () {
-    testWidgets('ours and the device value on one card', (t) async {
-      await _pump(
-          t,
-          const WearableCell('resting_hr', _rhr,
-              device: _device, sideBySide: true));
-      expect(find.text('Ours'), findsOneWidget);
-      expect(find.text(_device), findsOneWidget);
+  group('one number, whatever the device', () {
+    testWidgets("ours is the number; the device's own is not beside it",
+        (t) async {
+      await _pump(t, const WearableCell('resting_hr', _rhr, device: _device));
       expect(find.textContaining('52'), findsOneWidget);
-      expect(find.textContaining('54'), findsOneWidget);
-    });
-
-    testWidgets('a tap opens how ours was made', (t) async {
-      await _pump(
-          t,
-          const WearableCell('resting_hr', _rhr,
-              device: _device, sideBySide: true));
-      await t.tap(find.text('Resting heart rate'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('From your Garmin watch'), findsOneWidget);
-    });
-
-    testWidgets('a device-only row leaves ours not available', (t) async {
-      await _pump(
-          t,
-          const WearableCell('hrv', _hrvDevice,
-              device: _device, sideBySide: true));
-      expect(find.text('Not available'), findsOneWidget);
-      expect(find.textContaining('48'), findsOneWidget);
+      expect(find.text('Ours'), findsNothing);
+      expect(find.textContaining('54'), findsNothing);
     });
   });
 
@@ -166,13 +144,6 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('provisional in side by side too', (t) async {
-      await _pump(
-          t,
-          const WearableCell('readiness', cell,
-              device: 'Ultrahuman ring', sideBySide: true));
-      expect(find.text('Provisional'), findsOneWidget);
-    });
   });
 
   group('estimates', () {
@@ -187,13 +158,6 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('labelled in side by side too', (t) async {
-      await _pump(
-          t,
-          const WearableCell('strain', _strainEst,
-              device: _device, sideBySide: true));
-      expect(find.text('Estimated'), findsOneWidget);
-    });
 
     testWidgets('hidden: no number, and a reason saying why', (t) async {
       await _pump(
@@ -211,18 +175,16 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await Prefs.ensureLoaded();
       final d = WearableDisplay.instance;
-      expect((d.sideBySide, d.showEstimates), (false, true));
+      expect(d.showEstimates, isTrue);
       var heard = 0;
       void listener() => heard++;
       d.addListener(listener);
       d.setShowEstimates(false);
-      d.setSideBySide(true);
       d.removeListener(listener);
-      expect((d.sideBySide, d.showEstimates), (true, false));
-      expect(heard, 2);
+      expect(d.showEstimates, isFalse);
+      expect(heard, 1);
       expect(Prefs.getBool(Prefs.wearableShowEstimates, true), isFalse);
       d.setShowEstimates(true);
-      d.setSideBySide(false);
     });
   });
 
@@ -250,7 +212,7 @@ void main() {
   });
 
   group("the device's own scores", () {
-    testWidgets('drawn on its page, apart from our cells', (t) async {
+    testWidgets('never drawn: every score on its page is ours', (t) async {
       await _pump(
           t,
           const SizedBox(
@@ -258,16 +220,15 @@ void main() {
             child: WearableDayView(
               device: _device,
               cells: {'resting_hr': _rhr},
-              scores: {'body_battery': (value: 71, unit: null)},
             ),
           ));
-      expect(find.text("Your Garmin watch's own scores"), findsOneWidget);
-      expect(find.text('Body battery'), findsOneWidget,
-          reason: 'worded, never the raw key');
-      expect(find.text('body_battery'), findsNothing);
-      expect(find.text('71'), findsOneWidget);
+      expect(find.text("Your Garmin watch's own scores"), findsNothing);
       expect(kDeviceValueSlot.containsKey('body_battery'), isFalse,
           reason: 'a proprietary score never fills one of our slots');
+      expect(kDeviceValueSlot.containsKey('stress_avg'), isFalse,
+          reason: "the device's stress index is its own calculation");
+      expect(kDeviceValueSlot.containsKey('calories'), isFalse,
+          reason: "the device's calories are its own calculation");
     });
   });
 
@@ -418,7 +379,7 @@ void main() {
       expect(find.text("Your Garmin watch's own value"), findsOneWidget);
     });
 
-    testWidgets('side by side and the hidden-estimate state carry through',
+    testWidgets('the hidden-estimate state carries through',
         (t) async {
       await _pump(
           t,
@@ -426,9 +387,7 @@ void main() {
               device: _device,
               rows: kHomeWearableRows,
               cells: cells,
-              sideBySide: true,
               showEstimates: false));
-      expect(find.text('Ours'), findsWidgets);
       expect(find.text('Only an estimate exists, and estimates are hidden in '
           'Settings'), findsOneWidget);
     });
