@@ -1,7 +1,8 @@
-// First-run setup, start to finish: welcome, the person's own pages, the
-// optional account, the terms, notifications, then the band (or a watch,
-// ring or strap through the phone's health store), the WHOOP history, and the
-// last page. One widget holds the order and the work behind each page; the
+// First-run setup, start to finish: welcome and the device first (the band,
+// or a watch, ring or strap through the phone's health store), the WHOOP
+// history, then the person's own pages, the optional account, the terms and
+// notifications, and the last page (the user, 2026-12-03: the device picked
+// on the first page is set up right after it, not at the end). One widget holds the order and the work behind each page; the
 // pages themselves are the views in flow_pages.dart.
 
 import 'dart:async';
@@ -19,6 +20,7 @@ import '../../ble/adapters/_registry.dart';
 import '../../ble/hrs_link.dart';
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../community/community_service.dart';
+import '../../health/hc_wearable.dart' show HcWearable;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
@@ -129,7 +131,6 @@ class _SetupFlowState extends State<SetupFlow> {
   /// Bumped on every move, so the page switcher always sees a new page.
   int _nav = 0;
 
-  bool _whoop = true;
   AccountMode _mode = AccountMode.create;
   String _email = '';
   String _password = '';
@@ -330,7 +331,7 @@ class _SetupFlowState extends State<SetupFlow> {
     } catch (_) {}
     if (!mounted) return;
     _notifications = granted;
-    _go(_whoop ? SetupStep.chooseBand : SetupStep.health);
+    _go(SetupStep.done);
   }
 
   // ── the band ──────────────────────────────────────────────────────────
@@ -384,6 +385,9 @@ class _SetupFlowState extends State<SetupFlow> {
       await HealthHistoryImporter().requestPermission();
       await ImportedMeasurementImporter().requestPermission();
       if (!_apple) {
+        // What a watch or ring needs to count as a device of its own:
+        // heart rate, HRV, steps and sleep.
+        await HcWearable().requestAccess();
         await health.configure();
         if (await health.isHealthDataHistoryAvailable()) {
           if (await health.requestHealthDataHistoryAuthorization()) {
@@ -393,9 +397,28 @@ class _SetupFlowState extends State<SetupFlow> {
       }
     } catch (_) {}
     final sources = await _readSources(health);
+    if (!_apple) unawaited(_connectWearable());
     if (!mounted) return;
     setState(() => _sources = sources);
     _go(SetupStep.capabilities);
+  }
+
+  /// Makes the app that wrote the most heart rate lately a device of its own
+  /// (Data sources lists it), as Settings' Health Connect page does. Setup
+  /// asked for access and listed the apps but never did this, so a watch's
+  /// days stayed empty.
+  Future<void> _connectWearable() async {
+    try {
+      String own = '';
+      try {
+        own = (await PackageInfo.fromPlatform()).packageName;
+      } catch (_) {}
+      final w = HcWearable();
+      final top = (await w.sources()).where((s) => s.$1 != own).firstOrNull;
+      if (top != null) await w.connect(top.$1);
+    } catch (e) {
+      debugPrint('[setup] health connect: $e');
+    }
   }
 
   /// Which apps wrote heart rate into the store over the last fortnight.
@@ -551,7 +574,7 @@ class _SetupFlowState extends State<SetupFlow> {
             'emailed you, or the CSV files inside it.');
         return;
       }
-      _go(SetupStep.done);
+      _go(SetupStep.profile);
     } on PassphraseCancelled {
       if (mounted) setState(() => _busy = false);
     } catch (e) {
@@ -567,14 +590,8 @@ class _SetupFlowState extends State<SetupFlow> {
     final store = _store;
     return switch (_step) {
       SetupStep.welcome => FlowWelcomeView(
-          onWhoop: () {
-            _whoop = true;
-            _go(SetupStep.profile);
-          },
-          onOther: () {
-            _whoop = false;
-            _go(SetupStep.profile);
-          },
+          onWhoop: () => _go(SetupStep.chooseBand),
+          onOther: () => _go(SetupStep.health),
         ),
       SetupStep.profile =>
         ProfileSetupScreen(onDone: () => _go(SetupStep.email)),
@@ -632,10 +649,7 @@ class _SetupFlowState extends State<SetupFlow> {
           onChoose: (g) => setState(() => _gen = g),
           onBack: _back,
           onLater: () => _go(SetupStep.history),
-          onOther: () {
-            _whoop = false;
-            _go(SetupStep.health);
-          },
+          onOther: () => _go(SetupStep.health),
           onConnect: () {
             _go(SetupStep.connecting);
             unawaited(_connect());
@@ -704,7 +718,7 @@ class _SetupFlowState extends State<SetupFlow> {
       SetupStep.history => FlowHistoryView(
           busy: _busy,
           onBack: _back,
-          onSkip: () => _go(SetupStep.done),
+          onSkip: () => _go(SetupStep.profile),
           onChoose: _chooseExport,
         ),
       SetupStep.done => FlowDoneView(

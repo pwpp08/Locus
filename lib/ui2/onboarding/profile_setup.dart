@@ -86,8 +86,9 @@ Map<String, dynamic> birthFields(DateTime b) => {
       'age': wholeYearsOn(b, DateTime.now()),
     };
 
-/// How far through setup each page is, round the NEXT ring.
-const _progress = [.11, .2, .33, .57];
+/// How far through setup each page is, round the NEXT ring: they come after
+/// the device pages.
+const _progress = [.45, .55, .65, .75];
 
 class ProfileSetupView extends StatefulWidget {
   final Map<String, dynamic> initial;

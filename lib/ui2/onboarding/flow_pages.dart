@@ -665,7 +665,7 @@ class FlowCapabilitiesView extends StatelessWidget {
         ));
     return FlowPage(
       onBack: onBack,
-      step: 3,
+      step: 2,
       title: 'Here’s what Locus can do with your $phone',
       content: [
         const SizedBox(height: S.x4),
@@ -839,7 +839,7 @@ class FlowHrListView extends StatelessWidget {
   @override
   Widget build(BuildContext c) => FlowPage(
         onBack: onBack,
-        step: 3,
+        step: 2,
         title: 'Add a heart rate device',
         body: 'Choose your watch, ring or strap for live heart rate during '
             'workouts.',
@@ -893,7 +893,7 @@ class FlowBrandView extends StatelessWidget {
   @override
   Widget build(BuildContext c) => FlowPage(
         onBack: onBack,
-        step: 3,
+        step: 2,
         title: 'Connect $brand',
         body: steps,
         content: [

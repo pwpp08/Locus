@@ -190,7 +190,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       size: I.xl, color: p.ink))),
         ),
       Expanded(
-        child: Text('Build Your Community',
+        child: Text('Community',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: CM.title.copyWith(color: p.ink)),
