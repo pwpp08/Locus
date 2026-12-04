@@ -91,6 +91,7 @@ import 'stress_monitor.dart';
 import 'compare_metrics.dart';
 import 'trend_view.dart';
 import 'workout_detail.dart';
+import 'health_tab.dart' show HealthTabData;
 
 // Re-export submodules for clean public API and test compatibility.
 export 'home/home_card_deck.dart';
@@ -392,6 +393,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       await _loadExtras(repo, d, reuse: reuse);
       if (stillNewest(#home, t)) {
         setState(() => (_d = d, _days = days, _loading = false, _failed = false));
+        // The Health tab, loaded while Home is read, so it opens filled.
+        unawaited(HealthTabData.prefetch(repo));
       }
     } catch (_) {
       if (stillNewest(#home, t)) {

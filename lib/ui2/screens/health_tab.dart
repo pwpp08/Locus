@@ -57,8 +57,27 @@ class HealthTabData {
     this.journal,
   });
 
+  /// The last load, kept so the tab opens drawn rather than blank and then
+  /// refreshes in place (it took about 0.2 s to fill on first open).
+  static HealthTabData? cached;
+
+  /// Loads the tab ahead of its first opening; Home calls it once its own day
+  /// is on screen.
+  static Future<void> prefetch(LocalRepository? repo) async {
+    if (cached != null || repo == null) return;
+    try {
+      await load(repo);
+    } catch (_) {}
+  }
+
   static Future<HealthTabData> load(LocalRepository? repo) async {
     if (repo == null) return const HealthTabData();
+    final d = await _load(repo);
+    cached = d;
+    return d;
+  }
+
+  static Future<HealthTabData> _load(LocalRepository repo) async {
     final today = todayLabel();
     final loader = TrendLoader(repo);
     Future<T?> safe<T>(Future<T> f) => f.then<T?>((v) => v).catchError((_) => null);
@@ -110,7 +129,7 @@ class HealthTab extends StatefulWidget {
 }
 
 class _HealthTabState extends State<HealthTab> with RevisionReload {
-  HealthTabData _d = const HealthTabData();
+  HealthTabData _d = HealthTabData.cached ?? const HealthTabData();
 
   @override
   void initState() {

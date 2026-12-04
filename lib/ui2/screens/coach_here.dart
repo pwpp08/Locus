@@ -12,6 +12,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +25,7 @@ import '../../state/ai_master.dart';
 import '../../state/prefs.dart';
 import '../app_shell.dart' show AiOrb;
 import '../grammar.dart' show Pressable;
-import '../theme.dart' show C, F, I, Motion, P, S, motion;
+import '../theme.dart' show C, F, I, Motion, S, motion;
 import '../ui2.dart' show LucideIcons;
 import 'coach.dart' show CoachSeed, coachReady, coachReadyNow, openCoachSheet;
 
@@ -143,7 +144,7 @@ class _CoachHereState extends State<CoachHere>
     super.initState();
     // One pass at a time: while it analyses, each finished pass starts the
     // next, and only when motion is allowed.
-    _sweep = AnimationController(vsync: this, duration: Motion.sweep)
+    _sweep = AnimationController(vsync: this, duration: Motion.lap)
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed &&
             _phase == _Phase.analyzing &&
@@ -185,29 +186,37 @@ class _CoachHereState extends State<CoachHere>
   Future<void> _run(ReviewTopic t, {required bool open}) async {
     _topic = t;
     final cached = ReviewCache.read(t);
-    if (cached != null) {
+    if (cached != null && open) {
       _arrive(cached, open: open);
       return;
     }
     final cfg = context.read<CoachConfig>();
     setState(() => _phase = _Phase.analyzing);
     if (Motion.enabled(context)) _sweep.forward(from: 0);
-    final text = await writeReview(cfg, t);
+    // "Analyzing…" stays up a moment even for a kept review, as it does in
+    // the reference: the bar never just jumps in.
+    final results = await Future.wait<String?>([
+      cached != null ? Future.value(cached) : writeReview(cfg, t),
+      Future<String?>.delayed(
+          Motion.enabled(context) ? Motion.analyzeMin : Duration.zero),
+    ]);
+    final text = results.first;
     if (!mounted) return;
-    _sweep.stop();
     if (text == null) {
+      _sweep.stop();
       setState(() => _phase = _Phase.idle);
       // A press that got no answer still opens the coach, on the question.
       if (open) openCoachSheet(context, initialMessage: t.question);
       return;
     }
-    ReviewCache.write(t, text);
+    if (cached == null) ReviewCache.write(t, text);
     _arrive(text, open: open);
   }
 
   void _arrive(String text, {required bool open}) {
     _text = text;
     if (open) {
+      _sweep.stop();
       setState(() => _phase = _Phase.idle);
       _openChat();
       return;
@@ -217,6 +226,7 @@ class _CoachHereState extends State<CoachHere>
     _fold?.cancel();
     _fold = Timer(Motion.refreshCap, () {
       if (mounted && _phase == _Phase.ready) {
+        _sweep.stop();
         setState(() => _phase = _Phase.idle);
       }
     });
@@ -236,6 +246,7 @@ class _CoachHereState extends State<CoachHere>
         return;
       case _Phase.ready:
         _fold?.cancel();
+        _sweep.stop();
         setState(() => _phase = _Phase.idle);
         _openChat();
       case _Phase.idle:
@@ -292,17 +303,14 @@ class _CoachHereState extends State<CoachHere>
   }
 
   Widget _button(BuildContext c) {
-    final p = P.of(c);
     final side = AiButtonPrefs.side;
     final width = MediaQuery.sizeOf(c).width - S.gutter * 2;
+    // The reference's sizes against its 56 tall button: the analyzing pill
+    // is about 2.9 of its height wide, the review bar the screen's width.
     final target = switch (_phase) {
       _Phase.idle => side,
-      _Phase.analyzing => math.min(width, S.x16 * 3 + S.x4),
+      _Phase.analyzing => math.min(width, side * 2.9),
       _Phase.ready => width,
-    };
-    final body = switch (_phase) {
-      _Phase.idle => AiOrb(size: side, framed: true),
-      _ => _pill(c, p, side),
     };
     return Pressable(
       onTap: _press,
@@ -312,28 +320,28 @@ class _CoachHereState extends State<CoachHere>
         _Phase.ready => 'Open the review in the coach',
       },
       child: AnimatedContainer(
-        duration: motion(c, Motion.slow),
+        duration: motion(c, Motion.hero),
         curve: Curves.easeOutCubic,
         width: target,
         height: side,
-        alignment: Alignment.centerLeft,
-        child: body,
+        child: _phase == _Phase.idle
+            ? AiOrb(size: side, framed: true)
+            : CoachPill(
+                sweep: _sweep,
+                analyzing: _phase == _Phase.analyzing,
+                text: _text,
+                side: side,
+              ),
       ),
     );
   }
-
-  /// The pill and the bar: the orb at the left, then the words.
-  Widget _pill(BuildContext c, P p, double side) => CoachPill(
-        sweep: _sweep,
-        analyzing: _phase == _Phase.analyzing,
-        text: _text,
-        side: side,
-      );
 }
 
-/// The analyzing pill and the review bar: the orb, then "Analyzing…" or the
-/// first lines of the review, inside a rim of light that runs round it while
-/// it analyses ([sweep] is one pass of that light).
+/// The analyzing pill and the review bar, copied off the reference video:
+/// a violet-navy ground under a hairline edge, the orb at the left, and
+/// "Analyzing…" with a light running through its letters while one short
+/// comet of blue-violet light circles the edge. Ready, the bar runs the
+/// screen's width with the review's first two lines and a chevron.
 class CoachPill extends StatelessWidget {
   final Animation<double> sweep;
   final bool analyzing;
@@ -349,65 +357,160 @@ class CoachPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
-    final inner = Color.alphaBlend(C.aiRingA.withValues(alpha: .10), C.aiCore);
-    final radius = BorderRadius.circular(side * .31);
+    final radius = side * .31;
+    final orb = side * .45;
     return AnimatedBuilder(
       animation: sweep,
-      builder: (c, child) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: SweepGradient(
-            transform: GradientRotation(sweep.value * 2 * math.pi),
-            colors: analyzing
-                ? [
-                    C.aiRingA.withValues(alpha: .25),
-                    C.aiRingB,
-                    C.aiRingA.withValues(alpha: .25),
-                    C.aiRingA.withValues(alpha: .25),
-                  ]
-                : [
-                    C.aiRingA.withValues(alpha: .7),
-                    C.aiRingB.withValues(alpha: .7),
-                    C.aiRingA.withValues(alpha: .7),
-                  ],
-            stops: analyzing ? const [0, .25, .5, 1] : null,
-          ),
+      builder: (c, child) => CustomPaint(
+        painter: _PillPainter(
+          t: sweep.value,
+          radius: radius,
+          glow: analyzing,
+          bar: !analyzing,
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(S.hair + S.hair / 2),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: inner,
-              borderRadius:
-                  BorderRadius.circular(side * .31 - (S.hair + S.hair / 2)),
-            ),
-            child: child,
-          ),
-        ),
+        child: child,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: S.x3),
-        child: Row(children: [
-          AiOrb(size: side * .5),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: analyzing
-                ? Text('Analyzing…',
-                    maxLines: 1,
-                    style: F.body.copyWith(
-                        color: p.ink2, fontWeight: FontWeight.w600))
-                : Text(text ?? '',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.cap.copyWith(color: p.ink, height: 1.35)),
-          ),
-          if (!analyzing) ...[
-            const SizedBox(width: S.x2),
-            Icon(LucideIcons.chevronUp, size: I.md, color: p.ink2),
-          ],
-        ]),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Padding(
+          padding: EdgeInsets.only(left: (side - orb) / 2, right: S.x4),
+          child: Row(children: [
+            AiOrb(size: orb),
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: motion(c, Motion.slow),
+                switchInCurve: const Interval(.4, 1, curve: Curves.easeOut),
+                child: analyzing
+                    ? _Shimmer(
+                        key: const ValueKey('a'),
+                        sweep: sweep,
+                        child: Text('Analyzing…',
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            softWrap: false,
+                            style: F.body.copyWith(
+                                color: C.white, fontWeight: FontWeight.w600)),
+                      )
+                    : Row(key: const ValueKey('r'), children: [
+                        Expanded(
+                          child: Text(text ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: F.cap.copyWith(
+                                  color: C.white,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35)),
+                        ),
+                        const SizedBox(width: S.x2),
+                        const Icon(LucideIcons.chevronUp,
+                            size: I.md, color: C.aiWordDim),
+                      ]),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
+}
+
+/// The words in their dim grey with a band of white light passing through
+/// them, twice a lap.
+class _Shimmer extends StatelessWidget {
+  final Animation<double> sweep;
+  final Widget child;
+  const _Shimmer({super.key, required this.sweep, required this.child});
+
+  @override
+  Widget build(BuildContext c) => AnimatedBuilder(
+        animation: sweep,
+        builder: (_, w) {
+          final x = (sweep.value * 2 % 1) * 3 - 1; // -1 .. 2, past both ends
+          return ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (r) => LinearGradient(
+              colors: const [C.aiWordDim, C.white, C.aiWordDim],
+              stops: [
+                (x - .35).clamp(0.0, 1.0),
+                x.clamp(0.0, 1.0),
+                (x + .35).clamp(0.0, 1.0),
+              ],
+            ).createShader(r),
+            child: w,
+          );
+        },
+        child: child,
+      );
+}
+
+class _PillPainter extends CustomPainter {
+  final double t, radius;
+  final bool glow, bar;
+  _PillPainter({
+    required this.t,
+    required this.radius,
+    required this.glow,
+    required this.bar,
+  });
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(radius));
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: bar ? const [C.aiBarA, C.aiBarB] : const [C.aiPillA, C.aiPillB],
+          stops: bar ? const [0, .45] : const [0, 1],
+        ).createShader(Offset.zero & s),
+    );
+    canvas.drawRRect(
+      rr.deflate(.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = C.aiEdge,
+    );
+    if (!glow) return;
+    // The comet: a fifth of the edge, bright at its head and fading behind,
+    // drawn twice: once blurred for the glow round the edge, once sharp.
+    final metric = (Path()..addRRect(rr.deflate(.75))).computeMetrics().first;
+    final len = metric.length;
+    final head = t * len;
+    final tail = len * .2;
+    const steps = 14;
+    for (final blur in [true, false]) {
+      for (var i = 0; i < steps; i++) {
+        final a = head - tail * (i + 1) / steps;
+        final b = head - tail * i / steps;
+        final seg = _wrapped(metric, a, b, len);
+        final k = 1 - i / steps;
+        final colour = Color.lerp(C.aiGlowB, C.aiGlowA, k)!;
+        canvas.drawPath(
+          seg,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = blur ? 4 : 1.5
+            ..color = colour.withValues(alpha: (blur ? .45 : .95) * k)
+            ..maskFilter =
+                blur ? const MaskFilter.blur(BlurStyle.normal, 5) : null,
+        );
+      }
+    }
+  }
+
+  Path _wrapped(PathMetric m, double a, double b, double len) {
+    double w(double v) => ((v % len) + len) % len;
+    final x = w(a), y = w(b);
+    if (x <= y) return m.extractPath(x, y);
+    return m.extractPath(x, len)..addPath(m.extractPath(0, y), Offset.zero);
+  }
+
+  @override
+  bool shouldRepaint(_PillPainter o) =>
+      o.t != t || o.glow != glow || o.bar != bar || o.radius != radius;
 }

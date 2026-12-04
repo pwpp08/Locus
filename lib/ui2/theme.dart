@@ -227,6 +227,17 @@ class C {
   static const aiRingA = Color(0xFF7D83F3);
   static const aiRingB = Color(0xFF6CB4EF);
   static const aiCore = Color(0xFF1A2127);
+  // The coach button's pill and bar (off the reference video, 2026-12-04):
+  // violet-navy at the orb's end going to slate, a hairline edge, and one
+  // short comet of blue-violet light running round it while it analyses.
+  static const aiPillA = Color(0xFF363C62);
+  static const aiPillB = Color(0xFF292D42);
+  static const aiBarA = Color(0xFF383E6E);
+  static const aiBarB = Color(0xFF282C3C);
+  static const aiEdge = Color(0x1FFFFFFF);
+  static const aiGlowA = Color(0xFF6F8CFF);
+  static const aiGlowB = Color(0xFFA48BFF);
+  static const aiWordDim = Color(0xFF8F93A8);
   static const aiFrame = Color(0xFF181F25);
 
   /// The sleep recommendation's panel: a pale mint ground on the white sheet,
@@ -1550,6 +1561,11 @@ class HM {
   static const noneChip = Color(0x14FFFFFF);
 
   static const shareIcon = Color(0xFF6E6F71);
+
+  /// The card a held tile opens: teal-slate, lighter at the top.
+  static const sheetTop = Color(0xFF2E3D43);
+  static const sheetBottom = Color(0xFF20282C);
+  static const sheetScrim = Color(0xB3000000);
   static const footnote = Color(0xFF626669);
 
   static const title = TextStyle(
@@ -1999,6 +2015,13 @@ class Motion {
 
   /// One sweep of light round the coach button's rim while it analyses.
   static const sweep = Duration(milliseconds: 1800);
+
+  /// One lap of the coach pill's light round its edge.
+  static const lap = Duration(milliseconds: 1500);
+
+  /// The least time "Analyzing…" shows on an opened review, even when the
+  /// answer is already kept: long enough to be read as the coach working.
+  static const analyzeMin = Duration(milliseconds: 2600);
   static const linger = Duration(milliseconds: 1300);
 
   /// White filling the word LOCUS on the pull to refresh ([WordmarkFill]).

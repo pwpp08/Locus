@@ -928,6 +928,7 @@ class _VitalTile extends StatelessWidget {
             ? (C.poor, DC.hurtChip, false)
             : (HM.within, HM.withinChip, true);
     return Pressable(
+      onLongPress: () => _showVitalCard(c, v),
       // The chart Home's dashboard row opens for the same metric; skin
       // temperature has a trend of its own that only this tile opens.
       onTap: () => go(
@@ -1003,6 +1004,193 @@ class _VitalTile extends StatelessWidget {
               ]),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What each vital is, in a sentence, for the card a held tile opens.
+const _vitalAbout = {
+  'resp_rate': 'Respiratory rate is how many breaths you take a minute while '
+      'asleep. It holds steady from night to night, so a change is worth '
+      'noticing.',
+  'resting_hr': 'Resting heart rate is your lowest steady heart rate overnight. '
+      'Lower usually means a fitter, more rested heart.',
+  'hrv': 'Heart rate variability is the variation between your heartbeats. '
+      'Higher than usual tends to mean your body is well recovered.',
+  'skin_temp': 'Skin temperature is read at your wrist overnight and shown '
+      'against your own baseline.',
+  'spo2': 'Blood oxygen is how much of your blood is carrying oxygen. Most '
+      'people sit between 95 and 100%.',
+};
+
+/// What a reading outside its range can come from, by the side it is on.
+String _outsideWhy(String key, Side side) => switch ((key, side)) {
+      ('resp_rate', Side.above) => 'A higher rate can come with illness, '
+          'alcohol, a hard day of training or a hot room.',
+      ('resp_rate', _) => 'A lower rate can be explained by recent travel or '
+          'a change in altitude.',
+      ('resting_hr', Side.above) => 'A higher resting heart rate often follows '
+          'alcohol, a late meal, stress, illness or hard training.',
+      ('resting_hr', _) => 'A lower resting heart rate usually means you are '
+          'well rested.',
+      ('hrv', Side.below) => 'A lower HRV often follows alcohol, poor sleep, '
+          'stress, illness or hard training.',
+      ('hrv', _) => 'A higher HRV usually means your body has recovered well.',
+      ('skin_temp', Side.above) => 'A warmer night can come with illness, '
+          'alcohol, the cycle or a warm room.',
+      ('skin_temp', _) => 'A cooler night is often just a cool room or a '
+          'lighter cover.',
+      ('spo2', _) => 'A single low night can come from a loose band. If it '
+          'stays low, talk to your doctor.',
+      _ => '',
+    };
+
+/// The card a held tile opens, after the reference's: the vital's mark, its
+/// name and verdict, what it is, where last night sat against your range and
+/// how that range is worked out. Back (or the cross, or a tap outside) closes
+/// it.
+Future<void> _showVitalCard(BuildContext c, _Vital v) => showGeneralDialog<void>(
+      context: c,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: HM.sheetScrim,
+      transitionDuration: motion(c, Motion.base),
+      transitionBuilder: (_, a, _, child) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(
+          scale: Tween(begin: .96, end: 1.0)
+              .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+      pageBuilder: (dc, _, _) => _VitalCard(v),
+    );
+
+class _VitalCard extends StatelessWidget {
+  final _Vital v;
+  const _VitalCard(this.v);
+
+  String _body() {
+    final r = v.range, x = v.raw;
+    final name = v.label.replaceAll('\n', ' ').replaceAll(' (from baseline)', '');
+    final parts = <String>[_vitalAbout[v.key] ?? ''];
+    if (!v.present) {
+      parts.add('There is no reading for last night yet.');
+    } else if (r == null || x == null) {
+      parts.add('Your $name was ${v.value} ${v.unit}. A usual range needs a '
+          'few more nights before this reading can be held against it.');
+    } else {
+      String n(double d) => v.signed
+          ? '${d < 0 ? '−' : '+'}${d.abs().toStringAsFixed(v.places)}'
+          : d.toStringAsFixed(v.places);
+      final unit = v.rangeElsewhere ? 'SD' : v.unit;
+      final where = x > r.hi
+          ? 'above'
+          : x < r.lo
+              ? 'below'
+              : 'within';
+      parts.add('Your $name of ${v.value} ${v.unit} is $where your typical '
+          'range of ${n(r.lo)} to ${n(r.hi)} $unit.'
+          '${where == 'within' ? '' : ' ${_outsideWhy(v.key, x > r.hi ? Side.above : Side.below)}'
+              ' If this is not the case, keep an eye on it over the next few days.'}');
+      parts.add(v.key == 'spo2'
+          ? 'This range is the usual healthy one for everyone, not your own.'
+          : 'Your range is worked out from your last 30 nights: the middle '
+              'half of them.');
+    }
+    return parts.where((p) => p.isNotEmpty).join('\n\n');
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final r = v.range, raw = v.raw;
+    final read = v.present && r != null && raw != null;
+    final ink = !read ? DC.ink3 : (r.flagged ? C.poor : HM.within);
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: S.x6),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(c).height * .8),
+              decoration: const BoxDecoration(
+                borderRadius: R.rXl,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [HM.sheetTop, HM.sheetBottom],
+                ),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(S.x5, S.x3, S.x3, S.x6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Pressable(
+                        onTap: () => Navigator.of(c).maybePop(),
+                        semanticLabel: 'Close',
+                        child: const SizedBox.square(
+                          dimension: S.tap,
+                          child: Icon(LucideIcons.x, size: I.md, color: DC.pure),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: S.x2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                              height: S.x8,
+                              child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: v.icon(HM.icon))),
+                          const SizedBox(height: S.x3),
+                          Row(children: [
+                            if (read && !r.flagged) ...[
+                              Container(
+                                width: S.x8,
+                                height: S.x8,
+                                decoration: const BoxDecoration(
+                                    color: HM.withinChip, borderRadius: R.rSm),
+                                child: const Icon(LucideIcons.check,
+                                    size: I.sm, color: HM.within),
+                              ),
+                              const SizedBox(width: S.x3),
+                            ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      v.label
+                                          .replaceAll('\n', ' ')
+                                          .toUpperCase(),
+                                      style: HM.name.copyWith(color: DC.pure)),
+                                  Text(v.verdict.toUpperCase(),
+                                      style: HM.verdict.copyWith(color: ink)),
+                                ],
+                              ),
+                            ),
+                          ]),
+                          const SizedBox(height: S.x3),
+                          Text(_body(),
+                              style: F.body
+                                  .copyWith(color: DC.ink, height: 1.45)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

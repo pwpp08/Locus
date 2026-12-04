@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../data/day_label.dart';
+import '../../../data/db.dart' show LocalDb;
 import '../../../state/app_state.dart';
 import '../../../state/prefs.dart';
 import '../../../l10n/presentation_text.dart';
@@ -150,6 +151,28 @@ class _SleepCardState extends State<_SleepCard> {
   bool _endedHere = false;
   bool get _ended =>
       _endedHere || Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel();
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSaved();
+  }
+
+  /// A night whose end is already on the record (a sleep ended by hand on
+  /// Start activity, or added) is ended, whatever the day mark says: the
+  /// mark alone still let END SLEEP come back (2026-12-04).
+  Future<void> _checkSaved() async {
+    if (_ended) return;
+    try {
+      final day = todayLabel();
+      final o = await LocalDb.getSleepOverride(day);
+      final end = (o?['offset_ts'] as num?)?.toInt();
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (end == null || end > now || !mounted) return;
+      Prefs.setString(Prefs.awakeMarkedDay, day);
+      setState(() => _endedHere = true);
+    } catch (_) {}
+  }
 
   Future<void> _end() async {
     final app = context.read<AppState>();

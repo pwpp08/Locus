@@ -4567,7 +4567,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(_armAlarmHeadsUp());
     if (isConnected) {
-      unawaited(_armNextAlarmOccurrence());
+      unawaited(_armNextAlarmOccurrence(fromUser: true));
     }
   }
 
@@ -4819,7 +4819,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _armNextAlarmOccurrence({int? firedEpoch, bool force = false}) async {
+  Future<void> _armNextAlarmOccurrence(
+      {int? firedEpoch, bool force = false, bool fromUser = false}) async {
     if (!isConnected) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -4849,7 +4850,23 @@ class AppState extends ChangeNotifier {
         await alarmManager.expireSpent(now);
         final plan = alarmManager.computeNextArmedPlan(now);
         if (plan == null) {
-          if (_savedAlarm != null || device.alarmEpoch != null) {
+          final held = _savedAlarm ?? device.alarmEpoch;
+          if (held != null) {
+            final enabled = alarmManager.alarms.where((a) => a.enabled).length;
+            final ahead = held - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+            // A connect or a sync never takes away an arm that is about to
+            // ring: only the person changing their alarms does. A morning was
+            // lost this way (2026-12-04: DISABLE_ALARM on a reconnect seven
+            // minutes before the ring, with no line saying why).
+            if (!fromUser && ahead > 0 && ahead < 12 * 3600) {
+              _log('[alarm] nothing to arm, but the band holds a ring in '
+                  '${ahead ~/ 60} min — kept (enabled alarms: $enabled, '
+                  'system sync: ${alarmManager.syncSystem}).');
+              _scheduleAlarmShakeWatch(held);
+              return;
+            }
+            _log('[alarm] nothing to arm — disabling the band alarm '
+                '(enabled alarms: $enabled, from user: $fromUser).');
             try {
               await engine.disableAlarm();
             } catch (_) {}
