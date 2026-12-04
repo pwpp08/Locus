@@ -32,6 +32,7 @@ import '../ai/ai_prefs.dart';
 import '../ai/reminder_plan.dart';
 import '../data/day_label.dart';
 import '../data/journal_fields.dart';
+import 'journal_nudges.dart';
 import '../data/med_store.dart';
 import '../state/alarm_manager.dart' show AlarmManager;
 import '../state/clock_format.dart' show formatClockMinute;
@@ -454,7 +455,7 @@ class NotificationCenter {
     await svc.scheduleOnce(
       id: NotificationService.idCheckInLater,
       category: NotifCategory.reminders,
-      title: 'Your journal',
+      title: kJournalNudgeTitle,
       body: 'You asked to be reminded. A minute of it.',
       at: at,
       route: kRouteJournalCompose,
@@ -479,9 +480,11 @@ class NotificationCenter {
     await svc.scheduleDaily(
       id: NotificationService.idCheckIn,
       category: NotifCategory.reminders,
-      title: 'How was today?',
-      // No guilt, no count, no reference to a day that was missed.
-      body: 'Mood, energy, stress — a minute of it.',
+      // The constant title marks it as the journal; the line rotates by day
+      // (journal_nudges.dart). The repeat keeps the line it was armed with
+      // until the next foreground pass re-arms it.
+      title: kJournalNudgeTitle,
+      body: journalNudgeFor(at),
       hour: at.hour,
       minute: at.minute,
       skipToday: at.year != now.year ||

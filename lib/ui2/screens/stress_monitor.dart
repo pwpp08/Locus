@@ -601,7 +601,8 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
               _levelCard(p, d, date, l, StressPart.sleep),
             ],
             if (_source != null) ...[
-              const SizedBox(height: S.x8),
+              // The same gap as between the cards above it.
+              const SizedBox(height: S.x4),
               StressTrendCard(
                 key: ValueKey(_day),
                 source: _source!,
@@ -1204,7 +1205,6 @@ class _StressTrendCardState extends State<StressTrendCard> {
         final shown = at == null ? avg : values[at];
         final last = _days.length - 1;
         final today = DateTime.parse(widget.today);
-        final squeeze = StressAxis.of([...counted, ...values.nonNulls]);
         return Surface(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -1255,9 +1255,11 @@ class _StressTrendCardState extends State<StressTrendCard> {
               // blend between stops made a calm day and a medium one two
               // shades of the same teal.
               colorOf: (_, v) => stressLevelColor(stressLevel(v)),
-              fraction: squeeze.fraction,
-              height: ScrubColumns.chrome +
-                  (S.x16 * 3 + S.x10 - ScrubColumns.chrome) * squeeze.share,
+              // Trend View's month of Total day stress, copied: wide columns
+              // nearly touching, its height, an even 0–3 axis, white labels.
+              barFill: .84,
+              labelColor: p.ink,
+              height: S.x16 * 4 + S.x8,
               label: 'Average stress, last 30 days',
               describe: (i) {
                 final d = DateTime.parse(_days[i]);

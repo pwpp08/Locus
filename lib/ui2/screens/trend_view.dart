@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/day_label.dart';
 import '../../data/db.dart';
+import '../../data/journal_fields.dart' show weightTrendEwma;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../compute/profile.dart' show Profile, exactAgeOn;
@@ -438,6 +439,27 @@ const kSkinTempTrend = TrendMetric(
   unit: 'SD',
   higherBetter: false,
   signed: true,
+  line: true,
+);
+
+/// Body weight, its smoothed trend (`weightTrendEwma`) in the user's unit.
+/// Opened from Edit profile's "Weight over time" alone, like skin temp.
+const kWeightTrend = TrendMetric(
+  'weight',
+  'Weight',
+  TrendGroup.recovery,
+  LucideIcons.scale,
+  TrendFmt.decimal1,
+  unit: 'kg',
+  line: true,
+);
+const kWeightTrendLb = TrendMetric(
+  'weight',
+  'Weight',
+  TrendGroup.recovery,
+  LucideIcons.scale,
+  TrendFmt.decimal1,
+  unit: 'lb',
   line: true,
 );
 
@@ -1204,6 +1226,23 @@ class TrendLoader {
         return (await vo2max()).byDay;
       case 'pace_of_aging':
         return paceOfAging();
+      case 'weight':
+        // The smoothed trend, never the raw scale readings (journal_fields'
+        // weight note): a day's water swing is not a change in weight.
+        final now = DateTime.now();
+        final rows = await LocalDb.journalMetricsByDay(
+            sinceDaysEpoch: dayLabelOf(DateTime(now.year, now.month, now.day - 400)));
+        final raw = <String, double>{
+          for (final e in rows.entries)
+            // ignore: use_null_aware_elements
+            if (e.value['weight_kg']?.value case final v? when v.isFinite && v > 0)
+              e.key: v,
+        };
+        final k = m.unit == 'lb' ? 2.20462262185 : 1.0;
+        return {
+          for (final e in weightTrendEwma(raw).entries)
+            if (raw.containsKey(e.key)) e.key: e.value * k,
+        };
       case 'zones_13':
         return _zones(const [1, 2, 3]);
       case 'zones_45':
@@ -2077,6 +2116,11 @@ class TrendViewScreen extends StatefulWidget {
 class _TrendViewScreenState extends State<TrendViewScreen> {
   late TrendMetric _m = trendMetricOf(widget.initial) ??
       (widget.initial == kSkinTempTrend.id ? kSkinTempTrend : null) ??
+      (widget.initial == kWeightTrend.id
+          ? (Prefs.getString('units_system', 'metric') == 'imperial'
+              ? kWeightTrendLb
+              : kWeightTrend)
+          : null) ??
       kTrendCatalogue.first;
 
   /// Compare metrics is on screen in place of one metric.

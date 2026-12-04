@@ -1014,12 +1014,19 @@ class NotificationSettingsView extends StatelessWidget {
 // ══════════════════ EDIT PROFILE ══════════════════
 
 class EditProfile extends StatelessWidget {
-  const EditProfile({super.key});
+  /// The page's name; My account opens this form as itself.
+  final String? title;
+
+  /// Drawn under the form: My account's sign-in group.
+  final List<Widget> extra;
+  const EditProfile({super.key, this.title, this.extra = const []});
 
   @override
   Widget build(BuildContext c) {
     final app = c.read<AppState>();
     return EditProfileView(
+      title: title,
+      extra: extra,
       initial: app.user ?? const {},
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
@@ -1058,11 +1065,16 @@ class EditProfileView extends StatefulWidget {
   /// also what the storage is — the conversion only exists for imperial.
   final UnitsController? units;
 
+  final String? title;
+  final List<Widget> extra;
+
   const EditProfileView(
       {super.key,
       required this.onSave,
       this.initial = const {},
-      this.units});
+      this.units,
+      this.title,
+      this.extra = const []});
 
   @override
   State<EditProfileView> createState() => _EditProfileViewState();
@@ -1283,7 +1295,8 @@ class _EditProfileViewState extends State<EditProfileView> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.settingsEditProfileNavTitle ?? 'Edit profile',
+            child: NavBar(
+                widget.title ?? l?.settingsEditProfileNavTitle ?? 'Edit profile',
                 trailing: Pressable(
                   semanticLabel: l?.actionSave ?? 'Save',
                   onTap: _save,
@@ -1323,6 +1336,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                     style: F.cap.copyWith(color: p.ink3, height: 1.4),
                   ),
                 ),
+                ...widget.extra,
               ],
             ),
           ),

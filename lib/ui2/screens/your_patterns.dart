@@ -4,6 +4,7 @@
 // their own days; a section without enough days says what it is waiting for.
 
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -169,9 +170,22 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
           _section('THIS WEEK'),
           _card(d.week.isEmpty
               ? _waiting('Needs four days this week and two weeks before it.')
-              : Column(children: [
-                  for (final w in d.week) _weekRow(w),
-                ])),
+              : IntrinsicHeight(
+                  child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < d.week.length; i++) ...[
+                          if (i > 0)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: S.x3),
+                              child: VerticalDivider(
+                                  width: 1, thickness: 1, color: DC.line),
+                            ),
+                          Expanded(child: _weekTile(d.week[i])),
+                        ],
+                      ]),
+                )),
           const SizedBox(height: S.x6),
           _section('YOUR WEEKDAYS'),
           _card(Column(
@@ -313,49 +327,61 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
         PatternMetric.strain => C.dialStrain,
       };
 
-  /// One container per metric, left-aligned under each other: a tinted well
-  /// with a bar of the metric's colour, its name over what is usual, and the
-  /// week's figure with its change beside it.
-  Widget _weekRow(WeekVsUsual w) {
+  /// One metric of the week, side by side with the others: its name, the
+  /// week's figure, a meter with the week filled in its colour and a white
+  /// tick where the usual sits, then the change.
+  Widget _weekTile(WeekVsUsual w) {
     final tone = _toneOf(w);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: S.x2),
-      child: Container(
-        width: double.infinity,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: tone.withValues(alpha: .12),
-          borderRadius: R.rMd,
+    final top = math.max(w.week, w.usual) * 1.25;
+    final fill = top <= 0 ? 0.0 : (w.week / top).clamp(0.0, 1.0);
+    final usualAt = top <= 0 ? 0.0 : (w.usual / top).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(w.metric.label.toUpperCase(),
+            maxLines: 1, style: F.caps.copyWith(color: DC.ink3)),
+        const SizedBox(height: S.x2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(patternValue(w.metric, w.week),
+              style: F.nRow.copyWith(color: DC.ink)),
         ),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: S.x1, color: tone),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: S.x3, vertical: S.x3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(w.metric.label.toUpperCase(),
-                        style: F.caps.copyWith(color: DC.ink2)),
-                    const SizedBox(height: S.x1),
-                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      Text(patternValue(w.metric, w.week),
-                          style: F.nRow.copyWith(color: DC.ink)),
-                      const SizedBox(width: S.x3),
-                      PatternDeltaChip(w),
-                    ]),
-                    const SizedBox(height: S.x1),
-                    Text('usual ${patternValue(w.metric, w.usual)}',
-                        style: F.dText.copyWith(color: DC.ink3)),
-                  ],
-                ),
+        const SizedBox(height: S.x3),
+        SizedBox(
+          height: S.x2,
+          child: LayoutBuilder(builder: (c, box) {
+            final wd = box.maxWidth;
+            return Stack(clipBehavior: Clip.none, children: [
+              Container(
+                decoration: const BoxDecoration(
+                    color: DC.track, borderRadius: R.rPill),
               ),
-            ),
-          ]),
+              Container(
+                width: wd * fill,
+                decoration: BoxDecoration(
+                    color: tone, borderRadius: R.rPill),
+              ),
+              Positioned(
+                left: (wd * usualAt - 1).clamp(0.0, wd - 2),
+                top: -S.x1,
+                bottom: -S.x1,
+                child: Container(
+                    width: 2,
+                    decoration: const BoxDecoration(
+                        color: DC.ink, borderRadius: R.rPill)),
+              ),
+            ]);
+          }),
         ),
-      ),
+        const SizedBox(height: S.x3),
+        PatternDeltaChip(w),
+        const SizedBox(height: S.x1),
+        Text('usual ${patternValue(w.metric, w.usual)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: F.dText.copyWith(color: DC.ink3)),
+      ],
     );
   }
 

@@ -95,6 +95,11 @@ void main() {
     for (final f in kPrivacyFacts) {
       expect(find.text(f.$2.toUpperCase()), findsOneWidget, reason: f.$2);
     }
+    // Each fact with a door names it in its own words (drawn in bold).
+    for (final f in kPrivacyFacts) {
+      final link = privacyLink(f.$2);
+      if (link != null) expect(f.$3, contains(link.$1), reason: f.$2);
+    }
     // Nothing on it names another company or product.
     for (final f in kPrivacyFacts) {
       expect('${f.$2} ${f.$3}'.toLowerCase().contains('whoop'), isFalse,

@@ -36,6 +36,8 @@ import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart';
 import 'whoop_import_screen.dart';
+import 'storage_screen.dart' show StorageScreen;
+import 'devices.dart' show MyDevices;
 import '../onboarding/setup_flow.dart' show AccountLaterScreen;
 
 // ══════════════════ MY ACCOUNT ══════════════════
@@ -51,13 +53,11 @@ class MyAccountSettings extends StatelessWidget {
         builder: (c, _) {
           final cs = CommunityService.instance;
           final email = cs.user?.email ?? '';
-          return settingsPage(c, 'My account', [
-            settingsGroup(c, 'Personal information', [
-              SetRow(LucideIcons.circleUserRound, C.dialStrain,
-                  'Profile information',
-                  sub: 'Name, age, sex, height and weight',
-                  onTap: () => goto(c, const EditProfile())),
-            ]),
+          // The profile's own lines on the page itself, not behind a
+          // "Profile information" door (the user, 2026-12-04); the optional
+          // account under them.
+          return EditProfile(title: 'My account', extra: [
+            const SizedBox(height: S.x6),
             settingsGroup(c, 'Locus account', [
               SetRow(LucideIcons.mail, C.dialStrain,
                   cs.signedIn && email.isNotEmpty ? 'Email' : 'Locus account',
@@ -741,35 +741,88 @@ class PrivacySettings extends StatelessWidget {
       ]),
       settingsGroup(c, 'How Locus treats your data', [
         for (final (icon, title, body) in kPrivacyFacts)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: S.x4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: I.lg + S.x1,
-                  child: Icon(icon, size: I.lg, color: P.of(c).ink2),
-                ),
-                const SizedBox(width: S.x5),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title.toUpperCase(),
-                          style: setRowTitle(P.of(c))),
-                      const SizedBox(height: S.x1),
-                      Text(body,
-                          style: F.cap
-                              .copyWith(color: P.of(c).ink2, height: 1.5)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _privacyFact(c, icon, title, body),
       ]),
     ]);
   }
+}
+
+/// Where each privacy fact leads, and the words in it that say so (drawn in
+/// bold). Crash reports has none: its switch is on this page, above it.
+(String, Widget)? privacyLink(String title) => switch (title) {
+      'Kept on this phone' => (
+          'stored in a database on this phone',
+          const StorageScreen()
+        ),
+      'Worked out on this phone' => (
+          'calculated on the phone itself',
+          const MyDevices()
+        ),
+      'The coach uses your own provider' => (
+          'add an AI provider with your own key',
+          const AiSettings()
+        ),
+      'Community is opt-in' => (
+          'You choose which daily scores your teams see',
+          const CommunityScreen()
+        ),
+      'Update checks' => ('Turn it off under About', const AboutSettings()),
+      'Yours to take or delete' => (
+          'Export everything at any time from Data export',
+          const YourDataSettings()
+        ),
+      _ => null,
+    };
+
+/// One privacy fact: a door to its setting when it has one, the words that
+/// name the setting in bold.
+Widget _privacyFact(BuildContext c, IconData icon, String title, String body) {
+  final p = P.of(c);
+  final link = privacyLink(title);
+  final style = F.cap.copyWith(color: p.ink2, height: 1.5);
+  final at = link == null ? -1 : body.indexOf(link.$1);
+  final text = at < 0
+      ? Text(body, style: style)
+      : Text.rich(TextSpan(style: style, children: [
+          TextSpan(text: body.substring(0, at)),
+          TextSpan(
+              text: link!.$1,
+              style: style.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+          TextSpan(text: body.substring(at + link.$1.length)),
+        ]));
+  final row = Padding(
+    padding: const EdgeInsets.symmetric(vertical: S.x4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: I.lg + S.x1,
+          child: Icon(icon, size: I.lg, color: p.ink2),
+        ),
+        const SizedBox(width: S.x5),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title.toUpperCase(), style: setRowTitle(p)),
+              const SizedBox(height: S.x1),
+              text,
+            ],
+          ),
+        ),
+        if (link != null) ...[
+          const SizedBox(width: S.x2),
+          Padding(
+            padding: const EdgeInsets.only(top: S.half),
+            child: Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink3),
+          ),
+        ],
+      ],
+    ),
+  );
+  if (link == null) return row;
+  return Pressable(
+      onTap: () => goto(c, link.$2), semanticLabel: title, child: row);
 }
 
 /// What the privacy page says, each line something the code does. Kept as

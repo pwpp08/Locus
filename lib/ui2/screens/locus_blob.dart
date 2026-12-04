@@ -55,9 +55,10 @@ class BlobSim {
       // even sprinkle.
       _homeA[i] = a + .08 * math.sin(3 * a);
       // Thick against the rim and thinning inward, as the reference's are,
-      // with a scatter of faint ones across the middle.
-      _homeR[i] = rng.nextDouble() < .96
-          ? .985 - .44 * math.pow(rng.nextDouble(), 2.6)
+      // with only a few faint ones across the middle, so the age over it
+      // reads clearly (the user, 2026-12-04: fewer drifting to the centre).
+      _homeR[i] = rng.nextDouble() < .985
+          ? .985 - .38 * math.pow(rng.nextDouble(), 2.9)
           : .12 + .4 * rng.nextDouble();
       _spin[i] = (rng.nextBool() ? 1 : -1) * (.02 + rng.nextDouble() * .06);
       _phase[i] = rng.nextDouble() * 2 * math.pi;

@@ -13,6 +13,7 @@ import '../notify/notification_prefs.dart';
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
 import 'ai_prefs.dart';
+import '../notify/journal_nudges.dart';
 
 class AiReminderSlot {
   final int id;
@@ -93,9 +94,8 @@ List<AiReminderSlot> aiReminderPlan(
     final m = prefs.resolvedJournalMin(bedtimeMinOfDay: bedtimeMinOfDay);
     out.add(AiReminderSlot(
       id: NotificationService.idJournalLog,
-      title: 'About your bedtime — log your day',
-      body: 'A minute of notes tonight teaches Locus what actually moves '
-          'your recovery.',
+      title: kJournalNudgeTitle,
+      body: journalNudgeFor(DateTime.now()),
       route: kRouteJournalCompose,
       hour: m ~/ 60,
       minute: m % 60,
