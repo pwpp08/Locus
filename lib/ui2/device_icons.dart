@@ -1,5 +1,5 @@
 // The devices' own icons: a band for a band, a ring for a ring, a smartwatch
-// for a watch, a chest strap for a heart-rate sensor. The icon set has only
+// for a watch, a chest strap for a heart-rate sensor (the user's own picture). The icon set has only
 // an analogue watch, so these are drawn here: the band is Home's strap
 // ([StrapIcon]) closed, the others come from open icon sets on the same 24 pt
 // grid (IconOven, Hugeicons and UIX, all MIT).
@@ -80,6 +80,14 @@ class DeviceIcon extends StatelessWidget {
         ),
       );
     }
+    // The chest strap is the user's own drawing (assets/images/chest_strap.png),
+    // tinted like any other glyph.
+    if (kind == DeviceKind.strap) {
+      return ExcludeSemantics(
+        child: Image.asset('assets/images/chest_strap.png',
+            width: size, height: size, color: ink, colorBlendMode: BlendMode.srcIn),
+      );
+    }
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
@@ -98,10 +106,6 @@ const _watchStraps = 'M8 7.5s.897-1.572 1.062-3.48c.077-.888.115-1.332.364-'
     '.256-.551.29-1.153.357c-.398.044-.872.075-1.421.075s-1.023-.03-1.42-.075'
     'c-.603-.068-.904-.101-1.154-.357s-.287-.7-.364-1.588C8.897 18.072 8 16.5 '
     '8 16.5';
-const _strapBody = 'M9.875 6.5h4.25a4.375 4.375 0 0 1 4.375 4.375v2.25a4.375 '
-    '4.375 0 0 1-4.375 4.375h-4.25A4.375 4.375 0 0 1 5.5 13.125v-2.25A4.375 '
-    '4.375 0 0 1 9.875 6.5M8.5 2.5v4m7-4v4m-7 11v4m7-4v4';
-const _strapPulse = 'M8.5 12h2l1.25-2.5l1.25 5l1.25-2.5h1.25';
 
 final _cache = <String, Path>{};
 Path _p(String d) => _cache[d] ??= svgPath(d);
@@ -122,7 +126,8 @@ class _DevicePainter extends CustomPainter {
       ..color = color;
     switch (kind) {
       case DeviceKind.band:
-        break; // drawn by [StrapIcon]
+      case DeviceKind.strap:
+        break; // drawn by [StrapIcon] and the strap picture
       case DeviceKind.ring:
         canvas.drawCircle(const Offset(12, 14), 7.25, line);
         canvas.drawCircle(const Offset(12, 14), 4.5, line);
@@ -130,9 +135,6 @@ class _DevicePainter extends CustomPainter {
       case DeviceKind.watch:
         canvas.drawCircle(const Offset(12, 12), 6, line);
         canvas.drawPath(_p(_watchStraps), line);
-      case DeviceKind.strap:
-        canvas.drawPath(_p(_strapBody), line);
-        canvas.drawPath(_p(_strapPulse), line);
     }
   }
 

@@ -148,11 +148,16 @@ void main() {
             (entry: kWhoopGen4, blurb: 'WHOOP 4 or 5.', icon: LucideIcons.watch),
             (entry: kOura, blurb: 'Reads the ring directly.', icon: LucideIcons.circleDot),
           ]));
-      expect(find.text(kWhoopGen4.label.toUpperCase()), findsOneWidget);
-      // The reference's list rows carry the name alone; the blurb is read
-      // out with it.
+      // One tile per kind of device; each opens its own list.
+      expect(find.text('Bands'), findsOneWidget);
+      expect(find.text('Rings'), findsOneWidget);
+      expect(find.text('Browse by category'.toUpperCase()), findsOneWidget);
+      await t.tap(find.text('Bands'));
+      await t.pumpAndSettle();
+      expect(find.text(kWhoopGen4.label), findsOneWidget);
+      // The blurb is on the card and read out with the name.
       expect(find.bySemanticsLabel(RegExp('WHOOP 4 or 5')), findsOneWidget);
-      expect(find.text(kOura.label.toUpperCase()), findsOneWidget);
+      expect(find.text(kOura.label), findsNothing);
       // No Image/Icon.network/asset-backed logo widget anywhere on the
       // screen — every glyph here is a LucideIcons constant, compiled into
       // the app, never a runtime-fetched brand mark.
@@ -162,7 +167,7 @@ void main() {
     testWidgets('an empty category list (search matched nothing) shows no section',
         (t) async {
       await _pump(t, _view(categories: const []));
-      expect(find.text('Browse by category'), findsNothing);
+      expect(find.text('Browse by category'.toUpperCase()), findsNothing);
     });
   });
 

@@ -2467,3 +2467,25 @@ class HS {
   static const link = Color(0xFF64ACE6);
   static const outline = Color(0xFF15181A);
 }
+
+/// ── DEVICES ── My sources and the device picker: the cards, the icon wells
+/// and one tint per kind of device (2026-12-04, "nothing like our design").
+class DV {
+  static const cardTop = Color(0xFF2B3940);
+  static const cardBottom = Color(0xFF192024);
+  static const edge = Color(0x17FFFFFF);
+  static const wellTop = Color(0xFF3B4B53);
+  static const wellBottom = Color(0xFF232C31);
+  static const track = Color(0x24FFFFFF);
+  static const radius = 18.0;
+  static const rCard = BorderRadius.all(Radius.circular(radius));
+  static const well = 56.0;
+
+  /// A category's tint pair, top-left to bottom-right.
+  static const bandA = Color(0xFF2F4E56), bandB = Color(0xFF1A2629);
+  static const ringA = Color(0xFF443B63), ringB = Color(0xFF1F1D2C);
+  static const strapA = Color(0xFF5A3438), strapB = Color(0xFF261A1C);
+  static const watchA = Color(0xFF2E4566), watchB = Color(0xFF1A202C);
+  static const scaleA = Color(0xFF574A30), scaleB = Color(0xFF25211A);
+  static const hcA = Color(0xFF2F5249), hcB = Color(0xFF1A2522);
+}

@@ -185,6 +185,8 @@ final _rules = <_Rule>[
       'lib/ui2/profile/settings.dart',
       // Device settings shows the band itself, as the reference page does.
       'lib/ui2/profile/device_settings.dart',
+      // The chest strap glyph is the user's own drawing, tinted like an icon.
+      'lib/ui2/device_icons.dart',
       // Get Started's charging card shows the band on its strap.
       'lib/ui2/screens/home/home_get_started.dart',
       // So does the dashboard's card before the first night.
@@ -327,6 +329,9 @@ const _notComponents = {
   'DataSourcesScreen', 'ImportHubScreen',
   // the Fitbit Air guide: a route that opens Health Connect and the comparison
   'HealthConnectGuideScreen',
+  // My sources' and the device picker's card and icon well: device_picker_test
+  // and my_sources_test render them on their pages
+  'DeviceCard', 'DeviceWell',
   // the Helio key card (reads the keychain) and the Zepp sign-in route (a WebView)
   'HelioKeyCard', 'ZeppSignInScreen',
   // Find my band: whole pages (a Scaffold); find_band_test renders the view

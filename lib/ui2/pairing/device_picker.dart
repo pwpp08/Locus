@@ -49,10 +49,11 @@ import '../onboarding/pairing.dart' show PairingScreen;
 import '../onboarding/welcome.dart' show OnboardingLink;
 import '../screens/dial_parts.dart' show kDialMargin;
 import '../ui2.dart';
-import '../profile/devices.dart' show kPairableSensors, sensorIcon;
+import '../../health/hc_wearable.dart' show hcAppName;
+import '../profile/devices.dart' show DeviceCard, DeviceWell, kPairableSensors, sensorIcon;
 import '../profile/health_connect_guide.dart' show HealthConnectGuideScreen;
 import '../profile/pair_sensor.dart' show PairSensorScreen;
-import '../profile/profile.dart' show SetRow, settingsGroup;
+import '../profile/profile.dart' show SetRow;
 import '../profile/settings.dart' show settingsGround;
 
 class DevicePickerScreen extends StatefulWidget {
@@ -278,11 +279,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
       onPickNearby: _pickNearby,
       onOpenEntry: _openEntry,
       onSkip: widget.onSkip,
-      // Not Bluetooth: Google Health owns the Air and writes to Health
-      // Connect, which exists on Android only.
-      onFitbitAir: Platform.isAndroid && !widget.includeBand
-          ? () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const HealthConnectGuideScreen()))
+      // Not Bluetooth: the device's own app writes to Health Connect, which
+      // exists on Android only, and Locus reads that app's rows back.
+      onHealthConnect: Platform.isAndroid
+          ? (d) => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) =>
+                  HealthConnectGuideScreen(name: d.name, package: d.package)))
           : null,
     );
   }
@@ -290,7 +292,7 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
   static Object _categoryIcon(BandEntry e) => sensorIcon(e.id);
 }
 
-/// A sensor's row: its Lucide glyph in a chip, the type and its line.
+/// A sensor's row: its glyph in a chip, the type and its line.
 Widget _sensorRow({
   required Object icon,
   required Color color,
@@ -299,6 +301,186 @@ Widget _sensorRow({
   VoidCallback? onTap,
 }) =>
     SetRow(icon, color, title, sub: sub, onTap: onTap);
+
+/// A device read through Health Connect: its name, the package its own app
+/// writes under, and what it looks like.
+typedef HcDevice = ({String name, String package, DeviceKind kind});
+
+/// Every device whose app writes heart rate, sleep or steps to Health Connect
+/// and that Locus reads back (`health/hc_wearable.dart` reads any package;
+/// these are the ones people look for by name).
+const List<HcDevice> kHcDevices = [
+  (name: 'Fitbit Air', package: 'com.fitbit.FitbitMobile', kind: DeviceKind.band),
+  (name: 'Fitbit and Pixel Watch', package: 'com.fitbit.FitbitMobile', kind: DeviceKind.watch),
+  (name: 'Samsung Galaxy Watch and Ring', package: 'com.sec.android.app.shealth', kind: DeviceKind.watch),
+  (name: 'Garmin', package: 'com.garmin.android.apps.connectmobile', kind: DeviceKind.watch),
+  (name: 'Oura Ring (its app)', package: 'com.ouraring.oura', kind: DeviceKind.ring),
+  (name: 'Ultrahuman Ring (its app)', package: 'com.ultrahuman.android', kind: DeviceKind.ring),
+  (name: 'Polar', package: 'fi.polar.polarflow', kind: DeviceKind.watch),
+  (name: 'COROS', package: 'com.coros.coros', kind: DeviceKind.watch),
+  (name: 'Suunto', package: 'com.suunto.android', kind: DeviceKind.watch),
+  (name: 'Amazfit', package: 'com.huami.watch.hmwatchmanager', kind: DeviceKind.watch),
+  (name: 'Xiaomi Smart Band', package: 'com.xiaomi.hm.health', kind: DeviceKind.band),
+  (name: 'Withings', package: 'com.withings.wiscale2', kind: DeviceKind.watch),
+];
+
+/// What a device is, for browsing.
+enum DeviceCategory { band, ring, strap, watch, scale, healthConnect }
+
+/// [e]'s category, by what it looks like; a scale or a thermometer is not worn.
+DeviceCategory categoryOf(BandEntry e) => switch (deviceKindOf(e.id)) {
+      DeviceKind.band => DeviceCategory.band,
+      DeviceKind.ring => DeviceCategory.ring,
+      DeviceKind.strap => DeviceCategory.strap,
+      DeviceKind.watch => DeviceCategory.watch,
+      null => DeviceCategory.scale,
+    };
+
+String _catLabel(BuildContext c, DeviceCategory k) => uiText(c, switch (k) {
+      DeviceCategory.band => 'Bands',
+      DeviceCategory.ring => 'Rings',
+      DeviceCategory.strap => 'Chest straps and armbands',
+      DeviceCategory.watch => 'Watches',
+      DeviceCategory.scale => 'Scales and thermometers',
+      DeviceCategory.healthConnect => 'Through Health Connect',
+    });
+
+Object _catIcon(DeviceCategory k) => switch (k) {
+      DeviceCategory.band => DeviceGlyph.band,
+      DeviceCategory.ring => DeviceGlyph.ring,
+      DeviceCategory.strap => DeviceGlyph.strap,
+      DeviceCategory.watch => DeviceGlyph.watch,
+      DeviceCategory.scale => LucideIcons.scale,
+      DeviceCategory.healthConnect => LucideIcons.heartPulse,
+    };
+
+List<Color> _catColors(DeviceCategory k) => switch (k) {
+      DeviceCategory.band => const [DV.bandA, DV.bandB],
+      DeviceCategory.ring => const [DV.ringA, DV.ringB],
+      DeviceCategory.strap => const [DV.strapA, DV.strapB],
+      DeviceCategory.watch => const [DV.watchA, DV.watchB],
+      DeviceCategory.scale => const [DV.scaleA, DV.scaleB],
+      DeviceCategory.healthConnect => const [DV.hcA, DV.hcB],
+    };
+
+/// One device to pair, on its card.
+class _EntryCard extends StatelessWidget {
+  final Object icon;
+  final String title, sub;
+  final VoidCallback? onTap;
+  const _EntryCard(
+      {required this.icon, required this.title, required this.sub, this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x3),
+      child: DeviceCard(
+        onTap: onTap,
+        semanticLabel: '$title. $sub',
+        pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+        child: ExcludeSemantics(
+          child: Row(children: [
+            DeviceWell(icon, size: 48),
+            const SizedBox(width: S.x4),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: F.body.copyWith(
+                            color: p.ink, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(sub,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: F.cap.copyWith(color: p.ink3, height: 1.35)),
+                  ]),
+            ),
+            const SizedBox(width: S.x2),
+            Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// One category on the browse grid: its tint, its device, its name and count.
+class _CategoryTile extends StatelessWidget {
+  final DeviceCategory kind;
+  final int count;
+  final VoidCallback onTap;
+  const _CategoryTile(this.kind, this.count, this.onTap);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final label = _catLabel(c, kind);
+    return DeviceCard(
+      onTap: onTap,
+      colors: _catColors(kind),
+      semanticLabel: label,
+      pad: const EdgeInsets.all(S.x4),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 112,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DeviceWell(_catIcon(kind), size: 46),
+                const Spacer(),
+                Text(label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.body.copyWith(
+                        color: p.ink, fontWeight: FontWeight.w600, height: 1.2)),
+                const SizedBox(height: 2),
+                Text(uiText(c, count == 1 ? '1 device' : '$count devices'),
+                    style: F.cap.copyWith(color: p.ink3)),
+              ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A category's devices, pushed from its tile.
+class _CategoryPage extends StatelessWidget {
+  final DeviceCategory kind;
+  final List<Widget> cards;
+  const _CategoryPage(this.kind, this.cards);
+
+  @override
+  Widget build(BuildContext c) => settingsGround(
+      c,
+      Column(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kDialMargin),
+          child: NavBar(_catLabel(c, kind)),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(kDialMargin, S.x2, kDialMargin, S.x10),
+            children: [
+              if (kind == DeviceCategory.healthConnect) ...[
+                Text(
+                  uiText(c,
+                      'No Bluetooth pairing: the device keeps its own app, which '
+                      'writes heart rate, sleep and steps to Health Connect. '
+                      'Locus reads that app\u2019s rows back.'),
+                  textAlign: TextAlign.center,
+                  style: ST.note,
+                ),
+                const SizedBox(height: S.x4),
+              ],
+              ...cards,
+            ],
+          ),
+        ),
+      ]));
+}
 
 /// The pure half — every state this screen can be in, from values, so a
 /// test can render each one without a radio.
@@ -319,8 +501,8 @@ class DevicePickerView extends StatelessWidget {
   final void Function(BandEntry)? onOpenEntry;
   final VoidCallback? onSkip;
 
-  /// The Fitbit Air row (Health Connect, no scan); null hides it.
-  final VoidCallback? onFitbitAir;
+  /// A device read through Health Connect (no scan); null hides them.
+  final void Function(HcDevice)? onHealthConnect;
 
   const DevicePickerView({
     super.key,
@@ -337,17 +519,56 @@ class DevicePickerView extends StatelessWidget {
     this.onPickNearby,
     this.onOpenEntry,
     this.onSkip,
-    this.onFitbitAir,
+    this.onHealthConnect,
   });
 
   @override
-  Widget build(BuildContext c) =>
-      Builder(builder: _build);
+  Widget build(BuildContext c) => Builder(builder: _build);
+
+  String _hcSub(BuildContext c, HcDevice d) => uiText(c,
+      'Through ${hcAppName(d.package)} in Health Connect. No Bluetooth pairing.');
+
+  List<Widget> _cardsFor(BuildContext c, DeviceCategory k, bool busy) => [
+        if (k == DeviceCategory.healthConnect)
+          for (final d in _hcMatches(c))
+            _EntryCard(
+              icon: DeviceGlyph(d.kind),
+              title: uiText(c, d.name),
+              sub: _hcSub(c, d),
+              onTap: busy ? null : () => onHealthConnect?.call(d),
+            )
+        else
+          for (final e in categories)
+            if (categoryOf(e.entry) == k)
+              _EntryCard(
+                icon: e.icon,
+                title: uiText(c, e.entry.label),
+                sub: uiText(c, e.blurb),
+                onTap: busy ? null : () => onOpenEntry?.call(e.entry),
+              ),
+      ];
+
+  List<HcDevice> _hcMatches(BuildContext c) {
+    if (onHealthConnect == null) return const [];
+    final q = query.text.trim().toLowerCase();
+    return [
+      for (final d in kHcDevices)
+        if (q.isEmpty ||
+            d.name.toLowerCase().contains(q) ||
+            hcAppName(d.package).toLowerCase().contains(q) ||
+            'health connect'.contains(q))
+          d,
+    ];
+  }
 
   Widget _build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
     final busy = busyRemoteId != null;
+    final searching = query.text.trim().isNotEmpty;
+    final kinds = [
+      for (final k in DeviceCategory.values)
+        if (_cardsFor(c, k, busy).isNotEmpty) k,
+    ];
     return settingsGround(
         c,
         Column(children: [
@@ -360,28 +581,29 @@ class DevicePickerView extends StatelessWidget {
               padding:
                   const EdgeInsets.fromLTRB(kDialMargin, 0, kDialMargin, S.x10),
               children: [
-                // Step 2 only inside onboarding, which is the one caller that
-                // can skip.
-                Text(subtitle, style: F.body.copyWith(color: p.ink3)),
+                Text(subtitle,
+                    textAlign: TextAlign.center, style: ST.note),
                 const SizedBox(height: S.x4),
                 _SearchField(controller: query),
                 const SizedBox(height: S.x5),
-                if (heldBack != null)
-                  StatusCard(
-                    l?.pairSensorSearchWouldHideSheet ??
-                        'Searching would hide the system pairing sheet',
-                    heldBack!,
-                    fix: l?.pairSensorSearchAnyway ?? 'Search anyway',
-                    icon: LucideIcons.triangleAlert,
-                    onFix: busy ? null : onScan,
-                  )
-                else
-                  _NearbySection(
-                    found: found,
-                    scanning: scanning,
-                    busyRemoteId: busyRemoteId,
-                    onTap: onPickNearby,
-                  ),
+                if (!searching) ...[
+                  if (heldBack != null)
+                    StatusCard(
+                      l?.pairSensorSearchWouldHideSheet ??
+                          'Searching would hide the system pairing sheet',
+                      heldBack!,
+                      fix: l?.pairSensorSearchAnyway ?? 'Search anyway',
+                      icon: LucideIcons.triangleAlert,
+                      onFix: busy ? null : onScan,
+                    )
+                  else
+                    _NearbySection(
+                      found: found,
+                      scanning: scanning,
+                      busyRemoteId: busyRemoteId,
+                      onTap: onPickNearby,
+                    ),
+                ],
                 if (problem != null) ...[
                   const SizedBox(height: S.x4),
                   StatusCard(
@@ -390,27 +612,41 @@ class DevicePickerView extends StatelessWidget {
                     icon: LucideIcons.circleAlert,
                   ),
                 ],
-                  // The reference's list: a small caps heading, one card per
-                  // device kind with its name alone, a chevron for a door.
-                  if (onFitbitAir != null)
-                    settingsGroup(c, uiText(c, 'Through Health Connect'), [
-                      SetRow(DeviceGlyph.band, C.dialStrain,
-                          uiText(c, 'Fitbit Air'),
-                          spoken: uiText(c,
-                              'Read from Google Health, shown beside your numbers. No Bluetooth pairing.'),
-                          trailing: _chevron(p),
-                          onTap: busy ? null : onFitbitAir),
-                    ]),
-                  if (categories.isNotEmpty)
-                    settingsGroup(
-                        c, l?.devicePickerBrowseByCategory ?? 'Browse by category', [
-                      for (final e in categories)
-                        SetRow(e.icon, C.dialStrain, uiText(c, e.entry.label),
-                            spoken: uiText(c, e.blurb),
-                            trailing: _chevron(p),
-                            onTap: busy ? null : () => onOpenEntry?.call(e.entry)),
-                    ]),
-                  const SizedBox(height: S.x8),
+                const SizedBox(height: S.x5),
+                // Searching: every match, flat. Otherwise one tile per kind of
+                // device, each opening its own list.
+                if (searching)
+                  for (final k in kinds) ..._cardsFor(c, k, busy)
+                else if (kinds.isNotEmpty) ...[
+                  Text(
+                      (l?.devicePickerBrowseByCategory ?? 'Browse by category')
+                          .toUpperCase(),
+                      style: F.over.copyWith(color: P.of(c).ink3)),
+                  const SizedBox(height: S.x3),
+                  for (var i = 0; i < kinds.length; i += 2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: S.x3),
+                      child: Row(children: [
+                        for (final k in kinds.skip(i).take(2)) ...[
+                          if (k != kinds[i]) const SizedBox(width: S.x3),
+                          Expanded(
+                            child: _CategoryTile(
+                              k,
+                              _cardsFor(c, k, busy).length,
+                              () => Navigator.of(c).push(MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      _CategoryPage(k, _cardsFor(c, k, busy)))),
+                            ),
+                          ),
+                        ],
+                        if (i + 1 >= kinds.length) ...[
+                          const SizedBox(width: S.x3),
+                          const Expanded(child: SizedBox()),
+                        ],
+                      ]),
+                    ),
+                ],
+                const SizedBox(height: S.x6),
                 // A footnote, centred and grey, as the reference sets one.
                 Text(
                   l?.devicePickerPrivacyNote ??
@@ -424,11 +660,10 @@ class DevicePickerView extends StatelessWidget {
                   OnboardingLink(l?.pairingSkipForNow ?? 'Skip for now',
                       onTap: onSkip),
                 ],
-                ],
-              ),
+              ],
             ),
-          ],
-        ));
+          ),
+        ]));
   }
 }
 
@@ -492,7 +727,7 @@ class _NearbySection extends StatelessWidget {
     }
     return Section(
       l?.devicePickerNearby ?? 'Nearby',
-      Surface(
+      DeviceCard(
         pad: const EdgeInsets.symmetric(horizontal: S.x4),
         child: Column(children: [
           if (scanning)
@@ -596,4 +831,3 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
 String debugCategoryBlurb(BuildContext c, BandEntry e) =>
     deviceCategoryBlurb(AppLocalizations.of(c), e);
 
-Widget _chevron(P p) => Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3);
