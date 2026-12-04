@@ -166,14 +166,15 @@ void main() {
         ),
       ),
     );
-    final hrv = t.getRect(find.text('HEART RATE VARIABILITY'));
-    final rhr = t.getRect(find.text('RESTING HEART RATE'));
-    final steps = t.getRect(find.textContaining('STEPS'));
+    // Tiles carry the short names (HRV, RHR, Steps).
+    final hrv = t.getRect(find.text('HRV'));
+    final rhr = t.getRect(find.text('RHR'));
+    final steps = t.getRect(find.text('Steps'));
     // Side by side, then the wide tile under them.
     expect((hrv.top - rhr.top).abs(), lessThan(1));
     expect(rhr.left, greaterThan(hrv.right));
     expect(steps.top, greaterThan(hrv.bottom));
-    await t.tap(find.text('RESTING HEART RATE'));
+    await t.tap(find.text('RHR'));
     expect(opened, 'resting_hr');
   });
 }

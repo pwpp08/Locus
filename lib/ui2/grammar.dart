@@ -1806,9 +1806,10 @@ class StatusCard extends StatelessWidget {
       container: true,
       // With a button the button speaks for the fix; the card says the rest.
       label: button ? '${uiText(c, what)}. ${presentationText(l, why)}' : said,
-      // The reference's info strip: blue-tinted, an "i", the words in blue.
-      // What is missing leads in bold, why follows; the fix is the strip's
-      // second action under it, an outlined pill.
+      // The info strip: the device cards' slate gradient, an "i", the title in
+      // white and the reason in grey (the blue strip went, 2026-12-04). What
+      // is missing leads in bold, why follows; the fix is the strip's second
+      // action under it, an outlined button.
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -1816,7 +1817,15 @@ class StatusCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(
                 horizontal: S.x4, vertical: S.x4),
-            decoration: const BoxDecoration(color: IB.ground, borderRadius: ST.r),
+            decoration: BoxDecoration(
+              borderRadius: ST.r,
+              border: Border.all(color: DV.edge, width: .8),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [IB.groundTop, IB.ground],
+              ),
+            ),
             child: ExcludeSemantics(
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(
@@ -1825,7 +1834,7 @@ class StatusCard extends StatelessWidget {
                       Text('i',
                           textAlign: TextAlign.center,
                           style: F.body.copyWith(
-                              color: IB.ink, fontWeight: FontWeight.w700)),
+                              color: P.of(c).ink2, fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(width: S.x3),
                 Expanded(
@@ -1834,19 +1843,18 @@ class StatusCard extends StatelessWidget {
                       children: [
                         Text(uiText(c, what),
                             style: F.cap.copyWith(
-                                color: IB.ink,
+                                color: P.of(c).ink,
                                 fontWeight: FontWeight.w700,
                                 height: 1.4)),
                         if (why.isNotEmpty)
                           Text(presentationText(l, why),
-                              style: F.cap.copyWith(color: IB.ink, height: 1.4)),
-                        // Advice with nothing to press: blue caps, as the
-                        // reference's "Not seeing the blue light?".
+                              style: F.cap.copyWith(color: P.of(c).ink3, height: 1.4)),
+                        // Advice with nothing to press: caps under the reason.
                         if (fix.isNotEmpty && !button) ...[
                           const SizedBox(height: S.x2),
                           Text(presentationText(l, fix).toUpperCase(),
                               style: F.caps.copyWith(
-                                  color: IB.ink, fontWeight: FontWeight.w700)),
+                                  color: P.of(c).ink2, fontWeight: FontWeight.w700)),
                         ],
                       ]),
                 ),

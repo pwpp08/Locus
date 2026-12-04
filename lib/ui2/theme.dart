@@ -1200,8 +1200,8 @@ class ST {
 /// The reference's info strip: a blue-tinted ground, an "i" and the words in
 /// the same blue. Sampled off its Trend view and Pairing mode screens.
 class IB {
-  static const ground = Color(0xFF2B3D49);
-  static const ink = Color(0xFF71B2E3);
+  static const groundTop = Color(0xFF2B3940);
+  static const ground = Color(0xFF1F272B);
 }
 
 /// ── DEVICE SETTINGS ── measured off its reference screenshot, scaled to

@@ -1304,6 +1304,39 @@ Color? _directionColor(TrendMetric m, double? value, double? against) {
   return up == m.higherBetter! ? C.optimal : C.poor;
 }
 
+/// A metric's name on a dashboard tile: a word or two.
+String dashShortName(TrendMetric m) => switch (m.id) {
+      'strain' => 'Strain',
+      'steps' => 'Steps',
+      'zones_13' => 'Zones 1\u20133',
+      'zones_45' => 'Zones 4\u20135',
+      'zones_all' => 'HR zones',
+      'day_stress' => 'Stress',
+      'non_activity_stress' => 'Rest stress',
+      'sleep_stress' => 'Sleep stress',
+      'strength_time' => 'Strength',
+      'volume_load' => 'Volume',
+      'avg_hr' => 'Avg HR',
+      'calories' => 'Calories',
+      'vo2max' => 'VO\u2082 max',
+      'pace_of_aging' => 'Aging pace',
+      'recovery' => 'Recovery',
+      'hrv' => 'HRV',
+      'resting_hr' => 'RHR',
+      'resp_rate' => 'Resp. rate',
+      'sleep_perf' => 'Sleep',
+      'time_in_bed' => 'In bed',
+      'hvn_hours' => 'Sleep need',
+      'hvn_pct' => 'Vs. need',
+      'consistency' => 'Consistency',
+      'restorative_pct' => 'Restorative',
+      'restorative_hours' => 'Restorative',
+      'efficiency' => 'Efficiency',
+      'sleep_debt' => 'Sleep debt',
+      'skin_temp' => 'Skin temp',
+      _ => m.title,
+    };
+
 /// MY DASHBOARD on Home: one wide row per chosen metric — the value, a small
 /// arrow against the comparison, and the comparison under it. No chart: the
 /// chart is one tap away.
@@ -1444,27 +1477,41 @@ class DashboardRows extends StatelessWidget {
     final week = [for (var i = 6; i >= 0; i--) series[shiftDay(today, -i)]];
     final hasWeek = m.absent == null && week.any((v) => v != null);
 
-    final head = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(m.icon, size: I.md, color: p.ink3),
+    final tint = switch (m.group) {
+      TrendGroup.sleep => C.dialSleep,
+      TrendGroup.recovery => m.id == 'recovery' ? C.optimal : C.dialStrain,
+      _ => C.dialStrain,
+    };
+    // The tile's name in a word or two (HRV, RHR, Strain): the picture and
+    // the number are what a tile is for, the full name is on its page.
+    final head = Row(children: [
+      Container(
+        width: S.x6 + S.x1,
+        height: S.x6 + S.x1,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            shape: BoxShape.circle, color: tint.withValues(alpha: .18)),
+        child: Icon(m.icon, size: I.sm, color: p.on(tint)),
+      ),
       const SizedBox(width: S.x2),
       Expanded(
-        child: Text(m.title.toUpperCase(),
-            maxLines: 2,
+        child: Text(dashShortName(m),
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: F.caps.copyWith(color: p.ink)),
+            style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
       ),
     ]);
     final figure = m.absent != null || h.value == null
         ? Text('--',
             style: F.n24.copyWith(color: p.ink3, fontWeight: FontWeight.w700))
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
                   Text(trendFormat(m, h.value),
                       style: F.n24
                           .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
@@ -1473,21 +1520,18 @@ class DashboardRows extends StatelessWidget {
                     DeltaTriangle(
                         up: h.value! > h.against!, color: dir, size: _triangle),
                   ],
+                  if (h.against != null) ...[
+                    const SizedBox(width: S.x2),
+                    Text(trendFormat(m, h.against),
+                        style: F.num(F.cap)
+                            .copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
+                  ],
                 ]),
-              ),
-              if (h.against != null)
-                Text(trendFormat(m, h.against),
-                    style: F.num(F.cap)
-                        .copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
-            ]);
+          );
     final columns = DashTileArt(
       id: m.id,
       week: week,
-      color: switch (m.group) {
-        TrendGroup.sleep => C.dialSleep,
-        TrendGroup.recovery => m.id == 'recovery' ? C.optimal : C.dialStrain,
-        _ => C.dialStrain,
-      },
+      color: tint,
       colorOf: m.id == 'recovery' ? trendRecoveryColor : null,
       max: m.axisMax,
     );
@@ -1496,40 +1540,60 @@ class DashboardRows extends StatelessWidget {
       // clipped one.
       height: math.max(tileHeight,
           MediaQuery.textScalerOf(c).scale(tileHeight - S.x6) + S.x6),
-      child: Surface(
+      child: Pressable(
         onTap: () => onOpen(m.id),
         semanticLabel: '${m.title}. ${trendFormat(m, h.value)}'
             '${h.against == null ? '' : ', against ${trendFormat(m, h.against)}'}',
-        pad: const EdgeInsets.all(S.x3),
-        child: wide
-            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [head, figure]),
-                ),
-                if (hasWeek) ...[
-                  const SizedBox(width: S.x4),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: S.x2),
-                      child: columns,
+        child: Container(
+          padding: const EdgeInsets.all(S.x3),
+          decoration: BoxDecoration(
+            borderRadius: R.rXxl,
+            border: Border.all(color: DV.edge, width: .8),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.alphaBlend(tint.withValues(alpha: .13), p.card),
+                Color.alphaBlend(tint.withValues(alpha: .03), p.card),
+              ],
+            ),
+          ),
+          child: ExcludeSemantics(
+            child: wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [head, figure]),
                     ),
-                  ),
-                ],
-              ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                head,
-                const Spacer(),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: figure),
-                  if (hasWeek) ...[
-                    const SizedBox(width: S.x2),
-                    SizedBox(width: S.x10 + S.x2, height: S.x8, child: columns),
-                  ],
-                ]),
-              ]),
+                    if (hasWeek) ...[
+                      const SizedBox(width: S.x4),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: S.x1),
+                          child: columns,
+                        ),
+                      ),
+                    ],
+                  ])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      head,
+                      // The week's picture in the middle, as large as the tile
+                      // allows: the graphic is what the tile shows first.
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: S.x2, horizontal: S.x1),
+                          child: hasWeek ? columns : const SizedBox(),
+                        ),
+                      ),
+                      figure,
+                    ]),
+          ),
+        ),
       ),
     );
   }

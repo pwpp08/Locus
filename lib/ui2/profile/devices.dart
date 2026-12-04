@@ -1788,11 +1788,17 @@ class SourceRow extends StatelessWidget {
     final stacked = bigText(c);
     final tierBadge = s.tier == null
         ? null
-        : Pill(
-            AppLocalizations.of(c)?.devicesTierRank(s.tier!.rank) ??
-                'Tier ${s.tier!.rank}',
-            s.tier!.accent,
-            wrap: stacked,
+        // Neutral, like the status chip: the rung is a fact, not a verdict.
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.half),
+            decoration: BoxDecoration(
+                color: DV.track,
+                borderRadius: R.rPill,
+                border: Border.all(color: DV.edge, width: .8)),
+            child: Text(
+                AppLocalizations.of(c)?.devicesTierRank(s.tier!.rank) ??
+                    'Tier ${s.tier!.rank}',
+                style: F.over.copyWith(color: p.ink2, fontWeight: FontWeight.w600)),
           );
     final status = Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.half),
@@ -2023,8 +2029,15 @@ class BandStats extends StatelessWidget {
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: (battery / 100).clamp(0.0, 1.0),
-                  child: ColoredBox(
-                      color: battery <= 20 ? p.on(C.strainDown) : p.on(C.optimal)),
+                  // Soft white, the way the band's own battery is drawn; red
+                  // only when it is low.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: battery <= 20
+                          ? [p.on(C.strainDown), p.on(C.strainDown)]
+                          : [p.ink3, p.ink]),
+                    ),
+                  ),
                 ),
               ]),
             ),

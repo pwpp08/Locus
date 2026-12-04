@@ -927,18 +927,27 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Container(
     padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x2, S.x4),
-    decoration: const BoxDecoration(color: AC.banner, borderRadius: R.rXl),
+    // The neutral info card (no blue ground, 2026-12-04).
+    decoration: BoxDecoration(
+      borderRadius: R.rXl,
+      border: Border.all(color: DV.edge, width: .8),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [IB.groundTop, IB.ground],
+      ),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Icon(LucideIcons.lightbulb, size: I.sm, color: AC.olderText),
+            const Icon(LucideIcons.lightbulb, size: I.sm, color: DC.ink2),
             const SizedBox(width: S.x2),
             Expanded(
               child: Text(
                 'Locus Age is calibrating',
-                style: F.dBody.copyWith(color: AC.olderText),
+                style: F.dBody.copyWith(color: DC.ink, fontWeight: FontWeight.w600),
               ),
             ),
             Pressable(
@@ -954,7 +963,7 @@ class _Banner extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(right: S.x2),
-          child: Text(body, style: AC.body.copyWith(color: DC.ink)),
+          child: Text(body, style: AC.body.copyWith(color: DC.ink2)),
         ),
       ],
     ),
