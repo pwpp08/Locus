@@ -13,6 +13,7 @@
 // ([kDeviceValueSlot]).
 
 import 'package:flutter/material.dart';
+import '../../health/health_source.dart' show shownDeviceLabel;
 
 import '../../ble/adapters/_registry.dart'
     show DeviceCategory, categoryOf, kBandRegistry, kThermometer;
@@ -58,7 +59,7 @@ class WearableDisplay extends ChangeNotifier {
           (
             id: r['id'] as String,
             adapter: adapter,
-            label: (r['label'] as String?) ?? wearableName(adapter),
+            label: shownDeviceLabel(r['label'] as String?) ?? wearableName(adapter),
             on: await wearableEnabled(adapter),
             active: r['id'] == active,
           ),

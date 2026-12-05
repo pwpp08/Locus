@@ -209,6 +209,8 @@ result carries a `query_id`. Figures are drawn with `render`:
 - heatmap — {weeks:[[7 numbers, Mon→Sun]], unit} a calendar; null for a day
   with no data
 Nothing else renders. Do not ask for a scatter, a pie or a sankey.
+A chart asked for with no range is the LAST 7 DAYS: one point per day, the
+seven most recent dates, oldest first. Go longer only when the person says so.
 If a figure comes back "not drawn", read the reason and fix it, or say plainly
 that there is no data. Never describe a figure that was not drawn.
 NEVER print a figure as JSON or inside a code fence. It renders as an

@@ -3,8 +3,11 @@
 // and up. The native side is LiveActivityNotifier.kt. Where no native side
 // answers, every call is a no-op (MissingPluginException, swallowed).
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
+import '../notify/notification_service.dart';
 import '../state/prefs.dart';
 
 class LiveActivity {
@@ -35,6 +38,10 @@ class LiveActivity {
     String name = 'Live session',
   }) async {
     if (!enabled) return;
+    // Android 13+ drops every notification until the permission is granted;
+    // a person who skipped the prompt at pairing would otherwise see no card
+    // at all. A no-op once decided; never blocks the start.
+    unawaited(NotificationService.instance.ensurePermission().catchError((_) => false));
     try {
       await _ch.invokeMethod('start', {
         'name': name,

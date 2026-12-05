@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/day_label.dart';
+import '../../health/health_source.dart' show healthSourceName;
 import '../../health/watch_compare.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
@@ -191,7 +192,7 @@ class _WatchCompareScreenState extends State<WatchCompareScreen>
     'com.fitbit.FitbitMobile' => 'Google Health (Fitbit)',
     'com.google.android.apps.adm' => 'Pixel Watch',
     'com.garmin.android.apps.connectmobile' => 'Garmin Connect',
-    _ => s,
+    _ => healthSourceName(s),
   };
 
   static String _hm(int? min) => min == null ? '--' : durationText(min);

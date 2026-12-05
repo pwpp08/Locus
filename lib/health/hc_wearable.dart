@@ -37,6 +37,7 @@ import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/observation.dart';
 import 'health_read_access.dart';
+import 'health_source.dart';
 
 export '../compute/inputs/garmin_inputs.dart' show kHealthConnectFamily;
 
@@ -71,7 +72,7 @@ const Map<String, String> kHcAppNames = {
 };
 
 /// [pkg] as people know it, the package itself for an app not listed.
-String hcAppName(String pkg) => kHcAppNames[pkg] ?? pkg;
+String hcAppName(String pkg) => kHcAppNames[pkg] ?? healthSourceName(pkg);
 
 /// The cursor holding the last second read for [pkg].
 String hcCursor(String pkg) => 'hc_wearable_read:$pkg';
@@ -228,7 +229,7 @@ class HcWearable {
     await LocalDb.upsertDevice(
         id: id,
         adapterId: kHealthConnectFamily,
-        label: '${hcAppName(pkg)} (Health Connect)');
+        label: hcAppName(pkg));
     await LocalDb.setCursor(wearableEnabledCursor(kHealthConnectFamily), '1');
     if (await activeWearableId() == null) await setActiveWearable(id);
     return read(pkg);

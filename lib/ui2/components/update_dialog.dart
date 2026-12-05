@@ -6,19 +6,16 @@
 // refused, no network) the sheet says why and offers the browser instead.
 //
 // It is a dial-screen sheet: the slate gradient, the grab bar, the title in
-// tracked capitals. Under the Locus mark, the new build in large type; a card
-// with what is installed, what is new and the download's size, values flush
-// right; what changed, from the release notes; then the actions.
+// a download icon well, the title, a panel with the installed and new versions,
+// the release notes, then "Maybe later" and a filled Update button.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../../updater/update_service.dart';
 import '../grammar.dart';
-import '../logo.dart';
-import '../profile/devices.dart' show formatDayTime;
 import '../lucide.dart';
 import '../screens/dial_parts.dart' show dialCard, kDialMargin, kDialPad;
 import '../theme.dart';
@@ -74,7 +71,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     final failed = prog?.phase == 'error';
     final canInstall = r.apkUrl != null;
     final notes = r.whatsNew;
-    final published = r.publishedAt?.toLocal();
+    final size = r.formattedSize;
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .92),
@@ -100,73 +97,79 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   const BoxDecoration(color: DC.grab, borderRadius: R.rPill),
             ),
           ),
-          const SizedBox(height: S.x6),
-          const Center(child: LocusMark(size: S.x12)),
+          const SizedBox(height: S.x5),
+          Center(
+            child: Container(
+              width: S.x16,
+              height: S.x16,
+              decoration:
+                  const BoxDecoration(color: DC.track, shape: BoxShape.circle),
+              child:
+                  const Icon(LucideIcons.download, size: S.x6, color: DC.ink),
+            ),
+          ),
           const SizedBox(height: S.x4),
           Semantics(
             header: true,
-            child: Text('UPDATE AVAILABLE',
+            child: Text('New update available',
                 textAlign: TextAlign.center,
-                style: F.dLabel.copyWith(color: DC.ink2)),
+                style: F.dHead.copyWith(color: DC.ink)),
           ),
           const SizedBox(height: S.x2),
-          Text(r.label,
+          Text(
+              size.isEmpty
+                  ? 'A new version of the app is ready.'
+                  : 'A new version of the app is ready ($size).',
               textAlign: TextAlign.center,
-              style: F.dHead.copyWith(color: DC.ink)),
-          const SizedBox(height: S.x6),
+              style: F.dText.copyWith(color: DC.ink2)),
+          const SizedBox(height: S.x5),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: kDialPad),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: kDialPad, vertical: S.x4),
                     decoration: dialCard(),
-                    child: Column(children: [
-                      _Row('Installed',
-                          svc.currentBuild.isEmpty ? '--' : svc.currentBuild),
-                      _Row('New', r.label),
-                      if (published != null)
-                        _Row('Published',
-                            formatDayTime(published, AppLocalizations.of(c))),
-                      if (r.formattedSize.isNotEmpty)
-                        _Row('Download', r.formattedSize, last: true),
+                    child: Row(children: [
+                      Expanded(
+                          child: _Version('Current version',
+                              svc.currentBuild.isEmpty ? '--' : svc.currentBuild)),
+                      const Icon(LucideIcons.arrowRight,
+                          size: S.x5, color: DC.ink2),
+                      Expanded(child: _Version('New version', r.label)),
                     ]),
                   ),
                   if (notes.isNotEmpty && !_busy) ...[
+                    const SizedBox(height: S.x5),
+                    Text('Release notes',
+                        style: F.dText.copyWith(
+                            color: DC.ink, fontWeight: FontWeight.w600)),
                     const SizedBox(height: S.x3),
                     Container(
                       padding: const EdgeInsets.all(kDialPad),
-                      decoration: dialCard(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('WHAT’S NEW',
-                              style: F.dLabel.copyWith(color: DC.ink)),
-                          const SizedBox(height: S.x3),
-                          Text(notes,
-                              style: F.dText
-                                  .copyWith(color: DC.body, height: 1.45)),
-                        ],
-                      ),
+                      decoration: dialCard(DC.well),
+                      child: Text(notes,
+                          style:
+                              F.dText.copyWith(color: DC.body, height: 1.45)),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: S.x6),
+          const SizedBox(height: S.x5),
           if (_busy) ...[
             _Bar(
                 value: prog!.phase == 'installing' ? 1 : prog.percent / 100),
             const SizedBox(height: S.x3),
             Text(
               prog.phase == 'installing'
-                  ? 'OPENING THE INSTALLER'
-                  : 'DOWNLOADING ${prog.percent}%',
+                  ? 'Opening the installer'
+                  : 'Downloading ${prog.percent}%',
               textAlign: TextAlign.center,
-              style: F.dLabel.copyWith(color: DC.ink2),
+              style: F.dText.copyWith(color: DC.ink2),
             ),
           ] else ...[
             if (failed) ...[
@@ -175,26 +178,22 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   style: F.dText.copyWith(color: C.strainDown, height: 1.4)),
               const SizedBox(height: S.x4),
             ],
-            if (canInstall)
-              BigButton(
-                failed ? 'Try again' : 'Update now',
-                icon: failed ? LucideIcons.refreshCw : LucideIcons.download,
-                onTap: _start,
-              ),
-            if (failed || !canInstall) ...[
-              const SizedBox(height: S.x3),
-              BigButton(
-                'Open in browser',
-                icon: LucideIcons.externalLink,
-                soft: canInstall,
-                onTap: () {
-                  UpdateService.startDownload(r);
-                  Navigator.of(c).pop();
-                },
-              ),
-            ],
-            const SizedBox(height: S.x3),
-            BigButton('Later', soft: true, onTap: () => _later(c)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (failed || !canInstall)
+                  _TextAction('Open in browser', onTap: () {
+                    UpdateService.startDownload(r);
+                    Navigator.of(c).pop();
+                  }),
+                _TextAction('Maybe later', onTap: () => _later(c)),
+                if (canInstall) ...[
+                  const SizedBox(width: S.x2),
+                  _FilledAction(failed ? 'Try again' : 'Update',
+                      onTap: _start),
+                ],
+              ],
+            ),
           ],
         ],
       ),
@@ -202,51 +201,151 @@ class _UpdateDialogState extends State<UpdateDialog> {
   }
 }
 
-/// A row of the version card: the name in tracked capitals on the left, the
-/// value flush right.
-class _Row extends StatelessWidget {
+/// One side of the version panel: a small caption over the version, centred.
+class _Version extends StatelessWidget {
   final String label, value;
-  final bool last;
-  const _Row(this.label, this.value, {this.last = false});
+  const _Version(this.label, this.value);
 
   @override
-  Widget build(BuildContext c) => Container(
-        constraints: const BoxConstraints(minHeight: S.x12),
-        decoration: BoxDecoration(
-          border: last
-              ? null
-              : const Border(bottom: BorderSide(color: DC.line, width: S.hair)),
+  Widget build(BuildContext c) => Column(children: [
+        Text(label, style: F.dText.copyWith(color: DC.ink2)),
+        const SizedBox(height: S.x1),
+        Text(value,
+            textAlign: TextAlign.center,
+            style: F.dBody.copyWith(
+                color: DC.ink, fontWeight: FontWeight.w700)),
+      ]);
+}
+
+class _TextAction extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _TextAction(this.label, {required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: S.x12),
+          padding: const EdgeInsets.symmetric(horizontal: S.x4),
+          alignment: Alignment.center,
+          child: Text(label,
+              style: F.dText
+                  .copyWith(color: DC.ink, fontWeight: FontWeight.w600)),
         ),
-        child: Row(children: [
-          Text(label.toUpperCase(), style: F.dLabel.copyWith(color: DC.ink2)),
-          const SizedBox(width: S.x4),
-          Expanded(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                style: F.dText.copyWith(color: DC.ink, fontWeight: FontWeight.w600)),
-          ),
-        ]),
       );
 }
 
-/// A slim bar: the share done in the strain blue over the dials' track.
-class _Bar extends StatelessWidget {
+class _FilledAction extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _FilledAction(this.label, {required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: S.x12),
+          padding: const EdgeInsets.symmetric(horizontal: S.x6),
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: DC.ink, borderRadius: R.rButton),
+          child: Text(label,
+              style: F.dText
+                  .copyWith(color: DC.well, fontWeight: FontWeight.w700)),
+        ),
+      );
+}
+
+/// The download's progress: a wavy line that drifts along the part done, in
+/// the strain blue, then a straight track for what remains.
+class _Bar extends StatefulWidget {
   final double value;
   const _Bar({required this.value});
 
   @override
-  Widget build(BuildContext c) => ClipRRect(
-        borderRadius: R.rPill,
-        child: SizedBox(
-          height: S.x1 + S.half,
-          child: Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: DC.track)),
-            FractionallySizedBox(
-              widthFactor: value.clamp(0.0, 1.0),
-              heightFactor: 1,
-              child: const ColoredBox(color: C.dialStrain),
+  State<_Bar> createState() => _BarState();
+}
+
+class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: Motion.ecgPulse);
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The phase is looped by hand (no `.repeat`): each cycle restarts the next.
+    _c.addStatusListener((st) {
+      if (st == AnimationStatus.completed && mounted) _c.forward(from: 0);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: the line stays still.
+    if (!_started && Motion.enabled(context)) {
+      _started = true;
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    return super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) => SizedBox(
+        height: S.x4,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => CustomPaint(
+            painter: _WavePainter(
+              value: widget.value.clamp(0.0, 1.0),
+              phase: _c.value,
+              done: C.dialStrain,
+              track: DC.track,
             ),
-          ]),
+          ),
         ),
       );
+}
+
+class _WavePainter extends CustomPainter {
+  final double value, phase;
+  final Color done, track;
+  _WavePainter(
+      {required this.value,
+      required this.phase,
+      required this.done,
+      required this.track});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 4.0, amp = 3.5, wave = 22.0;
+    final y = size.height / 2;
+    final w = size.width * value;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke;
+    if (w < size.width) {
+      canvas.drawLine(Offset(w, y), Offset(size.width, y), line..color = track);
+    }
+    if (w <= 0) return;
+    final path = Path();
+    for (var x = 0.0; x <= w; x += 1) {
+      // The wave flattens into the track end so the two meet on one level.
+      final fade = ((w - x) / wave).clamp(0.0, 1.0);
+      final yy = y +
+          amp * fade * math.sin((x / wave - phase) * 2 * math.pi);
+      x == 0 ? path.moveTo(x, yy) : path.lineTo(x, yy);
+    }
+    canvas.drawPath(path, line..color = done);
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter o) => o.value != value || o.phase != phase;
 }

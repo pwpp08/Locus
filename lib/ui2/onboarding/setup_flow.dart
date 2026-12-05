@@ -24,6 +24,7 @@ import '../../health/hc_wearable.dart' show HcWearable;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
+import '../../health/health_source.dart' show healthSourceName;
 import '../../health/health_read_access.dart' show readEachHealthType;
 import '../../health/health_workout_import.dart';
 import '../../notify/notification_service.dart';
@@ -437,17 +438,12 @@ class _SetupFlowState extends State<SetupFlow> {
       for (final p in pts) {
         final pkg = p.sourceName;
         if (pkg.isEmpty || pkg == own) continue;
-        names.add(_appNames[pkg] ?? _niceName(pkg));
+        names.add(_appNames[pkg] ?? healthSourceName(pkg));
       }
       return names.toList()..sort();
     } catch (_) {
       return const [];
     }
-  }
-
-  String _niceName(String pkg) {
-    final last = pkg.split('.').last;
-    return last.isEmpty ? pkg : last[0].toUpperCase() + last.substring(1);
   }
 
   Future<void> _import() async {

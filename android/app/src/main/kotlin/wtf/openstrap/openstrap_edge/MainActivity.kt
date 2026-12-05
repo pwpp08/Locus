@@ -2,7 +2,9 @@ package wtf.openstrap.openstrap_edge
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
@@ -33,6 +35,39 @@ class MainActivity : FlutterFragmentActivity() {
         /** An intent extra naming the screen a native notification is about. */
         const val EXTRA_ROUTE = "locus_route"
         private const val CHANNEL = "openstrap/activity"
+
+        /**
+         * True only while a workout is live (set from LiveActivityNotifier's
+         * start/end). While true, this window shows over the lock screen and
+         * wakes the screen, like a navigation app: the workout can be glanced
+         * at and tapped without unlocking. A process kill resets it to false,
+         * so it can never outlive the workout.
+         */
+        @Volatile
+        var showOverLock: Boolean = false
+            private set
+
+        @Volatile
+        private var live: MainActivity? = null
+
+        fun setShowOverLock(on: Boolean) {
+            showOverLock = on
+            val a = live ?: return
+            a.runOnUiThread { a.applyShowOverLock() }
+        }
+    }
+
+    private fun applyShowOverLock() {
+        val on = showOverLock
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
     }
 
     override fun getCachedEngineId(): String = EdgeApplication.ENGINE_ID
@@ -49,6 +84,8 @@ class MainActivity : FlutterFragmentActivity() {
         activityAttached = true
         clearPendingHeadlessBoot()
         super.onCreate(savedInstanceState)
+        live = this
+        applyShowOverLock()
         // A null state is a new window, not one Android is putting back. Dart
         // still holds the last screen and has not read this window's intent
         // (which is where a tapped notification is), so say so.
@@ -90,6 +127,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        if (live === this) live = null
         if (isFinishing) BackupFolderBridge.cancelPicker()
         if (CompanionBridge.currentActivity === this) {
             CompanionBridge.currentActivity = null

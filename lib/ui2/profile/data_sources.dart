@@ -15,6 +15,7 @@
 // days a change moves.
 
 import 'package:flutter/material.dart';
+import '../../health/health_source.dart' show shownDeviceLabel;
 import 'package:provider/provider.dart';
 
 import '../../compute/inputs/canonical.dart';
@@ -222,7 +223,7 @@ class _DataSourcesScreenState extends State<DataSourcesScreen> {
     final contended = contendedSignalsOf(liveSources(app)).isNotEmpty;
     final labels = {
       for (final r in await LocalDb.deviceRows())
-        r['id'] as String: (r['label'] as String?) ??
+        r['id'] as String: shownDeviceLabel(r['label'] as String?) ??
             wearableName((r['adapter_id'] as String?) ?? ''),
     };
     final all = [

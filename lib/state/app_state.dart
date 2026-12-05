@@ -134,6 +134,7 @@ import '../notify/alarm_headsup.dart'
         onAlarmListChangedByAction,
         onAlarmSoundStopped;
 import '../notify/notification_service.dart';
+import '../notify/sleep_notice.dart';
 import '../notify/tap_router.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart' show checkSyncStaleness;
@@ -2476,6 +2477,40 @@ class AppState extends ChangeNotifier {
     if (wait) await rederive;
   }
 
+  void _onInsightsForSleepNotice() {
+    if (!_disposed) unawaited(_refreshSleepNotice());
+  }
+
+  Future<void> _refreshSleepNotice() async {
+    int? onset;
+    try {
+      final night = await repo?.getDaySleepV2(todayLabel());
+      onset = (night?['onset_ts'] as num?)?.toInt();
+    } catch (_) {}
+    await SleepNotice.refresh(onsetSec: onset);
+    // Wake detected (the data has run past it: 'provisional') and End sleep
+    // never pressed: end the night at the detected wake ourselves. markAwake
+    // takes the confirmed wake in exactly this case; a hand-started sleep is
+    // the person's own to end, so it is left alone.
+    if (_autoEnding || Prefs.restRecording?.sleep == true) return;
+    if (Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel()) return;
+    try {
+      final fresh = await LocalDb.computeFreshness('today');
+      final raw = fresh?['payload_json'];
+      final state = raw is String && raw.isNotEmpty
+          ? (jsonDecode(raw) as Map)['recovery_state']?.toString()
+          : null;
+      if (state != 'provisional') return;
+      _autoEnding = true;
+      if (await markAwake()) _log('[sleep] wake detected: night ended itself');
+    } catch (_) {
+    } finally {
+      _autoEnding = false;
+    }
+  }
+
+  bool _autoEnding = false;
+
   /// "I'm awake": the user ends today's night. Its onset stays the stager's;
   /// its end is the detected wake once the band's data has confirmed it, else
   /// now. Saved as a confirmed window, so the night settles as soon as the
@@ -2505,6 +2540,7 @@ class AppState extends ChangeNotifier {
       );
       Prefs.setString(Prefs.restPending, '');
       Prefs.setString(Prefs.awakeMarkedDay, day);
+      unawaited(SleepNotice.end());
       unawaited(syncNow());
       return true;
     }
@@ -2524,6 +2560,7 @@ class AppState extends ChangeNotifier {
       wait: false,
     );
     Prefs.setString(Prefs.awakeMarkedDay, day);
+    unawaited(SleepNotice.end());
     unawaited(syncNow());
     return true;
   }
@@ -2819,6 +2856,10 @@ class AppState extends ChangeNotifier {
     await _seedAlarmScheduleFromLegacyIfNeeded();
     await alarmManager.init(legacySchedule: _schedule);
     alarmManager.addListener(_onAlarmManagerChanged);
+    // The slim "Sleeping" line follows the night's state: a derive that
+    // detects the wake bumps this, and the line goes.
+    insightsRevision.addListener(_onInsightsForSleepNotice);
+    unawaited(_refreshSleepNotice());
     // A heads-up button pressed while the app was open changes the stored list;
     // the live manager reads it back, which re-arms the band.
     onAlarmListChangedByAction = alarmManager.reloadFromStore;

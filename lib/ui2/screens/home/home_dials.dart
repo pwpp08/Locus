@@ -121,8 +121,10 @@ class HomeDials extends StatelessWidget {
         const SizedBox(height: S.x2),
         Text(note!, style: F.cap.copyWith(color: p.ink3)),
       ],
-      if (d.recoveryState == 'night_in_progress' ||
-          d.recoveryState == 'provisional') ...[
+      if (showSleepCard(
+        recoveryState: d.recoveryState,
+        endedToday: Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel(),
+      )) ...[
         const SizedBox(height: S.x6),
         const _SleepCard(),
       ],
@@ -130,6 +132,19 @@ class HomeDials extends StatelessWidget {
     ]);
   }
 }
+
+/// Whether Home's sleep card shows. While the night is still being read as
+/// in progress it does (SLEEP DETECTED). Once the band's data has run past a
+/// detected wake the state is 'provisional': the person is already up, so
+/// END SLEEP would be asking about a sleep that is over, and the card goes.
+/// The app also ends that night itself at the detected wake (see
+/// AppState._refreshSleepNotice), so nothing is left to ask.
+bool showSleepCard({required String? recoveryState, required bool endedToday}) =>
+    switch (recoveryState) {
+      'night_in_progress' => true,
+      'provisional' => false,
+      _ => false,
+    };
 
 /// While today's night is still open, Home says so on a card under the
 /// dials: SLEEP DETECTED, with END SLEEP to end it now (recovery is then

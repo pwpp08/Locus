@@ -49,7 +49,6 @@ class _ChartPicker extends StatefulWidget {
 }
 
 class _ChartPickerState extends State<_ChartPicker> {
-  var _range = 1; // 30 days
   String? _loading;
   String? _error;
 
@@ -59,14 +58,14 @@ class _ChartPickerState extends State<_ChartPicker> {
       _loading = m.id;
       _error = null;
     });
-    final (days, label) = kCoachChartRanges[_range];
+    const days = 7; // a coach chart is always the last 7 days
     try {
       final a = await coachChartFor(widget.loader, m, days);
       if (!mounted) return;
       if (a.isEmpty) {
         setState(() {
           _loading = null;
-          _error = 'No ${m.title} values in the last $label.';
+          _error = 'No ${m.title} values in the last 7 days.';
         });
         return;
       }
@@ -91,17 +90,7 @@ class _ChartPickerState extends State<_ChartPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RangeSegments(
-          [for (final (_, label) in kCoachChartRanges) label.toUpperCase()],
-          _range,
-          (i) => setState(() {
-            _range = i;
-            _error = null;
-          }),
-          width: null,
-        ),
         if (_error case final e?) ...[
-          const SizedBox(height: S.x3),
           ErrorLine(e),
         ],
         for (final g in TrendGroup.values) ...[

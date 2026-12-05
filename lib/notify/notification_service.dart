@@ -34,6 +34,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'alarm_headsup.dart';
 import 'notification_event.dart';
 import 'notification_ids.dart';
+import 'tap_router.dart' show kRouteSleep;
 
 /// The next wall-clock instant at [hour]:[minute] — optionally the next
 /// [weekday] — strictly after [now], in [now]'s own timezone.
@@ -118,6 +119,19 @@ class NotificationService {
     importance: Importance.defaultImportance,
   );
 
+  /// The slim "Sleeping · since 23:10" line while a sleep is in progress.
+  /// Low importance: no sound, no heads-up, one quiet row in the shade.
+  static const AndroidNotificationChannel _sleepChannel =
+      AndroidNotificationChannel(
+    'sleep_status',
+    'Sleep in progress',
+    description: 'A quiet line while your sleep is being tracked',
+    importance: Importance.low,
+    playSound: false,
+    enableVibration: false,
+    showBadge: false,
+  );
+
   /// The phone's own alarm sound beside the band's buzz, for an alarm with
   /// "Phone sound" on. A channel of its own: its sound and its ALARM audio
   /// usage are fixed when the channel is made (Android plays it on the alarm
@@ -147,6 +161,7 @@ class NotificationService {
   static const int idAlarmNightCheck = 2008; // scheduled daily, one-shot 19:00
   static const int idAlarmHeadsUp = 2009; // one-shot, 30 min before the next alarm
   static const int idAlarmSound = 2010; // one-shot at the next ring: the phone rings too
+  static const int idSleeping = 2250; // ongoing while a sleep is in progress
   static const int idStillness = 2200; // provisional one-shot ("time to move", issue #123)
   static const int idCheckIn = 2201; // daily ("how was today?" → the journal)
   static const int idCheckInLater = 2202; // one-off "remind me later" (journal)
@@ -311,6 +326,7 @@ class NotificationService {
     await androidImpl?.createNotificationChannel(_recoveryChannel);
     await androidImpl?.createNotificationChannel(_remindersChannel);
     await androidImpl?.createNotificationChannel(_alarmSoundChannel);
+    await androidImpl?.createNotificationChannel(_sleepChannel);
     _inited = true;
   }
 
@@ -754,6 +770,43 @@ class NotificationService {
       if (!await ensurePermission(allowPrompt: false)) return;
       await _plugin.show(
           idAlarmSound, title, body, _alarmSoundDetails(), payload: payload);
+    } catch (_) {}
+  }
+
+  /// The ongoing "Sleeping · since HH:MM" line. Silent, low importance, not
+  /// swipeable, no expanded text. Re-posting with the same id updates it in
+  /// place. Never throws; does not prompt for permission.
+  Future<void> showSleeping({required String since}) async {
+    try {
+      if (!await ensurePermission(allowPrompt: false)) return;
+      await _plugin.show(
+        idSleeping,
+        'Sleeping',
+        'since $since',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'sleep_status',
+            'Sleep in progress',
+            channelDescription: 'A quiet line while your sleep is being tracked',
+            importance: Importance.low,
+            priority: Priority.low,
+            icon: '@mipmap/launcher_icon',
+            ongoing: true,
+            autoCancel: false,
+            playSound: false,
+            enableVibration: false,
+            onlyAlertOnce: true,
+            showWhen: false,
+            silent: true,
+            category: AndroidNotificationCategory.status,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentSound: false,
+            presentAlert: false,
+          ),
+        ),
+        payload: kRouteSleep,
+      );
     } catch (_) {}
   }
 

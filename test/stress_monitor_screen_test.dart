@@ -185,6 +185,56 @@ void main() {
     expect(hard.fraction(1.5), closeTo(.5, 1e-9));
   });
 
+  test('the trend axis tops out just above the tallest column', () {
+    final calm = stressTrendAxis([0.4, 1.4, 0.9]);
+    expect((calm.lo, calm.hi), (0.0, 1.5));
+    expect(calm.ticks, [0.0, .5, 1.0, 1.5]);
+    expect(stressTrendAxis([1.5]).hi, 1.5);
+    expect(stressTrendAxis([1.6]).hi, 2.0);
+    final high = stressTrendAxis([0.5, 2.2]);
+    expect(high.hi, 3.0);
+    expect(high.ticks, [0.0, 1.0, 2.0, 3.0]);
+    expect(stressTrendAxis(const []).hi, 1.5);
+  });
+
+  testWidgets('the trend card switches between 7 and 30 days, on its first frame',
+      (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2200 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final data = {
+      for (var i = 0; i < 30; i++) shiftDay(today, -i): .4 + (i % 4) * .3,
+    };
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: ListView(children: [
+          StressTrendCard(day: today, today: today, data: data),
+        ]),
+      ),
+    ));
+    // No pump after the first frame: the card is already drawn, on a week.
+    expect(find.text('7-DAY TREND'), findsOneWidget);
+    expect(find.text('30-DAY TREND'), findsNothing);
+    var cols = t.widget<ScrubColumns>(find.byType(ScrubColumns));
+    expect(cols.values.length, 7);
+    expect(cols.hi, 1.5);
+    expect(cols.ticks, [0.0, .5, 1.0, 1.5]);
+    // A week names its days, as Trend View does.
+    expect(cols.xLabels.last, 'Fri\n22');
+
+    await t.tap(find.text('30D'));
+    await t.pump();
+    expect(find.text('30-DAY TREND'), findsOneWidget);
+    cols = t.widget<ScrubColumns>(find.byType(ScrubColumns));
+    expect(cols.values.length, 30);
+
+    await t.tap(find.text('7D'));
+    await t.pump();
+    expect(find.text('7-DAY TREND'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('the parts split the day: non activity and sleep leave the '
       'workout and each other out', (t) async {
     final src = StressSource(_Repo());

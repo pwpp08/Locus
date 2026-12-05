@@ -1,0 +1,185 @@
+// YOUR DAY IN REVIEW: a recap of the whole day from the day's own numbers,
+// each set against the user's usual where one is known. It needs no AI and
+// never says only that nothing stood out: a figure that is missing is left
+// out, not guessed.
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../../../data/db.dart' show LocalDb;
+
+import '../../grammar.dart' show AppSheet;
+import '../../theme.dart' show F, P, S;
+import '../stress_monitor.dart' show StressMonitorData;
+import 'home_data.dart';
+
+/// What the coach is asked when Your Day In Review opens it.
+const kDayReviewAsk = 'Recap my whole day so far: sleep, recovery, strain, '
+    'workouts and activities, steps, stress and my journal, each compared '
+    'with my usual. Say what went well and what to watch tonight.';
+
+/// One line of the recap: [title] is the area, [body] what happened.
+typedef RecapLine = ({String title, String body});
+
+/// The day's recap. [sessions] are the day's logged workouts, [journalCount]
+/// the number of journal entries written today (null when unknown).
+List<RecapLine> buildDayRecap(
+  HomeData d, {
+  List<Map<String, dynamic>> sessions = const [],
+  StressMonitorData? stress,
+  int? journalCount,
+}) {
+  final out = <RecapLine>[];
+
+  final sleep = d.sleepMin.value;
+  if (!d.sleepMin.isEmpty && sleep != null) {
+    final need = d.sleepNeedMin.value;
+    final perf = d.sleepPerformance.value;
+    out.add((
+      title: 'Sleep',
+      body: [
+        'You slept ${hMinutes(sleep)}',
+        if (need != null)
+          sleep >= need
+              ? ', meeting your ${hMinutes(need)} need'
+              : ', ${hMinutes(need - sleep)} short of your ${hMinutes(need)} need',
+        '.',
+        if (perf != null) ' Sleep performance ${perf.round()}%.',
+      ].join(),
+    ));
+  }
+
+  final rec = d.readiness.value;
+  if (!d.readiness.isEmpty && rec != null) {
+    final band = rec >= 67
+        ? 'a well-recovered start'
+        : rec >= 34
+            ? 'a middling start'
+            : 'a low start';
+    final rhr = d.rhr.value;
+    out.add((
+      title: 'Recovery',
+      body: 'Recovery was ${rec.round()}%, $band to the day.'
+          '${rhr != null ? ' Resting heart rate ${rhr.round()} bpm.' : ''}',
+    ));
+  }
+
+  final strain = d.strain.value;
+  if (!d.strain.isEmpty && strain != null) {
+    out.add((
+      title: 'Strain',
+      body: 'Day strain reached ${strain.toStringAsFixed(1)} of 21'
+          '${d.calories.value != null ? ', around ${d.calories.value!.round()} active kcal' : ''}.',
+    ));
+  }
+
+  if (sessions.isNotEmpty) {
+    final names = [
+      for (final s in sessions)
+        (s['title'] ?? s['type'] ?? 'Activity').toString(),
+    ];
+    final mins = sessions.fold<num>(
+        0, (a, s) => a + ((s['duration_min'] as num?) ?? 0));
+    out.add((
+      title: 'Workouts',
+      body: '${sessions.length == 1 ? 'One activity' : '${sessions.length} activities'}'
+          ': ${names.join(', ')}'
+          '${mins > 0 ? ' (${hMinutes(mins)} in all)' : ''}.',
+    ));
+  }
+
+  final steps = d.steps.value;
+  if (steps != null) {
+    final goal = d.stepGoal;
+    out.add((
+      title: 'Steps',
+      body: '${steps.round()} steps, '
+          '${steps >= goal ? 'past' : '${(steps / goal * 100).round()}% of'} '
+          'your $goal goal.',
+    ));
+  }
+
+  if (stress != null && stress.baseline != null) {
+    final high = stress.minutes.high;
+    final typical = stress.typical?.high;
+    out.add((
+      title: 'Stress',
+      body: 'High stress for ${hMinutes(high)}'
+          '${typical != null ? (high > typical * 1.2 ? ', more than your usual ${hMinutes(typical)}' : high < typical * .8 ? ', less than your usual ${hMinutes(typical)}' : ', about your usual') : ''}.',
+    ));
+  }
+
+  if (journalCount != null && journalCount > 0) {
+    out.add((
+      title: 'Journal',
+      body: journalCount == 1
+          ? 'You logged one thing in your journal today.'
+          : 'You logged $journalCount things in your journal today.',
+    ));
+  }
+
+  if (out.isEmpty) {
+    out.add((
+      title: 'Today',
+      body: 'There is not enough recorded yet to recap this day. Wear the '
+          'band and sync, and the day will fill in.',
+    ));
+  }
+  return out;
+}
+
+/// The recap as a sheet.
+Future<void> openDayRecap(
+  BuildContext c, {
+  required HomeData d,
+  List<Map<String, dynamic>> sessions = const [],
+  StressMonitorData? stress,
+  int? journalCount,
+}) {
+  final lines = buildDayRecap(d,
+      sessions: sessions, stress: stress, journalCount: journalCount);
+  return AppSheet.open<void>(
+    c,
+    scroll: true,
+    builder: (c) {
+      final p = P.of(c);
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(S.x4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('YOUR DAY IN REVIEW', style: F.caps.copyWith(color: p.ink)),
+              for (final l in lines) ...[
+                const SizedBox(height: S.x4),
+                Text(l.title.toUpperCase(),
+                    style: F.caps.copyWith(color: p.ink2)),
+                const SizedBox(height: S.x1),
+                Text(l.body, style: F.body.copyWith(color: p.ink)),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// How many things today's journal holds: its tags plus its numeric fields.
+Future<int> journalLoggedToday(String day) async {
+  try {
+    final rows = await LocalDb.journalRows(sinceDaysEpoch: day);
+    var n = 0;
+    for (final r in rows.where((r) => r['date'] == day)) {
+      final t = r['tags_json'];
+      final tags = t is String && t.isNotEmpty ? jsonDecode(t) : null;
+      if (tags is List) n += tags.length;
+      if (tags is Map) n += tags.length;
+    }
+    n += (await LocalDb.journalMetricsForDay(day)).length;
+    return n;
+  } catch (_) {
+    return 0;
+  }
+}

@@ -37,6 +37,7 @@
 // (ASSUMPTIONS R6).
 
 import '../../l10n/display_text.dart';
+import '../../health/health_source.dart' show shownDeviceLabel;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
@@ -1002,7 +1003,7 @@ List<HealthSource> liveSources(AppState app,
           // The advertised name the user picked, then the registry's word for
           // what it is. Never a placeholder — `cleanDeviceLabel` already
           // refused anything junk at pairing.
-          name: (r['label'] as String?) ??
+          name: shownDeviceLabel(r['label'] as String?) ??
               bandLabelFor(r['adapter_id'] as String?) ??
               'Paired sensor',
           kind: bandLabelFor(r['adapter_id'] as String?) ??

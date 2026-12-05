@@ -234,26 +234,26 @@ void main() {
     testWidgets('says what is available and offers to install it here',
         (t) async {
       await open(t, ReleaseInfo.fromJson(_release()));
-      expect(find.text('UPDATE AVAILABLE'), findsOneWidget);
+      expect(find.text('New update available'), findsOneWidget);
       expect(find.text('v0.11.4 · c07d50f'), findsWidgets);
-      expect(find.text('UPDATE NOW'), findsOneWidget);
+      expect(find.text('Update'), findsOneWidget);
       expect(find.text('fix things.'), findsOneWidget);
-      expect(find.text('OPEN IN BROWSER'), findsNothing,
+      expect(find.text('Open in browser'), findsNothing,
           reason: 'the browser is the way out of a failure, not the first move');
     });
 
     testWidgets('a release with no apk can only be opened in the browser',
         (t) async {
       await open(t, ReleaseInfo.fromJson(_release(apk: null)));
-      expect(find.text('UPDATE NOW'), findsNothing);
-      expect(find.text('OPEN IN BROWSER'), findsOneWidget);
+      expect(find.text('Update'), findsNothing);
+      expect(find.text('Open in browser'), findsOneWidget);
     });
 
     testWidgets('Later closes it', (t) async {
       await open(t, ReleaseInfo.fromJson(_release()));
-      await t.tap(find.text('LATER'));
+      await t.tap(find.text('Maybe later'));
       await t.pumpAndSettle();
-      expect(find.text('UPDATE AVAILABLE'), findsNothing);
+      expect(find.text('New update available'), findsNothing);
     });
   });
 }

@@ -63,6 +63,7 @@ import '../../compute/insights_unlocked.dart';
 import 'home/home_daily_cards.dart';
 import 'home/home_healthspan.dart' show healthspanCard;
 import 'home/home_weekly_story.dart' show weeklyStoryCard;
+import 'home/day_recap.dart';
 import 'home/home_dashboard_edit.dart';
 import 'home/home_data.dart';
 import 'home/home_dials.dart';
@@ -1077,17 +1078,18 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 d.plan.usualBedMin ?? d.bedtime.value?.round())) {
               return DayReviewRow(onOpen: () {
                 if (AiMaster.on && coachReadyNow(c)) {
-                  openCoachSheet(c, outlook: BriefingPeriod.evening);
+                  // The coach recaps the whole day from its own tools.
+                  openCoachSheet(c, initialMessage: kDayReviewAsk);
                 } else {
-                  go(
-                      c,
-                      DayHeartScreen(
-                        day: d.dayId ?? _day ?? todayLabel(),
-                        night: _night,
+                  unawaited(() async {
+                    final logged = await journalLoggedToday(today);
+                    if (!c.mounted) return;
+                    await openDayRecap(c,
+                        d: d,
                         sessions: _sessions,
-                        naps: _naps,
-                        strain: d.strain.value?.toDouble(),
-                      ));
+                        stress: _stress,
+                        journalCount: logged);
+                  }());
                 }
               });
             }

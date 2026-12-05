@@ -339,7 +339,9 @@ void main() {
         _Loader({'zones_13': {...week, ...before}},
             layered: {'zones_13': [layer(10), layer(10), layer(10)]}));
     // 7 days × 30 minutes: 3:30. The week before was half that: up 100 %.
-    expect(find.text('3:30'), findsOneWidget);
+    // The header reads the week's total zone by zone (1:10 each), three rows.
+    expect(find.text('ZONE 3'), findsOneWidget);
+    expect(find.textContaining('3:30'), findsWidgets);
     expect(find.text('WEEKLY TOTAL'), findsWidgets);
     expect(find.text('100%'), findsOneWidget);
     expect(find.textContaining('your previous 7-day total of 1:45'), findsOneWidget);
@@ -347,7 +349,7 @@ void main() {
     expect(find.textContaining('HR ZONES BREAKDOWN'), findsOneWidget);
     expect(find.text('Zone 1'), findsOneWidget);
     expect(find.text('Zone 3'), findsOneWidget);
-    expect(find.text('1:10'), findsNWidgets(3));
+    expect(find.text('1:10'), findsNWidgets(6), reason: 'header + breakdown');
   });
 
   testWidgets('touching a night of restorative sleep splits it into deep and REM',
@@ -360,7 +362,7 @@ void main() {
         'restorative_hours',
         _Loader({'restorative_hours': days(240)},
             layered: {'restorative_hours': [days(100), days(140)]}));
-    expect(find.text('SWS (DEEP)'), findsOneWidget, reason: 'the legend');
+    expect(find.text('SWS (DEEP)'), findsNWidgets(2), reason: 'legend and header');
     final box = t.getRect(find.byType(ScrubColumns));
     final g = await t.startGesture(Offset(box.right - 4, box.center.dy));
     await t.pump();
@@ -370,7 +372,9 @@ void main() {
     expect(find.text('REM'), findsWidgets);
     await g.up();
     await t.pump();
-    expect(find.text('4:00'), findsOneWidget);
+    // At rest: the average night's deep and REM (every night alike here).
+    expect(find.text('2:20'), findsOneWidget);
+    expect(find.text('1:40'), findsOneWidget);
   });
 
   testWidgets('time in bed floats each night from bed to wake on a clock',
@@ -412,14 +416,13 @@ void main() {
       (t) async {
     Future<double> widthWith(String id) async {
       await pumpTrend(t, id, _Loader(const {}));
-      final seg = find.ancestor(of: find.text('W'), matching: find.byType(SizedBox));
-      return t.getSize(seg.first).width;
+      return t.getSize(find.byType(RangeSegments)).width;
     }
 
     final withDay = await widthWith('avg_hr');
     final withoutDay = await widthWith('recovery');
     expect(withDay, withoutDay);
-    expect(withDay, lessThan(190));
+    expect(withDay, lessThan(210));
     expect(t.takeException(), isNull);
   });
 

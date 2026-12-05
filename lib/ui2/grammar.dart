@@ -38,6 +38,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/gestures.dart'
     show
         EagerGestureRecognizer,
+        LongPressGestureRecognizer,
         ScaleGestureRecognizer,
         kDoubleTapSlop,
         kDoubleTapTimeout,
@@ -380,7 +381,25 @@ class _StripPointerState extends State<_StripPointer>
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => _claimHold(_build());
+
+  /// A finger resting on a strip is scrubbing it, not holding a card: this
+  /// no-op long press sits deeper in the arena than any enclosing one (My
+  /// Dashboard's edit mode) and takes the hold first, so the card is not picked
+  /// up under a scrub. The rest of the card still starts it.
+  Widget _claimHold(Widget child) => RawGestureDetector(
+        behavior: HitTestBehavior.translucent,
+        gestures: {
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            LongPressGestureRecognizer.new,
+            (r) => r.onLongPressStart = (_) {},
+          ),
+        },
+        child: child,
+      );
+
+  Widget _build() {
     final strip = _strip();
     if (widget.onPinch == null) return strip;
     // A chart that can be pinched has a second contender in the gesture arena.

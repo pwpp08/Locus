@@ -39,6 +39,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../data/db.dart';
 import '../data/day_label.dart';
 import 'health_read_access.dart';
+import 'health_source.dart';
 
 /// `baselines` key for the shadow seed. Deliberately NOT one of the keys the
 /// derivation engine reads — a grep for this string should find this file, its
@@ -159,6 +160,12 @@ List<double?> nightlySeriesFrom(
 bool isOwnHealthSample(String sourceId, String sourceName, String ownId) =>
     ownId.isNotEmpty && (sourceId == ownId || sourceName == ownId);
 
+/// What the seed's origin reads as: the one app that wrote it, or "Health
+/// Connect" when several did (or none named itself).
+@visibleForTesting
+String seedSourceLabel(Set<String> origins) =>
+    origins.length == 1 ? healthSourceLabel(origins.first) : 'Health Connect';
+
 class RhrSeedImporter {
   RhrSeedImporter({Health? health, bool? isApple})
       : _health = health ?? Health(),
@@ -216,12 +223,14 @@ class RhrSeedImporter {
       return null;
     }
     final dayValues = <(String, double)>[];
+    final origins = <String>{};
     for (final p in points) {
       if (p.type != HealthDataType.RESTING_HEART_RATE) continue;
       if (isOwnHealthSample(p.sourceId, p.sourceName, ownId)) continue;
       final v = p.value;
       if (v is! NumericHealthValue) continue;
       dayValues.add((dayLabelOf(p.dateTo.toLocal()), v.numericValue.toDouble()));
+      if (p.sourceName.trim().isNotEmpty) origins.add(p.sourceName.trim());
     }
     if (dayValues.isEmpty) return null;
     final series = nightlySeriesFrom(
@@ -242,6 +251,8 @@ class RhrSeedImporter {
       jsonEncode({
         'state': state.toJson(),
         'source': _isApple ? 'HealthKit' : 'Health Connect',
+        'origins': origins.toList()..sort(),
+        'source_label': _isApple ? 'HealthKit' : seedSourceLabel(origins),
         'window_days': end.difference(start).inDays,
         'days_read': series.length,
         'read_at': end.millisecondsSinceEpoch ~/ 1000,

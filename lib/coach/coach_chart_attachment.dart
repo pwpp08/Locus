@@ -232,6 +232,20 @@ class CoachChartAttachment {
           'label': 'Usual range',
         },
       'attached': true,
+      // The last seven days are drawn as Trend View's week chart: the weekday
+      // and date under each day, an average, a scrub readout.
+      if (all.length == 7 && daily.isNotEmpty) 'week': _week(all),
+    };
+  }
+
+  Map<String, dynamic> _week(List<String> all) {
+    final xs = daily.values;
+    return {
+      'days': all,
+      'values': [for (final d in all) daily[d]],
+      'value_labels': [for (final d in all) daily[d] == null ? '' : format(daily[d]!)],
+      'avg_label': format(xs.reduce((a, c) => a + c) / xs.length),
+      'line': line,
     };
   }
 }

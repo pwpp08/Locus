@@ -503,6 +503,9 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
       }
       _source = widget.source ?? StressSource(repo!);
     }
+    // The trend card reads a month of days: start it with the day, so it
+    // is ready when the card first draws.
+    unawaited(StressTrendCard.preload(_source!, _day));
     final day = _day;
     final ask = beginRead(#day);
     final d = await _source!.load(day);
@@ -1150,142 +1153,207 @@ class _GaugePainter extends CustomPainter {
       old.value != value || old.track != track || old.needle != needle;
 }
 
-/// The 30 days up to the day shown: each day's mean score as a column in its
-/// level's colour (low, medium, high), their average dashed behind them. A day with too little
-/// scored is a gap. Today, still running, stays out of the average.
+/// The days up to the day shown, 7 or 30 by a toggle: each day's mean score as
+/// a column in its level's colour (low, medium, high), their average dashed
+/// behind them. A day with too little scored is a gap. Today, still running,
+/// stays out of the average. The axis follows the data (see [stressTrendAxis]).
 class StressTrendCard extends StatefulWidget {
   final StressSource? source;
   final String day, today;
 
   /// Each day's mean score, handed in by a test in place of [source].
   final Map<String, double>? data;
+
+  /// The window it opens on, 7 or 30 days: a week unless asked.
+  final int initialDays;
   const StressTrendCard({
     super.key,
     this.source,
     required this.day,
     required this.today,
     this.data,
+    this.initialDays = 7,
   });
 
   static const days = 30;
+  static const windows = [7, 30];
+
+  /// Each day's mean score as last read, so a card opened again draws its
+  /// columns on its first frame and then refreshes them.
+  static final Map<String, double> _known = {};
+  static final _inflight = Expando<Map<String, Future<Map<String, double>>>>(
+      'stressTrend');
+
+  static List<String> daysTo(String day) =>
+      [for (var i = days - 1; i >= 0; i--) shiftDay(day, -i)];
+
+  /// Starts reading the window ending on [day], so the card finds it ready.
+  static Future<Map<String, double>> preload(StressSource source, String day) {
+    final byDay = _inflight[source] ??= {};
+    return byDay[day] ??= source.avgByDay(daysTo(day)).then((got) {
+      _known.addAll(got);
+      return got;
+    }).catchError((Object _) => <String, double>{});
+  }
 
   @override
   State<StressTrendCard> createState() => _StressTrendCardState();
 }
 
 class _StressTrendCardState extends State<StressTrendCard> {
-  late final List<String> _days = [
-    for (var i = StressTrendCard.days - 1; i >= 0; i--) shiftDay(widget.day, -i),
-  ];
-  late final Future<Map<String, double>> _avg = widget.data != null
-      ? Future.value(widget.data!)
-      : widget.source?.avgByDay(_days) ?? Future.value(const {});
+  late final List<String> _all = StressTrendCard.daysTo(widget.day);
+  late int _window = widget.initialDays;
+  Map<String, double> _byDay = const {};
+  bool _loaded = false;
   int? _at;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.data != null) {
+      _byDay = widget.data!;
+      _loaded = true;
+    } else {
+      // What was read last time is on the first frame; the read refreshes it.
+      _byDay = {
+        for (final d in _all)
+          if (StressTrendCard._known[d] != null) d: StressTrendCard._known[d]!,
+      };
+      final s = widget.source;
+      if (s == null) {
+        _loaded = true;
+      } else {
+        _loaded = _byDay.isNotEmpty;
+        StressTrendCard.preload(s, widget.day).then((got) {
+          if (!mounted) return;
+          setState(() {
+            _byDay = got;
+            _loaded = true;
+          });
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return FutureBuilder<Map<String, double>>(
-      future: _avg,
-      builder: (c, snap) {
-        final byDay = snap.data;
-        if (byDay == null || byDay.isEmpty) return const SizedBox.shrink();
-        final values = [for (final d in _days) byDay[d]];
-        final running = widget.day == widget.today && byDay[widget.today] != null;
-        final counted = [
-          for (final d in _days)
-            if (!(running && d == widget.today)) ?byDay[d],
-        ];
-        final avg = counted.isEmpty
-            ? null
-            : counted.reduce((a, b) => a + b) / counted.length;
-        final at = _at;
-        final date = DateTime.parse(_days[at ?? 0]);
-        final shown = at == null ? avg : values[at];
-        final last = _days.length - 1;
-        final today = DateTime.parse(widget.today);
-        return Surface(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                child: Text('30-DAY TREND',
-                    style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+    // Read and empty: nothing to draw. Still reading: the empty chart holds
+    // the card's height.
+    if (_loaded && _byDay.isEmpty) return const SizedBox.shrink();
+    final days = _all.sublist(_all.length - _window);
+    final week = _window <= 7;
+    final values = [for (final d in days) _byDay[d]];
+    final running = widget.day == widget.today && _byDay[widget.today] != null;
+    final counted = [
+      for (final d in days)
+        if (!(running && d == widget.today)) ?_byDay[d],
+    ];
+    final avg = counted.isEmpty
+        ? null
+        : counted.reduce((a, b) => a + b) / counted.length;
+    final at = _at != null && _at! < days.length ? _at : null;
+    final date = DateTime.parse(days[at ?? 0]);
+    final shown = at == null ? avg : values[at];
+    final last = days.length - 1;
+    final today = DateTime.parse(widget.today);
+    final axis = stressTrendAxis([for (final v in values) ?v]);
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('$_window-DAY TREND',
+                style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+          ),
+          RangeSegments(
+            [for (final w in StressTrendCard.windows) '${w}D'],
+            StressTrendCard.windows.indexOf(_window),
+            (i) => setState(() {
+              _window = StressTrendCard.windows[i];
+              _at = null;
+            }),
+            width: S.x16 * 1.7,
+          ),
+          Pressable(
+            onTap: () => _info(c),
+            semanticLabel: 'About the $_window-day trend',
+            child: SizedBox(
+              width: S.tap,
+              height: S.tap,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Icon(LucideIcons.info, size: I.lg, color: p.ink2),
               ),
-              Pressable(
-                onTap: () => _info(c),
-                semanticLabel: 'About the 30-day trend',
-                child: SizedBox(
-                  width: S.tap,
-                  height: S.tap,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Icon(LucideIcons.info, size: I.lg, color: p.ink2),
-                  ),
-                ),
-              ),
-            ]),
-            const SizedBox(height: S.x1),
-            ScrubReadout(
-              caption: at == null
-                  ? 'Average'
-                  : '${weekdayShortName(date.weekday, l)}, '
-                      '${monthShortName(date.month, l)} ${date.day}',
-              value: shown == null ? '--' : shown.toStringAsFixed(1),
             ),
-            const SizedBox(height: S.x3),
-            ScrubColumns(
-              values: values,
-              xLabels: [
-                for (var i = 0; i <= last; i++)
-                  (last - i) % 7 == 0
-                      ? () {
-                          final d = DateTime.parse(_days[i]);
-                          return '${monthShortName(d.month, l)}\n${d.day}';
-                        }()
-                      : '',
-              ],
-              lo: 0,
-              hi: 3,
-              ticks: const [0, 1, 2, 3],
-              tickText: (t) => t.toStringAsFixed(1),
-              avg: avg,
-              color: C.stressMedium,
-              // One colour per level, as the gauge's legend has them: a
-              // blend between stops made a calm day and a medium one two
-              // shades of the same teal.
-              colorOf: (_, v) => stressLevelColor(stressLevel(v)),
-              // Trend View's month of Total day stress, copied: wide columns
-              // nearly touching, its height, an even 0–3 axis, white labels.
-              barFill: .84,
-              labelColor: p.ink,
-              height: S.x16 * 4 + S.x8,
-              label: 'Average stress, last 30 days',
-              describe: (i) {
-                final d = DateTime.parse(_days[i]);
-                return '${monthShortName(d.month, l)} ${d.day}: '
-                    '${values[i] == null ? 'no reading' : values[i]!.toStringAsFixed(1)}';
-              },
-              onScrub: (i) => setState(() => _at = i),
-            ),
-            if (running) ...[
-              const SizedBox(height: S.x2),
-              Text(
-                'Average does not include today '
-                '(${monthShortName(today.month, l)} ${today.day})',
-                style: F.cap.copyWith(color: p.ink3),
-              ),
-            ],
-          ]),
-        );
-      },
+          ),
+        ]),
+        const SizedBox(height: S.x1),
+        ScrubReadout(
+          caption: at == null
+              ? 'Average'
+              : '${weekdayShortName(date.weekday, l)}, '
+                  '${monthShortName(date.month, l)} ${date.day}',
+          value: shown == null ? '--' : shown.toStringAsFixed(1),
+        ),
+        const SizedBox(height: S.x3),
+        ScrubColumns(
+          // Re-keyed so a change of window does not scrub the old columns.
+          key: ValueKey(_window),
+          values: values,
+          // Trend View's labels: a week names its days, a month marks every
+          // seventh day back from the last.
+          xLabels: [
+            for (var i = 0; i <= last; i++)
+              () {
+                final d = DateTime.parse(days[i]);
+                if (week) return '${weekdayShortName(d.weekday, l)}\n${d.day}';
+                return (last - i) % 7 == 0
+                    ? '${monthShortName(d.month, l)}\n${d.day}'
+                    : '';
+              }(),
+          ],
+          // A week's figures sit over its bars; a month is too many to label.
+          valueLabels: week
+              ? [for (final v in values) v == null ? '' : v.toStringAsFixed(1)]
+              : const [],
+          lo: axis.lo,
+          hi: axis.hi,
+          ticks: axis.ticks,
+          tickText: (t) => t.toStringAsFixed(1),
+          avg: avg,
+          color: C.stressMedium,
+          // One colour per level, as the gauge's legend has them: a
+          // blend between stops made a calm day and a medium one two
+          // shades of the same teal.
+          colorOf: (_, v) => stressLevelColor(stressLevel(v)),
+          barFill: week ? null : .84,
+          labelColor: week ? null : p.ink,
+          height: S.x16 * 4 + S.x8,
+          label: 'Average stress, last $_window days',
+          describe: (i) {
+            final d = DateTime.parse(days[i]);
+            return '${monthShortName(d.month, l)} ${d.day}: '
+                '${values[i] == null ? 'no reading' : values[i]!.toStringAsFixed(1)}';
+          },
+          onScrub: (i) => setState(() => _at = i),
+        ),
+        if (running) ...[
+          const SizedBox(height: S.x2),
+          Text(
+            'Average does not include today '
+            '(${monthShortName(today.month, l)} ${today.day})',
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+        ],
+      ]),
     );
   }
 
   void _info(BuildContext c) {
     showInfoSheet(
       c,
-      '30-day trend',
+      '$_window-day trend',
       'Each column is one day\'s average stress, 0 to 3, across the minutes '
       'it could be scored, in its level’s colour: blue low, green medium, '
       'orange high. A day needs six hours '
@@ -1293,6 +1361,22 @@ class _StressTrendCardState extends State<StressTrendCard> {
       accent: infoAccent('stress'),
     );
   }
+}
+
+/// The trend chart's stress axis from the data: from 0 up to a round value
+/// just above the tallest column (steps of 0.5 up to 2, then whole levels),
+/// never past the scale's own 3.
+({double lo, double hi, List<double> ticks}) stressTrendAxis(
+    Iterable<double> values) {
+  final top = values.fold<double>(0, math.max);
+  if (top <= 0) return (lo: 0, hi: 1.5, ticks: const [0, .5, 1, 1.5]);
+  final step = top <= 2 ? .5 : 1.0;
+  final hi = math.min(3.0, (top / step - 1e-9).ceil() * step);
+  return (
+    lo: 0,
+    hi: hi,
+    ticks: [for (var t = 0.0; t <= hi + 1e-9; t += step) t],
+  );
 }
 
 /// The 30-day chart's stress axis, 0–3, with the levels no day reaches

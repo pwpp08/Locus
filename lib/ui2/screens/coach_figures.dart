@@ -211,7 +211,7 @@ class CoachFigure extends StatelessWidget {
     final unit = _str(spec['unit'] ?? spec['y_unit']);
     final note = _str(spec['note']);
 
-    final body = switch (type) {
+    final body = _week(title, unit) ?? _daily(type, title, unit) ?? switch (type) {
       'line' || 'area' || 'multi_series' => _lines(c, p, title, unit),
       'bar' || 'bars' => _bars(c, p, title, unit),
       'lanes' || 'dual_axis' => _lanes(c, p, title),
@@ -232,6 +232,63 @@ class CoachFigure extends StatelessWidget {
         const SizedBox(height: S.x2),
         Text(note, style: F.cap.copyWith(color: p.ink3, height: 1.4)),
       ],
+    );
+  }
+
+  /// A coach-drawn line or bar over days (x labels are dates): the last seven
+  /// of them as the same week chart, so it reads and scrubs like Trend View.
+  Widget? _daily(String type, String title, String unit) {
+    const kinds = {'line', 'area', 'bar', 'bars'};
+    if (!kinds.contains(type)) return null;
+    final series = _seriesOf(spec);
+    if (series.length > 1) return null;
+    final values =
+        series.isEmpty ? _values(spec['values']) : series.first.values;
+    final xs = [
+      for (final e in _list(spec['x_labels'] ?? spec['labels'] ?? spec['x']))
+        _str(e),
+    ];
+    if (values.length < 2 || xs.length != values.length) return null;
+    final days = <String>[];
+    for (final x in xs) {
+      final d = x.length >= 10 ? DateTime.tryParse(x.substring(0, 10)) : null;
+      if (d == null) return null;
+      days.add(x.substring(0, 10));
+    }
+    final from = math.max(0, days.length - 7);
+    final v = values.sublist(from);
+    return _WeekChart(
+      title: title,
+      unit: unit.isEmpty ? null : unit,
+      days: days.sublist(from),
+      values: v,
+      valueLabels: [
+        for (final x in v) x == null || !x.isFinite ? '' : axisFixedOrInt(x),
+      ],
+      line: type == 'line' || type == 'area',
+    );
+  }
+
+  /// An attached chart of the last seven days, drawn as Trend View's week chart.
+  Widget? _week(String title, String unit) {
+    if (spec['week'] is! Map) return null;
+    final w = (spec['week'] as Map).cast<String, dynamic>();
+    final days = [for (final d in _list(w['days'])) _str(d)];
+    final values = _values(w['values']);
+    final labels = [for (final l in _list(w['value_labels'])) _str(l)];
+    if (days.length < 2 ||
+        values.length != days.length ||
+        labels.length != days.length) {
+      return null;
+    }
+    return _WeekChart(
+      title: title,
+      unit: unit.isEmpty ? null : unit,
+      days: days,
+      values: values,
+      valueLabels: labels,
+      avgLabel: _str(w['avg_label']).isEmpty ? null : _str(w['avg_label']),
+      line: w['line'] == true,
     );
   }
 
@@ -1232,6 +1289,154 @@ class _ScrubbedFigureState extends State<_ScrubbedFigure> {
         builder: (_, i) => widget.plot(i),
       ),
       at == null || at >= widget.count ? null : widget.reading(at),
+    );
+  }
+}
+
+// ── the last seven days of an attached chart ────────────────────────────────
+//
+// Trend View's week chart (columns or a line, weekday and date under each day,
+// a dashed average) from its shared scrub pieces, with its scrub readout.
+
+/// One metric over seven days. [values] and [valueLabels] run with [days]
+/// (oldest first); a day with no reading is null and draws nothing.
+class _WeekChart extends StatefulWidget {
+  final String title;
+  final String? unit;
+
+  /// Seven local day labels, `YYYY-MM-DD`.
+  final List<String> days;
+  final List<double?> values;
+
+  /// How each value is written, '' for a day without one.
+  final List<String> valueLabels;
+
+  /// The average over the days that have a value, written as the app writes it.
+  final String? avgLabel;
+  final bool line;
+
+  const _WeekChart({
+    required this.title,
+    required this.days,
+    required this.values,
+    required this.valueLabels,
+    this.unit,
+    this.avgLabel,
+    this.line = false,
+  });
+
+  @override
+  State<_WeekChart> createState() => __WeekChartState();
+}
+
+const _wkDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _wkMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+class __WeekChartState extends State<_WeekChart> {
+  int? _at;
+
+  double? get _avg {
+    final v = [
+      for (final x in widget.values)
+        if (x != null && x.isFinite) x,
+    ];
+    return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final w = widget;
+    final n = w.days.length;
+    final finite = [
+      for (final x in w.values)
+        if (x != null && x.isFinite) x,
+    ];
+    if (finite.isEmpty || n < 2) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: S.x4),
+        child: Center(
+          child: Text('Nothing recorded this week.',
+              style: F.num(F.cap).copyWith(color: p.ink3)),
+        ),
+      );
+    }
+    final axis = AxisSpec.of(
+      finite,
+      ticks: 4,
+      floor: w.line ? null : 0,
+      format: axisFixedOrInt,
+    )!;
+    final dates = [for (final d in w.days) DateTime.parse(d)];
+    final xs = [for (final d in dates) '${_wkDays[d.weekday - 1]}\n${d.day}'];
+    String dateOf(int i) => '${_wkDays[dates[i].weekday - 1]}, '
+        '${dates[i].day} ${_wkMonths[dates[i].month - 1]}';
+    final ticks = axis.tickValues.reversed.toList();
+    final at = _at != null && _at! < n ? _at : null;
+    final selected = at != null && w.values[at] != null;
+    final color = p.on(C.dialStrain);
+    String describe(int i) => w.values[i] == null
+        ? '${dateOf(i)}, no reading'
+        : '${dateOf(i)}, ${w.valueLabels[i]}${w.unit == null ? '' : ' ${w.unit}'}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(w.title.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
+        const SizedBox(height: S.x2),
+        if (at != null)
+          ScrubReadout(
+            caption: dateOf(at),
+            value: selected ? w.valueLabels[at] : '--',
+            unit: selected ? w.unit : null,
+            big: false,
+          )
+        else if (w.avgLabel != null)
+          ScrubReadout(
+            caption: 'Avg',
+            value: w.avgLabel!,
+            unit: w.unit,
+            big: false,
+          ),
+        const SizedBox(height: S.x2),
+        if (w.line)
+          ScrubLine(
+            values: w.values,
+            xLabels: xs,
+            valueLabels: w.valueLabels,
+            lo: axis.min,
+            hi: axis.max,
+            ticks: ticks,
+            tickText: axis.format,
+            avg: _avg,
+            color: color,
+            markers: true,
+            gap: 1,
+            height: S.x16 * 3,
+            label: w.title,
+            describe: describe,
+            onScrub: (i) => setState(() => _at = i),
+          )
+        else
+          ScrubColumns(
+            values: w.values,
+            xLabels: xs,
+            valueLabels: w.valueLabels,
+            lo: axis.min,
+            hi: axis.max,
+            ticks: ticks,
+            tickText: axis.format,
+            avg: _avg,
+            color: color,
+            height: S.x16 * 3,
+            label: w.title,
+            describe: describe,
+            onScrub: (i) => setState(() => _at = i),
+          ),
+      ],
     );
   }
 }

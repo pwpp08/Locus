@@ -2422,6 +2422,20 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     _ => const ['REM', 'SWS (Deep)'],
   };
 
+  /// The rows a stacked metric's readout shows, bottom first: every layer on
+  /// its own, except all five zones, which read as Zones 1-3 and Zones 4-5
+  /// (three stacked figures at most, so the date pager is never pushed down).
+  static List<({List<int> layers, String? name})> _layerGroups(TrendMetric m) {
+    if (m.id == 'zones_all') {
+      return const [
+        (layers: [0, 1, 2], name: 'Zones 1-3'),
+        (layers: [3, 4], name: 'Zones 4-5'),
+      ];
+    }
+    final n = _layerColours(m).length;
+    return [for (var k = 0; k < n; k++) (layers: [k], name: null)];
+  }
+
   static List<Color> _layerColours(TrendMetric m) => switch (m.id) {
     'zones_13' => _zoneColours.sublist(0, 3),
     'zones_45' => _zoneColours.sublist(3, 5),
@@ -2539,7 +2553,6 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     final chip =
         !isDay &&
             m.kind != TrendKind.dual &&
-            sel == null &&
             avg != null &&
             prev != null &&
             !(monthly && _range == TrendRange.sixMonths)
@@ -2603,27 +2616,47 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       );
     } else if (!isDay &&
         m.kind == TrendKind.stacked &&
-        sel != null &&
         layerBars != null &&
-        _selected! < layerBars.first.length) {
-      // Touching a column splits its figure into the parts it is made of, the
-      // top of the stack first: Zone 3 over Zone 2 over Zone 1.
-      final i = _selected!;
+        layerBars.isNotEmpty &&
+        layerBars.first.isNotEmpty &&
+        (sel != null ? _selected! < layerBars.first.length : !m.stackPercent)) {
+      // The parts a column (or the window) is made of, the top of the stack
+      // first, at most three rows: Zone 3 over Zone 2 over Zone 1, or for all
+      // five zones the reference's grouping, Zones 4-5 over Zones 1-3.
+      final i = sel != null ? _selected! : null;
       final names = _layerNames(m);
       final colours = _layerColours(m);
+      final groups = _layerGroups(m);
+      double? valueOf(List<int> ks) {
+        double? sum;
+        for (final k in ks) {
+          final lb = layerBars[k];
+          final double? v;
+          if (i != null) {
+            v = lb[i].v;
+          } else if (m.weekly && _range == TrendRange.week) {
+            v = lb.fold<double?>(null, (a, b) => b.v == null ? a : (a ?? 0) + b.v!);
+          } else {
+            v = _mean([for (final b in lb) ?b.v]);
+          }
+          if (v != null) sum = (sum ?? 0) + v;
+        }
+        return sum;
+      }
+
       readout = _MultiReadout(
-        caption: _caption(sel, l),
+        caption: i != null ? _caption(sel!, l) : caption,
         rows: [
-          for (var k = layerBars.length - 1; k >= 0; k--)
+          for (final g in groups.reversed)
             (
               value: m.stackPercent
-                  ? (layerBars[k][i].v == null
+                  ? (valueOf(g.layers) == null
                       ? '--'
-                      : '${layerBars[k][i].v!.round()}')
-                  : trendFormat(m, layerBars[k][i].v),
+                      : '${valueOf(g.layers)!.round()}')
+                  : trendFormat(m, valueOf(g.layers)),
               unit: m.stackPercent ? '%' : m.unit ?? '',
-              name: names[k],
-              color: colours[k],
+              name: g.name ?? names[g.layers.first],
+              color: colours[g.layers[(g.layers.length - 1) ~/ 2]],
               chip: null,
             ),
         ],
@@ -2707,41 +2740,55 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   icon: LucideIcons.circleSlash,
                 )
               else ...[
+                // The figures on the left, the range switch with the window
+                // pager right under it on the right: however many figures
+                // there are, the pager stays beside them.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: readout),
                     const SizedBox(width: S.x3),
-                    RangeSegments(
-                      labels,
-                      _ranges.indexOf(_range),
-                      (i) => _setRange(_ranges[i]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: S.x3),
-                // The change against the window before, and which window that
-                // is: one row, the chip left and the pager right.
-                Row(
-                  children: [
-                    ?chip,
-                    const SizedBox(width: S.x2),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: WindowPager(
-                      isDay
-                          ? _dayName(_dayShown, l)
-                          : '${_shortDate(bars.first.from, l)} - '
-                              '${_shortDate(end, l)}, '
-                              '${(_dateOf(end).year % 100).toString().padLeft(2, '0')}',
-                      onEarlier: () => _stepBack(1),
-                      onLater: _back == 0 ? null : () => _stepBack(-1),
-                        ),
+                    SizedBox(
+                      width: S.x16 * 3.2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          RangeSegments(
+                            labels,
+                            _ranges.indexOf(_range),
+                            (i) => _setRange(_ranges[i]),
+                            width: null,
+                          ),
+                          const SizedBox(height: S.x2),
+                          WindowPager(
+                            isDay
+                                ? _dayName(_dayShown, l)
+                                : '${_shortDate(bars.first.from, l)} - '
+                                    '${_shortDate(end, l)}, '
+                                    '${(_dateOf(end).year % 100).toString().padLeft(2, '0')}',
+                            onEarlier: () => _stepBack(1),
+                            onLater: _back == 0 ? null : () => _stepBack(-1),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+                if (chip != null) ...[
+                  const SizedBox(height: S.x2),
+                  // Kept in place (only hidden) while a night is touched, so
+                  // the chart never moves under the finger.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Visibility(
+                      visible: sel == null,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: chip,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: S.x3),
                 Text(
                   _sentence(m, avg, prev, band, dayValue, layerBars, l),
@@ -3314,6 +3361,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     xs: [for (var i = 0; i < bars.length; i++) _xLabel(i, bars, l)],
     week: _range == TrendRange.week,
     onScrub: (i) => setState(() => _selected = i),
+    avgs: [for (final lb in layerBars) trendAverage(lb)],
+    selected: _selected,
   );
 
   /// Sleep need and sleep achieved, two lines on one scale from zero.
@@ -3324,6 +3373,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     required bool week,
     required ValueChanged<int?> onScrub,
     double height = S.x16 * 4 + S.x8,
+    List<double?>? avgs,
+    int? selected,
   }) {
     final a = [for (final b in layerBars[0]) b.v];
     final b2 = [for (final b in layerBars[1]) b.v];
@@ -3331,7 +3382,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       for (final v in [...a, ...b2]) ?v,
     ], line: false);
     String lab(double? v) => v == null ? '' : trendFormat(m, v);
-    return ScrubPair(
+    final pair = ScrubPair(
       a: a,
       b: b2,
       aLabels: week ? [for (final v in a) lab(v)] : const [],
@@ -3346,7 +3397,39 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       height: height,
       onScrub: onScrub,
     );
+    if (avgs == null) return pair;
+    // Each line's average on a tag of its own colour, and the touched night's
+    // two points picked out in full (the lines themselves are drawn by the
+    // pair).
+    return Stack(
+      children: [
+        pair,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Builder(
+              builder: (c) => CustomPaint(
+                painter: _PairOverlay(
+                  p: P.of(c),
+                  a: a,
+                  b: b2,
+                  avgA: avgs[0],
+                  avgB: avgs[1],
+                  colorA: C.optimal,
+                  colorB: C.dialSleep,
+                  lo: axis.lo,
+                  hi: axis.hi,
+                  selected: selected,
+                  inset: EdgeInsets.fromLTRB(
+                      pair.gutter, S.x8, 0, S.x8),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
+
 
   /// Six months of a daily figure, shown a month at a time: the days faint in
   /// the background, and a white line at each month's average.
@@ -3835,7 +3918,7 @@ class _MultiReadout extends StatelessWidget {
               children: [
                 Text(
                   r.value,
-                  style: F.n34.copyWith(
+                  style: (rows.length > 2 ? F.n24 : F.n34).copyWith(
                     color: r.color,
                     fontWeight: FontWeight.w700,
                   ),
@@ -3861,6 +3944,80 @@ class _MultiReadout extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Over a [ScrubPair]: a dashed average line and a coloured AVG. tag per
+/// series, and a filled dot on each line at the touched night.
+class _PairOverlay extends CustomPainter {
+  final P p;
+  final List<double?> a, b;
+  final double? avgA, avgB;
+  final Color colorA, colorB;
+  final double lo, hi;
+  final int? selected;
+  final EdgeInsets inset;
+  _PairOverlay({
+    required this.p,
+    required this.a,
+    required this.b,
+    required this.avgA,
+    required this.avgB,
+    required this.colorA,
+    required this.colorB,
+    required this.lo,
+    required this.hi,
+    required this.selected,
+    required this.inset,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final span = hi - lo;
+    final n = a.length;
+    if (n == 0 || span <= 0) return;
+    final r = plotRect(size, inset);
+    double yOf(double v) => r.bottom - (v - lo) / span * r.height;
+
+    void avgLine(double? v, Color color) {
+      if (v == null || v < lo || v > hi) return;
+      final y = yOf(v);
+      final dash = Paint()
+        ..color = color.withValues(alpha: .6)
+        ..strokeWidth = 1.2;
+      for (var x = r.left; x < r.right; x += S.x2) {
+        canvas.drawLine(
+            Offset(x, y), Offset(math.min(x + S.x1, r.right), y), dash);
+      }
+      final tp = TextPainter(
+        text: TextSpan(
+          text: 'AVG.',
+          style: F.over.copyWith(
+              color: TV.tagInk, fontWeight: FontWeight.w800, letterSpacing: .6),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final tag = Rect.fromLTWH(r.left - tp.width - S.x2 - S.x1,
+          y - tp.height / 2 - S.half, tp.width + S.x2, tp.height + S.x1);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(tag, const Radius.circular(R.sm / 2)),
+          Paint()..color = color);
+      tp.paint(canvas, Offset(tag.left + S.x1, tag.top + S.half));
+    }
+
+    avgLine(avgA, colorA);
+    avgLine(avgB, colorB);
+
+    final i = selected;
+    if (i == null || i < 0 || i >= n) return;
+    final x = scrubXOf(i, r, n, slots: true);
+    for (final (v, c) in [(a[i], colorA), (b[i], colorB)]) {
+      if (v == null) continue;
+      canvas.drawCircle(Offset(x, yOf(v)), S.x1 + S.half, Paint()..color = c);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PairOverlay old) => true;
 }
 
 /// A short dashed stroke, for the legend of a dashed line.

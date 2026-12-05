@@ -36,6 +36,7 @@ import '../../data/db.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
 import '../../health/health_rhr_seed.dart';
+import '../../health/health_source.dart';
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
 import 'devices.dart' show formatDayTime;
@@ -406,5 +407,5 @@ String _sourceLine(Map<String, dynamic> row) {
   final when = ts == null
       ? null
       : formatDayTime(DateTime.fromMillisecondsSinceEpoch(ts * 1000));
-  return [if (src != null && src.isNotEmpty) src, ?when].join(' · ');
+  return [if (src != null && src.isNotEmpty) healthSourceLabel(src), ?when].join(' · ');
 }

@@ -111,6 +111,8 @@ object LiveActivityNotifier {
                         )
                         frame = Frame()
                         post(app)
+                        // The workout shows over the lock screen while it runs.
+                        MainActivity.setShowOverLock(true)
                         result.success(true)
                     }
                     "update" -> {
@@ -132,6 +134,7 @@ object LiveActivityNotifier {
                     "end" -> {
                         session = null
                         frame = Frame()
+                        MainActivity.setShowOverLock(false)
                         restore(app)
                         result.success(true)
                     }
@@ -149,6 +152,9 @@ object LiveActivityNotifier {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {
             if (EdgeTrackingService.running) {
+                // The service took over: drop the card posted on its own id
+                // while the service was down, or two would show.
+                nm.cancel(OWN_ID)
                 nm.notify(EdgeTrackingService.NOTIF_ID, n)
             } else {
                 nm.notify(OWN_ID, n)

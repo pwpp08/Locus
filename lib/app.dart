@@ -22,7 +22,6 @@ import 'ui2/activity/live.dart';
 import 'ui2/onboarding/pairing.dart' show OnboardingBypass;
 import 'ui2/onboarding/profile_setup.dart';
 import 'ui2/pairing/device_picker.dart';
-import 'ui2/onboarding/splash.dart';
 import 'ui2/onboarding/setup_flow.dart';
 import 'ui2/profile/alarm.dart';
 import 'ui2/profile/profile.dart';
@@ -321,9 +320,7 @@ class _Gate extends StatelessWidget {
           TelemetryService.instance.breadcrumb('route: ${route.name}');
         }
         final Widget resolved = switch (route) {
-          // Underlay while the boot splash covers the loading phase — and what
-          // the user lands on if the splash's safety cap fires before init
-          // completes.
+          // Plain background for the instant AppState is still initializing.
           AppRoute.loading => const _Loading(),
           AppRoute.failed => const _InitFailed(),
           AppRoute.welcome => const SetupFlow(),
@@ -333,10 +330,9 @@ class _Gate extends StatelessWidget {
               onDone: () => OnboardingBypass.mark(OnboardingBypass.kProfile)),
           AppRoute.shell => const _Shell(),
         };
-        // Cold-start splash: covers the whole loading phase and cross-fades out
-        // the instant AppState finishes initializing, even mid-play. Shown once
-        // per launch; BootSplash latches itself off after.
-        return BootSplash(ready: route != AppRoute.loading, child: resolved);
+        // No logo cover: the app opens straight on its page; while init runs
+        // (AppState needs the database) the plain background shows.
+        return resolved;
       },
     );
   }
@@ -347,10 +343,7 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: const Center(child: CircularProgressIndicator()),
-    );
+    return Scaffold(backgroundColor: p.bg);
   }
 }
 
