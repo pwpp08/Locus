@@ -44,6 +44,7 @@ import 'coach_figures.dart';
 import 'coach_history_sheet.dart';
 import 'coach_memory_screen.dart';
 import 'coach_parts.dart';
+import 'coach_panel.dart';
 import '../profile/profile.dart'
     show SetDropdown, goto, moreCard, settingsGroup;
 import '../profile/settings.dart' show settingsPage;
@@ -129,10 +130,8 @@ Future<void> openCoachSheet(
     go(c, const CoachSetup());
     return Future.value();
   }
-  return AppSheet.open<void>(
+  return openCoachPanel<void>(
     c,
-    bare: true,
-    scroll: true,
     builder: (_) => CoachScreen(
         initialMessage: initialMessage,
         outlook: outlook,
@@ -231,7 +230,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _initEngine() async {
     if (!mounted) return;
     final repo = repoOf(context);
-    if (repo == null) return;
+    if (repo == null) {
+      setState(() => _starting = false);
+      return;
+    }
     // A local count of coach opens; leaves the phone only inside a database
     // the user chose to contribute.
     unawaited(LocalDb.bumpUsageCounter('coach_open'));
@@ -247,6 +249,7 @@ class _CoachScreenState extends State<CoachScreen> {
     engine.newSession();
     setState(() {
       _engine = engine;
+      _starting = false;
       _items.clear();
     });
     if (widget.sessionId case final id?) await _openSession(id);
@@ -269,6 +272,10 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   bool _sentInitial = false;
+
+  /// Until the engine is up: the mark writes itself, rather than the
+  /// no-data card flashing past.
+  bool _starting = true;
 
   /// Today's outlook as the coach's first turn. The stored briefing when there
   /// is one (the morning's stands in until the evening one exists), otherwise
@@ -694,12 +701,7 @@ class _CoachScreenState extends State<CoachScreen> {
   Widget _sheetHeader(BuildContext c, CoachConfig cfg) => Padding(
         padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x2, S.x1),
         child: Column(children: [
-          Container(
-            width: S.x10,
-            height: S.x1,
-            decoration: BoxDecoration(
-                color: C.white.withValues(alpha: .3), borderRadius: R.rPill),
-          ),
+          _handle(c),
           const SizedBox(height: S.x2),
           Row(children: [
             if (widget.outlook == null) ...[
@@ -739,6 +741,33 @@ class _CoachScreenState extends State<CoachScreen> {
         ]),
       );
 
+  /// The grab bar. In the panel it is the handle that pulls the panel shut,
+  /// with room around it for a thumb.
+  Widget _handle(BuildContext c) {
+    final bar = Container(
+      width: S.x10,
+      height: S.x1,
+      decoration: BoxDecoration(
+          color: C.white.withValues(alpha: .3), borderRadius: R.rPill),
+    );
+    final panel = CoachPanelScope.maybeOf(c);
+    if (panel == null) return bar;
+    return panel.handle(SizedBox(
+      width: double.infinity,
+      height: S.x6,
+      child: Center(child: bar),
+    ));
+  }
+
+  /// Open with the keyboard up, ready to type, unless the panel opened on
+  /// something to read first.
+  bool _typeFirst(BuildContext c) =>
+      CoachPanelScope.maybeOf(c) != null &&
+      widget.initialMessage == null &&
+      widget.outlook == null &&
+      widget.sessionId == null &&
+      widget.seed == null;
+
   @override
   Widget build(BuildContext c) =>
       Builder(builder: _build);
@@ -748,12 +777,11 @@ class _CoachScreenState extends State<CoachScreen> {
     final cfg = c.watch<CoachConfig>();
     final ready = cfg.configured && _engine != null;
     final replies = ready && !_busy ? _replies() : const <String>[];
+    final panel = CoachPanelScope.maybeOf(c);
+    panel?.tall(_items.isNotEmpty || _busy);
     // The sheet is as tall as what it holds, up to [kCoachMaxHeight] of the
     // screen: short while empty, growing with the conversation.
-    final column = Column(mainAxisSize: MainAxisSize.min, children: [
-      _sheetHeader(c, cfg),
-      Flexible(
-        child: Stack(children: [
+    final body = Stack(children: [
           _body(c, p, cfg),
           if (_farFromEnd)
             Positioned(
@@ -762,14 +790,20 @@ class _CoachScreenState extends State<CoachScreen> {
               bottom: S.x2,
               child: Center(child: CoachScrollDown(onTap: _scrollDown)),
             ),
-        ]),
-      ),
+        ]);
+    final column = Column(
+        mainAxisSize: panel == null ? MainAxisSize.min : MainAxisSize.max,
+        children: [
+      _sheetHeader(c, cfg),
+      if (panel == null) Flexible(child: body) else Expanded(child: body),
       if (replies.isNotEmpty) ...[
         CoachReplyChips(replies, onTap: _send),
         const SizedBox(height: S.x2),
       ],
       if (ready) _composer(c, p),
     ]);
+    // In the panel, the panel is the ground and the size.
+    if (panel != null) return SafeArea(top: false, child: column);
     return ConstrainedBox(
       constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(c).height * kCoachMaxHeight),
@@ -838,6 +872,9 @@ class _CoachScreenState extends State<CoachScreen> {
           ),
         ],
       );
+    }
+    if (_engine == null && _starting) {
+      return const Center(child: LocusMark(size: S.x12, loop: true));
     }
     if (_engine == null) {
       return ListView(
@@ -996,6 +1033,7 @@ class _CoachScreenState extends State<CoachScreen> {
                         textInputAction: TextInputAction.send,
                         onSubmitted: _busy ? null : _send,
                         bare: true,
+                        autofocus: _typeFirst(c),
                         hint: 'Ask Locus anything',
                       ),
                     ),

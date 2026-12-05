@@ -21,6 +21,7 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/journal_fields.dart';
+import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
@@ -43,6 +44,47 @@ const kJournalAskedPref = 'journal.asked';
 
 /// How far back the day strip reaches.
 const kJournalStripDays = 30;
+
+/// Which of [days] (oldest first) hold anything in the journal: a tag, a note
+/// or an answered question. The journal's dots and Home's MY JOURNAL week both
+/// read it, so a day is "logged" by one definition. Only the last
+/// [kJournalStripDays] days are asked for answers, so an old day opened from a
+/// notification does not cost a query per day in between. [rows] is a
+/// `getJournal` result that already reaches back to the first day.
+Future<Set<String>> journalLoggedDays(
+  LocalRepository repo,
+  List<String> days, {
+  List<Map<String, dynamic>>? rows,
+}) async {
+  if (days.isEmpty) return {};
+  rows ??= await repo.getJournal(range: _journalRangeFor(days.first));
+  final logged = <String>{
+    for (final r in rows)
+      if (((r['tags'] as List?) ?? const []).isNotEmpty ||
+          ((r['note'] as String?) ?? '').trim().isNotEmpty)
+        '${r['date']}',
+  };
+  final recent = days.length > kJournalStripDays
+      ? days.skip(days.length - kJournalStripDays)
+      : days;
+  for (final d in recent) {
+    if (logged.contains(d)) continue;
+    if ((await repo.getJournalMetrics(d)).isNotEmpty) logged.add(d);
+  }
+  return logged;
+}
+
+/// A `getJournal` range that reaches back to [day].
+String _journalRangeFor(String day) {
+  final d = DateTime.tryParse(day);
+  if (d == null) return '30d';
+  final now = DateTime.now();
+  final back = calendarDaysBetween(
+    d,
+    DateTime(now.year, now.month, now.day),
+  ).abs();
+  return '${back + 1}d';
+}
 
 class JournalCompose extends StatefulWidget {
   const JournalCompose({super.key, this.date, this.embedded = false, this.ask});
@@ -108,16 +150,7 @@ class _JournalComposeState extends State<JournalCompose> {
   }
 
   /// A `getJournal` range that reaches back to [day].
-  String _rangeFor(String day) {
-    final d = DateTime.tryParse(day);
-    if (d == null) return '30d';
-    final now = DateTime.now();
-    final back = calendarDaysBetween(
-      d,
-      DateTime(now.year, now.month, now.day),
-    ).abs();
-    return '${back + 1}d';
-  }
+  String _rangeFor(String day) => _journalRangeFor(day);
 
   JournalFieldSpec? _spec(String key) => journalFieldSpec(
     key,
@@ -135,18 +168,7 @@ class _JournalComposeState extends State<JournalCompose> {
     }
     final specs = await repo.getJournalFields();
     final rows = await repo.getJournal(range: _rangeFor(_days.first));
-    final logged = <String>{
-      for (final r in rows)
-        if (((r['tags'] as List?) ?? const []).isNotEmpty ||
-            ((r['note'] as String?) ?? '').trim().isNotEmpty)
-          '${r['date']}',
-    };
-    // The dots: only the recent month is asked, so an old day opened from a
-    // notification does not cost a query per day in between.
-    for (final d in _days.skip(_days.length - kJournalStripDays)) {
-      if (logged.contains(d)) continue;
-      if ((await repo.getJournalMetrics(d)).isNotEmpty) logged.add(d);
-    }
+    final logged = await journalLoggedDays(repo, _days, rows: rows);
     var selected = _storedSelection();
     var askFirst = false;
     if (selected == null) {
@@ -577,6 +599,7 @@ class _JournalComposeState extends State<JournalCompose> {
     final l = AppLocalizations.of(c);
     final top = MediaQuery.paddingOf(c).top;
     final at = _days.indexOf(_date);
+    final past = _date != todayLabel();
     return PopScope(
       canPop: widget.embedded,
       onPopInvokedWithResult: (didPop, _) {
@@ -584,13 +607,15 @@ class _JournalComposeState extends State<JournalCompose> {
       },
       child: Scaffold(
         backgroundColor: JC.foot,
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
+        body: AnimatedContainer(
+          // Today is warm; any other day is violet. The page cross-fades.
+          duration: motion(c, Motion.slow),
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: JC.pageColors,
-              stops: JC.pageStops,
+              colors: past ? JC.pastPageColors : JC.pageColors,
+              stops: past ? JC.pastPageStops : JC.pageStops,
             ),
           ),
           child: Column(
@@ -610,13 +635,30 @@ class _JournalComposeState extends State<JournalCompose> {
                   padding: EdgeInsets.zero,
                   children: [
                     const SizedBox(height: S.x1 + S.half + S.hair / 2),
-                    _Pager(
-                      label: _dayLabel(l, _date),
-                      onOlder:
-                          at > 0 ? () => unawaited(_goTo(_days[at - 1])) : null,
-                      onNewer: at >= 0 && at < _days.length - 1
-                          ? () => unawaited(_goTo(_days[at + 1]))
-                          : null,
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Center(
+                          child: _Pager(
+                            label: _dayLabel(l, _date),
+                            onOlder: at > 0
+                                ? () => unawaited(_goTo(_days[at - 1]))
+                                : null,
+                            onNewer: at >= 0 && at < _days.length - 1
+                                ? () => unawaited(_goTo(_days[at + 1]))
+                                : null,
+                          ),
+                        ),
+                        // Off today, a way straight back.
+                        if (past)
+                          Positioned(
+                            right: JC.gutter,
+                            child: _TodayButton(
+                              label: uiText(c, 'TODAY'),
+                              onTap: () => unawaited(_goTo(todayLabel())),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: S.x2 + S.half),
                     SizedBox(
@@ -666,7 +708,8 @@ class _JournalComposeState extends State<JournalCompose> {
                             style: JC.heading.copyWith(color: JC.ink),
                           ),
                           const SizedBox(height: S.x8),
-                          JournalSectionLabel(uiText(c, 'BEHAVIORS')),
+                          JournalSectionLabel(uiText(c, 'BEHAVIORS'),
+                              color: past ? JC.pastLabel : JC.label),
                           const SizedBox(height: S.x3 + S.hair),
                           for (final k in _rows) ...[
                             _row(c, k),
@@ -684,7 +727,8 @@ class _JournalComposeState extends State<JournalCompose> {
                               ),
                             ),
                           const SizedBox(height: S.x5),
-                          JournalSectionLabel(uiText(c, 'NOTES')),
+                          JournalSectionLabel(uiText(c, 'NOTES'),
+                              color: past ? JC.pastLabel : JC.label),
                           const SizedBox(height: S.x3 + S.hair),
                           _NoteCard(
                             controller: _note,
@@ -840,6 +884,33 @@ class _Pager extends StatelessWidget {
   }
 }
 
+/// The outlined TODAY pill a past day offers at the right of the pager.
+class _TodayButton extends StatelessWidget {
+  const _TodayButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+    semanticLabel: label[0] + label.substring(1).toLowerCase(),
+    onTap: onTap,
+    child: Container(
+      width: JC.todayW,
+      height: JC.todayH,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: S.x2),
+      decoration: BoxDecoration(
+        borderRadius: R.rPill,
+        border: Border.all(color: JC.pastEdge, width: JC.pillRim),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label, style: JC.title.copyWith(color: JC.ink)),
+      ),
+    ),
+  );
+}
+
 /// One day in the strip: weekday, date and a dot that fills once the day has
 /// anything logged. The chosen day wears a white rim.
 class JournalDayPill extends StatelessWidget {
@@ -894,10 +965,18 @@ class JournalDayPill extends StatelessWidget {
           Container(
             width: JC.pillDot,
             height: JC.pillDot,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: logged ? JC.dotLogged : JC.dot,
+              color: logged ? JC.logged : JC.dot,
             ),
+            child: logged
+                ? const Icon(
+                    LucideIcons.checkBold,
+                    size: JC.pillCheck,
+                    color: JC.onLogged,
+                  )
+                : null,
           ),
           const SizedBox(height: S.x3 - S.hair / 2),
         ],

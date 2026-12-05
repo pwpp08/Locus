@@ -260,6 +260,49 @@ class C {
   ];
 }
 
+/// ── NUTRITION ── the macro hues and the camera's own chrome ────────────────
+///
+/// One colour per nutrient, used everywhere a macro appears (rings, dots, bars,
+/// legends) so protein is the same coral on every screen. Muted enough to sit
+/// on the dark ground; none of them is ever used for words (design rule: no
+/// coloured text, the hue goes on rings, dots and bars only).
+class NC {
+  NC._();
+
+  static const protein = Color(0xFFFF7A6B);
+  static const carbs = C.amber;
+  static const fat = Color(0xFF7FA8FF);
+  static const fibre = C.lavender;
+  static const sugar = C.rose;
+  static const sodium = C.blueSoft;
+
+  /// The empty part of every macro ring and bar.
+  static const track = C.homeRingTrack;
+
+  // ── the camera page ── always dark, whatever the theme: a viewfinder is
+  // not a card. Every colour here sits over a live picture, so the fills are
+  // translucent and the ink is solid.
+
+  /// Behind the preview while the camera starts, and when it cannot.
+  static const camGround = Color(0xFF080B0D);
+
+  /// The round buttons in the top bar, over the picture.
+  static const camShade = Color(0x66000000);
+
+  /// A mode chip that is not selected: dark glass.
+  static const chipOff = Color(0x99101518);
+
+  /// The selected mode chip and its ink.
+  static const chipOn = C.cream;
+  static const chipOnInk = C.char;
+
+  /// The viewfinder's corner brackets.
+  static const frame = Color(0xE6FFFFFF);
+
+  /// The dim outside the viewfinder.
+  static const dim = Color(0x59000000);
+}
+
 /// ── SURFACES + LEGIBLE INK ────────────────────────────────────────────────
 ///
 /// `P.of(context)` in every build method. One palette: the app is dark only,
@@ -1823,6 +1866,28 @@ class JC {
   ];
   static const foot = Color(0xFF101518);
 
+  /// A day that is not today: the same page in violet, sampled off the
+  /// reference. Eleven stops like [pageColors], so the two cross-fade.
+  static const pastPageColors = [
+    Color(0xFF442E80), Color(0xFF442E80), Color(0xFF3A2970), Color(0xFF2F2559),
+    Color(0xFF2A214C), Color(0xFF1E1C34), Color(0xFF161824), Color(0xFF13181E),
+    Color(0xFF111619), Color(0xFF101518), Color(0xFF101518),
+  ];
+  static const pastPageStops = [
+    0.0, .12, .19, .34, .42, .57, .68, .72, .76, .91, 1.0,
+  ];
+
+  /// On the violet page: the section label's lilac, and the TODAY button's rim.
+  static const pastLabel = Color(0xFFBDBBC9);
+  static const pastEdge = Color(0xFF665695);
+
+  /// A logged day's dot: mint with a dark tick.
+  static const logged = C.optimal;
+  static const onLogged = Color(0xFF000000);
+  static const pillCheck = 11.0;
+  static const todayW = 64.0;
+  static const todayH = 28.0;
+
   static const ink = Color(0xFFFFFFFF);
   static const label = Color(0xFFBCC1C7);
   static const dim = Color(0x73FFFFFF);
@@ -1937,6 +2002,22 @@ class JC {
   static const value = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
       fontWeight: FontWeight.w600, letterSpacing: 0);
+}
+
+/// ── HOME: MY JOURNAL card ── measured off the reference ───────────────────
+class HJ {
+  /// The week's circles: an outlined ring, or filled mint with a dark tick.
+  static const ring = Color(0xFF575A5F);
+  static const mint = C.optimal;
+  static const tick = Color(0xFF000000);
+  static const dayDim = Color(0xFF999A9E);
+  static const dayToday = Color(0xFFEBECEE);
+  static const circle = 23.0;
+  static const ringStroke = 1.3;
+  static const tickSize = 13.0;
+  static const labelGap = 12.0;
+  static final label =
+      F.caps.copyWith(fontSize: 10.5, height: 1.2, letterSpacing: 1.4);
 }
 
 /// ── SPACING ── 4pt base ───────────────────────────────────────────────────

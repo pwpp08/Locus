@@ -43,6 +43,7 @@ import 'window_editor.dart' show WindowKind;
 import 'calibration.dart' show Calibration, CalibrationCard;
 import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
+import 'home/home_journal.dart' show HomeJournal;
 import '../../state/ai_master.dart';
 import 'coach.dart' show openCoachSheet;
 import 'coach_workout.dart' show TodayPlanCard;
@@ -1173,6 +1174,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         onStart: isToday ? () => go(c, const StartActivityScreen()) : null,
         onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),
       ),
+      const SizedBox(height: S.x4),
+      HomeJournal(insightsDay: d.dayId),
       if (isToday) ...[
         const SizedBox(height: S.x4),
         Builder(builder: (c) {

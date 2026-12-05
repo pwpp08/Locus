@@ -316,7 +316,8 @@ class _AppShellState extends State<AppShell> {
             onLongPress:
                 widget.onAiHold == null ? null : () => widget.onAiHold!(c),
             semanticLabel: 'Ask the AI coach',
-            child: AiOrb(size: AiButtonPrefs.side, framed: true),
+            child: AiOrb(
+                key: kCoachOrbKey, size: AiButtonPrefs.side, framed: true),
           ),
         );
         final placed = Align(
@@ -445,6 +446,10 @@ class _RimLight extends GradientTransform {
         ..scaleByDouble(2.4, 1, 1, 1)
         ..translateByDouble(-bounds.left, -bounds.top, 0, 1);
 }
+
+/// The floating coach button, so the coach panel can grow out of it and
+/// shrink back into it wherever it is on screen.
+final GlobalKey kCoachOrbKey = GlobalKey(debugLabel: 'coachOrb');
 
 /// The coach's orb: a dark core in a violet-to-blue ring that glows into it,
 /// with the Locus mark inside. [framed], it sits in a rounded square, the

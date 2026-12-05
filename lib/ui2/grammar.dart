@@ -645,6 +645,57 @@ class _SwipeHandleState extends State<SwipeHandle> {
       );
 }
 
+/// A downward pull on a panel's handle that hands back how far the finger has
+/// travelled and its speed as it lets go: the coach panel, dragged shut into
+/// the button it came from. [onTap] is the same close, for a screen reader or
+/// a tap on the handle.
+class PullDrag extends StatelessWidget {
+  final VoidCallback onStart;
+
+  /// Travel since the drag began, in logical px (down is positive).
+  final ValueChanged<double> onDrag;
+
+  /// The finger's speed along y as it lifted, px/s (0 for a cancel).
+  final ValueChanged<double> onRelease;
+  final VoidCallback onTap;
+  final String semanticLabel;
+  final Widget child;
+
+  const PullDrag({
+    super.key,
+    required this.onStart,
+    required this.onDrag,
+    required this.onRelease,
+    required this.onTap,
+    required this.semanticLabel,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    var travel = 0.0;
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) {
+          travel = 0;
+          onStart();
+        },
+        onVerticalDragUpdate: (d) {
+          travel += d.delta.dy;
+          onDrag(travel);
+        },
+        onVerticalDragEnd: (d) => onRelease(d.velocity.pixelsPerSecond.dy),
+        onVerticalDragCancel: () => onRelease(0),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// A sideways drag that hands back the finger's velocity when it lets go: a
 /// card thrown off a stack (`DailyCardDeck`). A drag that starts vertical stays
 /// with the page's scroll. It has no semantics of its own: whatever it moves

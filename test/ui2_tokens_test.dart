@@ -321,7 +321,11 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Home's MY JOURNAL card: home_journal_test draws it at 3.1x
+  'HomeJournal', 'HomeJournalCard',
   // shell and routing
+  // the coach panel's pull handle: coach_panel_test drags it shut
+  'PullDrag',
   'AppShell', 'Domain', 'GalleryScreen',
   // More's Activity history: a whole page that reads the sessions table
   'ActivityHistoryScreen',
