@@ -91,6 +91,7 @@ import '../../state/clock_format.dart' show formatClockOf;
 import '../pairing/device_picker.dart' show DevicePickerScreen;
 import '../onboarding/profile_setup.dart' show formatDay;
 import '../screens/battery_detail_screen.dart';
+import '../screens/home/home_my_day.dart' show homeDayButton;
 import '../screens/home_screen.dart' show syncedThroughLine;
 import '../ui2.dart';
 import 'profile.dart';
@@ -1479,6 +1480,7 @@ class MyDevicesView extends StatelessWidget {
                   if (deriveStatusText(derive!, (d) => formatDay(DateTime.parse(d), l))
                       case (final title, final detail)) ...[
                     DeviceCard(
+                      pad: const EdgeInsets.all(S.x4),
                       child: Row(children: [
                         SizedBox.square(
                           dimension: S.x4,
@@ -1530,7 +1532,11 @@ class MyDevicesView extends StatelessWidget {
                 // something in it: a heading over nothing is the empty rung
                 // problem again, one level up.
                 if (sources.isNotEmpty) ...[
-                  Text(l?.devicesLive ?? 'LIVE', style: F.over.copyWith(color: p.ink3)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: S.x1),
+                    child: Text((l?.devicesLive ?? 'LIVE').toUpperCase(),
+                        style: F.caps.copyWith(color: p.ink, letterSpacing: .6)),
+                  ),
                   const SizedBox(height: S.x3),
                 ],
                 for (final s in sources) ...[
@@ -1552,13 +1558,25 @@ class MyDevicesView extends StatelessWidget {
                 // someone with no band at all is exactly who benefits most
                 // from being able to pair one.
                 if (onAddSensor != null)
-                  _actionCard(
-                    c,
-                    LucideIcons.plus,
-                    l?.devicesAddASensor ?? 'Add a sensor',
-                    l?.devicesAddASensorSub ??
-                        'A heart-rate strap or a ring, alongside the band',
-                    onAddSensor!,
+                  DeviceCard(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: S.x1),
+                            child: Text(
+                                l?.devicesAddASensorSub ??
+                                    'A heart-rate strap or a ring, alongside the band',
+                                style: F.cap.copyWith(color: p.ink3)),
+                          ),
+                          const SizedBox(height: S.x3),
+                          homeDayButton(
+                              p,
+                              LucideIcons.plus,
+                              (l?.devicesAddASensor ?? 'Add a sensor')
+                                  .toUpperCase(),
+                              onAddSensor!),
+                        ]),
                   ),
                 // Once a second device is paired: with the band alone there is
                 // nothing to order (the empty-rung problem, §6.5).
@@ -1581,7 +1599,8 @@ class MyDevicesView extends StatelessWidget {
   }
 }
 
-/// A door at the foot of My sources: a well, a title, its line, a chevron.
+/// A door at the foot of My sources: a flat Home card with a small icon
+/// tile, a title, its line and a chevron.
 Widget _actionCard(BuildContext c, Object icon, String title, String sub,
     VoidCallback onTap) {
   final p = P.of(c);
@@ -1589,8 +1608,8 @@ Widget _actionCard(BuildContext c, Object icon, String title, String sub,
     onTap: onTap,
     pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
     child: Row(children: [
-      DeviceWell(icon, size: 44),
-      const SizedBox(width: S.x4),
+      _SourceIcon(icon),
+      const SizedBox(width: S.x3),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
@@ -1602,6 +1621,26 @@ Widget _actionCard(BuildContext c, Object icon, String title, String sub,
       Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
     ]),
   );
+}
+
+/// A small rounded tile for a source's icon: Home's row-button ground, no
+/// gradient and no ring.
+class _SourceIcon extends StatelessWidget {
+  final Object icon;
+  const _SourceIcon(this.icon);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Container(
+      width: S.x10,
+      height: S.x10,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          color: p.ink.withValues(alpha: .09), borderRadius: R.rMd),
+      child: iconOf(icon, size: I.md, color: p.ink),
+    );
+  }
 }
 
 /// What the derive queue is doing, as a title and a detail line; null when
@@ -1686,14 +1725,14 @@ String _localizedSourceState(BuildContext c, HealthSource s) {
       : (l?.devicesNotConnected ?? 'Not connected');
 }
 
-/// A device card: the teal-slate gradient, a hairline edge and the large
-/// corner — My sources and the device picker draw every device on one.
+/// A device card: Home's flat card surface. The device picker still passes
+/// [colors] for its per-category tint; My sources does not.
 class DeviceCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets pad;
 
-  /// The gradient, top-left to bottom-right; the plain device card when null.
+  /// A tint gradient, top-left to bottom-right; the plain Home card when null.
   final List<Color>? colors;
   final String? semanticLabel;
   const DeviceCard({
@@ -1707,6 +1746,10 @@ class DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    if (colors == null) {
+      return Surface(
+          pad: pad, onTap: onTap, semanticLabel: semanticLabel, child: child);
+    }
     final box = Container(
       width: double.infinity,
       padding: pad,
@@ -1716,7 +1759,7 @@ class DeviceCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: colors ?? const [DV.cardTop, DV.cardBottom],
+          colors: colors!,
         ),
       ),
       child: child,
@@ -1773,7 +1816,9 @@ class DeviceWell extends StatelessWidget {
   }
 }
 
-/// One connected source.
+/// One connected source, as a compact Home-style row: icon tile, name, model
+/// line, the status as small text with a dot, the tier as small neutral text,
+/// a chevron.
 class SourceRow extends StatelessWidget {
   final HealthSource s;
   final VoidCallback? onTap;
@@ -1786,60 +1831,43 @@ class SourceRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final battery = s.batteryPct;
-    final stacked = bigText(c);
-    final tierBadge = s.tier == null
+    final tier = s.tier == null
         ? null
-        // Neutral, like the status chip: the rung is a fact, not a verdict.
-        : Container(
-            padding: const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.half),
-            decoration: BoxDecoration(
-                color: DV.track,
-                borderRadius: R.rPill,
-                border: Border.all(color: DV.edge, width: .8)),
-            child: Text(
-                AppLocalizations.of(c)?.devicesTierRank(s.tier!.rank) ??
-                    'Tier ${s.tier!.rank}',
-                style: F.over.copyWith(color: p.ink2, fontWeight: FontWeight.w600)),
-          );
-    final status = Container(
-      padding: const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.half),
-      decoration: const BoxDecoration(color: DV.track, borderRadius: R.rPill),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-              color: s.connected ? p.on(C.optimal) : p.ink3,
-              shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 5),
-        // Flexible because this string is not fixed: "Not connected" and "No
-        // steps arriving" run wide at large text.
-        Flexible(
-          child: Text(_localizedSourceState(c, s),
-              style: F.over.copyWith(color: s.connected ? p.ink : p.ink2)),
-        ),
-      ]),
-    );
+        : (AppLocalizations.of(c)?.devicesTierRank(s.tier!.rank) ??
+            'Tier ${s.tier!.rank}');
+    final status = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(
+            color: s.connected ? p.on(C.optimal) : p.ink3,
+            shape: BoxShape.circle),
+      ),
+      const SizedBox(width: S.x1),
+      // Flexible because this string is not fixed: "Not connected" and "No
+      // steps arriving" run wide at large text.
+      Flexible(
+        child: Text(_localizedSourceState(c, s),
+            style: F.cap.copyWith(color: s.connected ? p.ink : p.ink2)),
+      ),
+    ]);
     final row = Row(children: [
-      DeviceWell(s.icon, live: s.connected),
-      const SizedBox(width: S.x4),
+      _SourceIcon(s.icon),
+      const SizedBox(width: S.x3),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              s.displayName(c),
-              style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 2),
-            Text(s.displayKind(c), style: F.over.copyWith(color: p.ink3)),
-            const SizedBox(height: S.x2),
+            Text(s.displayName(c),
+                style:
+                    F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+            Text(s.displayKind(c), style: F.cap.copyWith(color: p.ink3)),
+            const SizedBox(height: S.half),
             // Wrap, not Row: at 2x text the status and the battery do not fit
             // on one line and a Flex would clip the battery away.
             Wrap(
-              spacing: S.x2,
-              runSpacing: S.x1,
+              spacing: S.x3,
+              runSpacing: S.half,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 status,
@@ -1854,23 +1882,19 @@ class SourceRow extends StatelessWidget {
                         color: p.ink3),
                     const SizedBox(width: 3),
                     Text('${battery.round()}%',
-                        style: F.over.copyWith(color: p.ink3)),
+                        style: F.cap.copyWith(color: p.ink3)),
                   ]),
                 if (s.experimental)
                   Text(
                       AppLocalizations.of(c)?.devicesExperimental ??
                           'Experimental',
-                      style: F.over.copyWith(color: p.on(C.strainDown))),
-                if (stacked && tierBadge != null) tierBadge,
+                      style: F.cap.copyWith(color: p.on(C.strainDown))),
+                if (tier != null) Text(tier, style: F.cap.copyWith(color: p.ink3)),
               ],
             ),
           ],
         ),
       ),
-      if (!stacked && tierBadge != null) ...[
-        const SizedBox(width: S.x2),
-        tierBadge,
-      ],
       if (onTap != null) ...[
         const SizedBox(width: S.x1),
         Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
@@ -1964,14 +1988,50 @@ Future<BatteryForecast?> loadBatteryForecast() async {
   }
 }
 
+/// One stat row inside a device card: icon, label (and a line under it), the
+/// value flush right. Home's row rhythm, no wells.
+Widget _statRow(BuildContext c, IconData icon, String label,
+    {String value = '', String sub = '', VoidCallback? onTap}) {
+  final p = P.of(c);
+  final row = Padding(
+    padding: const EdgeInsets.symmetric(vertical: S.x3),
+    child: Row(children: [
+      Icon(icon, size: I.md, color: p.ink3),
+      const SizedBox(width: S.x3),
+      Expanded(
+        flex: 3,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: F.body.copyWith(color: p.ink)),
+          if (sub.isNotEmpty) Text(sub, style: F.cap.copyWith(color: p.ink3)),
+        ]),
+      ),
+      if (value.isNotEmpty) ...[
+        const SizedBox(width: S.x3),
+        // Paired flex with the label: at a large text size the value wraps
+        // instead of pushing the row off the card.
+        Flexible(
+          flex: 2,
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: F.body.copyWith(color: p.ink2)),
+        ),
+      ],
+      if (onTap != null) ...[
+        const SizedBox(width: S.x1),
+        Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
+      ],
+    ]),
+  );
+  return onTap == null ? row : Pressable(onTap: onTap, child: row);
+}
+
 /// The band's battery row: the percentage, and under it only how long is left
 /// (or that it is charging). The charge history lives on the battery screen
 /// this row opens.
 Widget _batteryRow(BuildContext c, HealthSource s, BatteryForecast? forecast) {
   final l = AppLocalizations.of(c);
   final battery = s.batteryPct;
-  return SetRow(LucideIcons.batteryMedium, C.optimal,
-      l?.devicesBattery ?? 'Battery',
+  return _statRow(c, LucideIcons.batteryMedium, l?.devicesBattery ?? 'Battery',
       value: battery == null ? '' : '${battery.round()}%',
       onTap: () => goto(c, const BatteryDetailScreen()),
       sub: battery == null
@@ -1985,8 +2045,7 @@ Widget _batteryRow(BuildContext c, HealthSource s, BatteryForecast? forecast) {
 Widget _lastDataRow(BuildContext c, HealthSource s) {
   final l = AppLocalizations.of(c);
   final last = s.lastData;
-  return SetRow(LucideIcons.refreshCw, C.dialStrain,
-      l?.devicesLastData ?? 'Last data',
+  return _statRow(c, LucideIcons.refreshCw, l?.devicesLastData ?? 'Last data',
       value: last == null ? '' : formatDayTime(last, l),
       sub: last == null
           ? (l?.devicesNothingBankedYet ?? 'Nothing banked yet')
@@ -1998,7 +2057,7 @@ Widget _lastDataRow(BuildContext c, HealthSource s) {
 Widget? _calibrationRow(BuildContext c, HealthSource s) {
   final calibration = calibrationDisclosure(s);
   if (calibration == null) return null;
-  return SetRow(LucideIcons.sliders, C.stressLow,
+  return _statRow(c, LucideIcons.sliders,
       AppLocalizations.of(c)?.devicesCalibration ?? 'Calibration',
       value: calibration.$1);
 }
@@ -2026,7 +2085,7 @@ class BandStats extends StatelessWidget {
             child: SizedBox(
               height: 5,
               child: Stack(fit: StackFit.expand, children: [
-                const ColoredBox(color: DV.track),
+                ColoredBox(color: p.ink.withValues(alpha: .09)),
                 FractionallySizedBox(
                   alignment: Alignment.centerLeft,
                   widthFactor: (battery / 100).clamp(0.0, 1.0),

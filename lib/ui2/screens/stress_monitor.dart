@@ -25,6 +25,7 @@ import '../activity/catalogue.dart' show activityByName, kUnknownActivityIcon;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'calibration.dart' show CalibrationStrip, Milestone;
+import 'coach_here.dart' show CoachHere;
 import 'home/home_energy.dart' show sleepZoneFill;
 import 'home_screen.dart' show go, monthShortName, pad, repoOf, weekdayShortName;
 import 'trend_view.dart' show TrendViewScreen, shiftDay;
@@ -542,8 +543,12 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
 
     return Scaffold(
       backgroundColor: p.bg,
-      body: SafeArea(
-        child: ListView(padding: pad, children: [
+      body: CoachHere(
+        topic: () => null,
+        screen: 'Stress',
+        child: SafeArea(
+        child: ListView(
+            padding: pad.copyWith(bottom: S.x16 + S.x8), children: [
           NavBar('Stress Monitor'),
           const SizedBox(height: S.x2),
           _pager(p, date, l),
@@ -615,6 +620,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
             ],
           ],
         ]),
+        ),
       ),
     );
   }

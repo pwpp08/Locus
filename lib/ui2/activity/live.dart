@@ -35,6 +35,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../state/clock_format.dart';
 import '../../gps/route_types.dart';
+import '../../live/live_activity.dart';
 import '../../state/prefs.dart';
 import '../../state/workout_alerts.dart';
 import '../../state/units_controller.dart';
@@ -587,6 +588,8 @@ class LiveShellState extends State<LiveShell> {
   void initState() {
     super.initState();
     showing++;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => unawaited(_askLockScreenAccess()));
     // The session clock is real time, not motion: it runs whether or not the
     // platform wants animation, and it stops in dispose so nothing outlives
     // the screen. With a draft it is READ from wall time rather than counted
@@ -601,6 +604,40 @@ class LiveShellState extends State<LiveShell> {
         clock.value++;
       }
     });
+  }
+
+  /// Once, on the first live screen: waking the phone shows the workout over
+  /// the lock screen only if the phone lets this app do that (Android 14+
+  /// makes it a setting). Never asked again, whatever the answer.
+  Future<void> _askLockScreenAccess() async {
+    const asked = 'live_activity.fsi_asked';
+    if (!LiveActivity.enabled || Prefs.getBool(asked, false)) return;
+    if (await LiveActivity.canUseFullScreenIntent()) return;
+    Prefs.setBool(asked, true);
+    if (!mounted) return;
+    await AppSheet.show<void>(
+      context,
+      title: 'Workout on the lock screen',
+      child: Builder(
+        builder: (c) => Text(
+          'Allow full screen notifications and waking your phone during a '
+          'workout shows it right away, without unlocking.',
+          style: F.cap.copyWith(color: P.of(c).ink2, height: 1.5),
+        ),
+      ),
+      actions: [
+        Builder(
+          builder: (s) => BigButton('Open settings', onTap: () {
+            Navigator.of(s).pop();
+            unawaited(LiveActivity.openFullScreenSettings());
+          }),
+        ),
+        Builder(
+          builder: (s) => BigButton('Not now',
+              soft: true, onTap: () => Navigator.of(s).pop()),
+        ),
+      ],
+    );
   }
 
   @override

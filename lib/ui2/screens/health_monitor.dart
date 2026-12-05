@@ -29,7 +29,11 @@ import 'package:share_plus/share_plus.dart';
 import '../../compute/inputs/canonical.dart'
     show MetricClass, activeWearable, capabilities, columnFor, dayCells;
 import '../../compute/whoop_scores.dart'
-    show kWhoopMonitorMinNights, whoopMonitorReading;
+    show
+        kWhoopMonitorFlagSd,
+        kWhoopMonitorMinNights,
+        kWhoopMonitorWindow,
+        whoopMonitorReading;
 import '../../data/day_label.dart';
 import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/local_repository.dart' show LocalRepository;
@@ -37,12 +41,15 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'calibration.dart' show CalibrationStrip, Milestone;
+import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart';
 import 'metric_detail.dart';
 import 'trend_view.dart'
     show TrendViewScreen, kSkinTempTrend, trendMetricOf;
 
-typedef _Range = ({double lo, double hi, bool flagged});
+/// The usual range, whether the reading is flagged, and where flagging starts
+/// (null when the range has no such edge: blood oxygen's fixed 95 %).
+typedef _Range = ({double lo, double hi, bool flagged, double? flagAt});
 
 /// One vital's reading and where it sits against the usual range.
 class _Vital {
@@ -128,8 +135,15 @@ class _MonitorData {
       if (v == null) return null;
       final stored = seriesOf(await repo.getChart(key));
       if (stored.isEmpty) return null;
-      return whoopMonitorReading(v, stored.sublist(0, stored.length - 1),
-          harmfulUp: harmfulUp);
+      final prior = stored.sublist(0, stored.length - 1);
+      final r = whoopMonitorReading(v, prior, harmfulUp: harmfulUp);
+      if (r == null) return null;
+      return (
+        lo: r.lo,
+        hi: r.hi,
+        flagged: r.flagged,
+        flagAt: _flagAt(prior, harmfulUp: harmfulUp),
+      );
     }
 
     Side? sideOf(_Range? r, {required bool harmfulUp}) => r == null
@@ -224,7 +238,8 @@ class _MonitorData {
       final v = cell?['value'];
       final x = v is num && v > 0 && v <= 100 ? v.toDouble() : null;
       const lo = 95.0, hi = 100.0;
-      final r = x == null ? null : (lo: lo, hi: hi, flagged: x < lo);
+      final _Range? r =
+          x == null ? null : (lo: lo, hi: hi, flagged: x < lo, flagAt: null);
       return _Vital('spo2', 'SpO₂', (c) => _Glyph(_drop, c),
           present: x != null,
           value: x == null ? '' : x.toStringAsFixed(0),
@@ -236,6 +251,38 @@ class _MonitorData {
       return null;
     }
   }
+}
+
+/// The reading a vital is flagged from: [kWhoopMonitorFlagSd] standard
+/// deviations from the mean of the last [kWhoopMonitorWindow] nights, on the
+/// harmful side (the same window and spread [whoopMonitorReading] flags by).
+double? _flagAt(List<double> prior, {required bool harmfulUp}) {
+  final w = [
+    for (final x in prior.skip(math.max(0, prior.length - kWhoopMonitorWindow)))
+      if (x.isFinite) x,
+  ];
+  if (w.length < kWhoopMonitorMinNights) return null;
+  final mean = w.reduce((a, b) => a + b) / w.length;
+  final sd = math.sqrt(
+      w.fold<double>(0, (a, x) => a + (x - mean) * (x - mean)) / (w.length - 1));
+  if (!(sd > 0)) return null;
+  return mean + (harmfulUp ? 1 : -1) * kWhoopMonitorFlagSd * sd;
+}
+
+/// Opens the info card for the vital [key] (as held on the Health tab's card):
+/// loads last night's reading and range, then shows what the Health Monitor
+/// screen's held tile shows.
+Future<void> showVitalInfo(BuildContext c, String key) async {
+  _MonitorData d;
+  try {
+    d = await _MonitorData.load(c);
+  } catch (_) {
+    d = const _MonitorData();
+  }
+  final pool = d.vitals.isEmpty ? _emptyVitals : d.vitals;
+  final v = pool.where((x) => x.key == key).firstOrNull;
+  if (v == null || !c.mounted) return;
+  await _showVitalCard(c, v);
 }
 
 /// The overnight vitals as plain values, for the coach: each one's reading,
@@ -400,7 +447,10 @@ class _HealthMonitorScreenState extends State<HealthMonitorScreen> {
     final vitals = loaded.isNotEmpty ? loaded : _emptyVitals;
     return Scaffold(
         backgroundColor: HM.foot,
-        body: DecoratedBox(
+        body: CoachHere(
+          topic: () => null,
+          screen: 'Health monitor',
+          child: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -412,7 +462,7 @@ class _HealthMonitorScreenState extends State<HealthMonitorScreen> {
           child: SafeArea(
             bottom: false,
             child: ListView(
-              padding: const EdgeInsets.only(bottom: S.x16),
+              padding: const EdgeInsets.only(bottom: S.x16 + S.x8),
               children: [
                 const _Bar(),
                 _Hero(recorded: _recorded, zones: _zones),
@@ -442,6 +492,7 @@ class _HealthMonitorScreenState extends State<HealthMonitorScreen> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       );
@@ -1072,6 +1123,11 @@ class _VitalCard extends StatelessWidget {
   final _Vital v;
   const _VitalCard(this.v);
 
+  String _n(double d) => v.signed
+      ? '${d < 0 ? '−' : '+'}${d.abs().toStringAsFixed(v.places)}'
+      : d.toStringAsFixed(v.places);
+
+  /// What it is, then where last night sat against the range, in words.
   String _body() {
     final r = v.range, x = v.raw;
     final name = v.label.replaceAll('\n', ' ').replaceAll(' (from baseline)', '');
@@ -1082,32 +1138,48 @@ class _VitalCard extends StatelessWidget {
       parts.add('Your $name was ${v.value} ${v.unit}. A usual range needs a '
           'few more nights before this reading can be held against it.');
     } else {
-      String n(double d) => v.signed
-          ? '${d < 0 ? '−' : '+'}${d.abs().toStringAsFixed(v.places)}'
-          : d.toStringAsFixed(v.places);
       final unit = v.rangeElsewhere ? 'SD' : v.unit;
-      final where = x > r.hi
-          ? 'above'
-          : x < r.lo
-              ? 'below'
-              : 'within';
+      final where = x > r.hi ? 'above' : x < r.lo ? 'below' : 'within';
       parts.add('Your $name of ${v.value} ${v.unit} is $where your typical '
-          'range of ${n(r.lo)} to ${n(r.hi)} $unit.'
+          'range of ${_n(r.lo)} to ${_n(r.hi)} $unit.'
           '${where == 'within' ? '' : ' ${_outsideWhy(v.key, x > r.hi ? Side.above : Side.below)}'
               ' If this is not the case, keep an eye on it over the next few days.'}');
-      parts.add(v.key == 'spo2'
-          ? 'This range is the usual healthy one for everyone, not your own.'
-          : 'Your range is worked out from your last 30 nights: the middle '
-              'half of them.');
     }
     return parts.where((p) => p.isNotEmpty).join('\n\n');
+  }
+
+  /// How the range and the flag are worked out, with the bands' own numbers.
+  /// Empty when there is no reading to hold against one.
+  String _bands() {
+    final r = v.range;
+    if (!v.present || r == null) return '';
+    if (v.key == 'spo2') {
+      return 'The usual range is the healthy one for everyone, not your own: '
+          '${_n(r.lo)} to ${_n(r.hi)} ${v.unit}.\n\n'
+          'Flagged = below ${_n(r.lo)} ${v.unit}';
+    }
+    final unit = v.rangeElsewhere ? ' SD' : ' ${v.unit}';
+    final up = v.key != 'hrv';
+    final flag = r.flagAt;
+    return 'Your ranges are calculated using data from your last 30 nights:\n\n'
+        'Usual = ${_n(r.lo)} to ${_n(r.hi)}$unit\n'
+        '${flag == null ? '' : 'Flagged = ${up ? 'above' : 'below'} ${_n(flag)}$unit\n'}'
+        '\nA reading only just outside the usual range is not flagged.';
   }
 
   @override
   Widget build(BuildContext c) {
     final r = v.range, raw = v.raw;
     final read = v.present && r != null && raw != null;
-    final ink = !read ? DC.ink3 : (r.flagged ? C.poor : HM.within);
+    // The chip carries the state's colour; the words stay in plain ink.
+    final chipFill = !read ? HM.noneChip : (r.flagged ? DC.hurtChip : HM.withinChip);
+    final chipInk = !read ? DC.ink3 : (r.flagged ? C.poor : HM.within);
+    final chipIcon = !read
+        ? LucideIcons.minus
+        : r.flagged
+            ? LucideIcons.triangleAlert
+            : LucideIcons.check;
+    final bands = _bands();
     return SafeArea(
       child: Center(
         child: Padding(
@@ -1153,17 +1225,14 @@ class _VitalCard extends StatelessWidget {
                                   child: v.icon(HM.icon))),
                           const SizedBox(height: S.x3),
                           Row(children: [
-                            if (read && !r.flagged) ...[
-                              Container(
-                                width: S.x8,
-                                height: S.x8,
-                                decoration: const BoxDecoration(
-                                    color: HM.withinChip, borderRadius: R.rSm),
-                                child: const Icon(LucideIcons.check,
-                                    size: I.sm, color: HM.within),
-                              ),
-                              const SizedBox(width: S.x3),
-                            ],
+                            Container(
+                              width: S.x8,
+                              height: S.x8,
+                              decoration: BoxDecoration(
+                                  color: chipFill, borderRadius: R.rSm),
+                              child: Icon(chipIcon, size: I.sm, color: chipInk),
+                            ),
+                            const SizedBox(width: S.x3),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1174,7 +1243,7 @@ class _VitalCard extends StatelessWidget {
                                           .toUpperCase(),
                                       style: HM.name.copyWith(color: DC.pure)),
                                   Text(v.verdict.toUpperCase(),
-                                      style: HM.verdict.copyWith(color: ink)),
+                                      style: HM.verdict.copyWith(color: DC.ink)),
                                 ],
                               ),
                             ),
@@ -1183,6 +1252,12 @@ class _VitalCard extends StatelessWidget {
                           Text(_body(),
                               style: F.body
                                   .copyWith(color: DC.ink, height: 1.45)),
+                          if (bands.isNotEmpty) ...[
+                            const SizedBox(height: S.x3),
+                            Text(bands,
+                                style: F.body
+                                    .copyWith(color: DC.ink2, height: 1.45)),
+                          ],
                         ],
                       ),
                     ),

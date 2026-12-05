@@ -1880,16 +1880,21 @@ Widget detailScaffold(BuildContext c, String title, List<Widget> body,
         ),
         Expanded(
           child: ListView(
-              padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x12),
+              // Clear of the coach button (64 + its margins).
+              padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16 + S.x8),
               children: body),
         ),
       ]),
     );
   return Scaffold(
     backgroundColor: p.bg,
-    body: review == null
-        ? page
-        : CoachHere(auto: autoReview, topic: review, child: page),
+    // Every detail page carries the coach button: the ones with a review of
+    // their own ask for it, the rest open the coach on the page's name.
+    body: CoachHere(
+        auto: autoReview,
+        topic: review ?? () => null,
+        screen: title,
+        child: page),
   );
 }
 

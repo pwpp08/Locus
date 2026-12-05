@@ -194,7 +194,7 @@ class _DialScaffoldState extends State<DialScaffold> {
                   child: ListView(
                     controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(
-                        kDialMargin, 0, kDialMargin, S.x16),
+                        kDialMargin, 0, kDialMargin, S.x16 + S.x8),
                     children: widget.children,
                   ),
                 ),
@@ -204,10 +204,11 @@ class _DialScaffoldState extends State<DialScaffold> {
         ]);
     return Scaffold(
       backgroundColor: DC.bgFoot,
-      body: widget.review == null
-          ? page
-          : CoachHere(
-              auto: widget.autoReview, topic: widget.review!, child: page),
+      body: CoachHere(
+          auto: widget.autoReview,
+          topic: widget.review ?? () => null,
+          screen: widget.title,
+          child: page),
     );
   }
 }

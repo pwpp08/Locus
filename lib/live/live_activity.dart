@@ -87,6 +87,23 @@ class LiveActivity {
     } catch (_) {}
   }
 
+  /// Whether the phone lets us open a screen over the lock screen (Android
+  /// 14+ can switch this off per app). True where there is nothing to ask.
+  static Future<bool> canUseFullScreenIntent() async {
+    try {
+      return await _ch.invokeMethod<bool>('canUseFullScreenIntent') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Opens the phone's "full screen notifications" page for this app.
+  static Future<void> openFullScreenSettings() async {
+    try {
+      await _ch.invokeMethod('openFullScreenSettings');
+    } catch (_) {}
+  }
+
   static Future<void> end() async {
     try {
       await _ch.invokeMethod('end');

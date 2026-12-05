@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import '../../compute/whoop_age.dart';
 import '../../data/day_label.dart';
 import '../ui2.dart';
+import 'coach_here.dart' show CoachHere;
 import 'coach.dart';
 import 'dial_parts.dart';
 import 'home_screen.dart' show monthShortName, repoOf;
@@ -536,12 +537,16 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
 
     return Scaffold(
         backgroundColor: AC.page,
-        body: TouchWatcher(
-          onDown: (e) => _down(e, width, top),
-          onMove: (e) => _move(e, width, top),
-          onUp: (e) => _up(e, width, top),
-          onCancel: (e) => _up(e, width, top),
-          child: body,
+        body: CoachHere(
+          topic: () => null,
+          screen: 'Locus Age',
+          child: TouchWatcher(
+            onDown: (e) => _down(e, width, top),
+            onMove: (e) => _move(e, width, top),
+            onUp: (e) => _up(e, width, top),
+            onCancel: (e) => _up(e, width, top),
+            child: body,
+          ),
         ),
       );
   }

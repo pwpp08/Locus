@@ -19,9 +19,16 @@ import '../../compute/whoop_age.dart' show WhoopAgeResult;
 import '../../data/day_label.dart';
 import '../../data/db.dart' show LocalDb;
 import '../../data/local_repository.dart';
+import '../../state/ai_button_prefs.dart';
 import '../ui2.dart';
 import 'health_monitor.dart'
-    show HealthHeartRate, HealthMonitorScreen, VitalGlance, vitalGlyph, vitalsGlanceOf;
+    show
+        HealthHeartRate,
+        HealthMonitorScreen,
+        VitalGlance,
+        showVitalInfo,
+        vitalGlyph,
+        vitalsGlanceOf;
 import 'home_screen.dart' show go, repoOf, weekdayShortName;
 import 'journal_compose.dart';
 import 'locus_age.dart'
@@ -203,7 +210,11 @@ class HealthTabView extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.only(bottom: S.navClear(c)),
+          // The bar, and above it the coach button when it rides there, so
+          // the last card scrolls fully clear of both.
+          padding: EdgeInsets.only(
+              bottom: S.navClear(c) +
+                  (_aiAboveBar() ? AiButtonPrefs.side + S.x3 : 0)),
           children: [
             SizedBox(
               height: S.x12,
@@ -236,6 +247,7 @@ class HealthTabView extends StatelessWidget {
                       style: F.dBody.copyWith(color: DC.ink2),
                     ),
                   ),
+                  review: true,
                 ),
               ]),
             ),
@@ -244,6 +256,13 @@ class HealthTabView extends StatelessWidget {
       ),
     );
   }
+
+  /// The coach button sits above the tab bar (bottom spots), where it would
+  /// cover the last card.
+  static bool _aiAboveBar() =>
+      AiButtonPrefs.on &&
+      (AiButtonPrefs.spot == AiButtonSpot.bottomRight ||
+          AiButtonPrefs.spot == AiButtonSpot.bottomLeft);
 }
 
 // ───────────────────────────── the card shell ─────────────────────────────
@@ -253,16 +272,32 @@ class _Card extends StatelessWidget {
   final String title, semantic;
   final VoidCallback? onTap;
   final Widget child;
-  const _Card(this.title, this.semantic, this.onTap, this.child);
+
+  /// The Day / Week In Review ground (purple to slate-teal) with its rim, in
+  /// place of the flat card.
+  final bool review;
+  const _Card(this.title, this.semantic, this.onTap, this.child,
+      {this.review = false});
 
   @override
   Widget build(BuildContext c) {
     final card = Container(
       padding: const EdgeInsets.fromLTRB(
           HT.padX, HT.padTop, HT.padX - S.x1 - S.hair, HT.padBottom),
-      decoration: const BoxDecoration(
-        color: HM.card,
-        borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
+      decoration: BoxDecoration(
+        color: review ? null : HM.card,
+        gradient: review
+            ? const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [DC.reviewFillA, DC.reviewFillB, DC.reviewFillC],
+                stops: [0, .5, 1],
+              )
+            : null,
+        border: review
+            ? Border.all(color: DC.stripRimB.withValues(alpha: .22))
+            : null,
+        borderRadius: const BorderRadius.all(Radius.circular(HT.radius)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
@@ -604,16 +639,25 @@ class HealthMonitorCard extends StatelessWidget {
         columns.add(Container(width: S.hair, color: HT.divider));
       }
       columns.add(Expanded(
-        child: Column(children: [
-          vitalGlyph(v.key, HM.icon, size: HT.vitalIcon),
-          const SizedBox(height: S.x2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(v.short, maxLines: 1, style: HT.vital.copyWith(color: DC.pure)),
-          ),
-          const SizedBox(height: S.x2),
-          square(v),
-        ]),
+        // A held column opens what that vital is; a tap still goes to the
+        // Health Monitor, through the card.
+        child: Pressable(
+          // A press without a target still lets the hold through.
+          onTap: onTap ?? () {},
+          onLongPress: () => unawaited(showVitalInfo(c, v.key)),
+          semanticLabel: '${v.short}. Hold for what it is',
+          child: Column(children: [
+            vitalGlyph(v.key, HM.icon, size: HT.vitalIcon),
+            const SizedBox(height: S.x2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(v.short,
+                  maxLines: 1, style: HT.vital.copyWith(color: DC.pure)),
+            ),
+            const SizedBox(height: S.x2),
+            square(v),
+          ]),
+        ),
       ));
     }
 

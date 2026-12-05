@@ -17,6 +17,7 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/health_monitor.dart';
+import 'package:openstrap_edge/ui2/screens/health_tab.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 /// Twenty nights of history, then tonight's reading last.
@@ -148,6 +149,70 @@ void main() {
     expect(_inkOf(t, hrv), HM.within);
     // No skin reading: no number, no range.
     expect(find.text('No data'), findsOneWidget);
+  });
+
+  testWidgets('a held tile opens the info card: status in plain ink, the bands, '
+      'and a short tap still goes on', (t) async {
+    final app = AppState.forTesting()..repo = _Repo();
+    addTearDown(app.dispose);
+    await _pump(t, app);
+
+    await t.longPress(find.text('RHR'));
+    await t.pump(const Duration(milliseconds: 400));
+    final r = whoopMonitorReading(_rhr.last, _rhr.sublist(0, _rhr.length - 1),
+        harmfulUp: true)!;
+    final status = 'ELEVATED > ${r.hi.toStringAsFixed(0)}';
+    // The words are plain ink; only the chip beside them carries the colour.
+    expect(_inkOf(t, status), DC.ink);
+    expect(find.textContaining('last 30 nights'), findsOneWidget);
+    expect(find.textContaining('Usual = '), findsOneWidget);
+    expect(find.textContaining('Flagged = above'), findsOneWidget);
+    await t.tap(find.byIcon(LucideIcons.x));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Usual = '), findsNothing);
+  });
+
+  testWidgets('a held tile with no reading says so, and invents no range',
+      (t) async {
+    final app = AppState.forTesting()..repo = _Repo(empty: true);
+    addTearDown(app.dispose);
+    await _pump(t, app);
+
+    await t.longPress(find.text('RHR'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('no reading for last night'), findsOneWidget);
+    expect(find.textContaining('Usual = '), findsNothing);
+  });
+
+  testWidgets('a held column on the Health tab opens the same card',
+      (t) async {
+    t.view.physicalSize = const Size(393, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = AppState.forTesting()..repo = _Repo();
+    addTearDown(app.dispose);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(
+          body: HealthTabView(
+            heart: SizedBox(height: 40),
+            data: HealthTabData(vitals: [
+              (key: 'resting_hr', short: 'RHR', present: true, side: Side.above),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    await t.pump();
+    await t.longPress(find.text('RHR'));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('Flagged = above'), findsOneWidget);
   });
 
   testWidgets('a °C skin reading never shows its SD range', (t) async {

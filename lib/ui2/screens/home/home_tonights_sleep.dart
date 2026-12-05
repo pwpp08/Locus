@@ -55,7 +55,7 @@ class HomeTonightsSleep extends StatelessWidget {
         ]);
 
     return Surface(
-      pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+      pad: const EdgeInsets.fromLTRB(S.x4, S.half, S.x4, S.x3),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Pressable(
           onTap: () => Navigator.of(c).push(
@@ -120,9 +120,9 @@ class HomeTonightsSleep extends StatelessWidget {
           onTap: openAlarm,
           semanticLabel: at == null ? 'Set alarm' : 'Edit alarm',
           child: Container(
-            height: 36.0,
+            height: S.x10,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: p.card2, borderRadius: R.rSm),
+            decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(LucideIcons.pencil, size: I.sm, color: p.ink),
               const SizedBox(width: S.x2),

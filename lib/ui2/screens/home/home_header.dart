@@ -165,11 +165,11 @@ class DayPager extends StatelessWidget {
   /// 40 pt for each arrow (44 here, the least a tap may be), the label in 12 pt tracked caps with 18 pt either
   /// side inside its lighter pill. The pill hugs the label, so TODAY is
   /// narrower than SAT, NOV 21.
-  static const _h = S.x8 + S.x1;
+  static const _h = S.x8;
   // 44 pt, not the reference's 40: the least a tap target may be.
   static const _arrow = S.x10 + S.x1;
-  static const _pad = S.x4 + S.half;
-  static final _r = BorderRadius.circular(S.x3);
+  static const _pad = S.x4;
+  static final _r = BorderRadius.circular(S.x4);
 
   /// The width the pager takes round [label], unshrunk.
   static double _natural(BuildContext c, String label) {
@@ -262,7 +262,7 @@ class DayPager extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: (S.tap - _h) / 2),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Color.alphaBlend(p.ink.withValues(alpha: .05), p.bg),
+                  color: C.homeDateTrack,
                   borderRadius: _r,
                 ),
               ),
@@ -288,8 +288,7 @@ class DayPager extends StatelessWidget {
                       height: _h,
                       padding: const EdgeInsets.symmetric(horizontal: _pad),
                       decoration: BoxDecoration(
-                        color: Color.alphaBlend(
-                            p.ink.withValues(alpha: .14), p.bg),
+                        color: C.homeDatePill,
                         borderRadius: _r,
                       ),
                       // Hugs the label: an alignment here stretched the pill

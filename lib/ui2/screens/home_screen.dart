@@ -800,14 +800,14 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final today = todayLabel(widget.now);
     final cur = _day ?? dayId ?? today;
     return Padding(
-      padding: const EdgeInsets.only(top: S.x3, bottom: S.x4),
+      padding: const EdgeInsets.only(top: S.half, bottom: S.x2),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         LayoutBuilder(builder: (c, box) {
           // The pager may take all the width between the avatar and the
           // battery and band, less a gap each side. It sits centred when it
           // fits there and moves off centre only as far as it must.
           final room = box.maxWidth -
-              (S.x8 + S.x1) -
+              S.x8 -
               HomeDeviceStatus.widestOf(c) -
               2 * S.x3;
           return SizedBox(
@@ -828,7 +828,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               LayoutId(
                   id: #avatar,
                   child:
-                      ProfileAvatar(accent: C.dialStrain, size: S.x8 + S.x1)),
+                      ProfileAvatar(accent: C.dialStrain, size: S.x8)),
               LayoutId(id: #status, child: _DeviceStatus()),
             ]),
           );
@@ -967,7 +967,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ),
       if (rebuilt != null) ...[rebuilt, const SizedBox(height: S.x3)],
       ...?_bodyWatch(c, d, todayLabel(widget.now)),
-      const SizedBox(height: S.x5),
+      const SizedBox(height: S.x2 + S.half),
 
       if (!bare && isToday)
         if (_phaseStatusCard(
@@ -1039,6 +1039,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // past day and under today's cards alike.
       _SectionHead(
         'My Day',
+        top: S.x2,
+        inset: S.x1,
+        shift: S.x1,
+        style: F.homeTitle,
         trailing: Builder(builder: (b) {
           return PlusButton(onTap: () async {
             final box = b.findRenderObject() as RenderBox?;
@@ -1179,7 +1183,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),
       ),
       if (isToday) ...[
-        const SizedBox(height: S.x3),
+        const SizedBox(height: S.x4),
         Builder(builder: (c) {
           final alarm = alarmArmOfContext(c);
           // The wake time is the first alarm when one is set (the same rule
@@ -1202,7 +1206,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       ],
 
       if (isToday && _energy != null) ...[
-        const SizedBox(height: S.x3),
+        const SizedBox(height: S.x4),
         EnergyReserveCard(
           data: _energy!,
           midnight: _energyMidnight,
@@ -1222,7 +1226,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       ],
 
       if (isToday && _insightTitles.isNotEmpty) ...[
-        const SizedBox(height: S.x3),
+        const SizedBox(height: S.x4),
         InsightUnlockedCard(
           titles: _insightTitles,
           onOpen: () {

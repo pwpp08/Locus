@@ -9,7 +9,6 @@ import '../../../state/prefs.dart';
 import '../../../l10n/presentation_text.dart';
 import '../../charts.dart' show DashedRing, Ring;
 import '../../grammar.dart' show Pressable;
-import '../../marks.dart' show BoldChevron;
 import '../../theme.dart' show C, F, P, S, animate;
 import '../status_overlay.dart' show runWithStatus;
 import 'home_data.dart';
@@ -104,7 +103,6 @@ class HomeDials extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var i = 0; i < rings.length; i++) ...[
-            if (i > 0) const SizedBox(width: S.x3),
             Expanded(
               child: HomeScoreDial(
                 rings[i],
@@ -128,7 +126,6 @@ class HomeDials extends StatelessWidget {
         const SizedBox(height: S.x6),
         const _SleepCard(),
       ],
-      const SizedBox(height: S.x3),
     ]);
   }
 }
@@ -244,11 +241,11 @@ class DialNumber extends StatelessWidget {
         textBaseline: TextBaseline.alphabetic,
         children: [
           Text(value,
-              style: F.n34.copyWith(color: color, fontWeight: FontWeight.w700)),
+              style: F.homeDial.copyWith(color: color)),
           if (suffix.isNotEmpty)
             Text(suffix,
                 style:
-                    F.n17.copyWith(color: color, fontWeight: FontWeight.w700)),
+                    F.n24.copyWith(color: color, fontWeight: FontWeight.w700)),
         ],
       );
 }
@@ -282,7 +279,7 @@ class HomeScoreDial extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: S.x16 * 2 + S.x4),
           child: FractionallySizedBox(
-            widthFactor: 0.85,
+            widthFactor: 0.835,
             child: AspectRatio(
               key: ringKey,
               aspectRatio: 1,
@@ -293,28 +290,28 @@ class HomeScoreDial extends StatelessWidget {
                   child: ring,
                 ),
                 child: LayoutBuilder(builder: (c, box) {
-                  final stroke = box.maxWidth * .058;
+                  final stroke = box.maxWidth * .067;
                   final target = r.kind == HomeRingKind.strain ? strainBand(d) : null;
                   return Stack(alignment: Alignment.center, children: [
                     CustomPaint(
                       size: Size.infinite,
                       painter: r.calibrating
-                          ? DashedRing(frac ?? 0, p.ink3, p.track,
+                          ? DashedRing(frac ?? 0, p.ink3, C.homeRingTrack,
                               stroke: stroke, segments: r.need ?? 24)
-                          : Ring(frac ?? 0, arc, p.track,
+                          : Ring(frac ?? 0, arc, C.homeRingTrack,
                               stroke: stroke,
                               t: animate(c, 1),
                               solid: true,
                               flatStart: true,
                               band: target?.band,
                               bandColor: Color.alphaBlend(
-                                  p.ink.withValues(alpha: .24), p.track),
+                                  p.ink.withValues(alpha: .24), C.homeRingTrack),
                               tick: target?.optimal,
                               tickColor: p.ink,
                               tickWidth: .26),
                     ),
                     Padding(
-                      padding: EdgeInsets.all(stroke + S.x2),
+                      padding: EdgeInsets.all(stroke + S.x1),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: DialNumber(value, suffix,
@@ -327,16 +324,10 @@ class HomeScoreDial extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: S.x3),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(
-            child: Text(name.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: F.caps.copyWith(color: p.ink)),
-          ),
-          const SizedBox(width: S.x2),
-          BoldChevron(left: false, color: p.ink3, height: S.x3),
-        ]),
+        const SizedBox(height: S.x2),
+        Text(name.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: F.caps.copyWith(color: p.ink)),
         if (r.provisional || r.calibrating) ...[
           const SizedBox(height: S.half),
           Text(presentationText(l, r.sub),

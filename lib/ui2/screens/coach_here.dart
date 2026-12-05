@@ -119,11 +119,16 @@ class CoachHere extends StatefulWidget {
   /// screen then. Null while the screen has nothing to review yet.
   final ReviewTopic? Function() topic;
   final bool auto;
+
+  /// The screen's name. A screen with nothing of its own to review (topic
+  /// null) still opens the coach on it: "my" plus its name.
+  final String? screen;
   const CoachHere({
     super.key,
     required this.child,
     required this.topic,
     this.auto = false,
+    this.screen,
   });
 
   @override
@@ -256,7 +261,11 @@ class _CoachHereState extends State<CoachHere>
         }
         final t = widget.topic();
         if (t == null) {
-          openCoachSheet(context);
+          final name = widget.screen;
+          openCoachSheet(context,
+              initialMessage: name == null
+                  ? null
+                  : 'What stands out in my ${name.toLowerCase()} lately?');
           return;
         }
         _run(t, open: true);

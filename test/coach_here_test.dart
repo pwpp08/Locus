@@ -10,6 +10,8 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart';
 import 'package:openstrap_edge/ui2/screens/coach_here.dart';
+import 'package:openstrap_edge/ui2/screens/dial_parts.dart';
+import 'package:openstrap_edge/ui2/screens/metric_detail.dart' show detailScaffold;
 import 'package:openstrap_edge/ui2/screens/nap_detail.dart';
 import 'package:openstrap_edge/ui2/screens/review_topics.dart';
 import 'package:openstrap_edge/ui2/screens/sleep_detail.dart';
@@ -50,6 +52,26 @@ void main() {
     expect(find.text('the screen'), findsOneWidget);
     expect(find.bySemanticsLabel('Ask the AI coach'), findsNothing);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('every detail page carries the coach button, reviewed or not',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Builder(
+          builder: (c) => detailScaffold(c, 'Steps', const [Text('body')])),
+    ));
+    await t.pump();
+    final here = t.widget<CoachHere>(find.byType(CoachHere));
+    expect(here.screen, 'Steps');
+    expect(here.topic(), isNull, reason: 'no review of its own: plain coach');
+
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: const DialScaffold(title: 'Recovery', children: [Text('body')]),
+    ));
+    await t.pump();
+    expect(t.widget<CoachHere>(find.byType(CoachHere)).screen, 'Recovery');
   });
 
   test('a sleep review states only the numbers the night has', () {

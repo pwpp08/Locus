@@ -142,6 +142,12 @@ class C {
   static const dialSleep = Color(0xFF7BA1BB);
   static const dialStrain = Color(0xFF0093E7);
 
+  // Home's reference measures: the date pager's slate track and its lighter
+  // centre pill, and the dials' track.
+  static const homeDateTrack = Color(0xFF313A3F);
+  static const homeDatePill = Color(0xFF454E53);
+  static const homeRingTrack = Color(0xFF363E41);
+
   // The strain screen's own set, read off its reference: the three strain
   // bands Trend View counts days into (the top band is [dialStrain]), the
   // down-arrow orange, and the five HR zones as the stacked cards draw them.
@@ -457,6 +463,29 @@ class F {
       height: 34 / 28,
       fontWeight: FontWeight.w500,
       letterSpacing: -.7);
+  /// Home's "My Day" head: measured off the reference, 22 pt.
+  static const homeTitle = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 22,
+      height: 28 / 22,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.5);
+  /// Home's dial figure (32 pt) and the times on an activity row (11 pt).
+  static const homeDial = TextStyle(
+      fontFamily: _n,
+      fontFamilyFallback: _nb,
+      fontSize: 32,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.3,
+      fontFeatures: _tab);
+  static const homeStamp = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 11,
+      height: 16 / 11,
+      fontWeight: FontWeight.w500);
   static const t2 = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,

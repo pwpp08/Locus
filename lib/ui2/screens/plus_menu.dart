@@ -48,7 +48,7 @@ class PlusButton extends StatelessWidget {
   const PlusButton({super.key, required this.onTap, this.open = false});
 
   /// The button's side: 15% under the 44 it was (2026-12-03).
-  static const size = (S.x10 + S.x1) * .85;
+  static const size = S.x8 + S.x1;
 
   @override
   Widget build(BuildContext c) {
@@ -65,10 +65,10 @@ class PlusButton extends StatelessWidget {
           // Opaque when open: it sits over the real button, whose plus would
           // otherwise show through it.
           color: open ? C.char : p.ink,
-          borderRadius: R.rMd,
+          borderRadius: BorderRadius.circular(R.md + S.half),
         ),
         child: Icon(open ? LucideIcons.xBold : LucideIcons.plus,
-            size: open ? I.lg : I.md, color: open ? C.white : p.bg),
+            size: I.lg, color: open ? C.white : p.bg),
       ),
     );
   }

@@ -1,11 +1,14 @@
 package wtf.openstrap.openstrap_edge
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,9 +18,13 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -25,6 +32,7 @@ import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
@@ -54,6 +62,8 @@ object LiveActivityNotifier {
     private const val METHOD_CHANNEL = "openstrap/live_activity"
     private const val CHANNEL_ID = "live_workout"
     private const val OWN_ID = 4310
+    private const val LOCK_CHANNEL_ID = "live_workout_lock"
+    private const val LOCK_ID = 4311
     private const val TAG = "LiveActivity"
 
     /** The page under the card, and the grey of zone 0 and the labels. */
@@ -113,6 +123,7 @@ object LiveActivityNotifier {
                         post(app)
                         // The workout shows over the lock screen while it runs.
                         MainActivity.setShowOverLock(true)
+                        watchScreen(app)
                         result.success(true)
                     }
                     "update" -> {
@@ -135,12 +146,132 @@ object LiveActivityNotifier {
                         session = null
                         frame = Frame()
                         MainActivity.setShowOverLock(false)
+                        unwatchScreen(app)
                         restore(app)
+                        result.success(true)
+                    }
+                    "canUseFullScreenIntent" -> {
+                        val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        result.success(
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                                nm.canUseFullScreenIntent(),
+                        )
+                    }
+                    "openFullScreenSettings" -> {
+                        openFullScreenSettings(app)
                         result.success(true)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    // ── over the lock screen from any app ────────────────────────────────
+
+    private var screenReceiver: BroadcastReceiver? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * While a workout is live: when the screen comes on with the keyguard up
+     * (the power button), post a full-screen-intent notification so the live
+     * screen opens over the lock screen whatever app was in front. Posted at
+     * screen ON, not OFF: a full-screen intent fires the moment it is posted,
+     * and one posted as the screen goes dark would light it straight up again.
+     */
+    private fun watchScreen(ctx: Context) {
+        if (screenReceiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (session == null) return
+                val km = c.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                if (km.isKeyguardLocked) postLockScreen(c)
+            }
+        }
+        // SCREEN_ON is a protected system broadcast: not exported is right.
+        ContextCompat.registerReceiver(
+            ctx, r, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        screenReceiver = r
+    }
+
+    private fun unwatchScreen(ctx: Context) {
+        screenReceiver?.let {
+            try {
+                ctx.unregisterReceiver(it)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "unregister: $e")
+            }
+        }
+        screenReceiver = null
+        main.removeCallbacksAndMessages(null)
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LOCK_ID)
+    }
+
+    private fun ensureLockChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(LOCK_CHANNEL_ID) != null) return
+        // High importance is what a full-screen intent needs; silent all the same.
+        val ch = NotificationChannel(
+            LOCK_CHANNEL_ID, "Workout on lock screen", NotificationManager.IMPORTANCE_HIGH,
+        )
+        ch.description = "Opens your live workout when you wake the phone"
+        ch.setSound(null, null)
+        ch.enableVibration(false)
+        ch.setShowBadge(false)
+        ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(ch)
+    }
+
+    private fun postLockScreen(ctx: Context) {
+        val s = session ?: return
+        ensureLockChannel(ctx)
+        val i = Intent(ctx, MainActivity::class.java)
+        i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        i.putExtra(MainActivity.EXTRA_ROUTE, "/workouts/idle")
+        val pi = PendingIntent.getActivity(
+            ctx, 1, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(ctx, LOCK_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_live_heart)
+            .setContentTitle(s.name)
+            .setContentText("Workout in progress")
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+            .build()
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        try {
+            nm.notify(LOCK_ID, n)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "lock screen notify refused: $e")
+            return
+        }
+        // It has done its job once the screen is up; do not leave it in the shade.
+        main.removeCallbacksAndMessages(null)
+        main.postDelayed({ nm.cancel(LOCK_ID) }, 10_000)
+    }
+
+    private fun openFullScreenSettings(ctx: Context) {
+        val tries = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            tries.add(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + ctx.packageName)))
+        }
+        tries.add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        for (i in tries) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "settings: $e")
+            }
+        }
     }
 
     /** The workout's notification while one is live, for the tracking

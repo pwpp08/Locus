@@ -16,6 +16,7 @@ import '../../data/db.dart';
 import '../../state/clock_format.dart';
 import '../activity/catalogue.dart';
 import '../ui2.dart';
+import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart' show repoOf;
 import 'movement_lane.dart';
 import 'window_editor.dart' show HrPoint;
@@ -226,7 +227,10 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
       backgroundColor: p.bg,
       // Edge to edge: the top strip used to stop short of the screen's side
       // inset and looked cut off. Only the content keeps clear of a notch.
-      body: SafeArea(
+      body: CoachHere(
+        topic: () => null,
+        screen: 'Heart rate',
+        child: SafeArea(
         left: false,
         right: false,
         child: LayoutBuilder(builder: (c, box) {
@@ -437,6 +441,7 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
             ),
           ]);
         }),
+      ),
       ),
     );
   }
