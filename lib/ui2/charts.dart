@@ -620,6 +620,10 @@ class Ring extends CustomPainter {
   /// With [flatStart]: the square start has its corners rounded off.
   final bool softStart;
 
+  /// Both ends of the arc (and of [band]) square, their corners rounded to
+  /// about 30% of the stroke: the Home dials' finish.
+  final bool softEnds;
+
   /// A lighter stretch of the track, as fractions of the turn (the strain
   /// target), and a tick across the track at [tick]. Both draw under the arc.
   final (double, double)? band;
@@ -635,6 +639,7 @@ class Ring extends CustomPainter {
       this.solid = false,
       this.flatStart = false,
       this.softStart = false,
+      this.softEnds = false,
       this.band,
       this.bandColor,
       this.tick,
@@ -655,7 +660,10 @@ class Ring extends CustomPainter {
         ..color = track,
     );
     final b = band;
-    if (b != null && b.$2 > b.$1) {
+    if (softEnds && b != null && b.$2 > b.$1) {
+      _softArc(cv, c, r, -pi / 2 + 2 * pi * b.$1.clamp(0, 1),
+          2 * pi * (b.$2.clamp(0, 1) - b.$1.clamp(0, 1)), bandColor ?? track);
+    } else if (b != null && b.$2 > b.$1) {
       cv.drawArc(
         Rect.fromCircle(center: c, radius: r),
         -pi / 2 + 2 * pi * b.$1.clamp(0, 1),
@@ -680,6 +688,20 @@ class Ring extends CustomPainter {
     }
     final sweep = 2 * pi * v.clamp(0, 1) * t.clamp(0, 1);
     if (sweep <= 0) return;
+    if (softEnds && solid) {
+      if (sweep >= 2 * pi - .02) {
+        cv.drawCircle(
+            c,
+            r,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = stroke
+              ..color = color);
+      } else {
+        _softArc(cv, c, r, -pi / 2, sweep, color);
+      }
+      return;
+    }
     if (flatStart && solid) {
       cv.drawArc(
         Rect.fromCircle(center: c, radius: r),
@@ -728,6 +750,31 @@ class Ring extends CustomPainter {
     );
   }
 
+  /// An arc of the ring with square ends whose corners are rounded: the
+  /// sector is inset by the corner radius and then filled and stroked with
+  /// round joins, which grows it back to full size with round corners.
+  void _softArc(Canvas cv, Offset c, double r, double a0, double sweep,
+      Color color) {
+    final cr = stroke * .28;
+    final da = cr / r;
+    if (sweep <= 2 * da) return;
+    final ro = r + stroke / 2 - cr, ri = r - stroke / 2 + cr;
+    final s0 = a0 + da, sw = sweep - 2 * da;
+    final path = Path()
+      ..arcTo(Rect.fromCircle(center: c, radius: ro), s0, sw, true)
+      ..lineTo(c.dx + ri * cos(s0 + sw), c.dy + ri * sin(s0 + sw))
+      ..arcTo(Rect.fromCircle(center: c, radius: ri), s0 + sw, -sw, false)
+      ..close();
+    cv.drawPath(path, Paint()..color = color);
+    cv.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = cr * 2
+          ..strokeJoin = StrokeJoin.round);
+  }
+
   @override
   bool shouldRepaint(covariant Ring o) =>
       o.v != v ||
@@ -736,6 +783,7 @@ class Ring extends CustomPainter {
       o.color != color ||
       o.stroke != stroke ||
       o.band != band ||
+      o.softEnds != softEnds ||
       o.tick != tick;
 }
 

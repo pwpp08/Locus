@@ -35,6 +35,7 @@ import '../../l10n/date_text.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../screens/home_screen.dart'
     show monthShortName, repoOf, weekdayShortName;
+import '../screens/home/home_my_day.dart' show HomeSpanPainter;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../screens/review_topics.dart' show strainReviewTopic;
 import '../screens/trend_view.dart';
@@ -451,13 +452,11 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
           ],
           const SizedBox(height: S.x8),
           _todaysActivities(p, l),
-          const SizedBox(height: S.x8),
+          const SizedBox(height: S.x8 - S.x1 + S.hair),
           _weeklyTrends(p, l, today),
           // The curve card follows the week's cards at their own spacing.
           const SizedBox(height: S.x3),
           ..._throughTheDay(p, l, d),
-          Section(l?.dayStrainInputsSection ?? 'What this is made of',
-              _inputs(p, l, d)),
         ],
       ],
       review: () => strainReviewTopic(d),
@@ -676,9 +675,11 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
   Widget _todaysActivities(P p, AppLocalizations? l) {
     final sessions = _t.sessions;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text("Today's Activities",
-          style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-      const SizedBox(height: S.x4),
+      Padding(
+        padding: const EdgeInsets.only(left: S.x1),
+        child: Text("Today's Activities", style: F.homeHead.copyWith(color: p.ink)),
+      ),
+      const SizedBox(height: S.x6),
       if (sessions.isEmpty)
         Text('No activities were recorded for this day.',
             style: F.cap.copyWith(color: p.ink3))
@@ -712,9 +713,11 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
 
     String hmm(double? v) => trendFormat(trendMetricOf('zones_13')!, v);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Weekly Trends',
-          style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-      const SizedBox(height: S.x4),
+      Padding(
+        padding: const EdgeInsets.only(left: S.x1),
+        child: Text('Weekly Trends', style: F.homeHead.copyWith(color: p.ink)),
+      ),
+      const SizedBox(height: S.x6),
       _WeekCard(
         title: 'Strain',
         metricId: 'strain',
@@ -782,21 +785,24 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
         sourceAt: d.sources.isEmpty ? null : d.sourceAt,
         projection: _projection(d),
         title: l?.dayStrainChartTitle ?? 'Strain through the day',
-        footnote: l?.dayStrainChartFootnote(drawn) ??
-            'Effort above your usual waking pace. Once earned it stays for the day. From $drawn recorded waking minutes.',
+        footnote: [
+          l?.dayStrainChartFootnote(drawn) ??
+              'Effort above your usual waking pace. Once earned it stays for the day. From $drawn recorded waking minutes.',
+          // The assumed ceiling is printed, never hidden in the score.
+          if (d.maxHrUsed != null)
+            'Max heart rate assumed ${d.maxHrUsed!.round()} bpm, '
+                'from your age, not measured.',
+        ].join(' '),
       ),
       if (d.peakHr != null || d.wornMin != null) ...[
         const SizedBox(height: S.x4),
-        // In line with the card's own content above, not the card's edge.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: S.x5),
-          child: InlineMetrics([
-            if (d.peakHr != null)
-              (l?.dayStrainPeakHr ?? 'Peak HR', '${d.peakHr} bpm', C.dialStrain),
-            if (d.wornMin != null)
-              (l?.dayStrainWorn ?? 'Worn', durationText(d.wornMin!), C.stressLow),
-          ]),
-        ),
+        // Two equal halves of the page: each block centred on a third.
+        _CentredPair([
+          if (d.peakHr != null)
+            (l?.dayStrainPeakHr ?? 'Peak HR', '${d.peakHr} bpm'),
+          if (d.wornMin != null)
+            (l?.dayStrainWorn ?? 'Worn', durationText(d.wornMin!)),
+        ]),
       ],
     ];
   }
@@ -813,29 +819,53 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
         ? null
         : (from: minute, values: v, days: _t.earlier.length);
   }
+}
 
-  // ── the inputs, named ────────────────────────────────────────────────────
-  Widget _inputs(P p, AppLocalizations? l, DayStrainData d) {
-    final max = d.maxHrUsed;
-    return Surface(
-      elevation: 0,
-      color: p.card2,
-      child: Text(
-        [
-          l?.dayStrainInputsBase ??
-              'How hard your heart worked while awake, by minutes in each heart-rate zone, on a 0–21 scale.',
-          if (max != null)
-            l?.dayStrainInputsMaxHr(max.round()) ??
-                'It was integrated against an assumed maximum of '
-                    '${max.round()} bpm — estimated from your age and your strap, '
-                    'not measured.',
-          l?.dayStrainInputsRhrAnchor ??
-              'The other anchor is your resting heart rate from the night before, '
-                  'so a night the band missed moves the whole day.',
-        ].join(' '),
-        style: F.cap.copyWith(color: p.ink3, height: 1.5),
-      ),
-    );
+/// Label-and-value blocks centred on 1/3 and 2/3 of the page's width (a lone
+/// block on the middle), each block's label and value centred on each other.
+class _CentredPair extends StatelessWidget {
+  final List<(String, String)> items;
+  const _CentredPair(this.items);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final page = MediaQuery.sizeOf(c).width;
+    return LayoutBuilder(builder: (c, box) {
+      // The page's thirds, measured inside this box; a box wider than the
+      // reported page (tests, split screen) falls back to its own thirds.
+      final w = box.maxWidth;
+      final pad = ((page - w) / 2).clamp(0.0, w / 6);
+      final cw = w / 3 - S.x2;
+      Widget block((String, String) e) => SizedBox(
+            width: cw,
+            child: Column(children: [
+              Text(e.$1.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: F.over.copyWith(
+                      color: p.ink3,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4)),
+              const SizedBox(height: S.x1),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(e.$2,
+                    maxLines: 1, style: F.n24.copyWith(color: p.ink)),
+              ),
+            ]),
+          );
+      if (items.length < 2) {
+        return Center(child: block(items.first));
+      }
+      final full = w + 2 * pad;
+      final c1 = full / 3 - pad, c2 = full * 2 / 3 - pad;
+      return Row(children: [
+        SizedBox(width: math.max(0.0, c1 - cw / 2)),
+        block(items[0]),
+        SizedBox(width: math.max(0.0, c2 - c1 - cw)),
+        block(items[1]),
+      ]);
+    });
   }
 }
 
@@ -931,45 +961,55 @@ class ActivityCard extends StatelessWidget {
           (_) => WorkoutDetailScreen(session: session),
           name: 'WorkoutDetailScreen')),
       semanticLabel: '${act?.name ?? type}, open the activity',
+      // The same row as Home's Activities card, measured off the reference.
       child: Container(
-      margin: const EdgeInsets.only(bottom: S.x3),
-      padding: const EdgeInsets.all(S.x2),
-      decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
-      child: Row(children: [
-        Container(
-          width: S.x16 * 1.75,
-          height: S.x12,
-          padding: const EdgeInsets.symmetric(horizontal: S.x3),
-          decoration: BoxDecoration(color: C.dialStrain, borderRadius: R.rMd),
-          child: Row(children: [
-            Icon(act?.icon ?? kUnknownActivityIcon, size: I.lg, color: C.white),
-            const SizedBox(width: S.x2),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(strain == null ? '--' : strain.toStringAsFixed(1),
-                    style: F.n24.copyWith(color: C.white, fontWeight: FontWeight.w700)),
+        margin: const EdgeInsets.only(bottom: S.x4),
+        padding: const EdgeInsets.all(S.x2),
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rXl),
+        child: Row(children: [
+          Container(
+            width: 100.0,
+            height: S.x10,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: C.dialStrain,
+                borderRadius: BorderRadius.circular(R.md + S.half)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(act?.icon ?? kUnknownActivityIcon,
+                  size: I.lg, color: C.white),
+              const SizedBox(width: S.x2),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(strain == null ? '--' : strain.toStringAsFixed(1),
+                      style: F.n17
+                          .copyWith(color: C.white, fontWeight: FontWeight.w700)),
+                ),
               ),
-            ),
+            ]),
+          ),
+          const SizedBox(width: S.x4),
+          Expanded(
+            child: Text((act?.name ?? type).toUpperCase(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: F.caps.copyWith(color: p.ink, letterSpacing: .6)),
+          ),
+          const SizedBox(width: S.x2),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(_clock(start), style: F.homeStamp.copyWith(color: p.ink3)),
+            Text(end == null ? '--' : _clock(end),
+                style: F.homeStamp.copyWith(color: p.ink3)),
           ]),
-        ),
-        const SizedBox(width: S.x4),
-        Expanded(
-          child: Text((act?.name ?? type).toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-        ),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(_clock(start), style: F.num(F.cap).copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
-          Text(end == null ? '--' : _clock(end),
-              style: F.num(F.cap).copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
+          const SizedBox(width: S.x1 + S.hair),
+          SizedBox(
+            width: S.x2,
+            height: S.x5 + S.half,
+            child: CustomPaint(painter: HomeSpanPainter(C.dialStrain)),
+          ),
         ]),
-        const SizedBox(width: S.x2),
-        Container(width: S.half * 1.5, height: S.x8, color: C.dialStrain),
-      ]),
-    ));
+      ),
+    );
   }
 }
 

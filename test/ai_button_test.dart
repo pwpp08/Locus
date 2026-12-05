@@ -124,7 +124,7 @@ void main() {
     ));
     await t.tap(find.byKey(const Key('open')));
     await t.pumpAndSettle();
-    final row = find.text('UPLOAD IMAGE');
+    final row = find.text('Upload image');
     expect(t.getTopLeft(row).dx, lessThan(200));
     await t.tap(row);
     await t.pumpAndSettle();

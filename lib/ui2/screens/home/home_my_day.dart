@@ -165,6 +165,10 @@ class DayReviewRow extends StatelessWidget {
   final VoidCallback onOpen;
   const DayReviewRow({super.key, required this.onOpen});
 
+  /// True while the recap is being written in the background: the strip says
+  /// "Analyzing…" and ignores taps.
+  static final analyzing = ValueNotifier<bool>(false);
+
   /// How long before the usual bedtime the strip appears.
   static const leadMin = 90;
 
@@ -182,11 +186,14 @@ class DayReviewRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext c) => MyDayStrip(
-        icon: LucideIcons.moon,
-        title: 'Your Day In Review',
-        fill: const [DC.reviewFillA, DC.reviewFillB, DC.reviewFillC],
-        onTap: onOpen,
+  Widget build(BuildContext c) => ValueListenableBuilder<bool>(
+        valueListenable: analyzing,
+        builder: (c, busy, _) => MyDayStrip(
+          icon: LucideIcons.moon,
+          title: busy ? 'Analyzing…' : 'Your Day In Review',
+          fill: const [DC.reviewFillA, DC.reviewFillB, DC.reviewFillC],
+          onTap: busy ? () {} : onOpen,
+        ),
       );
 }
 

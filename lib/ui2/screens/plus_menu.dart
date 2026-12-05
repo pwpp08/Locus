@@ -95,7 +95,6 @@ class PlusMenu<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final size = MediaQuery.sizeOf(c);
     final inset = MediaQuery.paddingOf(c);
     final h = rows.length * _row + 2 * _pad;
@@ -125,8 +124,8 @@ class PlusMenu<T> extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(R.lg),
-              color: Color.alphaBlend(p.ink.withValues(alpha: .10), p.card),
-              border: Border.all(color: p.ink.withValues(alpha: .12)),
+              color: DC.sheetTop,
+              border: Border.all(color: DC.line),
               boxShadow: [
                 BoxShadow(
                     color: C.char.withValues(alpha: .45),
@@ -146,16 +145,13 @@ class PlusMenu<T> extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: S.x4),
                         child: Row(children: [
-                          Icon(icon, size: I.md, color: p.ink2),
+                          Icon(icon, size: I.md, color: DC.ink2),
                           const SizedBox(width: S.x3),
                           Expanded(
-                            child: Text(label.toUpperCase(),
+                            child: Text(label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: F.caps.copyWith(
-                                    color: p.ink,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: .6)),
+                                style: F.body.copyWith(color: DC.ink)),
                           ),
                         ]),
                       ),

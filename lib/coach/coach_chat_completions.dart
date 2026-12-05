@@ -18,6 +18,77 @@ class CoachChatCompletions {
     };
   }
 
+  /// True for Google's OpenAI-compatible endpoint.
+  static bool isGemini(String apiBase) =>
+      apiBase.contains('generativelanguage.googleapis.com');
+
+  /// [body] reshaped for Gemini's OpenAI-compatible endpoint, which answers a
+  /// 400 "Request contains an invalid argument" to what OpenAI accepts:
+  /// - a model id with the native "models/" prefix;
+  /// - a tool whose parameters are an object with no properties, an empty
+  ///   `required` list, `additionalProperties`, `default`, `$schema`, a `type`
+  ///   written as a list, or an `enum` on something that is not a string.
+  static Map<String, dynamic> forGemini(Map<String, dynamic> body) {
+    final out = {...body};
+    final model = body['model'];
+    if (model is String && model.startsWith('models/')) {
+      out['model'] = model.substring('models/'.length);
+    }
+    final tools = body['tools'];
+    if (tools is List) {
+      out['tools'] = [
+        for (final t in tools)
+          if (t is Map) _geminiTool(t.cast<String, dynamic>()) else t,
+      ];
+    }
+    return out;
+  }
+
+  static Map<String, dynamic> _geminiTool(Map<String, dynamic> tool) {
+    final fn = tool['function'];
+    if (fn is! Map) return tool;
+    final f = Map<String, dynamic>.from(fn);
+    final params = f['parameters'];
+    if (params is Map) {
+      final clean = _schema(params.cast<String, dynamic>());
+      final props = clean['properties'];
+      if (props is Map && props.isEmpty) {
+        f.remove('parameters');
+      } else {
+        f['parameters'] = clean;
+      }
+    }
+    return {...tool, 'function': f};
+  }
+
+  static Map<String, dynamic> _schema(Map<String, dynamic> s) {
+    final out = <String, dynamic>{};
+    for (final e in s.entries) {
+      switch (e.key) {
+        case 'additionalProperties' || 'default' || r'$schema':
+          continue;
+        case 'type' when e.value is List:
+          final t = [for (final x in e.value as List) if (x != 'null') x];
+          out['type'] = t.isEmpty ? 'string' : t.first;
+        case 'required' when e.value is List && (e.value as List).isEmpty:
+          continue;
+        case 'properties' when e.value is Map:
+          out['properties'] = {
+            for (final p in (e.value as Map).entries)
+              p.key: p.value is Map
+                  ? _schema((p.value as Map).cast<String, dynamic>())
+                  : p.value,
+          };
+        case 'items' when e.value is Map:
+          out['items'] = _schema((e.value as Map).cast<String, dynamic>());
+        default:
+          out[e.key] = e.value;
+      }
+    }
+    if (out['enum'] is List && out['type'] != 'string') out.remove('enum');
+    return out;
+  }
+
   static Map<String, dynamic> reply(Map<String, dynamic> response) {
     final choices = response['choices'];
     if (choices == null || (choices is List && choices.isEmpty)) {

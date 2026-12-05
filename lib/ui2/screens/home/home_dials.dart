@@ -302,7 +302,7 @@ class HomeScoreDial extends StatelessWidget {
                               stroke: stroke,
                               t: animate(c, 1),
                               solid: true,
-                              flatStart: true,
+                              softEnds: true,
                               band: target?.band,
                               bandColor: Color.alphaBlend(
                                   p.ink.withValues(alpha: .24), C.homeRingTrack),

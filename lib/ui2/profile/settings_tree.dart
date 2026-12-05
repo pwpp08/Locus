@@ -30,6 +30,7 @@ import '../../state/units_controller.dart';
 import '../community/community.dart' show CommunityScreen;
 import 'import_hub.dart' show ImportHubScreen;
 import '../screens/coach.dart' show CoachSetup, openCoachSheet;
+import '../screens/ai_sent_screen.dart' show openAiSent;
 import '../screens/coach_memory_screen.dart' show CoachMemoryScreen;
 import '../screens/heart_rate_settings.dart' show HeartRateSettingsScreen;
 import '../ui2.dart';
@@ -426,9 +427,7 @@ class _AiSettingsState extends State<AiSettings> {
       CoachMemoryScreen(
         storageKey: key,
         onOpenChat: (id) => openCoachSheet(c, sessionId: id),
-        onSnapshot: () => openCoachSheet(c,
-            initialMessage: 'Give me a snapshot of what you know about me: '
-                'my goals, how I like to be coached, and my routine.'),
+        onSent: () => openAiSent(c),
       ),
     );
   }

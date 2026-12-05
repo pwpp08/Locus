@@ -67,7 +67,7 @@ void main() {
   Future<void> openEditor(WidgetTester t) async {
     await t.longPress(find.text('Home'));
     await t.pumpAndSettle();
-    expect(find.text('CUSTOMISE TABS'), findsOneWidget);
+    expect(find.text('Customise tabs'), findsOneWidget);
   }
 
   testWidgets('a long press on a tab opens the editor; a plain tap does not',
@@ -76,7 +76,7 @@ void main() {
     await mount(t);
     await t.tap(find.text('Strength'));
     await t.pumpAndSettle();
-    expect(find.text('CUSTOMISE TABS'), findsNothing);
+    expect(find.text('Customise tabs'), findsNothing);
     expect(find.text('body strength'), findsOneWidget);
     await openEditor(t);
   });

@@ -27,6 +27,7 @@ import 'coach_actions.dart';
 import 'coach_health.dart';
 import 'workout_plan.dart';
 import 'coach_chat_completions.dart';
+import 'coach_sent.dart';
 import 'coach_config.dart';
 import 'coach_db.dart';
 import 'coach_prompt.dart';
@@ -922,7 +923,9 @@ class CoachEngine {
     try {
       body = switch (api) {
         CoachApi.responses => CoachResponses.request(body, apiBase: apiBase),
-        CoachApi.chatCompletions => CoachChatCompletions.request(body),
+        CoachApi.chatCompletions => CoachChatCompletions.isGemini(apiBase)
+            ? CoachChatCompletions.forGemini(CoachChatCompletions.request(body))
+            : CoachChatCompletions.request(body),
       };
       // Recent Claude models reject sampling params with a 400, on Anthropic's
       // own endpoint and through any pass-through provider alike. Strip them for
@@ -955,6 +958,7 @@ class CoachEngine {
         );
       }
 
+      CoachSent.record(body, apiBase, payloadBytes);
       final uri = Uri.parse('$apiBase/${api.endpoint}');
       final headers = {
         if (config.hasKey) 'Authorization': 'Bearer ${config.apiKey}',

@@ -44,7 +44,7 @@ import 'calibration.dart' show Calibration, CalibrationCard;
 import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
 import '../../state/ai_master.dart';
-import 'coach.dart' show coachReadyNow, openCoachSheet;
+import 'coach.dart' show openCoachSheet;
 import 'coach_workout.dart' show TodayPlanCard;
 import '../../coach/workout_plan.dart';
 import '../activity/catalogue.dart' show activityByName;
@@ -1080,22 +1080,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             // heart-rate breakdown.
             if (DayReviewRow.due(now.hour * 60 + now.minute,
                 d.plan.usualBedMin ?? d.bedtime.value?.round())) {
-              return DayReviewRow(onOpen: () {
-                if (AiMaster.on && coachReadyNow(c)) {
-                  // The coach recaps the whole day from its own tools.
-                  openCoachSheet(c, initialMessage: kDayReviewAsk);
-                } else {
-                  unawaited(() async {
-                    final logged = await journalLoggedToday(today);
-                    if (!c.mounted) return;
-                    await openDayRecap(c,
-                        d: d,
-                        sessions: _sessions,
-                        stress: _stress,
-                        journalCount: logged);
-                  }());
-                }
-              });
+              return DayReviewRow(
+                onOpen: () => unawaited(runDayReview(c,
+                    d: d,
+                    day: today,
+                    sessions: _sessions,
+                    stress: _stress)),
+              );
             }
             // No AI, no outlook: it is the coach's briefing.
             if (!AiMaster.on) return const SizedBox.shrink();

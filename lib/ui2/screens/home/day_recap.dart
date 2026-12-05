@@ -6,8 +6,15 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../coach/coach_config.dart';
+import '../../../coach/coach_engine.dart';
 import '../../../data/db.dart' show LocalDb;
+import '../../../state/ai_master.dart';
+import '../coach.dart' show CoachSeed, coachReadyNow, openCoachSheet;
+import '../coach_here.dart' show reviewSystemPrompt;
+import 'home_my_day.dart' show DayReviewRow;
 
 import '../../grammar.dart' show AppSheet;
 import '../../theme.dart' show F, P, S;
@@ -127,6 +134,72 @@ List<RecapLine> buildDayRecap(
     ));
   }
   return out;
+}
+
+/// Tapping Your Day In Review: the strip says "Analyzing…" while the coach
+/// writes the recap from the day's own numbers (no prompt is posted to a
+/// chat), then the coach opens with the recap as its first turn. Without AI, or
+/// when the model cannot answer, the local recap sheet opens instead.
+Future<void> runDayReview(
+  BuildContext c, {
+  required HomeData d,
+  required String day,
+  List<Map<String, dynamic>> sessions = const [],
+  StressMonitorData? stress,
+}) async {
+  if (DayReviewRow.analyzing.value) return;
+  final ai = AiMaster.on && coachReadyNow(c);
+  final cfg = ai ? c.read<CoachConfig>() : null;
+  DayReviewRow.analyzing.value = true;
+  String? text;
+  int logged = 0;
+  try {
+    logged = await journalLoggedToday(day);
+    if (cfg != null) {
+      final lines = buildDayRecap(d,
+          sessions: sessions, stress: stress, journalCount: logged);
+      text = await writeDayReview(cfg, lines);
+    }
+  } finally {
+    DayReviewRow.analyzing.value = false;
+  }
+  if (!c.mounted) return;
+  if (text != null) {
+    await openCoachSheet(c,
+        seed: CoachSeed('Recap my day', text, title: 'Your Day In Review'));
+    return;
+  }
+  await openDayRecap(c,
+      d: d, sessions: sessions, stress: stress, journalCount: logged);
+}
+
+/// The model's recap of [lines], or null when it cannot be had.
+Future<String?> writeDayReview(CoachConfig cfg, List<RecapLine> lines) async {
+  try {
+    final raw = await CoachEngine.chatOnce(config: cfg, messages: [
+      {
+        'role': 'system',
+        'content': reviewSystemPrompt()
+            .replaceAll('two or three short sentences, at most 55 words',
+                'four to six short sentences, at most 100 words')
+            .replaceAll('Write two or three short sentences, at most 55 words',
+                'Write four to six short sentences, at most 100 words'),
+      },
+      {
+        'role': 'user',
+        'content': [
+          kDayReviewAsk,
+          'Facts:',
+          for (final l in lines) '${l.title}: ${l.body}',
+        ].join(String.fromCharCode(10)),
+      },
+    ]);
+    final (body, _) = splitReplies(raw);
+    final t = body.trim();
+    return t.isEmpty ? null : t;
+  } catch (_) {
+    return null;
+  }
 }
 
 /// The recap as a sheet.

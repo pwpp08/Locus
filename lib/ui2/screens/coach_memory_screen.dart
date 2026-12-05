@@ -1,7 +1,7 @@
 // AI settings → Memory: what the coach knows about the person. Laid out on
 // the reference memory page (measured at 3 px to the dp): a close bar, a two
 // line headline with the person's mark beside it, a card to add a note, doors
-// to the chat history and a summary, then tabs over the notes as cards.
+// to the chat history and what is sent, then tabs over the notes as cards.
 
 import 'dart:math' as math;
 
@@ -16,9 +16,6 @@ class CoachMemoryScreen extends StatefulWidget {
   /// Whose chats the history door lists; null hides that door.
   final String? storageKey;
 
-  /// Asks the coach to sum up what it knows; null hides that door.
-  final VoidCallback? onSnapshot;
-
   /// Opens a past chat in the coach.
   final ValueChanged<String>? onOpenChat;
 
@@ -28,7 +25,6 @@ class CoachMemoryScreen extends StatefulWidget {
   const CoachMemoryScreen({
     super.key,
     this.storageKey,
-    this.onSnapshot,
     this.onOpenChat,
     this.onSent,
   });
@@ -131,7 +127,7 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
 
   static String _kept(int at) {
     final d = DateTime.fromMillisecondsSinceEpoch(at);
-    return 'Kept on ${_months[d.month - 1]} ${d.day}, ${d.year}';
+    return 'Start date: ${_months[d.month - 1]} ${d.day}, ${d.year}';
   }
 
   @override
@@ -169,8 +165,6 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
                   for (final (icon, title, tap) in [
                     if (widget.storageKey != null)
                       (LucideIcons.history, 'Chat history', _history),
-                    if (widget.onSnapshot case final f?)
-                      (LucideIcons.lightbulb, 'What it knows about you', f),
                     if (widget.onSent case final f?)
                       (LucideIcons.fileText, 'What leaves the phone', f),
                   ]) ...[
@@ -483,12 +477,44 @@ class _Door extends StatelessWidget {
       );
 }
 
-/// One kept note: its words, its kind as a chip, and the day it was kept.
+/// One kept note as a card, as the reference lays them out: a title, a line or
+/// two of description, a status chip beside the category chip, the day it
+/// started, and a chevron. A note is one run of words, so the title is its
+/// first sentence (or its first words) and the description the whole note.
 class _NoteCard extends StatelessWidget {
   final MemoryNote note;
   final String kept;
   final VoidCallback onTap;
   const _NoteCard(this.note, {required this.kept, required this.onTap});
+
+  /// The card's title: the first sentence, or the first few words.
+  static String titleOf(String text) {
+    final t = text.trim();
+    final m = RegExp(r'^(.+?[.!?;])(\s|$)').firstMatch(t);
+    var title = (m?.group(1) ?? t).replaceAll(RegExp(r'[.!?;]+$'), '');
+    final words = title.split(' ');
+    if (words.length > 7) title = '${words.take(7).join(' ')}…';
+    return title;
+  }
+
+  /// The description: what follows the first sentence, else the whole note.
+  static String bodyOf(String text) {
+    final t = text.trim();
+    final m = RegExp(r'^(.+?[.!?;])\s+(.+)$', dotAll: true).firstMatch(t);
+    return m?.group(2) ?? t;
+  }
+
+  Widget _chip(String label, {required bool on}) => Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: S.x3, vertical: S.x1 + S.half),
+        decoration: BoxDecoration(
+          borderRadius: R.rMd,
+          color: on ? MEM.violet.withValues(alpha: .2) : null,
+          border: on ? null : Border.all(color: MEM.chipEdge, width: S.hair),
+        ),
+        child: Text(label,
+            style: MEM.chip.copyWith(color: on ? MEM.violet : MEM.chipInk)),
+      );
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -496,9 +522,10 @@ class _NoteCard extends StatelessWidget {
         semanticLabel: note.text,
         child: Container(
           padding: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x4, S.x5),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             borderRadius: R.rXxl,
-            gradient: LinearGradient(
+            border: Border.all(color: MEM.shareEdge, width: S.hair),
+            gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [MEM.rowA, MEM.rowB],
@@ -509,29 +536,31 @@ class _NoteCard extends StatelessWidget {
             children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
-                  child: Text(note.text,
-                      maxLines: 3,
+                  child: Text(titleOf(note.text),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MEM.row.copyWith(
-                          color: C.white,
-                          fontWeight: FontWeight.w500,
-                          height: 1.4)),
+                          color: C.white, fontWeight: FontWeight.w500)),
                 ),
                 const SizedBox(width: S.x3),
                 const Icon(LucideIcons.chevronRight,
                     size: I.md, color: MEM.sub),
               ]),
+              // A one-sentence note is all title: no repeated description.
+              if (bodyOf(note.text) != note.text.trim() ||
+                  titleOf(note.text).endsWith('…')) ...[
+                const SizedBox(height: S.x2),
+                Text(bodyOf(note.text),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.body.copyWith(color: MEM.sub, height: 1.4)),
+              ],
               const SizedBox(height: S.x3),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: S.x2 + S.half, vertical: S.half),
-                decoration: BoxDecoration(
-                  borderRadius: R.rMd,
-                  border: Border.all(color: MEM.chipEdge, width: S.hair),
-                ),
-                child: Text(note.kind.label,
-                    style: MEM.chip.copyWith(color: MEM.chipInk)),
-              ),
+              Row(children: [
+                _chip('Active', on: true),
+                const SizedBox(width: S.x2),
+                _chip(note.kind.tab, on: false),
+              ]),
               if (note.at > 0) ...[
                 const SizedBox(height: S.x3),
                 Row(children: [
@@ -542,8 +571,7 @@ class _NoteCard extends StatelessWidget {
                         shape: BoxShape.circle, color: MEM.violet),
                   ),
                   const SizedBox(width: S.x2),
-                  Text(kept,
-                      style: MEM.date.copyWith(color: MEM.violet)),
+                  Text(kept, style: MEM.date.copyWith(color: MEM.violet)),
                 ]),
               ],
             ],
@@ -561,31 +589,43 @@ Future<String?> showMemoryNoteSheet(BuildContext context) {
     context,
     title: 'Tell it something new',
     child: StatefulBuilder(
-      builder: (sheet, set) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RangeSegments(
-            [for (final k in MemoryKind.values) k.label],
-            kind.index,
-            (i) => set(() => kind = MemoryKind.values[i]),
+      builder: (sheet, set) => Container(
+        padding: const EdgeInsets.all(S.x4),
+        decoration: BoxDecoration(
+          borderRadius: R.rXxl,
+          border: Border.all(color: MEM.shareEdge, width: S.hair),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [MEM.shareA, MEM.shareB],
           ),
-          const SizedBox(height: S.x4),
-          OsTextField(
-            controller: text,
-            label: 'What should it know?',
-            hint: switch (kind) {
-              MemoryKind.goal => 'I want to run a half marathon in April',
-              MemoryKind.preference => 'Keep answers short, with the numbers',
-              MemoryKind.about => 'I work night shifts on weekends',
-            },
-            lines: 3,
-          ),
-          const SizedBox(height: S.x4),
-          BigButton('Keep it', compact: true, onTap: () async {
-            final kept = await CoachMemory.add(text.text, kind: kind);
-            if (sheet.mounted) Navigator.of(sheet).pop(kept);
-          }),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RangeSegments(
+              [for (final k in MemoryKind.values) k.label],
+              kind.index,
+              (i) => set(() => kind = MemoryKind.values[i]),
+            ),
+            const SizedBox(height: S.x4),
+            OsTextField(
+              controller: text,
+              label: 'What should it know?',
+              hint: switch (kind) {
+                MemoryKind.goal => 'I want to run a half marathon in April',
+                MemoryKind.preference => 'Keep answers short, with the numbers',
+                MemoryKind.about => 'I work night shifts on weekends',
+              },
+              lines: 3,
+            ),
+            const SizedBox(height: S.x5),
+            BigButton('Keep it', onTap: () async {
+              final kept = await CoachMemory.add(text.text, kind: kind);
+              if (sheet.mounted) Navigator.of(sheet).pop(kept);
+            }),
+          ],
+        ),
       ),
     ),
   );

@@ -662,7 +662,7 @@ class _NavBarEditorState extends State<NavBarEditor> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(S.gutter, S.x5, S.gutter, S.x4),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('CUSTOMISE TABS', style: F.caps.copyWith(color: p.ink)),
+          Text('Customise tabs', style: F.head.copyWith(color: p.ink)),
           const SizedBox(height: S.x1),
           Text('Drag to reorder. Switch off the ones you do not use.',
               textAlign: TextAlign.center,

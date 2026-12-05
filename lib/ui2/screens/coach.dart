@@ -39,7 +39,6 @@ import '../../coach/coach_engine.dart';
 import '../../state/ai_master.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import 'ai_briefing.dart';
 import 'coach_a2ui_view.dart';
 import 'coach_figures.dart';
 import 'coach_history_sheet.dart';
@@ -49,6 +48,7 @@ import '../profile/profile.dart'
     show SetDropdown, goto, moreCard, settingsGroup;
 import '../profile/settings.dart' show settingsPage;
 import '../profile/settings_tree.dart' show InfoCard;
+import 'ai_sent_screen.dart' show openAiSent;
 import 'coach_workout.dart';
 import '../../coach/workout_plan.dart';
 import 'home_screen.dart' show go, pad, repoOf;
@@ -675,13 +675,7 @@ class _CoachScreenState extends State<CoachScreen> {
           Navigator.of(context).pop();
           unawaited(_openSession(id));
         },
-        onSnapshot: () {
-          Navigator.of(context).pop();
-          unawaited(_send('Give me a snapshot of what you know about me: '
-              'my goals, how I like to be coached, and my routine.'));
-        },
-        onSent: () => go(
-            c, AiBriefingScreen(period: currentBriefingPeriod(DateTime.now()))),
+        onSent: () => openAiSent(c),
       ),
     );
   }

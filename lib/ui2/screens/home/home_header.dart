@@ -11,7 +11,7 @@ import '../../../state/app_state.dart';
 import '../../../state/clock_format.dart' show formatClockOf;
 import '../../../theme/theme_switcher.dart' show themedRoute;
 import '../../grammar.dart' show Pressable;
-import '../../marks.dart' show BoldChevron, StrapIcon, SyncArrowMark;
+import '../../marks.dart' show StrapIcon, SyncArrowMark;
 import '../../profile/device_settings.dart' show DeviceSettings;
 import '../../profile/devices.dart' show formatDayTime;
 import '../../theme.dart' show C, DC, Ease, F, I, Motion, P, R, S, motion;
@@ -137,6 +137,52 @@ class DetailDayPager extends StatelessWidget {
   }
 }
 
+/// The pager's arrow: a thick, round-joined chevron, taller than it is wide
+/// (about 0.64 : 1, stroke 26% of the height), as the reference's.
+class _PagerChevron extends StatelessWidget {
+  final bool left;
+  final Color color;
+  final double height;
+  const _PagerChevron(
+      {required this.left, required this.color, required this.height});
+
+  @override
+  Widget build(BuildContext c) => ExcludeSemantics(
+        child: CustomPaint(
+          size: Size(height * .64, height),
+          painter: _PagerChevronPaint(left, color),
+        ),
+      );
+}
+
+class _PagerChevronPaint extends CustomPainter {
+  final bool left;
+  final Color color;
+  _PagerChevronPaint(this.left, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.height * .26;
+    final a = left ? size.width - w / 2 : w / 2;
+    final b = left ? w / 2 : size.width - w / 2;
+    canvas.drawPath(
+        Path()
+          ..moveTo(a, w / 2)
+          ..lineTo(b, size.height / 2)
+          ..lineTo(a, size.height - w / 2),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round);
+  }
+
+  @override
+  bool shouldRepaint(_PagerChevronPaint old) =>
+      old.left != left || old.color != color;
+}
+
 class DayPager extends StatelessWidget {
   final String day, today;
   final List<String> days;
@@ -169,12 +215,12 @@ class DayPager extends StatelessWidget {
   // 44 pt, not the reference's 40: the least a tap target may be.
   static const _arrow = S.x10 + S.x1;
   static const _pad = S.x4;
-  static final _r = BorderRadius.circular(S.x4);
+  static final _r = BorderRadius.circular(S.x3);
 
   /// The width the pager takes round [label], unshrunk.
   static double _natural(BuildContext c, String label) {
     final tp = TextPainter(
-      text: TextSpan(text: label, style: F.caps),
+      text: TextSpan(text: label, style: F.homeDate),
       textDirection: Directionality.of(c),
       textScaler: MediaQuery.textScalerOf(c),
       maxLines: 1,
@@ -225,7 +271,7 @@ class DayPager extends StatelessWidget {
               width: _arrow,
               height: S.tap,
               child: Center(
-                child: BoldChevron(
+                child: _PagerChevron(
                     left: left,
                     height: S.x3 + S.half,
                     color: to == null ? p.ink.withValues(alpha: .3) : p.ink),
@@ -243,7 +289,7 @@ class DayPager extends StatelessWidget {
         : Text(label,
             key: ValueKey(label),
             maxLines: 1,
-            style: F.caps.copyWith(color: p.ink, height: 1));
+            style: F.homeDate.copyWith(color: p.ink));
 
     // Never past [maxWidth], which clears the avatar and the battery and band
     // either side; past that the label shrinks.

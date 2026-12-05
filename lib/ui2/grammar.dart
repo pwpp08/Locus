@@ -4331,14 +4331,33 @@ class AppSheet extends StatelessWidget {
         barrierColor: scrim,
         showDragHandle: dragHandle,
         sheetAnimationStyle: sheetMotion(context),
-        backgroundColor: bare ? const Color(0x00000000) : P.of(context).card,
-        shape: bare
-            ? null
-            : const RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(R.xxl))),
-        builder: builder,
+        backgroundColor: const Color(0x00000000),
+        builder: bare
+            ? builder
+            : (c) => DecoratedBox(
+                  decoration: sheetGround,
+                  child: builder(c),
+                ),
       );
+
+  /// The ground every sheet stands on: the dial slate, fading to a darker
+  /// foot, [R.xxl] top corners. One definition, so a sheet never picks its own.
+  static const sheetGround = BoxDecoration(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [DC.sheetTop, DC.sheetFoot],
+    ),
+  );
+
+  /// A sheet or dialog title in sentence case: a caller that still passes
+  /// capitals ("QUICK ACTIONS") reads "Quick actions".
+  static String sentence(String t) {
+    if (t.length < 4 || t != t.toUpperCase() || t == t.toLowerCase()) return t;
+    final l = t.toLowerCase();
+    return l[0].toUpperCase() + l.substring(1);
+  }
 
   static Future<T?> show<T>(BuildContext context,
           {String? title,
@@ -4355,17 +4374,13 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     // The keyboard: the sheet rises above it, read here in the sheet's own
     // context so it follows the keyboard as it opens. What is inside sees no
     // inset, so nothing pads for it a second time.
     final keyboard = MediaQuery.viewInsetsOf(c).bottom;
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xxl)),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(S.gutter, S.x3, S.gutter,
           S.x5 + (keyboard > 0 ? keyboard : MediaQuery.paddingOf(c).bottom)),
       child: MediaQuery.removeViewInsets(
@@ -4377,18 +4392,20 @@ class AppSheet extends StatelessWidget {
         children: [
           Center(
             child: Container(
-              width: S.x10,
-              height: S.x1,
-              decoration: BoxDecoration(color: p.line, borderRadius: R.rPill),
+              width: S.x16 + S.x2,
+              height: S.x1 + S.hair,
+              decoration:
+                  const BoxDecoration(color: DC.grab, borderRadius: R.rPill),
             ),
           ),
-          SizedBox(height: title == null ? S.x3 : S.x5),
+          SizedBox(height: title == null ? S.x3 : S.x4),
           if (title != null) ...[
             Semantics(
               header: true,
-              child: Text(title!, style: F.t2.copyWith(color: p.ink)),
+              child: Text(sentence(title!),
+                  style: F.head.copyWith(color: DC.ink)),
             ),
-            const SizedBox(height: S.x4),
+            const SizedBox(height: S.x3),
           ],
           Flexible(child: SingleChildScrollView(child: child)),
           for (final a in actions) ...[const SizedBox(height: S.x3), a],
@@ -4480,7 +4497,8 @@ class AppDialog extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(title, style: F.t2.copyWith(color: p.ink)),
+              child: Text(AppSheet.sentence(title),
+                  style: F.head.copyWith(color: p.ink)),
             ),
             if (body.isNotEmpty) ...[
               const SizedBox(height: S.x2),

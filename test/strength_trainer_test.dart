@@ -54,13 +54,13 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('START ACTIVITY'), findsOneWidget);
-    expect(find.text('ADD ACTIVITY'), findsOneWidget);
-    expect(find.text('STRENGTH TRAINER'), findsOneWidget);
-    expect(find.text('ADD TO MY JOURNAL'), findsOneWidget);
+    expect(find.text('Start activity'), findsOneWidget);
+    expect(find.text('Add activity'), findsOneWidget);
+    expect(find.text('Strength trainer'), findsOneWidget);
+    expect(find.text('Add to my journal'), findsOneWidget);
     // The button is a cross while it is open.
     expect(find.bySemanticsLabel('Close the menu'), findsWidgets);
-    await t.tap(find.text('STRENGTH TRAINER'));
+    await t.tap(find.text('Strength trainer'));
     await t.pumpAndSettle();
     expect(got, PlusChoice.strength);
   });

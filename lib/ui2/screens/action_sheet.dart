@@ -18,7 +18,7 @@ void openCoach(BuildContext c) => openCoachSheet(c);
 Future<void> openActionSheet(BuildContext c) {
   return AppSheet.show<void>(
     c,
-    title: 'QUICK ACTIONS',
+    title: 'Quick actions',
     child: Builder(builder: (sheet) {
       void then(void Function() open) {
         Navigator.of(sheet).pop();
@@ -28,14 +28,12 @@ Future<void> openActionSheet(BuildContext c) {
       return Column(mainAxisSize: MainAxisSize.min, children: [
         _ActionRow(
           LucideIcons.scale,
-          C.optimal,
           'Log weight',
           'Keep your profile weight current for calorie accuracy',
           () => then(() => LogWeightSheet.show(c)),
         ),
         _ActionRow(
           LucideIcons.dumbbell,
-          C.dialStrain,
           'Start activity',
           'Track a workout live with strain and heart rate',
           // The same door My Day's + opens, not the bare picker.
@@ -48,37 +46,36 @@ Future<void> openActionSheet(BuildContext c) {
 
 class _ActionRow extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String title, sub;
   final VoidCallback onTap;
-  const _ActionRow(this.icon, this.color, this.title, this.sub, this.onTap);
+  const _ActionRow(this.icon, this.title, this.sub, this.onTap);
 
   @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: title,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x3),
-        child: Row(children: [
-          Container(
-            width: S.x12,
-            height: S.x12,
-            decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
-            child: Icon(icon, size: I.lg, color: p.ink),
-          ),
-          const SizedBox(width: S.x4),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title.toUpperCase(), style: F.caps.copyWith(color: p.ink)),
-              const SizedBox(height: S.half),
-              Text(sub, style: F.cap.copyWith(color: p.ink3)),
-            ]),
-          ),
-          Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: title,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: S.x2),
+          child: Row(children: [
+            Container(
+              width: S.x10,
+              height: S.x10,
+              decoration: const BoxDecoration(
+                  color: DC.card, borderRadius: R.rMd),
+              child: Icon(icon, size: I.md, color: DC.ink),
+            ),
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: F.body.copyWith(color: DC.ink)),
+                    Text(sub, style: F.cap.copyWith(color: DC.ink2)),
+                  ]),
+            ),
+            const SizedBox(width: S.x2),
+            const Icon(LucideIcons.chevronRight, size: I.md, color: DC.ink2),
+          ]),
+        ),
+      );
 }

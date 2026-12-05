@@ -480,6 +480,22 @@ class F {
       fontWeight: FontWeight.w700,
       letterSpacing: -.3,
       fontFeatures: _tab);
+  /// The date pager's label: 10.5 pt heavy tracked caps, as the reference's.
+  static const homeDate = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 10.5,
+      height: 1,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.1);
+  /// The Strain page's section heads (Today's Activities, Weekly Trends).
+  static const homeHead = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 21,
+      height: 28 / 21,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -.4);
   static const homeStamp = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
