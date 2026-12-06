@@ -38,6 +38,7 @@ void main() {
         version: '0.9.26 (57)',
         onReports: () => taps.add('reports'),
         onActivity: () => taps.add('activity'),
+        onNutrition: () => taps.add('nutrition'),
         onCommunity: () => taps.add('community'),
         onAccount: () => taps.add('account'),
         onDevice: () => taps.add('device'),
@@ -52,6 +53,7 @@ void main() {
     const rows = [
       'REPORTS',
       'ACTIVITY HISTORY',
+      'NUTRITION',
       'COMMUNITY',
       'MY ACCOUNT',
       'DEVICE SETTINGS',
@@ -70,6 +72,7 @@ void main() {
     expect(taps, [
       'reports',
       'activity',
+      'nutrition',
       'community',
       'account',
       'device',
@@ -83,7 +86,7 @@ void main() {
     expect(find.text('ACCOUNT & SETTINGS'), findsOneWidget);
     expect(find.text('SUPPORT'), findsOneWidget);
     expect(find.text('APP VERSION: 0.9.26 (BUILD 57)'), findsOneWidget);
-    // Nothing else: every setting is behind one of the nine.
+    // Nothing else: every setting is behind one of these doors.
     expect(find.byType(MoreRow), findsNWidgets(rows.length - 1));
   });
 
