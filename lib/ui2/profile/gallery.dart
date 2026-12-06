@@ -3707,7 +3707,6 @@ Map<String, Widget> _nutritionCases() {
                 icon: LucideIcons.wheat,
                 color: NC.carbs,
                 eaten: 1280,
-                floor: true,
                 target: 3340),
             MacroCell(
                 label: 'Fat',
@@ -3738,7 +3737,7 @@ Map<String, Widget> _nutritionCases() {
           ]),
       SizedBox(height: S.x2),
       CalorieCard(
-          eaten: 3014, target: 2894, floor: true, missing: 2, showLeft: true),
+          eaten: 3014, target: 2894, showLeft: true),
       SizedBox(height: S.x2),
       CalorieCard(eaten: null),
     ]),

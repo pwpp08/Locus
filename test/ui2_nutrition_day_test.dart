@@ -271,7 +271,7 @@ void main() {
     expect(find.text('of 2,400 kcal'), findsOneWidget);
     expect(find.text('Burned'), findsOneWidget);
     expect(find.text('2,310 kcal'), findsOneWidget);
-    // 380 + 248 + 206 + 60 = 894 kcal, a floor: one food has no calories.
+    // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure.
     expect(find.textContaining('894'), findsWidgets);
     expect(find.text('BREAKFAST'), findsOneWidget);
     expect(find.text('LUNCH'), findsOneWidget);
@@ -280,7 +280,8 @@ void main() {
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
     // The food with no calories reads "—", never 0.
     expect(find.text('—'), findsWidgets);
-    expect(find.text('1 food has no calories'), findsOneWidget);
+    expect(find.textContaining('no calories'), findsNothing);
+    expect(find.textContaining('894+'), findsNothing);
     expect(find.text('Chicken and rice'), findsOneWidget);
     expect(find.text('Couldn’t analyze'), findsOneWidget);
     expect(find.text('Set your targets'), findsNothing);

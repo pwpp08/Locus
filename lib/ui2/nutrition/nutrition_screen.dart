@@ -418,7 +418,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
           icon: icon,
           color: color,
           eaten: t.value,
-          floor: t.floor,
           target: target,
           unit: unit);
     }
@@ -494,8 +493,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               reveal(CalorieCard(
                 eaten: kcal.value,
-                floor: kcal.floor,
-                missing: [for (final e in entries) if (e.kcal == null) e].length,
                 target: goals.kcal,
                 burned: v.burned,
                 showLeft: _showLeft,

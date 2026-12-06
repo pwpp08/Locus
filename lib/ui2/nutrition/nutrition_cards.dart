@@ -3,8 +3,8 @@
 // empty state.
 //
 // Everything here is drawn from plain values the page hands in. Nothing reads
-// the database. A figure that is not known is null and reads "—"; a total that
-// summed past a food with no figure is a floor (the page says how many foods lack it).
+// the database. A figure that is not known is null and reads "—"; totals add
+// up what is known.
 
 import 'dart:io';
 import 'dart:math' as math;
@@ -457,7 +457,6 @@ class MacroCell {
     required this.icon,
     required this.color,
     required this.eaten,
-    this.floor = false,
     this.target,
     this.unit = 'g',
   });
@@ -465,7 +464,6 @@ class MacroCell {
   final IconData icon;
   final Color color;
   final double? eaten;
-  final bool floor;
   final double? target;
   final String unit;
 
@@ -551,8 +549,7 @@ class _MacroRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        _Count(cell.eaten, F.nSmall.copyWith(color: p.ink),
-            suffix: cell.floor ? '+' : ''),
+        _Count(cell.eaten, F.nSmall.copyWith(color: p.ink)),
         Text(t == null ? ' ${cell.unit}' : ' / ${nutriInt(t)} ${cell.unit}',
             maxLines: 1, style: F.nTiny.copyWith(color: p.ink3)),
       ],
@@ -633,8 +630,6 @@ class CalorieCard extends StatefulWidget {
   const CalorieCard({
     super.key,
     required this.eaten,
-    this.floor = false,
-    this.missing = 0,
     this.target,
     this.burned,
     this.showLeft = false,
@@ -646,11 +641,6 @@ class CalorieCard extends StatefulWidget {
   /// Calories eaten; null when foods are logged but none carries calories.
   final double? eaten;
 
-  /// Some foods had no calories, so [eaten] is a minimum.
-  final bool floor;
-
-  /// How many logged foods carry no calories (named under the figures).
-  final int missing;
   final double? target;
 
   /// The strap's measured day calories.
@@ -715,8 +705,7 @@ class _CalorieCardState extends State<CalorieCard> {
                   fit: BoxFit.scaleDown,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _Count(big, F.homeDial.copyWith(color: p.ink),
-                        prefix: over ? '+' : '',
-                        suffix: (!left && widget.floor) ? '+' : ''),
+                        prefix: over ? '+' : ''),
                     const SizedBox(height: S.x1),
                     Text(caption,
                         maxLines: 1,
@@ -760,21 +749,10 @@ class _CalorieCardState extends State<CalorieCard> {
               ),
             ]),
           ),
-        if (widget.missing > 0) ...[
-          const SizedBox(height: S.x1),
-          Text(
-              widget.missing == 1
-                  ? '1 food has no calories'
-                  : '${widget.missing} foods have no calories',
-              textAlign: TextAlign.right,
-              style: F.over.copyWith(color: p.ink3, letterSpacing: 0)),
-        ],
       ],
     );
 
-    final hasSide = macros.isNotEmpty ||
-        widget.burned != null ||
-        widget.missing > 0;
+    final hasSide = macros.isNotEmpty || widget.burned != null;
     final Widget top = bigText(c) || !hasSide
         ? Column(children: [
             dial,
@@ -865,7 +843,7 @@ class MealHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: HM.caps.copyWith(color: HM.label)),
         ),
-        Text(v == null ? '—' : '${nutriInt(v)}${kcal.floor ? '+' : ''} kcal',
+        Text(v == null ? '—' : '${nutriInt(v)} kcal',
             maxLines: 1,
             style: F.num(F.cap).copyWith(color: p.ink2)),
       ]),
@@ -935,7 +913,7 @@ class _Dot extends StatelessWidget {
 }
 
 String _grams(NutrientTally t) =>
-    t.value == null ? '—' : '${nutriInt(t.value)}${t.floor ? '+' : ''}g';
+    t.value == null ? '—' : '${nutriInt(t.value)}g';
 
 /// One logged meal or food, as a compact row: a 40 pt picture, the name and
 /// its time on the first line, calories and P / C / F dots on the second.
@@ -957,7 +935,7 @@ class EntryCard extends StatelessWidget {
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c));
     final k = item.kcal;
     final kcal = Text(
-        k.value == null ? '—' : '${nutriInt(k.value)}${k.floor ? '+' : ''} kcal',
+        k.value == null ? '—' : '${nutriInt(k.value)} kcal',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: F.nSmall.copyWith(color: p.ink));

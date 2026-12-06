@@ -397,9 +397,7 @@ class _CaloriesCardState extends State<_CaloriesCard> {
       caption = _longDay(d.date);
       final k = d.kcal.value;
       value = _fmt(k);
-      if (d.logged && d.state != DayLogState.complete) {
-        value = d.kcal.value == null ? '—' : '${_fmt(k)}+';
-      }
+      if (d.logged && d.kcal.value == null) value = '—';
       under = _dayUnder(c, d);
     } else {
       caption = 'Daily average · ${widget.range} days';
@@ -466,7 +464,7 @@ class _CaloriesCardState extends State<_CaloriesCard> {
             _Dot(color),
             const SizedBox(width: S.x1 + S.half),
             Text(
-              '$name ${t.value == null ? '—' : '${t.value!.round()}${t.isFloor ? '+' : ''} g'}',
+              '$name ${t.value == null ? '—' : '${t.value!.round()} g'}',
               style: F.cap.copyWith(color: p.ink2),
             ),
           ],
@@ -573,7 +571,7 @@ class _AveragesCard extends StatelessWidget {
             counted == 0
                 ? 'No complete day in this range yet. A day counts once it is logged through the evening with calories on every entry.'
                 : win.daysExcluded > 0 || floors > 0
-                    ? 'Partial days are left out${floors > 0 ? ', and so are days where some entries have no macros' : ''}, so a missed meal never pulls an average down.'
+                    ? 'Partial days are left out, so a missed meal never pulls an average down.'
                     : 'Averages use complete days only.',
           ),
         ],
