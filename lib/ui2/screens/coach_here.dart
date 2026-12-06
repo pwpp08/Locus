@@ -22,12 +22,15 @@ import '../../coach/coach_engine.dart';
 import '../../coach/coach_style.dart';
 import '../../state/ai_button_prefs.dart';
 import '../../state/ai_master.dart';
+import '../../state/app_state.dart';
 import '../../state/prefs.dart';
+import '../../data/day_label.dart';
 import '../app_shell.dart' show AiOrb;
 import '../grammar.dart' show Pressable;
 import '../theme.dart' show C, F, I, Motion, S, motion;
 import '../ui2.dart' show LucideIcons;
 import 'coach.dart' show CoachSeed, coachReady, coachReadyNow, openCoachSheet;
+import 'home_screen.dart' show repoOf;
 
 /// What one screen asks the coach about itself.
 class ReviewTopic {
@@ -46,12 +49,48 @@ class ReviewTopic {
   /// Every number the review may use, as plain lines. The model is told to
   /// use nothing else.
   final String facts;
+
+  /// Answered by the full coach with its tools (it reads the data itself),
+  /// for a screen with no facts of its own to hand over.
+  final bool tools;
   const ReviewTopic({
     required this.key,
     required this.title,
     required this.question,
     required this.facts,
+    this.tools = false,
   });
+}
+
+/// [question] put to the whole coach, tools and all, out of sight: its
+/// answer, or null when there is none. Nothing it would write is written
+/// (every confirmation is refused); the chat that opens after can.
+Future<String?> askCoach(BuildContext c, String question) async {
+  final repo = repoOf(c);
+  if (repo == null) return null;
+  final app = c.read<AppState>();
+  final engine = CoachEngine(
+    config: c.read<CoachConfig>(),
+    api: repo,
+    storageKey: (app.user?['id'] ?? 'local').toString(),
+  );
+  engine.newSession();
+  try {
+    await engine.send(question,
+        onItem: (_) {}, onStatus: (_) {}, confirm: (_) async => false);
+    final answers = [
+      for (final i in engine.transcript)
+        if (i.kind == CoachItemKind.assistant && (i.text ?? '').trim() != '')
+          i.text!.trim(),
+    ];
+    if (answers.isEmpty) return null;
+    final (body, _) = splitReplies(answers.last);
+    return body.trim().isEmpty ? null : body.trim();
+  } catch (_) {
+    return null;
+  } finally {
+    engine.dispose();
+  }
 }
 
 /// The review prompt: short, plain, and only about [facts].
@@ -201,7 +240,11 @@ class _CoachHereState extends State<CoachHere>
     // "Analyzing…" stays up a moment even for a kept review, as it does in
     // the reference: the bar never just jumps in.
     final results = await Future.wait<String?>([
-      cached != null ? Future.value(cached) : writeReview(cfg, t),
+      cached != null
+          ? Future.value(cached)
+          : t.tools
+              ? askCoach(context, t.question)
+              : writeReview(cfg, t),
       Future<String?>.delayed(
           Motion.enabled(context) ? Motion.analyzeMin : Duration.zero),
     ]);
@@ -210,8 +253,11 @@ class _CoachHereState extends State<CoachHere>
     if (text == null) {
       _sweep.stop();
       setState(() => _phase = _Phase.idle);
-      // A press that got no answer still opens the coach, on the question.
-      if (open) openCoachSheet(context, initialMessage: t.question);
+      // No answer: say so, rather than open the chat on a question.
+      if (open) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('The coach could not answer just now.')));
+      }
       return;
     }
     if (cached == null) ReviewCache.write(t, text);
@@ -259,17 +305,27 @@ class _CoachHereState extends State<CoachHere>
           _openChat();
           return;
         }
-        final t = widget.topic();
+        final t = widget.topic() ?? _screenTopic();
         if (t == null) {
-          final name = widget.screen;
-          openCoachSheet(context,
-              initialMessage: name == null
-                  ? null
-                  : 'What stands out in my ${name.toLowerCase()} lately?');
+          openCoachSheet(context);
           return;
         }
         _run(t, open: true);
     }
+  }
+
+  /// A screen with no facts of its own: the coach looks at it with its
+  /// tools. Kept for the day, like any review.
+  ReviewTopic? _screenTopic() {
+    final name = widget.screen;
+    if (name == null) return null;
+    return ReviewTopic(
+      key: 'screen:${name.toLowerCase()}',
+      title: name,
+      question: 'What stands out in my ${name.toLowerCase()} lately?',
+      facts: todayLabel(),
+      tools: true,
+    );
   }
 
   @override

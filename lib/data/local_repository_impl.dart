@@ -196,6 +196,22 @@ class LocalRepositoryImpl extends LocalRepository {
 
   String _todayLocalLabel() => LocalDb.localDayLabelNow();
 
+  /// Whether [day] is today and today's night is already scored: overnight
+  /// ready or recovery final in the freshness row (the state Home's dials,
+  /// the trend and the sleep consistency read). A night that ends before 03:00
+  /// (a night shift) is a finished night once it is scored.
+  Future<bool> _todayNightScored(String day) async {
+    if (day != _todayLocalLabel()) return false;
+    try {
+      final fresh = await _freshness('today');
+      return fresh?['today_day']?.toString() == day &&
+          (fresh?['overnight_state'] == 'ready' ||
+              fresh?['recovery_state'] == RecoveryState.finalReady.wire);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// True when [date] is today's LOCAL day label (the key the day model files
   /// everything under) — the only case where a missing derived row should fall
   /// back to the latest complete day. The screens pass `todayLabel()` for the
@@ -1040,8 +1056,14 @@ class LocalRepositoryImpl extends LocalRepository {
     // confirmed / none — drives the Sleep screen's confirm prompt + edit affordance.
     final sleepSource = (b['sleep_source'] as String?) ?? 'auto';
     final onMs = (win?['onset_ms'] as num?)?.toInt();
+    // A night the pipeline has already scored (overnight ready / recovery
+    // final) is a real night whatever happened to its provisional stage: the
+    // early-wake rule and a discard only ever hide a stretch still in
+    // progress, so every surface agrees with the scores.
+    final scored = await _todayNightScored(served);
     // Today's detected night that the person discarded: no sleep to show.
     if (served == _todayLocalLabel() &&
+        !scored &&
         !userWindow(sleepSource) &&
         SleepDiscard.covers(onMs == null ? null : onMs ~/ 1000)) {
       return {
@@ -1089,7 +1111,8 @@ class LocalRepositoryImpl extends LocalRepository {
     var provisional = false;
     if (served == _todayLocalLabel()) {
       final wake = sec('offset_ms');
-      if (wake != null &&
+      if (!scored &&
+          wake != null &&
           DateTime.fromMillisecondsSinceEpoch(wake.toInt() * 1000).hour <
               kMinPinWakeHour) {
         return {
@@ -1836,6 +1859,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // A detected night the person discarded is not drawn as sleep (the stress
     // monitor and the day timeline both read this list).
     final discarded = !userWindow(b['sleep_source']) &&
+        !await _todayNightScored(bundleDate) &&
         onMs != null &&
         SleepDiscard.covers(onMs ~/ 1000);
     if (onMs != null && offMs != null && !discarded) {

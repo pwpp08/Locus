@@ -34,6 +34,7 @@ import 'home/home_dashboard_edit.dart' show DashItem, DashSize, DashboardGrid;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'coach_here.dart' show CoachHere, ReviewTopic;
+import 'dash_tile.dart';
 import 'tile_art.dart';
 import 'home_screen.dart'
     show
@@ -1397,6 +1398,12 @@ class DashboardRows extends StatelessWidget {
   /// full-width tile with the week's columns (2×1).
   final Set<String> small, wide;
 
+  /// The daily step goal and the VO₂ max target for the person's age and sex
+  /// (`whoopVo2Target`): what a steps tile fills toward and a VO₂ max tile is
+  /// read against. Null: the tile draws its week instead.
+  final int? stepGoal;
+  final double? vo2Target;
+
   /// Per metric, the layers its expanded chart is built from.
   final Map<String, List<Map<String, double>>> layers;
 
@@ -1422,6 +1429,8 @@ class DashboardRows extends StatelessWidget {
     this.expanded = const {},
     this.small = const {},
     this.wide = const {},
+    this.stepGoal,
+    this.vo2Target,
     this.layers = const {},
     this.spans,
     this.editing = false,
@@ -1431,8 +1440,10 @@ class DashboardRows extends StatelessWidget {
     this.onResize,
   });
 
-  /// A 1×1 and a 2×1 tile's height: two 64 pt rows and the gap between.
-  static const tileHeight = S.x16 * 2 + S.x3;
+  /// A 1×1 and a 2×1 tile's height: two 64 pt rows and the gap between, and a
+  /// little over for the picture under the figure (the reference's card is
+  /// 139 dp on a 172 dp width).
+  static const tileHeight = S.x16 * 2 + S.x5;
 
   @override
   Widget build(BuildContext c) {
@@ -1504,45 +1515,93 @@ class DashboardRows extends StatelessWidget {
     higherBetter: false,
   );
 
-  /// A 1×1 or 2×1 tile: the metric's name, its figure against the week before,
-  /// and the last seven days as columns, today's lit. The 2×1 sets the columns
-  /// beside the figure; the 1×1 beside it, smaller.
+  /// A 1×1 or 2×1 tile, in the reference's order: the name with its ⓘ, the
+  /// figure with its unit, one neutral line saying where it stands, and under
+  /// that the metric's own picture (dash_tile.dart): a range bar between your
+  /// usual low and high for a vital, an arc toward a goal, segments against a
+  /// target, two bars, or its week (tile_art.dart). The 2×1 sets the picture
+  /// beside the figure, larger.
   Widget _tile(BuildContext c, P p, TrendMetric shown, {required bool wide}) {
     final need = shown.id == 'hvn_hours' ? layers[shown.id]?.first : null;
     final m = need == null ? shown : _sleepNeeded;
     final series = need ?? daily[m.id] ?? const <String, double>{};
     final h = trendHeadline(m, series, today: today, firstDay: firstDay);
-    final dir = _directionColor(m, h.value, h.against);
+    final value = m.absent != null ? null : h.value;
     final week = [for (var i = 6; i >= 0; i--) series[shiftDay(today, -i)]];
     final hasWeek = m.absent == null && week.any((v) => v != null);
 
-    final tint = switch (m.group) {
-      TrendGroup.sleep => C.dialSleep,
-      TrendGroup.recovery => m.id == 'recovery' ? C.optimal : C.dialStrain,
-      _ => C.dialStrain,
+    final tint = switch (m.id) {
+      'hrv' => C.optimal,
+      'recovery' => C.optimal,
+      'resp_rate' => C.dialSleep,
+      _ => switch (m.group) {
+          TrendGroup.sleep => C.dialSleep,
+          _ => C.dialStrain,
+        },
     };
-    // The tile's name in a word or two (HRV, RHR, Strain): the picture and
-    // the number are what a tile is for, the full name is on its page.
-    final head = Row(children: [
-      Container(
-        width: S.x6 + S.x1,
-        height: S.x6 + S.x1,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-            shape: BoxShape.circle, color: tint.withValues(alpha: .18)),
-        child: Icon(m.icon, size: I.sm, color: p.on(tint)),
-      ),
-      const SizedBox(width: S.x2),
-      Expanded(
-        child: Text(dashShortName(m),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-      ),
-    ]);
-    final figure = m.absent != null || h.value == null
-        ? Text('--',
-            style: F.n24.copyWith(color: p.ink3, fontWeight: FontWeight.w700))
+    Widget art() => DashTileArt(
+          id: m.id,
+          week: week,
+          color: tint,
+          colorOf: m.id == 'recovery' ? trendRecoveryColor : null,
+          max: m.axisMax,
+        );
+
+    // What goes under the figure: the line, and the picture if it has one.
+    String? status;
+    Widget? fixed;
+    var showArt = hasWeek;
+    final normal = dashNormalOf(m.id, series, today);
+    final newest = dashNewestDay(series, today);
+    final yesterday =
+        newest == null ? null : series[shiftDay(newest, -1)];
+    if (value == null) {
+      showArt = false;
+    } else if (normal != null) {
+      status = dashSideWords(normal.side);
+      String end(double v) =>
+          m.fmt == TrendFmt.decimal1 ? v.toStringAsFixed(1) : '${v.round()}';
+      fixed = DashRangeBar(
+        lo: normal.lo,
+        hi: normal.hi,
+        value: normal.value,
+        loText: end(normal.lo),
+        hiText: end(normal.hi),
+        color: tint,
+      );
+    } else if (kDashNormalIds.contains(m.id)) {
+      status = 'Building your normal';
+    } else if (m.id == 'steps' && stepGoal != null && stepGoal! > 0) {
+      status = '${(value / stepGoal! * 100).round()}% of your goal';
+      fixed = DashArcMeter(fraction: value / stepGoal!, color: tint);
+    } else if (m.id == 'recovery' || m.id == 'sleep_perf') {
+      status = dashUsualWords(value, h.against, weekly: false);
+      fixed = DashArcMeter(
+        fraction: value / 100,
+        color: m.id == 'recovery' ? trendRecoveryColor(value) : tint,
+      );
+    } else if (m.id == 'vo2max' && vo2Target != null) {
+      final band = dashVo2Band(value, vo2Target!);
+      status = band.words;
+      fixed = DashSegments(step: band.step, color: tint);
+    } else if (m.id == 'calories' && yesterday != null) {
+      status = dashUsualWords(value, h.against, weekly: false);
+      fixed = DashPairBars(value: value, other: yesterday, color: tint);
+    } else {
+      status = dashUsualWords(value, h.against, weekly: m.weekly);
+    }
+    if (fixed != null) showArt = false;
+
+    final unit = m.unit != null && m.unit!.length <= 5 ? m.unit : null;
+    final head = Padding(
+      padding: const EdgeInsets.only(right: S.x6),
+      child: Text(dashShortName(m),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+    );
+    final figure = value == null
+        ? Text('--', style: DW.figure.copyWith(color: p.ink3))
         : FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -1551,29 +1610,70 @@ class DashboardRows extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(trendFormat(m, h.value),
-                      style: F.n24
-                          .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-                  if (dir != null) ...[
-                    const SizedBox(width: _toArrow),
-                    DeltaTriangle(
-                        up: h.value! > h.against!, color: dir, size: _triangle),
-                  ],
-                  if (h.against != null) ...[
-                    const SizedBox(width: S.x2),
-                    Text(trendFormat(m, h.against),
-                        style: F.num(F.cap)
-                            .copyWith(color: p.ink3, fontWeight: FontWeight.w600)),
+                  Text(trendFormat(m, value),
+                      style: DW.figure.copyWith(color: p.ink)),
+                  if (unit != null) ...[
+                    const SizedBox(width: S.x1),
+                    Text(unit,
+                        style: F.body.copyWith(
+                            color: p.ink2, fontWeight: FontWeight.w700)),
                   ],
                 ]),
           );
-    final columns = DashTileArt(
-      id: m.id,
-      week: week,
-      color: tint,
-      colorOf: m.id == 'recovery' ? trendRecoveryColor : null,
-      max: m.axisMax,
-    );
+    final line = status == null
+        ? null
+        : Text(status,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: F.cap.copyWith(color: p.ink2));
+    final info = trendAbout(m.id);
+    final label = '${m.title}. ${trendFormat(m, value)}'
+        '${status == null ? '' : ', $status'}';
+    final picture = fixed ?? (showArt ? art() : null);
+
+    final body = wide
+        ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    head,
+                    Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [figure, ?line]),
+                  ]),
+            ),
+            if (picture != null) ...[
+              const SizedBox(width: S.x4),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                      top: S.x5, bottom: fixed != null ? S.x1 : S.x2),
+                  child: fixed != null
+                      ? Align(alignment: Alignment.bottomCenter, child: fixed)
+                      : picture,
+                ),
+              ),
+            ],
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            head,
+            const SizedBox(height: S.x1),
+            figure,
+            if (line != null) ...[const SizedBox(height: S.half), line],
+            Expanded(
+              child: picture == null
+                  ? const SizedBox()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: S.x2),
+                      child: fixed != null
+                          ? Align(alignment: Alignment.bottomCenter, child: fixed)
+                          : picture),
+            ),
+          ]);
+
     return SizedBox(
       // Grown with the text: a tile at 2× type is a taller tile, not a
       // clipped one.
@@ -1581,8 +1681,7 @@ class DashboardRows extends StatelessWidget {
           MediaQuery.textScalerOf(c).scale(tileHeight - S.x6) + S.x6),
       child: Pressable(
         onTap: () => onOpen(m.id),
-        semanticLabel: '${m.title}. ${trendFormat(m, h.value)}'
-            '${h.against == null ? '' : ', against ${trendFormat(m, h.against)}'}',
+        semanticLabel: label,
         child: Container(
           padding: const EdgeInsets.all(S.x3),
           decoration: BoxDecoration(
@@ -1597,41 +1696,24 @@ class DashboardRows extends StatelessWidget {
               ],
             ),
           ),
-          child: ExcludeSemantics(
-            child: wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [head, figure]),
-                    ),
-                    if (hasWeek) ...[
-                      const SizedBox(width: S.x4),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: S.x1),
-                          child: columns,
-                        ),
-                      ),
-                    ],
-                  ])
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      head,
-                      // The week's picture in the middle, as large as the tile
-                      // allows: the graphic is what the tile shows first.
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: S.x2, horizontal: S.x1),
-                          child: hasWeek ? columns : const SizedBox(),
-                        ),
-                      ),
-                      figure,
-                    ]),
-          ),
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: ExcludeSemantics(child: body)),
+            // The ⓘ: what the metric is. A 44 pt target whose icon sits where
+            // the reference's does, in the card's corner.
+            if (info != null)
+              Positioned(
+                top: -S.x3,
+                right: -S.x3,
+                child: Pressable(
+                  onTap: () => showInfoSheet(c, m.title, info),
+                  semanticLabel: 'About ${m.title}',
+                  child: SizedBox.square(
+                    dimension: S.tap,
+                    child: Icon(LucideIcons.info, size: I.md, color: p.ink3),
+                  ),
+                ),
+              ),
+          ]),
         ),
       ),
     );

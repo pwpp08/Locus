@@ -2594,6 +2594,38 @@ class HS {
   static const outline = Color(0xFF15181A);
 }
 
+/// ── DASHBOARD CARDS ── My Dashboard's 1×1 and 2×1 tiles. Proportions come
+/// from the reference's own grid (a 172 × 139 dp card, a numeral 19.5 dp tall,
+/// a bar 10.7 dp thick with a 26 dp knob in a 36 dp cut-out), held smaller:
+/// ours stay compact. The picture under each figure is the metric's own.
+class DW {
+  DW._();
+
+  /// The card's figure: between `F.n24` and `F.n34`, as the reference's is.
+  static final figure = F.n24.copyWith(fontSize: 28);
+
+  /// The range bar: track thickness, the knob's outer size, the ring round
+  /// it, the cut-out the knob leaves in the track, and the dot at its middle.
+  static const track = 8.0;
+  static const knob = 22.0;
+  static const ring = 4.0;
+  static const cut = 3.0;
+  static const dot = 6.0;
+
+  /// The flat arc (steps, recovery, sleep): its stroke and the height it
+  /// takes under the figure.
+  static const arc = 7.0;
+  static const arcHeight = 34.0;
+
+  /// A segmented scale (VO₂ max against its target): segment thickness and
+  /// the gap between segments.
+  static const seg = 6.0;
+  static const segGap = 3.0;
+
+  /// A paired bar (today against yesterday): its thickness.
+  static const pair = 6.0;
+}
+
 /// ── DEVICES ── My sources and the device picker: the cards, the icon wells
 /// and one tint per kind of device (2026-12-04, "nothing like our design").
 class DV {

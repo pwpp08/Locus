@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/findings.dart' show isRecentFindingDate;
+import '../../compute/profile.dart' show Profile;
+import '../../compute/whoop_age.dart' show whoopVo2Target;
 import '../../data/day_label.dart'
     show dayLabelBefore, dayLabelOf, localDayStartSec, todayLabel;
 import '../../data/db.dart' show DbRebuild, LocalDb;
@@ -625,6 +627,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       }
     }
     final first = reuse ? _firstDay : await loader.firstDay();
+    double? vo2Target;
+    try {
+      final pr = Profile.fromMap(await repo.getProfile());
+      if (pr.ageYears != null) {
+        vo2Target = whoopVo2Target(pr.ageYears!, pr.sex);
+      }
+    } catch (_) {}
     // Today's cards only: a past day has nothing left to act on.
     var cards = const <DailyCard>[];
     if (day == todayLabel()) {
@@ -668,6 +677,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     _naps = naps;
     _detected = detected;
     _daily = daily;
+    _vo2Target = vo2Target;
     _firstDay = first;
     unawaited(healthGlanceOf(context).then((h) {
       if (mounted) setState(() => _health = h);
@@ -789,6 +799,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   }
   int _energyMidnight = 0;
   Map<String, Map<String, double>> _daily = const {};
+
+  /// The VO₂ max target for the person's age and sex, for the dashboard's
+  /// VO₂ max tile; null until the profile has an age.
+  double? _vo2Target;
   List<DailyCard> _cards = const [];
   Map<String, List<Map<String, double>>> _layers = const {};
   Map<String, ({double bed, double wake})>? _spans;
@@ -1252,6 +1266,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         expanded: _expanded,
         small: _small,
         wide: _wide,
+        stepGoal: d.stepGoal,
+        vo2Target: _vo2Target,
         daily: _daily,
         layers: _layers,
         spans: _spans,

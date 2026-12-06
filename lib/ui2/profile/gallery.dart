@@ -38,6 +38,7 @@ import '../../ai/nightly_sweep.dart' show SweepFinding;
 import '../../compute/findings.dart';
 import '../../models/metric.dart';
 import '../../models/activity_suggestion.dart';
+import '../screens/dash_tile.dart';
 import '../screens/detected_activities.dart';
 import '../activity/catalogue.dart';
 import '../activity/day_strain.dart' show ActivityCard;
@@ -1938,6 +1939,69 @@ Map<String, Widget> _stateCases() => {
         },
         onOpen: (_) {},
       ),
+      // The tiles with their own picture: a vital on its range bar (above,
+      // within, below your normal, and still building it), steps toward the
+      // goal and recovery on an arc, VO₂ max against its target, calories
+      // against yesterday, and a 2×1 range bar.
+      'dashboard_tiles_pictures': DashboardRows(
+        ids: const [
+          'hrv', 'resting_hr', 'resp_rate', 'steps', 'recovery', 'vo2max',
+          'calories', 'sleep_perf',
+        ],
+        small: const {
+          'hrv', 'resting_hr', 'resp_rate', 'steps', 'recovery', 'vo2max',
+          'calories', 'sleep_perf',
+        },
+        wide: const {},
+        today: '2026-08-16',
+        stepGoal: 10000,
+        vo2Target: 42,
+        daily: {
+          // Thirty nights around 60 ms, today above them.
+          'hrv': _dashNights(60, 4, last: 78),
+          'resting_hr': _dashNights(54, 3, last: 54),
+          'resp_rate': _dashNights(15, .6, last: 13.2),
+          'steps': _dashNights(7000, 900),
+          'recovery': _dashNights(62, 9),
+          'vo2max': _dashNights(45, .5),
+          'calories': _dashNights(2300, 200),
+          'sleep_perf': _dashNights(82, 4),
+        },
+        onOpen: (_) {},
+      ),
+      // A vital with too few nights for a range yet, and a 2×1 range bar.
+      'dashboard_tiles_range_wide': DashboardRows(
+        ids: const ['hrv', 'resting_hr'],
+        small: const {'resting_hr'},
+        wide: const {'hrv'},
+        today: '2026-08-16',
+        daily: {
+          'hrv': _dashNights(60, 4),
+          'resting_hr': {
+            for (var i = 0; i < 6; i++) shiftDay('2026-08-16', -i): 54.0 - i % 3,
+          },
+        },
+        onOpen: (_) {},
+      ),
+      // The pieces on their own.
+      'dash_range_bar': const Padding(
+        padding: EdgeInsets.all(S.x4),
+        child: Column(children: [
+          DashRangeBar(
+              lo: 52, hi: 72, value: 68, loText: '52', hiText: '72',
+              color: C.optimal),
+          SizedBox(height: S.x4),
+          DashRangeBar(
+              lo: 44, hi: 56, value: 40, loText: '44', hiText: '56',
+              color: C.dialStrain),
+          SizedBox(height: S.x4),
+          DashArcMeter(fraction: .62, color: C.dialStrain),
+          SizedBox(height: S.x4),
+          DashSegments(step: 3, color: C.dialStrain),
+          SizedBox(height: S.x4),
+          DashPairBars(value: 2400, other: 2900, color: C.dialStrain),
+        ]),
+      ),
       // A dashboard metric chosen to show in full: its week, the change against
       // the week before, and a line chart (HRV) or columns (a weekly total).
       // A saved figure rolling in from the last one, digit by digit.
@@ -2401,6 +2465,15 @@ Map<String, Widget> _liveCases() => {
 /// workbench tables. Each is captured with the LONGEST value its slot can
 /// hold: `SourceRow` shipped an overflow because every fixture said
 /// "Connected", and nothing said "Syncing · 4 minutes ago".
+/// Thirty-one days ending on 2026-08-16: [base] wobbling by [spread], the last
+/// day [last] when given.
+Map<String, double> _dashNights(double base, double spread, {double? last}) => {
+      for (var i = 0; i < 31; i++)
+        shiftDay('2026-08-16', -i): i == 0 && last != null
+            ? last
+            : base + spread * ((i * 7 % 5) - 2) / 2,
+    };
+
 final _dashDaily = {
   'hrv': {for (var i = 0; i < 8; i++) shiftDay('2026-08-16', -i): 60.0 + i},
   'resting_hr': {
