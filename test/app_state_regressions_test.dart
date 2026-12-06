@@ -411,11 +411,19 @@ void main() {
       return app;
     }
 
-    // Three sharp jolts 100 ms apart inside one frame, on a 1 g rest.
+    // Four hard jolts 100 ms apart after a stretch of quiet wear.
     void shakeAt(AppState app, int atMs) {
-      app.debugFeedLiveAccel(List.filled(50, 1.0), atMs: atMs - 500);
+      app.debugFeedLiveAccel(List.filled(300, 1.0), atMs: atMs - 500);
       app.debugFeedLiveAccel(
-          [for (var i = 0; i < 50; i++) i % 10 == 0 ? 2.0 : 1.0],
+          [for (var i = 0; i < 80; i++) i % 20 == 0 ? 3.0 : 1.0],
+          atMs: atMs);
+    }
+
+    // The band's own buzz as a sleeper's wrist feels it: constant vibration.
+    void buzzAt(AppState app, int atMs) {
+      app.debugFeedLiveAccel(List.filled(300, 1.0), atMs: atMs - 500);
+      app.debugFeedLiveAccel(
+          [for (var i = 0; i < 100; i++) i.isEven ? 1.6 : 0.5],
           atMs: atMs);
     }
 
@@ -435,18 +443,34 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 5));
       expect(app.alarmShakeWatching, isTrue);
 
-      // The buzz has started by the clock; no event 57 has come in.
+      // The buzz has started by the clock; no event 57 has come in. The
+      // first 10 s of ringing never count (2026-12-06: the buzz itself).
       shakeAt(app, ringsAt * 1000 + 2000);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(app.alarmShakeWatching, isTrue);
+
+      // The buzz's own vibration, however long, is not a shake.
+      buzzAt(app, ringsAt * 1000 + 15000);
+      buzzAt(app, ringsAt * 1000 + 25000);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(app.alarmShakeWatching, isTrue);
+
+      // A real shake once the buzz has run its first 10 s stops it.
+      shakeAt(app, ringsAt * 1000 + 30000);
       await Future<void>.delayed(const Duration(seconds: 1));
       expect(app.alarmShakeWatching, isFalse);
     });
 
-    test('a buzz the band reports (test buzz, FIRED) can be shaken off at once',
+    test('a buzz the band reports (test buzz, FIRED) can be shaken off after 10 s',
         () async {
       final app = await shakeApp();
       app.debugHandleAlarmEvent(57);
       expect(app.alarmShakeCanStop, isTrue);
-      shakeAt(app, DateTime.now().millisecondsSinceEpoch + 500);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      shakeAt(app, now + 500);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(app.alarmShakeWatching, isTrue); // inside the 10 s grace
+      shakeAt(app, now + 12000);
       await Future<void>.delayed(const Duration(seconds: 1));
       expect(app.alarmShakeWatching, isFalse);
     });

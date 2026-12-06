@@ -29,7 +29,7 @@ import '../activity/live.dart';
 import '../activity/live_map.dart';
 import '../profile/alarm.dart' show AlarmCountdown, AlarmScreen;
 import '../ui2.dart';
-import 'add_activity.dart' show chooseActivity, saveRestWindow;
+import 'add_activity.dart' show chooseActivity, saveRestWindow, sayRestSaved;
 import 'home_screen.dart' show go, repoOf;
 import 'window_editor.dart' show WindowKind, windowProblem;
 import 'workout_screen.dart' show activityHost, loadSetHistory;
@@ -262,13 +262,16 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       app = context.read<AppState>();
     } catch (_) {}
     final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() {
       _starting = true;
       _refused = null;
     });
     try {
-      await saveRestWindow(app, k, since, now);
+      // Waits for the re-analysis so the row is on Home the moment this closes.
+      final plan = await saveRestWindow(app, k, since, now, wait: true);
       Prefs.setString(Prefs.restPending, '');
+      sayRestSaved(messenger, k, since, now, plan: plan);
       if (mounted) nav.pop();
     } catch (_) {
       if (mounted) {
@@ -563,7 +566,9 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
                             ),
                             child: Text(
                                 running
-                                    ? 'END ${_restName.toUpperCase()}'
+                                    ? (_starting
+                                        ? 'SAVING…'
+                                        : 'END ${_restName.toUpperCase()}')
                                     : (rest == null
                                         ? 'START ACTIVITY'
                                         : 'START ${_restName.toUpperCase()}'),

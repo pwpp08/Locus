@@ -321,6 +321,8 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // The Nutrition page's card entrance (fade, rise, glow): motion only
+  'CardReveal',
   // Home's MY JOURNAL card: home_journal_test draws it at 3.1x
   'HomeJournal', 'HomeJournalCard',
   // More's update bar: more_menu_test draws it at 3.1x
@@ -479,7 +481,7 @@ const _notComponents = {
   // under is a full-screen route. tmp-free: schedule_flow_test pumps them.
   'AlarmEditorSheet', 'WakeTimeDrum', 'MarkChip', 'StatusOverlay',
   // tabs and drill-downs
-  'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
+  'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen', 'NutritionGoalsScreen', 'NutritionTrendsScreen',
   'WellnessScreen', 'MetricDetail', 'ReadinessDetail',
   'SleepDetail', 'SleepTab', 'CircadianDetail', 'DayStrainDetail',
   // HomeScreen sub-sections (screen subcomponents reading AppState,
@@ -581,4 +583,9 @@ const _notComponents = {
   'NapReviewBar',
   // A route reading 12 weeks of the store; its parts are cards of text.
   'YourPatternsScreen', 'PatternDeltaChip',
+  // the add-food flow: screens and the small private-ish parts they share
+  'FoodResultScreen', 'FoodFixPage', 'FoodSearchScreen', 'QuickAddForm',
+  'FoodAiOffCard', 'FoodChip', 'FoodMealChips', 'FoodPage', 'FoodCard',
+  'FoodKicker', 'FoodAnalyzingPill', 'FoodGlyphDisc', 'FoodSplitBar',
+  'FoodActionTile', 'FoodEmpty',
 };

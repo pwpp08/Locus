@@ -13,22 +13,35 @@
 // the stream rather than assumed to be 1 g: a band whose scale reads rest as
 // 0.5 g or 2 g sat permanently on one side of a fixed 1 g band, saw one
 // endless jolt, and never fired. Rolling over in bed is one slow excursion, not four sharp
-// ones, and the buzz itself moves the accelerometer by a fraction of a g.
+// ones.
+//
+// THE BUZZ MUST NEVER READ AS A SHAKE. On 2026-12-06 a sleeping user's alarm
+// was cancelled two frames after the motion stream came on: the band's own
+// buzz (plus the jump as the IMU starts) cleared the old, low thresholds, the
+// phone "stopped" the buzz and cancelled the alarm. A lost stop is cheap (the
+// double tap still stops it); a lost alarm is not. So a shake has to be large
+// (about 1.9 g spikes or a 1.5 g vector swing), repeated [kShakeJolts] times
+// inside [kShakeWindowMs], and the detector counts nothing until it has seen
+// [kShakeWarmupSamples] samples of a continuous stream.
 
 import 'dart:math' as math;
 
 /// How far from rest a sample must be to count as a jolt, as a fraction of
-/// the resting level (0.45 g on a band that reads rest as 1 g).
-const double kShakeJoltG = 0.45;
+/// the resting level above it (0.9 g on a band that reads rest as 1 g: the
+/// buzz itself stays well under this).
+const double kShakeJoltG = 0.9;
+
+/// …and below it (|a| under 0.4 g, a hard shake's free-fall half).
+const double kShakeJoltLowG = 0.6;
 
 /// How far the acceleration VECTOR must swing inside [kShakeSwingSamples] to
 /// count as a jolt, in resting units. A flick of the wrist mostly ROTATES
 /// gravity: |a| hardly moves while the direction whips round, so a detector
 /// reading |a| alone never saw the shake people actually do in bed.
-const double kShakeSwingG = 0.7;
+const double kShakeSwingG = 1.5;
 
 /// The swing has to settle under this before the next one counts.
-const double kShakeSwingRearmG = 0.35;
+const double kShakeSwingRearmG = 0.6;
 
 /// 50 ms at 100 Hz: fast enough to leave a slow roll-over and the buzz out.
 const int kShakeSwingSamples = 5;
@@ -38,14 +51,27 @@ const int kShakeSwingSamples = 5;
 const double kShakeRestAlpha = 0.002;
 
 /// How many separate jolts make a shake.
-const int kShakeJolts = 3;
+const int kShakeJolts = 4;
 
 /// The window those jolts must fall inside (ms).
-const int kShakeWindowMs = 2000;
+const int kShakeWindowMs = 2500;
 
 /// A new jolt must start at least this long after the previous one began, so
 /// one long excursion is not counted as several (ms).
-const int kShakeMinGapMs = 80;
+const int kShakeMinGapMs = 120;
+
+/// Nothing counts until this many samples of one continuous stream have been
+/// seen (2 s at 100 Hz): the first frames after the IMU comes on are a start-up
+/// jump, not a hand.
+const int kShakeWarmupSamples = 200;
+
+/// A gap this long between frames means the stream restarted: warm up again.
+const int kShakeGapResetMs = 2500;
+
+/// No shake counts this long after the buzz starts: the band's vibration is
+/// at its strongest then and the sleeper has not stirred (ms).
+const int kShakeBuzzGraceMs = 10000;
+
 
 /// The live stream's sample period (100 Hz).
 const int kShakeSamplePeriodMs = 10;
@@ -70,6 +96,14 @@ class AlarmShakeDetector {
   /// The largest |a| − rest seen since the last reset, in resting units.
   double peak = 0;
 
+  /// Samples seen in the current continuous stream; jolts count only past
+  /// [kShakeWarmupSamples].
+  int _seen = 0;
+
+  /// Why the last accepted shake was accepted, for the log.
+  String lastAccepted = '';
+  double _joltPeak = 0;
+
   /// The last sample's time, so frames that arrive in a burst (BLE batches
   /// them) still read as consecutive samples rather than the same ones again.
   int? _lastMs;
@@ -86,6 +120,8 @@ class AlarmShakeDetector {
     _lastMs = null;
     _rest = null;
     peak = 0;
+    _seen = 0;
+    _joltPeak = 0;
   }
 
   /// Forget the jolts counted so far, keeping the learned resting level:
@@ -94,6 +130,7 @@ class AlarmShakeDetector {
     _joltsMs.clear();
     _side = 0;
     _swinging = false;
+    _joltPeak = 0;
   }
 
   /// Feed one live frame of |a| samples (g) that arrived at [nowMs]. The
@@ -123,7 +160,19 @@ class AlarmShakeDetector {
         zs.length == mags.length;
     final n = mags.length;
     if (n == 0) return false;
-    _rest ??= (mags.reduce((a, b) => a + b) / n).clamp(0.25, 4.0);
+    if (_rest == null) {
+      final sorted = [...mags]..sort();
+      _rest = sorted[n ~/ 2].clamp(0.25, 4.0);
+    }
+    final firstT = nowMs - (n - 1) * kShakeSamplePeriodMs;
+    final prev = _lastMs;
+    if (prev != null && firstT - prev > kShakeGapResetMs) {
+      // The stream stopped and came back: its first samples are a start-up
+      // jump again.
+      _seen = 0;
+      _recent.clear();
+      clearJolts();
+    }
     for (var i = 0; i < n; i++) {
       var t = nowMs - (n - 1 - i) * kShakeSamplePeriodMs;
       final last = _lastMs;
@@ -133,12 +182,15 @@ class AlarmShakeDetector {
       final d = (mags[i] - rest) / rest;
       if (d.abs() > peak) peak = d.abs();
       _rest = rest + (mags[i] - rest) * kShakeRestAlpha;
-      final side = d > kShakeJoltG ? 1 : (d < -kShakeJoltG ? -1 : 0);
-      if (side != 0 && side != _side) {
+      _seen++;
+      final warm = _seen > kShakeWarmupSamples;
+      final side = d > kShakeJoltG ? 1 : (d < -kShakeJoltLowG ? -1 : 0);
+      if (warm && side != 0 && side != _side) {
         if (_joltsMs.isEmpty || t - _joltsMs.last >= kShakeMinGapMs) {
           _joltsMs.add(t);
         }
       }
+      if (warm && d.abs() > _joltPeak) _joltPeak = d.abs();
       _side = side;
       if (axes) {
         final x = xs[i], y = ys[i], z = zs[i];
@@ -150,9 +202,11 @@ class AlarmShakeDetector {
           final dx = v.$1 - o.$1, dy = v.$2 - o.$2, dz = v.$3 - o.$3;
           final swing = math.sqrt(dx * dx + dy * dy + dz * dz) / rest;
           if (swing > peak) peak = swing;
+          if (warm && swing > _joltPeak) _joltPeak = swing;
           if (swing > kShakeSwingG && !_swinging) {
             _swinging = true;
-            if (_joltsMs.isEmpty || t - _joltsMs.last >= kShakeMinGapMs) {
+            if (warm &&
+                (_joltsMs.isEmpty || t - _joltsMs.last >= kShakeMinGapMs)) {
               _joltsMs.add(t);
             }
           } else if (swing < kShakeSwingRearmG) {
@@ -165,6 +219,11 @@ class AlarmShakeDetector {
         _joltsMs.removeAt(0);
       }
       if (_joltsMs.length >= kShakeJolts) {
+        lastAccepted = '${_joltsMs.length} jolts in '
+            '${t - _joltsMs.first} ms, strongest '
+            '${_joltPeak.toStringAsFixed(2)}× rest '
+            '(rest ${rest.toStringAsFixed(2)} g)';
+        _joltPeak = 0;
         _joltsMs.clear();
         _side = 0;
         return true;

@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../compute/main_sleep_rule.dart' show ManualSleepPlan;
 import '../../compute/manual_session.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart' show LocalDb;
@@ -27,7 +28,7 @@ import '../ui2.dart';
 import 'custom_activity_sheet.dart';
 import 'home_screen.dart' show monthShortName, repoOf;
 import 'log_workout.dart' show appOf;
-import '../../state/clock_format.dart' show formatClock;
+import '../../state/clock_format.dart' show formatClock, formatClockOf;
 import 'activity_window_chart.dart';
 import 'movement_lane.dart' show MovePoint;
 import 'window_editor.dart';
@@ -135,15 +136,19 @@ Future<DetectedAnswer?> chooseDetectedActivity(
 /// The write is durable when this returns; the re-analysis of the night or the
 /// day's naps is not waited for unless [wait] is set. A started sleep ends the
 /// moment the person says so, and Home catches up when the derive lands.
-Future<void> saveRestWindow(
+///
+/// Returns how a sleep landed under the longest-sleep rule (null for a nap,
+/// or with no app): a shorter, separate sleep is kept as a nap.
+Future<ManualSleepPlan?> saveRestWindow(
   AppState? app,
   WindowKind k,
   DateTime start,
   DateTime end, {
   bool wait = false,
 }) async {
+  ManualSleepPlan? plan;
   if (k == WindowKind.sleep) {
-    await app?.setSleepOverride(dayLabelOf(end), start, end, wait: wait);
+    plan = await app?.setSleepOverride(dayLabelOf(end), start, end, wait: wait);
     // The person has just said when today's night ended: Home's SLEEP
     // DETECTED card must not ask them to END SLEEP a second time.
     if (dayLabelOf(end) == todayLabel()) {
@@ -160,6 +165,30 @@ Future<void> saveRestWindow(
     if (wait) await rederive;
   }
   app?.insightsRevision.value++;
+  return plan;
+}
+
+/// Says a sleep or nap is saved, on the screen that is left behind (Home), so
+/// the Save is never silent. Pass the messenger taken before the pop.
+/// [plan] says how a sleep landed: kept as a nap, or the main sleep with
+/// the earlier one kept as a nap.
+void sayRestSaved(
+    ScaffoldMessengerState? m, WindowKind k, DateTime start, DateTime end,
+    {ManualSleepPlan? plan}) {
+  if (m == null) return;
+  final mins = end.difference(start).inMinutes;
+  final len = mins >= 60 ? '${mins ~/ 60}h ${mins % 60}m' : '${mins}m';
+  final asNap = k != WindowKind.sleep || plan == ManualSleepPlan.becomeNap;
+  final tail = plan == ManualSleepPlan.becomeNap
+      ? ' · a longer sleep is the main one'
+      : plan == ManualSleepPlan.becomeMain
+          ? ' · the shorter sleep is now a nap'
+          : '';
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(
+    content: Text('${asNap ? 'Nap' : 'Sleep'} saved · '
+        '${formatClockOf(start)} – ${formatClockOf(end)} · $len$tail'),
+  ));
 }
 
 /// The sheet's ground: lit at the top, a handle, then [child].
@@ -440,12 +469,15 @@ class _AddActivitySheetState extends State<_AddActivitySheet> {
   Future<void> _saveSleep(WindowKind k) async {
     final app = appOf(context);
     final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() {
       _saving = true;
       _message = null;
     });
     try {
-      await saveRestWindow(app, k, _start, _end);
+      // Waits for the re-analysis so the row is on Home the moment this closes.
+      final plan = await saveRestWindow(app, k, _start, _end, wait: true);
+      sayRestSaved(messenger, k, _start, _end, plan: plan);
       nav.pop(true);
     } catch (_) {
       if (!mounted) return;

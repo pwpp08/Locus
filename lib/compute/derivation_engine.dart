@@ -3558,6 +3558,12 @@ class DerivationEngine {
       }
       _diag['todo_days'] = todoDays.length;
       final history = await _BaselineHistoryCache.load();
+      // As in run(): an edited day whose raw is already pruned keeps its
+      // result rather than being re-derived from nothing.
+      final editedDays = {
+        ...await LocalDb.sleepOverrideDays(),
+        ...await LocalDb.napEditDays(),
+      };
       // Same bounded worker-pool pattern as run() — see its doc for why this
       // is safe (independent day_id-keyed writes + a frozen baseline shared
       // read-only across the whole batch).
@@ -3572,7 +3578,11 @@ class DerivationEngine {
         _diag['active_days'] = activeDays.toList();
         try {
           final prepared = await _prepareTargetDay(dayId);
-          if (prepared != null) {
+          if (prepared != null &&
+              prepared.daySub.isEmpty &&
+              editedDays.contains(dayId)) {
+            _log('derive selected day $dayId skipped: edited day, raw pruned — kept');
+          } else if (prepared != null) {
             _diag['prepared_days'] = (_diag['prepared_days'] as int) + 1;
             await _derivePreparedDay(prepared, profile, dataNowSec, history);
             done++;

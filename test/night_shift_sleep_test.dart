@@ -47,10 +47,15 @@ void main() {
   });
 
   final n = DateTime.now();
-  final wake = DateTime(n.year, n.month, n.day, 1, 59);
   final onset = DateTime(n.year, n.month, n.day - 1, 22, 19);
 
-  Future<LocalRepositoryImpl> seed({required bool settled}) async {
+  Future<LocalRepositoryImpl> seed({
+    required bool settled,
+    DateTime? onsetAt,
+    DateTime? wakeAt,
+  }) async {
+    final onset = onsetAt ?? DateTime(n.year, n.month, n.day - 1, 22, 19);
+    final wake = wakeAt ?? DateTime(n.year, n.month, n.day, 1, 59);
     final edge = wake.millisecondsSinceEpoch ~/ 1000 + (settled ? 2 * 3600 : 300);
     await LocalDb.putDayResult(
       dayId: todayLabel(),
@@ -96,9 +101,14 @@ void main() {
   });
 
   test('still unsettled, a discard keeps hiding the stretch', () async {
-    final repo = await seed(settled: false);
-    SleepDiscard.add(onset.millisecondsSinceEpoch ~/ 1000,
-        onset.millisecondsSinceEpoch ~/ 1000 + 3 * 3600);
+    // Woke five minutes ago, whatever the clock says now: the night has not
+    // settled yet (a fixed 01:59 wake reads as settled by the evening).
+    final justWoke = DateTime.now().subtract(const Duration(minutes: 5));
+    final fellAsleep = justWoke.subtract(const Duration(hours: 3, minutes: 40));
+    final repo =
+        await seed(settled: false, onsetAt: fellAsleep, wakeAt: justWoke);
+    SleepDiscard.add(fellAsleep.millisecondsSinceEpoch ~/ 1000,
+        fellAsleep.millisecondsSinceEpoch ~/ 1000 + 3 * 3600);
     final s = await repo.getDaySleepV2(todayLabel());
     expect(s['has_sleep'], false);
   });

@@ -634,18 +634,28 @@ class _SleepDetailState extends State<SleepDetail> {
                   },
             semanticLabel: 'View nap details',
             child: Container(
+              constraints: const BoxConstraints(minHeight: S.x16),
               padding: const EdgeInsets.symmetric(
-                  horizontal: kDialPad, vertical: S.x3),
+                  horizontal: kDialPad, vertical: S.x4),
               decoration: dialCard(),
               child: Row(children: [
-                const Icon(LucideIcons.sun, size: I.sm, color: DC.ink2),
+                const Icon(LucideIcons.sun, size: I.md, color: DC.ink2),
                 const SizedBox(width: S.x3),
                 Expanded(
-                  child: Text(
-                    '${clockOfTs(((nap['start'] ?? nap['start_ts']) as num?) ?? 0)} – '
-                    '${clockOfTs(((nap['end'] ?? nap['end_ts']) as num?) ?? 0)}',
-                    style: F.dText.copyWith(color: DC.ink),
-                  ),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Nap',
+                            style: F.dBody
+                                .copyWith(color: DC.ink, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: S.x1),
+                        Text(
+                          '${clockOfTs(((nap['start'] ?? nap['start_ts']) as num?) ?? 0)} – '
+                          '${clockOfTs(((nap['end'] ?? nap['end_ts']) as num?) ?? 0)}',
+                          style: F.dText.copyWith(color: DC.ink2),
+                        ),
+                      ]),
                 ),
                 Text(clockDur(nap['duration_min'] as num?),
                     style: F.nRow.copyWith(color: DC.ink)),
@@ -751,7 +761,9 @@ class _SleepDetailState extends State<SleepDetail> {
       target,
       () async {
         if (target != day && handSet) await LocalDb.deleteSleepOverride(day);
-        await app.setSleepOverride(target, newOnset, newWake);
+        // Editing the night says where it really was: a replace, never a
+        // second sleep.
+        await app.setSleepOverride(target, newOnset, newWake, replace: true);
       },
       applied: (n) =>
           n['sleep_source'] == 'manual' &&

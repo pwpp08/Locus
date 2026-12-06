@@ -78,6 +78,10 @@ import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
 import '../../compute/energy_reserve.dart';
+import '../../ai/food_jobs.dart' show FoodJob, FoodJobState;
+import '../../coach/coach_config.dart' show CoachConfig;
+import '../../data/nutrition_store.dart' show FoodEntry, FoodSource;
+import '../nutrition/nutrition_cards.dart';
 import '../screens/activity_window_chart.dart';
 import '../screens/home/home_calibrating.dart';
 import '../screens/home/home_get_started.dart' show PromptCard;
@@ -194,6 +198,7 @@ Map<String, Widget> componentCases() => {
       // with the contrast each pairing actually measures. First, because
       // every component below is built out of these.
       ..._voltSystemCases(),
+      ..._nutritionCases(),
       // The one number the whole app is judged by, and the picture the app
       // leaves someone else's phone. Both are photographed rather than merely
       // swept: they are the two components a regression would be noticed in
@@ -3648,3 +3653,116 @@ const _stressBase = StressBaseline(
     days: 14,
     minutes: 3200,
     motionKnown: true);
+
+/// Nutrition's day-page pieces, with the longest realistic names and numbers.
+Map<String, Widget> _nutritionCases() {
+  final long = FoodEntry(
+    id: 'g1',
+    date: '2026-12-02',
+    meal: 'lunch',
+    label: 'Grilled chicken breast with basmati rice and roasted vegetables',
+    atTs: DateTime(2026, 12, 2, 12, 40).millisecondsSinceEpoch ~/ 1000,
+    kcal: 1248,
+    proteinG: 146,
+    carbsG: 120,
+    fatG: 35,
+    source: FoodSource.manual,
+  );
+  const bare = FoodEntry(
+      id: 'g2', date: '2026-12-02', meal: 'snack', label: 'Bakery snack');
+  final job = FoodJob(
+      id: 'j1', date: '2026-12-02', config: CoachConfig(), text: 'x');
+  final failed = FoodJob(
+      id: 'j2', date: '2026-12-02', config: CoachConfig(), text: 'x')
+    ..state = FoodJobState.failed
+    ..error = 'The AI service did not answer. Check your key and try again.';
+  return {
+    'nutrition week strip': NutritionWeekStrip(
+      selected: '2026-12-02',
+      onDay: (_) {},
+      days: const [
+        WeekStripDay(day: '2026-11-30', number: 30, letter: 'M', fraction: .9),
+        WeekStripDay(day: '2026-12-01', number: 1, letter: 'T', fraction: 1.1),
+        WeekStripDay(day: '2026-12-02', number: 2, letter: 'W', fraction: .4),
+        WeekStripDay(day: '2026-12-03', number: 3, letter: 'T', future: true),
+        WeekStripDay(day: '2026-12-04', number: 4, letter: 'F', future: true),
+        WeekStripDay(day: '2026-12-05', number: 5, letter: 'S', future: true),
+        WeekStripDay(day: '2026-12-06', number: 6, letter: 'S', future: true),
+      ],
+    ),
+    'nutrition calories': const Column(children: [
+      CalorieCard(
+          eaten: 1676,
+          target: 2894,
+          burned: 2310,
+          macros: [
+            MacroCell(
+                label: 'Protein',
+                icon: LucideIcons.beef,
+                color: NC.protein,
+                eaten: 161,
+                target: 174),
+            MacroCell(
+                label: 'Carbs',
+                icon: LucideIcons.wheat,
+                color: NC.carbs,
+                eaten: 1280,
+                floor: true,
+                target: 3340),
+            MacroCell(
+                label: 'Fat',
+                icon: LucideIcons.droplet,
+                color: NC.fat,
+                eaten: null,
+                target: 103),
+          ],
+          more: [
+            MacroCell(
+                label: 'Fibre',
+                icon: LucideIcons.leaf,
+                color: NC.fibre,
+                eaten: 57,
+                target: 25),
+            MacroCell(
+                label: 'Sugar',
+                icon: LucideIcons.sprout,
+                color: NC.sugar,
+                eaten: 314),
+            MacroCell(
+                label: 'Sodium',
+                icon: LucideIcons.waves,
+                color: NC.sodium,
+                eaten: 3210,
+                target: 2300,
+                unit: 'mg'),
+          ]),
+      SizedBox(height: S.x2),
+      CalorieCard(
+          eaten: 3014, target: 2894, floor: true, missing: 2, showLeft: true),
+      SizedBox(height: S.x2),
+      CalorieCard(eaten: null),
+    ]),
+    'nutrition log': Column(children: [
+      const MealHeader('lunch', NutrientTally(1248)),
+      EntryCard(LogItem([long])),
+      const SizedBox(height: S.x2),
+      const MealHeader('snack', NutrientTally(null)),
+      const EntryCard(LogItem([bare])),
+      const SizedBox(height: S.x2),
+      JobCard(job),
+      const SizedBox(height: S.x2),
+      JobCard(failed),
+      const SizedBox(height: S.x2),
+      const LogEmptyCard(),
+      const SizedBox(height: S.x2),
+      const NutritionLinkCard(
+          icon: LucideIcons.target,
+          title: 'Set your targets',
+          sub: 'See what is left each day and how the rings fill.'),
+      const SizedBox(height: S.x2),
+      Align(
+          alignment: Alignment.centerRight,
+          child: NutritionAddButton(onTap: () {})),
+    ]),
+  };
+}

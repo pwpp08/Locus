@@ -171,7 +171,7 @@ void main() {
     (List<double>, List<double>, List<double>) twist(double start, int n) {
       final xs = <double>[], ys = <double>[];
       for (var i = 0; i < n; i++) {
-        final a = math.sin(start + i * .2) * 1.4;
+        final a = math.sin(start + i * .35) * 1.4;
         xs.add(math.cos(a) * 4096);
         ys.add(math.sin(a) * 4096);
       }
@@ -180,10 +180,12 @@ void main() {
 
     test('a rotation with no change in |a| still stops the alarm', () {
       final d = AlarmShakeDetector();
+      d.add(List.filled(300, 1.0), 0);
       var fired = false;
       for (var f = 0; f < 15 && !fired; f++) {
         final (xs, ys, zs) = twist(f * 2.0, 10);
-        fired = d.add(List.filled(10, 1.0), f * 100, xs: xs, ys: ys, zs: zs);
+        fired =
+            d.add(List.filled(10, 1.0), 1000 + f * 100, xs: xs, ys: ys, zs: zs);
       }
       expect(fired, isTrue);
     });

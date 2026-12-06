@@ -74,6 +74,10 @@ class Pressable extends StatefulWidget {
   /// (an icon-only control), optional otherwise.
   final String? semanticLabel;
 
+  /// How small it gets under a finger. A big control (the camera shutter)
+  /// asks for more than the default .98.
+  final double pressScale;
+
   // There is no `expand: false`. It used to exist, documented as "the hit area
   // is still expanded via the parent's slop" — no such mechanism was ever in
   // this codebase, so what it actually did was drop the 44 pt minimum at seven
@@ -88,6 +92,7 @@ class Pressable extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.semanticLabel,
+    this.pressScale = .98,
   });
 
   @override
@@ -129,7 +134,7 @@ class _PressableState extends State<Pressable> {
         onTapUp: (_) => setState(() => _down = false),
         onTapCancel: () => setState(() => _down = false),
         child: AnimatedScale(
-          scale: _down ? .98 : 1,
+          scale: _down ? widget.pressScale : 1,
           duration: motion(c, Motion.fast),
           child: out,
         ),

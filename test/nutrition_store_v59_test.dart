@@ -1,4 +1,4 @@
-// Schema 59 (photo_path/group_id on entries; saved/usage on food_def) through
+// Schema 59 (photo_path/group_id/group_title on entries; saved/usage on food_def) through
 // the real ladder, and the new NutritionDb methods.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +15,7 @@ FoodEntry _e(String id, String label,
         String meal = 'lunch',
         double? kcal = 100,
         String? groupId,
+        String? groupTitle,
         String? photoPath,
         int? atTs}) =>
     FoodEntry(
@@ -26,6 +27,7 @@ FoodEntry _e(String id, String label,
       atTs: atTs,
       confirmed: true,
       groupId: groupId,
+      groupTitle: groupTitle,
       photoPath: photoPath,
     );
 
@@ -86,12 +88,18 @@ void main() {
     expect(old.single.kcal, 300);
     expect(old.single.photoPath, isNull);
     expect(old.single.groupId, isNull);
+    expect(old.single.groupTitle, isNull);
 
     final cols = {
       for (final r in await db.rawQuery('PRAGMA table_info(food_def)'))
         r['name'],
     };
     expect(cols, containsAll(['saved_at', 'use_count', 'last_used']));
+    final ecols = {
+      for (final r in await db.rawQuery('PRAGMA table_info(food_entry)'))
+        r['name'],
+    };
+    expect(ecols, containsAll(['group_id', 'group_title']));
   });
 
   group('new methods', () {
@@ -113,6 +121,22 @@ void main() {
       expect(g.firstWhere((e) => e.id == 'a1').photoPath, '/x/a.jpg');
       expect(await NutritionDb.deleteGroup(db, gid), 2);
       expect(await NutritionDb.entriesForDay(db, '2026-12-01'), isEmpty);
+    });
+
+    test('group title round-trips through putMeal, replaceGroup and copy', () async {
+      final gid = await NutritionDb.putMeal(db, [
+        _e('t1', 'Rice', groupTitle: 'Chicken and rice'),
+        _e('t2', 'Chicken', groupTitle: 'Chicken and rice'),
+      ]);
+      var g = await NutritionDb.entriesForGroup(db, gid);
+      expect(g.map((e) => e.groupTitle).toSet(), {'Chicken and rice'});
+      await NutritionDb.replaceGroup(
+          db, gid, [_e('t3', 'Rice', groupTitle: 'Rice bowl')]);
+      g = await NutritionDb.entriesForGroup(db, gid);
+      expect(g.single.groupTitle, 'Rice bowl');
+      await NutritionDb.copyEntries(db, ['t3'], '2026-12-05');
+      final copy = await NutritionDb.entriesForDay(db, '2026-12-05');
+      expect(copy.single.groupTitle, 'Rice bowl');
     });
 
     test('putMeal still sanitises an unconfirmed photo estimate', () async {

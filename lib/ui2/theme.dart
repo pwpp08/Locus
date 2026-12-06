@@ -279,6 +279,16 @@ class NC {
   /// The empty part of every macro ring and bar.
   static const track = C.homeRingTrack;
 
+  // ── the add sheet's tiles ── one tone each, worn as a glowing disc behind
+  // the glyph (the fill only; the words stay in ink).
+  static const tileScan = Color(0xFFFF8E5B);
+  static const tileBarcode = Color(0xFF5BC4F0);
+  static const tileDescribe = C.lavender;
+  static const tileSearch = Color(0xFF45C7B0);
+
+  /// The food glyph disc on a result with no photo, and on a search row.
+  static const food = C.amber;
+
   // ── the camera page ── always dark, whatever the theme: a viewfinder is
   // not a card. Every colour here sits over a live picture, so the fills are
   // translucent and the ink is solid.
@@ -301,6 +311,17 @@ class NC {
 
   /// The dim outside the viewfinder.
   static const dim = Color(0x59000000);
+
+  /// The grabber on top of the camera sheet.
+  static const grabber = Color(0x99FFFFFF);
+
+  /// The translucent grey ring round the shutter, and the white disc in it
+  /// (the same white floods the picture for a moment when a shot is taken).
+  static const shutterRing = Color(0x80B4B4B4);
+  static const shutterDisc = Color(0xFFFFFFFF);
+
+  /// The dimmed picture under a mode's first-time intro.
+  static const introScrim = Color(0xE6080B0D);
 }
 
 /// ── SURFACES + LEGIBLE INK ────────────────────────────────────────────────
@@ -2078,6 +2099,11 @@ class R {
   /// Save button, 2026-12-03). The radius is about 0.3 of a 56 tall button.
   static const button = 17.0;
   static const rButton = BorderRadius.all(Radius.circular(button));
+
+  /// The camera sheet's top corners: much rounder than [xxl], because the
+  /// picture fills the sheet edge to edge and shows the curve.
+  static const camSheet = 44.0;
+  static const rCamSheet = BorderRadius.vertical(top: Radius.circular(camSheet));
 }
 
 /// ── ICON SIZES ── five steps; every `Icon(size:)` in lib/ui2 uses one ────

@@ -24,6 +24,7 @@ import '../../state/prefs.dart';
 import '../community/community.dart' show CommunityScreen;
 import '../ui2.dart';
 import '../screens/activity_history.dart' show ActivityHistoryScreen;
+import '../nutrition/nutrition_screen.dart' show NutritionScreen;
 import '../screens/reports.dart' show ReportsScreen;
 import '../onboarding/what_to_expect.dart' show WhatToExpectScreen;
 import '../../updater/update_service.dart';
@@ -682,6 +683,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           version: _version,
           onReports: () => _open(c, const ReportsScreen()),
           onActivity: () => _open(c, const ActivityHistoryScreen()),
+          onNutrition: () => _open(c, const NutritionScreen()),
           onCommunity: () => _open(c, const CommunityScreen()),
           onAccount: () => _open(c, const MyAccountSettings()),
           onDevice: () => _open(c, const DeviceSettings()),
@@ -803,6 +805,7 @@ class ProfileHomeView extends StatelessWidget {
 
   final VoidCallback? onReports,
       onActivity,
+      onNutrition,
       onCommunity,
       onAccount,
       onDevice,
@@ -823,6 +826,7 @@ class ProfileHomeView extends StatelessWidget {
     this.version = '',
     this.onReports,
     this.onActivity,
+    this.onNutrition,
     this.onCommunity,
     this.onAccount,
     this.onDevice,
@@ -855,6 +859,7 @@ class ProfileHomeView extends StatelessWidget {
               onTap: onReports),
           MoreRow(LucideIcons.activity, 'Activity history',
               onTap: onActivity),
+          MoreRow(LucideIcons.utensils, 'Nutrition', onTap: onNutrition),
           // Its unread count, when there is one: the in-app badge.
           ListenableBuilder(
             listenable: CommunityService.instance,

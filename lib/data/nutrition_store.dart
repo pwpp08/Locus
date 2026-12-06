@@ -49,7 +49,8 @@ Future<void> createNutritionTables(Database db) async {
       created_at    INTEGER NOT NULL,
       updated_at    INTEGER NOT NULL,
       photo_path    TEXT,
-      group_id      TEXT
+      group_id      TEXT,
+      group_title   TEXT
     )
   ''');
   await db.execute(
@@ -87,6 +88,7 @@ Future<void> createNutritionTables(Database db) async {
   // must be idempotent: check first, swallow a lost race.
   await _ensureColumn(db, 'food_entry', 'photo_path', 'TEXT');
   await _ensureColumn(db, 'food_entry', 'group_id', 'TEXT');
+  await _ensureColumn(db, 'food_entry', 'group_title', 'TEXT');
   await _ensureColumn(db, 'food_def', 'saved_at', 'INTEGER');
   await _ensureColumn(db, 'food_def', 'use_count', 'INTEGER NOT NULL DEFAULT 0');
   await _ensureColumn(db, 'food_def', 'last_used', 'INTEGER');
@@ -194,6 +196,7 @@ class FoodEntry {
     this.note = '',
     this.photoPath,
     this.groupId,
+    this.groupTitle,
   });
 
   final String id;
@@ -234,6 +237,10 @@ class FoodEntry {
   /// they show as ONE card and edit as one. Null for a stand-alone entry.
   final String? groupId;
 
+  /// The meal's own name ("Chicken and rice"), stored on every item of the
+  /// group so a group card can show it instead of the joined item names.
+  final String? groupTitle;
+
   /// A copy with the identity/placement fields replaced. Every nutrient is
   /// carried as-is (null stays null).
   FoodEntry copyWith({
@@ -242,6 +249,7 @@ class FoodEntry {
     String? meal,
     int? atTs,
     String? groupId,
+    String? groupTitle,
     String? photoPath,
   }) =>
       FoodEntry(
@@ -268,6 +276,7 @@ class FoodEntry {
         note: note,
         photoPath: photoPath ?? this.photoPath,
         groupId: groupId ?? this.groupId,
+        groupTitle: groupTitle ?? this.groupTitle,
       );
 
   /// A bare eating occasion: logged, but with no energy attached. Complete and
@@ -294,6 +303,7 @@ class FoodEntry {
           note: note,
           photoPath: photoPath,
           groupId: groupId,
+          groupTitle: groupTitle,
         )
       : this;
 
@@ -323,6 +333,7 @@ class FoodEntry {
     'updated_at': nowMs,
     'photo_path': photoPath,
     'group_id': groupId,
+    'group_title': groupTitle,
   };
 
   static FoodEntry fromRow(Map<String, Object?> r) {
@@ -351,6 +362,7 @@ class FoodEntry {
       note: (r['note'] as String?) ?? '',
       photoPath: r['photo_path'] as String?,
       groupId: r['group_id'] as String?,
+      groupTitle: r['group_title'] as String?,
     );
   }
 }
@@ -852,6 +864,7 @@ class NutritionDb {
           note: e.note,
           photoPath: e.photoPath,
           groupId: newGroup,
+          groupTitle: e.groupTitle,
         );
         await txn.insert('food_entry', copy.sanitised.toRow(now));
         out.add(id);

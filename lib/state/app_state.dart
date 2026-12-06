@@ -53,6 +53,7 @@ import '../compute/inputs/canonical.dart'
         refreshSessionSensorSources,
         sourceChain;
 import '../compute/inputs/source_order.dart' show SourceUse;
+import '../compute/main_sleep_rule.dart';
 import '../compute/manual_session.dart' show supersededSuggestionIds;
 import '../compute/hr_max.dart';
 import '../compute/inputs/measurement_inputs.dart'
@@ -2458,24 +2459,86 @@ class AppState extends ChangeNotifier {
   /// should not watch a spinner for as long as a derive takes. The re-derive
   /// catches its own failures, queues behind any pass already running, and
   /// bumps the insights revision when it lands, so the screens re-read.
-  Future<void> setSleepOverride(
+  ///
+  /// The longest sleep of the day is its main sleep and every other one is a
+  /// nap; nothing is deleted ([planManualSleep]). A MANUAL window that does not
+  /// overlap the day's current main sleep therefore no longer replaces it: the
+  /// longer of the two becomes the main sleep and the shorter is kept as a
+  /// nap. Where they overlap it is the same sleep and the manual window
+  /// replaces it, as before. Returns what was done. Pass [replace] for an edit
+  /// of the day's own main window, which is always a replacement.
+  Future<ManualSleepPlan> setSleepOverride(
     String date,
     DateTime onset,
     DateTime offset, {
     String source = 'manual',
     bool wait = true,
+    bool replace = false,
   }) async {
     final onsetSec = onset.millisecondsSinceEpoch ~/ 1000;
     final offsetSec = offset.millisecondsSinceEpoch ~/ 1000;
-    if (offsetSec <= onsetSec) return;
-    await LocalDb.putSleepOverride(
-      dayId: date,
-      onsetTs: onsetSec,
-      offsetTs: offsetSec,
-      source: source,
-    );
+    if (offsetSec <= onsetSec) return ManualSleepPlan.replace;
+    var plan = ManualSleepPlan.replace;
+    int? oldOn, oldOff;
+    if (source == 'manual' && !replace) {
+      final cur = await _currentMainWindow(date);
+      oldOn = cur?.$1;
+      oldOff = cur?.$2;
+      plan = planManualSleep(
+        onsetSec: onsetSec,
+        offsetSec: offsetSec,
+        existingOnsetSec: oldOn,
+        existingOffsetSec: oldOff,
+      );
+    }
+    if (plan == ManualSleepPlan.becomeNap) {
+      // The day's own main sleep stays: the new window is a nap beside it.
+      await LocalDb.putNapEdit(
+        dayId: date,
+        startTs: onsetSec,
+        endTs: offsetSec,
+        source: 'manual',
+      );
+    } else {
+      if (plan == ManualSleepPlan.becomeMain) {
+        // Kept, not deleted: the shorter, older sleep becomes a nap.
+        await LocalDb.putNapEdit(
+          dayId: date,
+          startTs: oldOn!,
+          endTs: oldOff!,
+          source: 'manual',
+        );
+      }
+      await LocalDb.putSleepOverride(
+        dayId: date,
+        onsetTs: onsetSec,
+        offsetTs: offsetSec,
+        source: source,
+      );
+    }
     final rederive = _reanalyzeForOverride(date);
     if (wait) await rederive;
+    return plan;
+  }
+
+  /// The day's main sleep as it stands: the person's saved window when there
+  /// is one (fresher than the derived day right after an edit), else what the
+  /// derived day shows. Null when the day has none, or it was rejected.
+  Future<(int, int)?> _currentMainWindow(String date) async {
+    try {
+      final ov = await LocalDb.getSleepOverride(date);
+      if (ov != null) {
+        if (ov['source'] == 'rejected') return null;
+        return ((ov['onset_ts'] as num).toInt(), (ov['offset_ts'] as num).toInt());
+      }
+      final night = await repo?.getDaySleepV2(date);
+      if (night == null || night['has_sleep'] != true) return null;
+      final on = (night['onset_ts'] as num?)?.toInt();
+      final off = (night['wake_ts'] as num?)?.toInt();
+      return on == null || off == null ? null : (on, off);
+    } catch (_) {
+      return null;
+    }
   }
 
   void _onInsightsForSleepNotice() {
@@ -2669,7 +2732,16 @@ class AppState extends ChangeNotifier {
         }
         if (editedDay != null) await LocalDb.releaseFrozenHeadline(editedDay);
       } while (_derive.running);
-      await _derive.run(_profile, force: true);
+      // Only the edited day: `run(force: true)` is a full restage of every
+      // day with raw (plus archive redrive and nap cleanup first), minutes of
+      // work for a one-night edit, and the reason a corrected sleep showed
+      // up long after it was saved. [runDays] force-derives just that day,
+      // finalized or not.
+      if (editedDay != null) {
+        await _derive.runDays(_profile, {editedDay}, force: true);
+      } else {
+        await _derive.run(_profile, force: true);
+      }
       if (editedDay != null) {
         // A finalized day behind the export cursor is never re-written, so
         // the corrected (or rejected) night would never reach the health store.
@@ -4803,10 +4875,14 @@ class AppState extends ChangeNotifier {
   void _feedAlarmShake(proto.ImuFrame f, int nowMs) {
     if (!_shakeWatching || _shakeStopping) return;
     _shakeFrames++;
-    final inBuzz = _shakeCanStopAt(nowMs);
+    // Only past the first [kShakeBuzzGraceMs] of the buzz may a shake count:
+    // the band's own vibration is strongest then (2026-12-06, 15:00: it read
+    // as a shake and the alarm was cancelled on a sleeping wrist). The frames
+    // before that only teach the detector the resting level.
+    final inBuzz = _shakeCanStopAt(nowMs - kShakeBuzzGraceMs);
     if (inBuzz && !_shakeInBuzz) {
-      // Jolts counted in the lead were movement in bed, not an answer to the
-      // buzz; the resting level learned from them is kept.
+      // Jolts counted before were the buzz or movement in bed, not an answer
+      // to the alarm; the resting level learned from them is kept.
       _shakeInBuzz = true;
       _shakeDetector.clearJolts();
     }
@@ -4814,10 +4890,12 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (!inBuzz) {
-      _log('[alarm] movement before the buzz — ignored');
+      _log('[alarm] movement before the buzz settled — ignored '
+          '(${_shakeDetector.lastAccepted})');
       return;
     }
-    _log('[alarm] wrist shake — stopping the buzz');
+    _log('[alarm] wrist shake — stopping the buzz '
+        '(${_shakeDetector.lastAccepted})');
     _shakeStopped = true;
     _shakeStopping = true;
     unawaited(_stopBuzzAfterShake());
