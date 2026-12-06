@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../compute/onehz_pipeline.dart'
+    show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../../l10n/app_localizations.dart';
+import '../../../models/metric.dart' show needMessageFromNote, whyFromNote;
 import '../../../data/day_label.dart';
 import '../../../data/db.dart' show LocalDb;
 import '../../../state/app_state.dart';
@@ -9,7 +12,8 @@ import '../../../state/prefs.dart';
 import '../../../l10n/presentation_text.dart';
 import '../../charts.dart' show DashedRing, Ring;
 import '../../grammar.dart' show Pressable;
-import '../../theme.dart' show C, F, P, S, animate;
+import '../../theme.dart' show C, F, I, P, S, animate;
+import '../../lucide.dart' show LucideIcons;
 import '../status_overlay.dart' show runWithStatus;
 import 'home_data.dart';
 import 'home_get_started.dart' show PromptCard, SleepMoonPainter;
@@ -83,6 +87,10 @@ class HomeDials extends StatelessWidget {
   final ScrollController? scroll;
   final String? note;
 
+  /// With [onNote] the line is a way in: the note under the dials that says
+  /// why a score is missing and opens the explanation.
+  final VoidCallback? onNote;
+
   const HomeDials({
     super.key,
     required this.d,
@@ -90,6 +98,7 @@ class HomeDials extends StatelessWidget {
     this.keys,
     this.scroll,
     this.note,
+    this.onNote,
   });
 
   @override
@@ -117,7 +126,28 @@ class HomeDials extends StatelessWidget {
       ),
       if (note != null) ...[
         const SizedBox(height: S.x2),
-        Text(note!, style: F.cap.copyWith(color: p.ink3)),
+        if (onNote == null)
+          Text(note!, style: F.cap.copyWith(color: p.ink3))
+        else
+          Pressable(
+            onTap: onNote,
+            semanticLabel: note!,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: S.x4, vertical: S.x1),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: Text(note!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: F.cap.copyWith(color: p.ink3)),
+                ),
+                const SizedBox(width: S.x1),
+                Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink3),
+              ]),
+            ),
+          ),
       ],
       if (showSleepCard(
         recoveryState: d.recoveryState,
@@ -207,8 +237,26 @@ class _SleepCardState extends State<_SleepCard> {
     }
   }
 
+  /// The x was pressed: the detected stretch is stored as discarded and the
+  /// card goes at once, without waiting for Home's next read.
+  bool _discarded = false;
+
+  Future<void> _discard() async {
+    final app = context.read<AppState>();
+    final ok = await app.discardDetectedSleep();
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _discarded = true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('There is no detected sleep to discard.')));
+    }
+  }
+
   @override
-  Widget build(BuildContext c) => _ended
+  Widget build(BuildContext c) => _discarded
+      ? const SizedBox.shrink()
+      : _ended
       ? const PromptCard(
           title: 'Sleep Pending',
           body: 'Your sleep is being worked out: its score, your recovery '
@@ -223,6 +271,8 @@ class _SleepCardState extends State<_SleepCard> {
           picture: const CustomPaint(painter: SleepMoonPainter()),
           side: S.x16 + S.x8,
           onOpen: _end,
+          onClose: _discard,
+          closeLabel: 'Not sleep: discard',
         );
 }
 
@@ -337,4 +387,22 @@ class HomeScoreDial extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// The one short line under the dials when none of them has a number: why,
+/// in the reason text the old "not scored" card gave, or a plain default.
+/// Null while at least one dial is scored.
+String? noScoreNote(HomeData d, AppLocalizations? l) {
+  if (RingTrio.has(d)) return null;
+  final need = needMessageFromNote(d.readiness.note);
+  final shortfall = need == null
+      ? readinessInputShortfallNote(d.absentDiag) ??
+          readinessUnstableBaselineNote(d.absentDiag?['note']?.toString())
+      : null;
+  return need != null
+      ? (l?.homeReadinessNeedBody(need) ??
+          '$need to know what normal looks like for you.')
+      : shortfall ??
+          whyFromNote(d.readiness.note) ??
+          'Recovery scores after your next sleep';
 }

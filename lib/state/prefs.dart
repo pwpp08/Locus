@@ -132,6 +132,10 @@ class Prefs {
   /// your night" until recovery lands instead of offering the button again.
   static const String awakeMarkedDay = 'awake.marked_day';
 
+  /// Detected sleeps thrown away with the x on the Sleep Detected card, as a
+  /// JSON list of [onset, until] epoch seconds (see data/sleep_discard.dart).
+  static const String sleepDiscarded = 'sleep.discarded';
+
   /// The day the phone-vs-watch step factor was last re-learned.
   static const String stepRefDay = 'steps.ref_day';
 

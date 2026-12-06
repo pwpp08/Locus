@@ -27,6 +27,7 @@ import '../screens/activity_history.dart' show ActivityHistoryScreen;
 import '../screens/reports.dart' show ReportsScreen;
 import '../onboarding/what_to_expect.dart' show WhatToExpectScreen;
 import '../../updater/update_service.dart';
+import '../components/update_dialog.dart' show UpdateDialog;
 import 'data_highlights.dart' show DataHighlightsScreen;
 import 'device_settings.dart' show DeviceSettings;
 import 'report_issue.dart' show ReportIssueScreen;
@@ -694,6 +695,102 @@ class _ProfileHomeState extends State<ProfileHome> {
       );
 }
 
+/// The bar at the top of the More tab while a newer build is ready: Open shows
+/// the update sheet, the cross hides it until a newer build appears. Nothing
+/// at all when there is nothing to say.
+class UpdateNoticeBar extends StatelessWidget {
+  const UpdateNoticeBar({super.key});
+
+  @override
+  Widget build(BuildContext c) => AnimatedBuilder(
+        animation: UpdateService.instance,
+        builder: (c, _) {
+          final svc = UpdateService.instance;
+          final r = svc.latestRelease;
+          if (!svc.showNotice || r == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: S.x2),
+            child: UpdateNoticeCard(
+              version: r.label,
+              onOpen: () => UpdateDialog.show(c, release: r),
+              onHide: svc.hideNotice,
+            ),
+          );
+        },
+      );
+}
+
+/// The card itself: a dot, "APP UPDATE", "Version X is available", an Open
+/// action and a cross. Neutral slate, no tint.
+class UpdateNoticeCard extends StatelessWidget {
+  final String version;
+  final VoidCallback onOpen, onHide;
+  const UpdateNoticeCard(
+      {super.key,
+      required this.version,
+      required this.onOpen,
+      required this.onHide});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x1, S.x2),
+      decoration: BoxDecoration(
+        borderRadius: R.rXl,
+        border: Border.all(color: DV.edge, width: .8),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [IB.groundTop, IB.ground],
+        ),
+      ),
+      child: Row(children: [
+        Container(
+          width: S.x2,
+          height: S.x2,
+          decoration:
+              const BoxDecoration(color: C.dialStrain, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: S.x3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('APP UPDATE', style: F.over.copyWith(color: p.ink3)),
+              Text('Version $version is available',
+                  style: F.body.copyWith(color: p.ink)),
+            ],
+          ),
+        ),
+        Pressable(
+          onTap: onOpen,
+          semanticLabel: 'Open the update',
+          child: SizedBox(
+            height: S.tap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: S.x2),
+              child: Center(
+                child: Text('Open',
+                    style: F.body.copyWith(
+                        color: p.ink, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ),
+        Pressable(
+          onTap: onHide,
+          semanticLabel: 'Hide the update notice',
+          child: SizedBox.square(
+            dimension: S.tap,
+            child: Icon(LucideIcons.x, size: I.sm, color: p.ink3),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// The More tab, laid out as the reference's settings: your picture, then
 /// your reports and community, then ACCOUNT & SETTINGS and SUPPORT, and the
 /// one destructive action at the foot where the reference logs out.
@@ -746,6 +843,7 @@ class ProfileHomeView extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
           ST.margin, 0, ST.margin, tab ? S.navClear(c) : S.x10),
       children: [
+        const UpdateNoticeBar(),
         const SizedBox(height: S.x4),
         ProfilePhotoHeader(name: s?.name),
         const SizedBox(height: S.x2),

@@ -47,7 +47,9 @@ Future<void> createNutritionTables(Database db) async {
       confirmed     INTEGER NOT NULL DEFAULT 0,
       note          TEXT NOT NULL DEFAULT '',
       created_at    INTEGER NOT NULL,
-      updated_at    INTEGER NOT NULL
+      updated_at    INTEGER NOT NULL,
+      photo_path    TEXT,
+      group_id      TEXT
     )
   ''');
   await db.execute(
@@ -74,9 +76,38 @@ Future<void> createNutritionTables(Database db) async {
       iron_mg_100    REAL,
       calcium_mg_100 REAL,
       source         TEXT NOT NULL DEFAULT 'manual',
-      created_at     INTEGER NOT NULL
+      created_at     INTEGER NOT NULL,
+      saved_at       INTEGER,
+      use_count      INTEGER NOT NULL DEFAULT 0,
+      last_used      INTEGER
     )
   ''');
+  // schemaVersion 59: additive columns on an existing install. Runs on every
+  // open (createNutritionTables is called from the open-time repair), so it
+  // must be idempotent: check first, swallow a lost race.
+  await _ensureColumn(db, 'food_entry', 'photo_path', 'TEXT');
+  await _ensureColumn(db, 'food_entry', 'group_id', 'TEXT');
+  await _ensureColumn(db, 'food_def', 'saved_at', 'INTEGER');
+  await _ensureColumn(db, 'food_def', 'use_count', 'INTEGER NOT NULL DEFAULT 0');
+  await _ensureColumn(db, 'food_def', 'last_used', 'INTEGER');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_food_entry_group ON food_entry(group_id)',
+  );
+}
+
+Future<void> _ensureColumn(
+  Database db,
+  String table,
+  String column,
+  String ddlType,
+) async {
+  final info = await db.rawQuery('PRAGMA table_info($table)');
+  if (info.any((r) => r['name'] == column)) return;
+  try {
+    await db.execute('ALTER TABLE $table ADD COLUMN $column $ddlType');
+  } catch (_) {
+    /* another opener won the race — the column exists now */
+  }
 }
 
 // ══════════════════ MODEL ══════════════════
@@ -161,6 +192,8 @@ class FoodEntry {
     this.source = FoodSource.manual,
     this.confirmed = false,
     this.note = '',
+    this.photoPath,
+    this.groupId,
   });
 
   final String id;
@@ -194,6 +227,49 @@ class FoodEntry {
   final bool confirmed;
   final String note;
 
+  /// Absolute path of the meal photo in app storage, when there is one.
+  final String? photoPath;
+
+  /// Items of one logged meal (a photo of three foods) share a group id, so
+  /// they show as ONE card and edit as one. Null for a stand-alone entry.
+  final String? groupId;
+
+  /// A copy with the identity/placement fields replaced. Every nutrient is
+  /// carried as-is (null stays null).
+  FoodEntry copyWith({
+    String? id,
+    String? date,
+    String? meal,
+    int? atTs,
+    String? groupId,
+    String? photoPath,
+  }) =>
+      FoodEntry(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        meal: meal ?? this.meal,
+        label: label,
+        atTs: atTs ?? this.atTs,
+        foodKey: foodKey,
+        quantity: quantity,
+        unit: unit,
+        kcal: kcal,
+        proteinG: proteinG,
+        carbsG: carbsG,
+        fatG: fatG,
+        fibreG: fibreG,
+        sugarG: sugarG,
+        satFatG: satFatG,
+        sodiumMg: sodiumMg,
+        ironMg: ironMg,
+        calciumMg: calciumMg,
+        source: source,
+        confirmed: confirmed,
+        note: note,
+        photoPath: photoPath ?? this.photoPath,
+        groupId: groupId ?? this.groupId,
+      );
+
   /// A bare eating occasion: logged, but with no energy attached. Complete and
   /// valid as a log; it just cannot contribute to an energy average.
   bool get isBareOccasion => kcal == null;
@@ -216,6 +292,8 @@ class FoodEntry {
           unit: unit,
           source: source,
           note: note,
+          photoPath: photoPath,
+          groupId: groupId,
         )
       : this;
 
@@ -243,6 +321,8 @@ class FoodEntry {
     'note': note,
     'created_at': nowMs,
     'updated_at': nowMs,
+    'photo_path': photoPath,
+    'group_id': groupId,
   };
 
   static FoodEntry fromRow(Map<String, Object?> r) {
@@ -269,6 +349,8 @@ class FoodEntry {
       source: _sourceOf((r['source'] as String?) ?? 'manual'),
       confirmed: ((r['confirmed'] as num?)?.toInt() ?? 0) == 1,
       note: (r['note'] as String?) ?? '',
+      photoPath: r['photo_path'] as String?,
+      groupId: r['group_id'] as String?,
     );
   }
 }
@@ -590,10 +672,192 @@ class NutritionDb {
     Database db,
     Map<String, Object?> def,
   ) async {
+    // REPLACE would reset saved/usage state when a scan re-caches a product.
+    final old = await foodDef(db, def['key'] as String);
     await db.insert('food_def', {
+      'saved_at': old?['saved_at'],
+      'use_count': old?['use_count'] ?? 0,
+      'last_used': old?['last_used'],
       ...def,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Foods the user pinned, newest pin first. Raw `food_def` rows.
+  static Future<List<Map<String, Object?>>> saved(Database db) => db.query(
+        'food_def',
+        where: 'saved_at IS NOT NULL',
+        orderBy: 'saved_at DESC, label ASC',
+      );
+
+  /// Pin or unpin a dictionary food. A key with no row is a no-op.
+  static Future<void> setSaved(Database db, String key, bool on) => db.update(
+        'food_def',
+        {'saved_at': on ? DateTime.now().millisecondsSinceEpoch : null},
+        where: 'key = ?',
+        whereArgs: [key],
+      );
+
+  /// Count one more use of a dictionary food (feeds ranking of frequent).
+  static Future<void> touchFoodDef(Database db, String key) => db.rawUpdate(
+        'UPDATE food_def SET use_count = use_count + 1, last_used = ? '
+        'WHERE key = ?',
+        [DateTime.now().millisecondsSinceEpoch, key],
+      );
+
+  /// Things eaten at least twice, most often first (ties: most recent).
+  /// One representative entry (the latest) per label, like [recent].
+  static Future<List<FoodEntry>> frequent(
+    Database db, {
+    int limit = 12,
+    String query = '',
+  }) async {
+    final q = query.trim();
+    final rows = await db.rawQuery(
+      'SELECT e.* FROM food_entry e JOIN ('
+      'SELECT MAX(id) AS mid, COUNT(*) AS n, MAX(created_at) AS last '
+      'FROM food_entry GROUP BY label HAVING COUNT(*) >= 2) g ON e.id = g.mid '
+      "${q.isEmpty ? '' : r"WHERE e.label LIKE ? ESCAPE '\' "}"
+      'ORDER BY g.n DESC, g.last DESC LIMIT ?',
+      [
+        if (q.isNotEmpty)
+          '%${q.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%',
+        limit,
+      ],
+    );
+    return [for (final r in rows) FoodEntry.fromRow(r)];
+  }
+
+  /// Every entry of one logged meal, in log order.
+  static Future<List<FoodEntry>> entriesForGroup(
+    Database db,
+    String groupId,
+  ) async {
+    final rows = await db.query(
+      'food_entry',
+      where: 'group_id = ?',
+      whereArgs: [groupId],
+      orderBy: 'at_ts ASC, created_at ASC, id ASC',
+    );
+    return [for (final r in rows) FoodEntry.fromRow(r)];
+  }
+
+  /// Delete a whole logged meal. Returns the number of rows removed. The photo
+  /// file is not touched here (a copy may still point at it).
+  static Future<int> deleteGroup(Database db, String groupId) => db.delete(
+        'food_entry',
+        where: 'group_id = ?',
+        whereArgs: [groupId],
+      );
+
+  /// Write the items of ONE meal under a shared group id (kept when the
+  /// entries already carry one, else a fresh one). Atomic. Returns the id.
+  static Future<String> putMeal(Database db, List<FoodEntry> items) async {
+    if (items.isEmpty) throw ArgumentError('a meal needs at least one item');
+    final gid = items
+            .map((e) => e.groupId)
+            .firstWhere((g) => g != null, orElse: () => null) ??
+        'g${DateTime.now().microsecondsSinceEpoch}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      for (final e in items) {
+        await txn.insert(
+          'food_entry',
+          e.copyWith(groupId: gid).sanitised.toRow(now),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+    return gid;
+  }
+
+  /// Edit a logged meal as one: the old items of [groupId] are replaced by
+  /// [items] in a single transaction.
+  static Future<void> replaceGroup(
+    Database db,
+    String groupId,
+    List<FoodEntry> items,
+  ) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.delete('food_entry',
+          where: 'group_id = ?', whereArgs: [groupId]);
+      for (final e in items) {
+        await txn.insert(
+          'food_entry',
+          e.copyWith(groupId: groupId).sanitised.toRow(now),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  /// Copy entries (by id) to [toDate], optionally into another [meal]. New
+  /// ids; entries that shared a group still share one (a fresh one). The
+  /// clock time is kept on the new day. Returns the new ids, in order.
+  static Future<List<String>> copyEntries(
+    Database db,
+    List<String> ids,
+    String toDate, {
+    String? meal,
+  }) async {
+    if (ids.isEmpty) return const [];
+    final rows = await db.query(
+      'food_entry',
+      where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+      whereArgs: ids,
+      orderBy: 'at_ts ASC, created_at ASC, id ASC',
+    );
+    final target = DateTime.tryParse(toDate);
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final groups = <String, String>{};
+    final out = <String>[];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      var i = 0;
+      for (final r in rows) {
+        final e = FoodEntry.fromRow(r);
+        final g = e.groupId;
+        final newGroup = g == null ? null : (groups[g] ??= 'g$stamp${groups.length}');
+        int? at = e.atTs;
+        if (at != null && target != null) {
+          final t = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+          at = DateTime(target.year, target.month, target.day, t.hour,
+                      t.minute, t.second)
+                  .millisecondsSinceEpoch ~/
+              1000;
+        }
+        final id = 'f${stamp + i++}';
+        final copy = FoodEntry(
+          id: id,
+          date: toDate,
+          meal: meal ?? e.meal,
+          label: e.label,
+          atTs: at,
+          foodKey: e.foodKey,
+          quantity: e.quantity,
+          unit: e.unit,
+          kcal: e.kcal,
+          proteinG: e.proteinG,
+          carbsG: e.carbsG,
+          fatG: e.fatG,
+          fibreG: e.fibreG,
+          sugarG: e.sugarG,
+          satFatG: e.satFatG,
+          sodiumMg: e.sodiumMg,
+          ironMg: e.ironMg,
+          calciumMg: e.calciumMg,
+          source: e.source,
+          confirmed: e.confirmed,
+          note: e.note,
+          photoPath: e.photoPath,
+          groupId: newGroup,
+        );
+        await txn.insert('food_entry', copy.sanitised.toRow(now));
+        out.add(id);
+      }
+    });
+    return out;
   }
 
   /// The trailing [days] days ending [now] (today), oldest first, already

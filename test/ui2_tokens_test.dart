@@ -323,6 +323,8 @@ void main() {
 const _notComponents = {
   // Home's MY JOURNAL card: home_journal_test draws it at 3.1x
   'HomeJournal', 'HomeJournalCard',
+  // More's update bar: more_menu_test draws it at 3.1x
+  'UpdateNoticeBar', 'UpdateNoticeCard',
   // shell and routing
   // the coach panel's pull handle: coach_panel_test drags it shut
   'PullDrag',

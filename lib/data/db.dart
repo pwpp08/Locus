@@ -47,6 +47,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../import/import_container.dart';
 import 'coverage_resolver.dart' show CoverageInterval;
 import 'day_label.dart';
+import 'sleep_discard.dart';
 import 'activity_store.dart';
 import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
@@ -491,7 +492,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 58;
+  static const int schemaVersion = 59;
 
   /// SQLite caps host parameters per statement (`SQLITE_MAX_VARIABLE_NUMBER` —
   /// only 999 on the builds shipped with older Android/iOS). Any `IN (?, ?, …)`
@@ -1245,6 +1246,11 @@ class LocalDb {
         if (oldV < 58) {
           // A band's own hypnogram (`vendor_staged`). New table only.
           await _createVendorSleepEpoch(db);
+        }
+        if (oldV < 59) {
+          // Nutrition: meal photo + group id on entries; saved/usage columns
+          // on the food dictionary. Additive and idempotent.
+          await createNutritionTables(db);
         }
       },
       onOpen: (db) async {
@@ -11845,6 +11851,15 @@ class LocalDb {
           nowSec: nowSec,
           userWake: userWindow(decoded['sleep_source']),
         )?.wire;
+        // A detected night the person threw away (the x on Sleep Detected)
+        // is no night in progress: nothing says they are asleep.
+        final onsetMs = windowVal is Map ? windowVal['onset_ms'] : null;
+        if (recoveryState != 'final' &&
+            !userWindow(decoded['sleep_source']) &&
+            onsetMs is num &&
+            SleepDiscard.covers(onsetMs ~/ 1000)) {
+          recoveryState = null;
+        }
       }
       if (dayId == today &&
           !overnightSettled(

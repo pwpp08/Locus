@@ -12,8 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/findings.dart' show isRecentFindingDate;
-import '../../compute/onehz_pipeline.dart'
-    show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../data/day_label.dart'
     show dayLabelBefore, dayLabelOf, localDayStartSec, todayLabel;
 import '../../data/db.dart' show DbRebuild, LocalDb;
@@ -942,7 +940,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           HomeRingKind.strain => DayStrainDetail(day: isToday ? null : _day),
           HomeRingKind.sleep => SleepDetail(day: isToday ? null : _day),
         });
-    final dialsShown = (!bare && RingTrio.has(d)) || quietDay;
+    final dialsShown = !showBare;
 
     _queueMeasure();
     return Stack(key: _stackKey, children: [
@@ -990,38 +988,23 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           CalibrationCard(cal, name: d.name),
         ],
       ] else ...[
-        if (dialsShown) ...[
-          _Dials(
-              d: d,
-              onOpen: openDial,
-              keys: _dialKeys,
-              scroll: _scroll,
-              note: quietDay ? 'No sleep yet today.' : null),
-          if (isToday) ...[
-            // The Health and Stress Monitor cards live on the Health tab.
-            DailyCardDeck(cards: _cards, day: todayLabel()),
-          ],
-        ] else
-          Builder(builder: (c) {
-            final need = needMessageFromNote(d.readiness.note);
-            final shortfall = need == null
-                ? readinessInputShortfallNote(d.absentDiag) ??
-                    readinessUnstableBaselineNote(
-                        d.absentDiag?['note']?.toString())
-                : null;
-            return StatusCard(
-              l?.homeReadinessNotScoredTitle ?? 'Recovery is not scored today',
-              need != null
-                  ? (l?.homeReadinessNeedBody(need) ??
-                      '$need to know what normal looks like for you.')
-                  : shortfall ??
-                      whyFromNote(d.readiness.note) ??
-                      (l?.homeReadinessNoReason ?? 'Nothing recorded says why.'),
-              fix: l?.homeSeeWhatWasMissing ?? 'See what was missing',
-              icon: LucideIcons.batteryCharging,
-              onFix: () => go(c, const ReadinessDetail()),
-            );
-          }),
+        // The three dials are always here, "--" where a score is not worked
+        // out; when none has a number, one short neutral line under them
+        // says why and opens the explanation (it used to replace the dials
+        // with a card and a big button).
+        _Dials(
+            d: d,
+            onOpen: openDial,
+            keys: _dialKeys,
+            scroll: _scroll,
+            note: quietDay ? 'No sleep yet today.' : noScoreNote(d, l),
+            onNote: quietDay || noScoreNote(d, l) == null
+                ? null
+                : () => go(c, ReadinessDetail(day: isToday ? null : _day))),
+        if (isToday) ...[
+          // The Health and Stress Monitor cards live on the Health tab.
+          DailyCardDeck(cards: _cards, day: todayLabel()),
+        ],
         if (firstWeeks) ...[
           const _SectionHead('Welcome to Locus'),
           CalibrationCard(cal, name: d.name),

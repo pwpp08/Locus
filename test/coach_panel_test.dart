@@ -60,4 +60,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('panel body'), findsNothing);
   });
+
+  testWidgets('with the keyboard up a pull only lowers it', (t) async {
+    await open(t);
+    // The keyboard is up: the panel rides on it.
+    t.view.viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpAndSettle();
+    await t.drag(find.text('handle'), const Offset(0, 300));
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(find.text('panel body'), findsOneWidget);
+  });
 }

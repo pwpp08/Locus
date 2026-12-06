@@ -75,4 +75,18 @@ void main() {
     expect(cols.xLabels, hasLength(7));
     expect(cols.xLabels.first, 'Mon\n30');
   });
+
+  testWidgets('with no average handed over, the header still reads it at rest',
+      (t) async {
+    final spec = week().toFigure();
+    (spec['week'] as Map).remove('avg_label');
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(child: CoachFigure(spec: spec)),
+      ),
+    ));
+    await t.pump();
+    expect(find.text('AVG'), findsOneWidget);
+    expect(find.text('65'), findsWidgets);
+  });
 }

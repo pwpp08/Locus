@@ -34,6 +34,7 @@ import 'logo.dart' show LocusMarkPainter;
 
 import '../l10n/app_localizations.dart';
 import '../state/prefs.dart';
+import '../updater/update_service.dart';
 import 'glyphs.dart';
 import 'grammar.dart';
 import 'theme.dart';
@@ -606,6 +607,17 @@ class _Tab extends StatelessWidget {
                         listenable: CommunityService.instance,
                         builder: (c, _) => Badge(
                           isLabelVisible: CommunityService.instance.unread > 0,
+                          smallSize: S.x2,
+                          backgroundColor: C.dialStrain,
+                          child: domain.glyph(I.lg, tabColor),
+                        ),
+                      )
+                    else if (domain == ShellDomain.more)
+                      // A newer build is ready: a dot until its bar is closed.
+                      ListenableBuilder(
+                        listenable: UpdateService.instance,
+                        builder: (c, _) => Badge(
+                          isLabelVisible: UpdateService.instance.showNotice,
                           smallSize: S.x2,
                           backgroundColor: C.dialStrain,
                           child: domain.glyph(I.lg, tabColor),

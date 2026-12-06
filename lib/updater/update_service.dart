@@ -190,6 +190,9 @@ class UpdateService extends ChangeNotifier {
   /// offered again by itself.
   static const String _kDeclined = 'locus_update_declined';
 
+  /// The release whose bar on the More tab was closed with its cross.
+  static const String _kNoticeHidden = 'locus_update_notice_hidden';
+
   /// How soon an automatic check may repeat: coming back to the app more
   /// often than this reuses the last answer.
   static const int _recheckAfterSec = 15 * 60;
@@ -438,12 +441,33 @@ class UpdateService extends ChangeNotifier {
   /// "Later" on a release offered by itself: it is not offered again.
   void decline(ReleaseInfo r) => Prefs.setString(_kDeclined, _keyOf(r));
 
+  /// Whether the More tab says an update is ready: the dot on its icon and the
+  /// bar at its top. On while a newer build is known, until the bar's cross is
+  /// pressed (for that build; a newer one brings it back) or it is installed.
+  bool get showNotice {
+    final r = _latestRelease;
+    return _hasUpdate &&
+        r != null &&
+        Prefs.getString(_kNoticeHidden, '') != _keyOf(r);
+  }
+
+  /// The bar's cross: hide the dot and the bar until a newer build appears.
+  void hideNotice() {
+    final r = _latestRelease;
+    if (r == null) return;
+    Prefs.setString(_kNoticeHidden, _keyOf(r));
+    notifyListeners();
+  }
+
   Future<void> check(BuildContext context, {bool manual = false}) async {
     final res = await checkForUpdates(force: manual);
     if (!context.mounted) return;
     final r = res.latestRelease;
     if (res.hasUpdate && r != null) {
       if (!manual && Prefs.getString(_kDeclined, '') == _keyOf(r)) return;
+      // An automatic offer is made once per build, however it is closed
+      // (Later, a swipe, the back button); the More tab keeps saying so.
+      if (!manual) decline(r);
       await UpdateDialog.show(context, release: r);
     } else if (manual) {
       ScaffoldMessenger.of(context).showSnackBar(

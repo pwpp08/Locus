@@ -192,6 +192,10 @@ class PromptCard extends StatelessWidget {
   final Color link;
   final VoidCallback? onOpen;
 
+  /// A tiny x in the top right corner that sends the card away. Null: none.
+  final VoidCallback? onClose;
+  final String closeLabel;
+
   const PromptCard({
     super.key,
     required this.title,
@@ -202,6 +206,8 @@ class PromptCard extends StatelessWidget {
     this.featured = false,
     this.link = GS.link,
     this.onOpen,
+    this.onClose,
+    this.closeLabel = 'Dismiss',
   });
 
   @override
@@ -238,7 +244,7 @@ class PromptCard extends StatelessWidget {
         ],
       ]),
     );
-    return Pressable(
+    final card = Pressable(
       onTap: onOpen,
       semanticLabel: [title, cta ?? this.body].join('. '),
       child: featured
@@ -270,6 +276,22 @@ class PromptCard extends StatelessWidget {
               child: body,
             ),
     );
+    if (onClose == null) return card;
+    return Stack(children: [
+      card,
+      Positioned(
+        top: 0,
+        right: 0,
+        child: Pressable(
+          onTap: onClose,
+          semanticLabel: closeLabel,
+          child: Padding(
+            padding: const EdgeInsets.all(S.x2 + S.half),
+            child: Icon(LucideIcons.x, size: I.sm, color: GS.body),
+          ),
+        ),
+      ),
+    ]);
   }
 }
 

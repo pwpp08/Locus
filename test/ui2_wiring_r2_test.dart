@@ -467,8 +467,12 @@ void main() {
                       unit: 'steps',
                       confidence: .9,
                       tier: MetricTier.high))));
-      expect(find.text('Recovery is not scored today'), findsOneWidget);
-      expect(find.text('SEE WHAT WAS MISSING'), findsOneWidget);
+      // The dials stay (with "--"); one short line under them is the door.
+      expect(find.text('Recovery is not scored today'), findsNothing);
+      expect(find.text('SEE WHAT WAS MISSING'), findsNothing);
+      expect(find.text('RECOVERY'), findsOneWidget);
+      expect(find.text('Recovery scores after your next sleep'),
+          findsOneWidget);
     });
 
     testWidgets('the detail names each input and QUOTES the pipeline',

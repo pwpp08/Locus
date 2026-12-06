@@ -3,10 +3,14 @@
 // Measured off the user's reference (2026-12-05); tokens are `HJ`.
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../data/day_label.dart';
+import '../../../data/db.dart' show LocalDb;
+import '../../../data/local_repository.dart' show LocalRepository;
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/display_text.dart';
+import '../../../state/app_state.dart' show AppState;
 import '../../../theme/theme_switcher.dart' show themedRoute;
 import '../../grammar.dart' show Pressable, Surface;
 import '../../theme.dart' show F, HJ, I, P, S;
@@ -16,15 +20,13 @@ import '../home_screen.dart' show go, repoOf, weekdayShortName;
 import '../journal_compose.dart' show JournalCompose, journalLoggedDays;
 import 'home_my_day.dart' show homeDayButton;
 
-/// The seven day labels of the week [today] falls in, Sunday first (the
-/// reference's order).
-List<String> homeJournalWeek(DateTime today) {
-  final sunday = DateTime(today.year, today.month, today.day - today.weekday % 7);
-  return [
-    for (var i = 0; i < 7; i++)
-      dayLabelOf(DateTime(sunday.year, sunday.month, sunday.day + i)),
-  ];
-}
+/// The seven day labels ending on [today], today last: the reference's row
+/// on its Saturday. A fixed Sunday-first week would leave a Sunday with
+/// nothing behind it, every day just filled out gone from the card.
+List<String> homeJournalWeek(DateTime today) => [
+      for (var i = 6; i >= 0; i--)
+        dayLabelOf(DateTime(today.year, today.month, today.day - i)),
+    ];
 
 /// The card with its data: reads which days are logged and opens the journal.
 class HomeJournal extends StatefulWidget {
@@ -37,14 +39,45 @@ class HomeJournal extends StatefulWidget {
   State<HomeJournal> createState() => _HomeJournalState();
 }
 
-class _HomeJournalState extends State<HomeJournal> {
+class _HomeJournalState extends State<HomeJournal>
+    with WidgetsBindingObserver {
   late List<String> _week = homeJournalWeek(DateTime.now());
   Set<String> _logged = const {};
+  LocalRepository? _repo;
+  bool _loadQueued = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addObserver(this);
+    // Any journal write, from the journal screen, the strap's double-tap, the
+    // coach or an import, moves this counter.
+    LocalDb.journalRevision.addListener(_queueLoad);
+    _queueLoad();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    LocalDb.journalRevision.removeListener(_queueLoad);
+    super.dispose();
+  }
+
+  /// Back from the background: it may be a new day, or the journal changed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _queueLoad();
+  }
+
+  void _queueLoad() {
+    if (_loadQueued || !mounted) return;
+    _loadQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadQueued = false;
+      if (mounted) _load();
+    });
+    // A write from elsewhere comes with no frame of its own to wait for.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _load() async {
@@ -72,14 +105,28 @@ class _HomeJournalState extends State<HomeJournal> {
   }
 
   @override
-  Widget build(BuildContext c) => HomeJournalCard(
-        week: _week,
-        today: todayLabel(),
-        logged: _logged,
-        onOpen: () => _open(),
-        onDay: (d) => _open(d),
-        onInsights: () => go(c, BehaviorInsightsScreen(day: widget.insightsDay)),
-      );
+  Widget build(BuildContext c) {
+    // The repository arrives after the first frame on a cold start, and the
+    // week rolls over at midnight: either one asks for a fresh read.
+    LocalRepository? repo;
+    try {
+      repo = c.select<AppState, LocalRepository?>((a) => a.repo);
+    } catch (_) {
+      repo = null;
+    }
+    if (repo != _repo || _week.first != homeJournalWeek(DateTime.now()).first) {
+      _repo = repo;
+      _queueLoad();
+    }
+    return HomeJournalCard(
+      week: _week,
+      today: todayLabel(),
+      logged: _logged,
+      onOpen: () => _open(),
+      onDay: (d) => _open(d),
+      onInsights: () => go(c, BehaviorInsightsScreen(day: widget.insightsDay)),
+    );
+  }
 }
 
 /// The card itself: no data access, so it can be drawn from a test.
@@ -94,7 +141,7 @@ class HomeJournalCard extends StatelessWidget {
     required this.onInsights,
   });
 
-  /// Seven day labels, Sunday first.
+  /// Seven day labels, today last.
   final List<String> week;
   final String today;
   final Set<String> logged;

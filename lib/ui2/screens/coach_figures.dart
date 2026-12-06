@@ -360,6 +360,9 @@ class CoachFigure extends StatelessWidget {
     return _ScrubbedFigure(
       count: count,
       slots: false,
+      rest: series.length == 1
+          ? _avgReading(series.first.values, axis, unit)
+          : null,
       height: 140,
       reading: (i) {
         String at(List<double?> v) {
@@ -433,6 +436,18 @@ class CoachFigure extends StatelessWidget {
     return all.length == count && all[i].isNotEmpty ? all[i] : null;
   }
 
+  /// The average of [v]'s readings, as the header reads at rest, or null
+  /// when there is none.
+  static String? _avgReading(List<double?> v, AxisSpec axis, String unit) {
+    final f = [
+      for (final x in v)
+        if (x != null && x.isFinite) x,
+    ];
+    if (f.isEmpty) return null;
+    final m = f.reduce((a, b) => a + b) / f.length;
+    return 'Avg · ${axis.format(m)}${unit.isEmpty ? '' : ' $unit'}';
+  }
+
   // ── bars ───────────────────────────────────────────────────────────────────
   Widget _notesLayer(
     P p,
@@ -476,6 +491,7 @@ class CoachFigure extends StatelessWidget {
     return _ScrubbedFigure(
       count: d.length,
       slots: true,
+      rest: _avgReading(d, axis, unit),
       height: 140,
       reading: (i) {
         final v = d[i];
@@ -1255,6 +1271,10 @@ class _ScrubbedFigure extends StatefulWidget {
 
   /// What point [i] reads as, in the header and to a screen reader.
   final String Function(int i) reading;
+
+  /// What the header reads with no finger on the chart (the average), so
+  /// the header holds its place instead of appearing on the first touch.
+  final String? rest;
   final double? Function(int i)? dotAt;
 
   const _ScrubbedFigure({
@@ -1264,6 +1284,7 @@ class _ScrubbedFigure extends StatefulWidget {
     required this.plot,
     required this.frame,
     required this.reading,
+    this.rest,
     this.dotAt,
   });
 
@@ -1288,7 +1309,7 @@ class _ScrubbedFigureState extends State<_ScrubbedFigure> {
         onScrub: (i) => setState(() => _at = i),
         builder: (_, i) => widget.plot(i),
       ),
-      at == null || at >= widget.count ? null : widget.reading(at),
+      at == null || at >= widget.count ? widget.rest : widget.reading(at),
     );
   }
 }
@@ -1346,6 +1367,20 @@ class __WeekChartState extends State<_WeekChart> {
     return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
   }
 
+  /// The average written to the values' own precision, when the chart was
+  /// not handed one: the header reads it at rest, so it never appears only
+  /// on the first touch.
+  String? _avgText(AxisSpec axis) {
+    final m = _avg;
+    if (m == null) return null;
+    final shown = widget.valueLabels.firstWhere((l) => l.isNotEmpty,
+        orElse: () => '');
+    final dot = shown.indexOf('.');
+    return dot < 0
+        ? m.round().toString()
+        : m.toStringAsFixed(shown.length - dot - 1);
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -1394,10 +1429,10 @@ class __WeekChartState extends State<_WeekChart> {
             unit: selected ? w.unit : null,
             big: false,
           )
-        else if (w.avgLabel != null)
+        else if (w.avgLabel ?? _avgText(axis) case final avg?)
           ScrubReadout(
             caption: 'Avg',
-            value: w.avgLabel!,
+            value: avg,
             unit: w.unit,
             big: false,
           ),

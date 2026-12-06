@@ -7,8 +7,9 @@
 // with the keyboard until it meets the status bar, so the message box always
 // sits on the keys.
 //
-// It closes by hand. Pulling the handle down shrinks the whole panel toward
-// the button, the handle staying under the finger; let go past a short pull
+// It closes by hand. With the keyboard up, pulling the handle only lowers
+// the keyboard and the panel slides down with it. Otherwise pulling it down
+// shrinks the whole panel toward the button, the handle staying under the finger; let go past a short pull
 // (or with a flick) and it folds the rest of the way into the button and is
 // gone. A short pull springs back. Back, and a tap outside it, fold it the
 // same way.
@@ -158,20 +159,28 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
     });
   }
 
+  /// A pull that began with the keyboard up only lowers the keyboard: the
+  /// panel slides down with it and stays open.
+  bool _lowering = false;
+
   void _dragStart() {
     if (_closing) return;
     _back.stop();
-    // The keyboard goes first, as the panel is pulled away from it.
+    _lowering = MediaQuery.viewInsetsOf(context).bottom > 0;
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
   void _drag(double travel) {
-    if (_closing) return;
+    if (_closing || _lowering) return;
     setState(() => _pull = math.max(0, travel));
   }
 
   void _release(double speed) {
     if (_closing) return;
+    if (_lowering) {
+      _lowering = false;
+      return;
+    }
     final reach = _reach;
     if (reach > 0 && (_pull > reach * .18 || speed > 700)) {
       _shut();

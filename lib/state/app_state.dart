@@ -94,6 +94,7 @@ import '../health/watch_step_reference.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
+import '../data/sleep_discard.dart';
 import '../ecg/ble_ecg_transport.dart';
 import '../ecg/ecg_controller.dart';
 import '../ecg/ecg_guard_store.dart';
@@ -2502,7 +2503,7 @@ class AppState extends ChangeNotifier {
           : null;
       if (state != 'provisional') return;
       _autoEnding = true;
-      if (await markAwake()) _log('[sleep] wake detected: night ended itself');
+      if (await markAwake(auto: true)) _log('[sleep] wake detected: night ended itself');
     } catch (_) {
     } finally {
       _autoEnding = false;
@@ -2516,13 +2517,21 @@ class AppState extends ChangeNotifier {
   /// now. Saved as a confirmed window, so the night settles as soon as the
   /// data reaches that wake instead of half an hour past it, and a lie-in
   /// after the tap is not counted as sleep. Also pulls the band's data now.
-  /// False when there is no night of today's to end.
-  Future<bool> markAwake() async {
+  /// False when there is no night of today's to end. [auto] is the app ending
+  /// a night on its own: it never ends one the stager has only read as the
+  /// first hours of a night (a wake before 03:00), which could be a person
+  /// awake at their desk; only the person's own END SLEEP does that.
+  Future<bool> markAwake({bool auto = false}) async {
     final r = repo;
     if (r == null) return false;
     final day = todayLabel();
     final night = await r.getDaySleepV2(day);
-    final onset = (night['onset_ts'] as num?)?.toInt();
+    // The card says "sleeping" while the stager's night is still read as in
+    // progress (its wake before 03:00): that night carries no scored window
+    // yet, only where it starts. END SLEEP used to find no onset there and
+    // answered "There is no night to end yet" under the very card offering it.
+    final onset = (night['onset_ts'] as num?)?.toInt() ??
+        (auto ? null : (night['detected_onset_ts'] as num?)?.toInt());
     final wake = (night['wake_ts'] as num?)?.toInt();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // A sleep started by hand and ended from Home instead of from its own
@@ -2562,6 +2571,28 @@ class AppState extends ChangeNotifier {
     Prefs.setString(Prefs.awakeMarkedDay, day);
     unawaited(SleepNotice.end());
     unawaited(syncNow());
+    return true;
+  }
+
+  /// The x on Sleep Detected: "I was awake, this was not sleep". Stores the
+  /// detected stretch as discarded (see [SleepDiscard]), takes the ongoing
+  /// notification down and re-reads today's state, so the card, the dials'
+  /// "Sleeping…" line, the stress monitor's shading and the day timeline all
+  /// stop treating it as sleep. Derived data is untouched, so nothing is
+  /// invented. False when there is no detected night to discard.
+  Future<bool> discardDetectedSleep() async {
+    final r = repo;
+    if (r == null) return false;
+    final night = await r.getDaySleepV2(todayLabel());
+    final onset = ((night['onset_ts'] ?? night['detected_onset_ts']) as num?)
+        ?.toInt();
+    if (onset == null) return false;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    SleepDiscard.add(onset, now);
+    await LocalDb.refreshComputeFreshness();
+    await SleepNotice.refresh();
+    bumpInsights();
+    notifyListeners();
     return true;
   }
 

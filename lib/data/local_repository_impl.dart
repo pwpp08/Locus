@@ -32,6 +32,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import 'day_label.dart';
 import 'db.dart';
+import 'sleep_discard.dart';
 import 'activity_store.dart';
 import '../models/activity_suggestion.dart';
 import '../health/health_export.dart';
@@ -1038,6 +1039,17 @@ class LocalRepositoryImpl extends LocalRepository {
     // Provenance of this day's sleep window: auto / auto_fallback / manual /
     // confirmed / none — drives the Sleep screen's confirm prompt + edit affordance.
     final sleepSource = (b['sleep_source'] as String?) ?? 'auto';
+    final onMs = (win?['onset_ms'] as num?)?.toInt();
+    // Today's detected night that the person discarded: no sleep to show.
+    if (served == _todayLocalLabel() &&
+        !userWindow(sleepSource) &&
+        SleepDiscard.covers(onMs == null ? null : onMs ~/ 1000)) {
+      return {
+        'has_sleep': false,
+        'discarded': true,
+        'sleep_source': sleepSource,
+      };
+    }
     if (tst == null) {
       // NO NIGHT SLEEP — but that is not the same as no sleep at all.
       //
@@ -1083,6 +1095,9 @@ class LocalRepositoryImpl extends LocalRepository {
         return {
           'has_sleep': false,
           'in_progress': true,
+          // Where the stager puts the start, for END SLEEP and the x on the
+          // Sleep Detected card; the night itself is not scored yet.
+          'detected_onset_ts': sec('onset_ms'),
           'sleep_source': sleepSource,
         };
       }
@@ -1818,7 +1833,12 @@ class LocalRepositoryImpl extends LocalRepository {
     final sleep = <Map<String, dynamic>>[];
     final onMs = sw?['onset_ms'] as num?;
     final offMs = sw?['offset_ms'] as num?;
-    if (onMs != null && offMs != null) {
+    // A detected night the person discarded is not drawn as sleep (the stress
+    // monitor and the day timeline both read this list).
+    final discarded = !userWindow(b['sleep_source']) &&
+        onMs != null &&
+        SleepDiscard.covers(onMs ~/ 1000);
+    if (onMs != null && offMs != null && !discarded) {
       sleep.add({
         'onset_ts': (onMs / 1000).round(),
         'wake_ts': (offMs / 1000).round(),

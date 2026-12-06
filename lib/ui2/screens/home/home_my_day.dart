@@ -435,24 +435,46 @@ class HomeNoSleepRow extends StatelessWidget {
           child: const Icon(LucideIcons.moon, size: I.md, color: C.white),
         ),
         const SizedBox(width: S.x4),
+        // One flex pair: the label and the button share what the moon leaves,
+        // each shrinking to its slot, so they can never run into each other.
         Expanded(
-          child: Text('NO SLEEP',
-              style: F.caps.copyWith(color: p.ink, letterSpacing: 1.2)),
-        ),
-        Pressable(
-          onTap: onAdd,
-          semanticLabel: 'Add sleep',
-          child: Container(
-            height: 38.0,
-            padding: const EdgeInsets.symmetric(horizontal: S.x3),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: R.rMd,
-              border: Border.all(color: p.ink, width: 1.5),
+          flex: 4,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('NO SLEEP',
+                  maxLines: 1,
+                  style: F.caps.copyWith(color: p.ink, letterSpacing: 1.2)),
             ),
-            child: Text('ADD SLEEP',
-                textScaler: const TextScaler.linear(.85),
-                style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
+          ),
+        ),
+        const SizedBox(width: S.x2),
+        Expanded(
+          flex: 5,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Pressable(
+                onTap: onAdd,
+                semanticLabel: 'Add sleep',
+                child: Container(
+                  height: 38.0,
+                  padding: const EdgeInsets.symmetric(horizontal: S.x3),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: R.rMd,
+                    border: Border.all(color: p.ink, width: 1.5),
+                  ),
+                  child: Text('ADD SLEEP',
+                      maxLines: 1,
+                      textScaler: const TextScaler.linear(.85),
+                      style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
+                ),
+              ),
+            ),
           ),
         ),
       ]),

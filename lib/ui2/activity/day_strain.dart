@@ -943,7 +943,20 @@ class _StatRow extends StatelessWidget {
 /// and end.
 class ActivityCard extends StatelessWidget {
   final Map<String, dynamic> session;
-  const ActivityCard({super.key, required this.session});
+
+  /// Also say how long it lasted, under the name (Activity history).
+  final bool showDuration;
+  const ActivityCard(
+      {super.key, required this.session, this.showDuration = false});
+
+  /// Minutes the session held: its own figure when positive, else its span;
+  /// null when neither is known.
+  String _length(int start, int? end) {
+    final own = (session['duration_min'] as num?)?.toDouble();
+    if (own != null && own > 0) return durationText(own);
+    if (end != null && end > start) return durationText((end - start) / 60);
+    return '--';
+  }
 
   String _clock(int ts) =>
       formatClockOf(DateTime.fromMillisecondsSinceEpoch(ts * 1000));
@@ -990,10 +1003,18 @@ class ActivityCard extends StatelessWidget {
           ),
           const SizedBox(width: S.x4),
           Expanded(
-            child: Text((act?.name ?? type).toUpperCase(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: F.caps.copyWith(color: p.ink, letterSpacing: .6)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text((act?.name ?? type).toUpperCase(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: F.caps.copyWith(color: p.ink, letterSpacing: .6)),
+                  if (showDuration)
+                    Text(_length(start, end),
+                        style: F.num(F.cap).copyWith(color: p.ink2)),
+                ]),
           ),
           const SizedBox(width: S.x2),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
