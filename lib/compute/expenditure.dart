@@ -5,7 +5,10 @@
 //     smoothed weight change (`weightTrendEwma`). Needs real data: >= 14
 //     complete logged days and >= 2 weight readings spanning >= 10 days inside
 //     the last 28 days. Clamped to a plausible range, else not offered.
-//  2. STRAP: the mean of the strap's measured day calories (days that have one).
+//  2. STRAP: the mean of the strap's TOTAL day energy (`calories_total`:
+//     resting metabolism plus activity). Never `calories`, which is ACTIVE
+//     energy only and reads about half of what a body burns. Days well under
+//     the rest (band off for part of the day) are left out.
 //  3. FORMULA: Mifflin-St Jeor x 1.4, from the profile.
 // Nothing honest -> null (the UI shows a dash). Never fabricated.
 
@@ -41,13 +44,13 @@ const int kAdaptiveMinWeightSpanDays = 10;
 const int kStrapWindowDays = 14;
 const int kStrapMinDays = 3;
 
-/// The strap's measured calories for [day] (metric_series 'calories'), or null
-/// when it has none. For today this is a so-far figure.
+/// The strap's total energy for [day] (metric_series 'calories_total'), or
+/// null when it has none. For today this is a so-far figure.
 Future<double?> strapBurnForDay(Database db, String day) async {
   final rows = await db.query(
     'metric_series',
     columns: ['value'],
-    where: "key = 'calories' AND date = ? AND value IS NOT NULL",
+    where: "key = 'calories_total' AND date = ? AND value IS NOT NULL",
     whereArgs: [day],
     limit: 1,
   );
@@ -107,10 +110,17 @@ ExpenditureEstimate? computeExpenditure({
       if (e.key.compareTo(sFrom) >= 0 &&
           e.key.compareTo(today) <= 0 &&
           e.value.isFinite &&
-          e.value >= 500 &&
+          e.value >= 800 &&
           e.value <= 10000)
         e.value,
   ];
+  // A day the band was off for hours reads low (its resting energy only
+  // counts the minutes worn): drop days under 80% of the median.
+  if (strap.length >= kStrapMinDays) {
+    final sorted = [...strap]..sort();
+    final median = sorted[sorted.length ~/ 2];
+    strap.removeWhere((v) => v < median * 0.8);
+  }
   if (strap.length >= kStrapMinDays) {
     return ExpenditureEstimate(
       strap.reduce((x, y) => x + y) / strap.length,
@@ -191,7 +201,7 @@ Future<ExpenditureEstimate?> estimateExpenditure(
 
   final sRows = await db.query(
     'metric_series',
-    where: "key = 'calories' AND value IS NOT NULL AND date >= ? AND date < ?",
+    where: "key = 'calories_total' AND value IS NOT NULL AND date >= ? AND date < ?",
     whereArgs: [since, todayStr],
   );
   final strap = <String, double>{

@@ -177,7 +177,8 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
     _in = i;
     final g = i.goals;
     _goal = g.goal;
-    _rate = clampRate(g.rateKgPerWeek);
+    _rate = clampRate(
+        g.rateKgPerWeek, maxRateFor(g.goal, i.expenditure?.kcal));
     _mode = g.mode;
     _targetKg = i.targetKg ??
         (i.weightKg == null || g.goal == GoalKind.maintain
@@ -208,6 +209,13 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
   _Step get _step => _steps[_stepIdx.clamp(0, _steps.length - 1)];
 
   double? get _weight => _in?.weightKg;
+
+  /// The slider's end: the fastest pace the budget can really deliver.
+  double get _maxRate => maxRateFor(_goal, _in?.expenditure?.kcal);
+
+  /// The presets this goal offers, only those the plan can deliver.
+  List<double> get _presets =>
+      [for (final r in ratePresetsFor(_goal)) if (r <= _maxRate + 1e-9) r];
 
   GoalPlan get _plan => planGoal(
         goal: _goal,
@@ -274,6 +282,10 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
       });
 
   void _pickGoal(GoalKind g) => setState(() {
+        if (g != _goal && g != GoalKind.maintain) {
+          // Gaining and losing have their own paces: start on Standard.
+          _rate = clampRate(ratePresetsFor(g)[1], maxRateFor(g, _in?.expenditure?.kcal));
+        }
         _goal = g;
         final w = _weight;
         if (g == GoalKind.maintain) {
@@ -288,7 +300,7 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
       });
 
   void _setRate(double r) => setState(() {
-        _rate = clampRate(r);
+        _rate = clampRate(r, _maxRate);
         _recompute();
       });
 
@@ -451,12 +463,14 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
     final plan = _plan;
     final unit = imperial ? 'lb' : 'kg';
     final w = _weight;
-    final preset = presetOf(_rate);
+    final preset = presetOf(_rate, _goal);
+    final maxRate = _maxRate;
+    final span = maxRate - kRateMin;
     String amount(double kg) =>
         _u(kg, imperial).toStringAsFixed(imperial ? 1 : 2);
     String pct(double kg) =>
         w == null ? '—' : '${ratePercent(kg, w).toStringAsFixed(1)}%';
-    final frac = (_rate - kRateMin) / (kRateMax - kRateMin);
+    final frac = span <= 0 ? 1.0 : (_rate - kRateMin) / span;
 
     Widget chip(String big, String small) => Expanded(
           child: Container(
@@ -557,9 +571,9 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
         value: frac.clamp(0.0, 1.0),
         label: 'Goal rate',
         describe: (f) =>
-            '${amount(clampRate(kRateMin + f * (kRateMax - kRateMin)))} $unit per week',
-        step: kRateStep / (kRateMax - kRateMin),
-        onChanged: (f) => _setRate(kRateMin + f * (kRateMax - kRateMin)),
+            '${amount(clampRate(kRateMin + f * span, maxRate))} $unit per week',
+        step: span <= 0 ? 1.0 : kRateStep / span,
+        onChanged: (f) => _setRate(kRateMin + f * span),
         child: SizedBox(
           height: S.tap,
           width: double.infinity,
@@ -567,7 +581,8 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
             painter: _SliderPainter(
               v: frac.clamp(0.0, 1.0),
               marks: [
-                for (final r in kRatePresets) (r - kRateMin) / (kRateMax - kRateMin),
+                for (final r in _presets)
+                  if (span > 0) (r - kRateMin) / span,
               ],
               track: p.track,
               fill: p.ink,
@@ -578,17 +593,27 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
       ),
       const SizedBox(height: S.x2),
       Row(children: [
-        for (var i = 0; i < kRatePresets.length; i++) ...[
+        for (var i = 0; i < _presets.length; i++) ...[
           if (i > 0) const SizedBox(width: S.x2),
           Expanded(
             child: _PresetChip(
               label: kRateNames[i],
               selected: preset == i,
-              onTap: () => _setRate(kRatePresets[i]),
+              onTap: () => _setRate(_presets[i]),
             ),
           ),
         ],
       ]),
+      const SizedBox(height: S.x2),
+      Text(
+        _goal == GoalKind.gain
+            ? 'Up to ${amount(kGainRateMax)} $unit a week. Gaining faster mostly adds fat.'
+            : maxRate < kRateMax
+                ? 'Up to ${amount(maxRate)} $unit a week for you. Faster would cut more than a quarter of what you burn, or take the budget under 1,200 kcal.'
+                : 'Up to ${amount(maxRate)} $unit a week.',
+        style: F.cap.copyWith(color: p.ink3),
+        textAlign: TextAlign.center,
+      ),
       const SizedBox(height: S.x4),
       _RateTable(
         unit: unit,
@@ -620,14 +645,18 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
         _u(kg.abs(), imperial).toStringAsFixed(imperial ? 1 : 2);
     final w = _weight;
 
+    // One pace on every card: the one the budget really gives.
+    final shown = pace?.abs() ?? _rate;
+    final daily = plan.budgetKcal != null && est != null
+        ? (plan.budgetKcal! - est.kcal).abs()
+        : _rate * kKcalPerKg / 7;
     final rateValue = maintain
         ? 'Hold weight'
-        : '${_goal == GoalKind.lose ? '−' : '+'}${amount(_rate)} $unit a week';
+        : '${_goal == GoalKind.lose ? '−' : '+'}${amount(shown)} $unit a week';
     final rateLine = maintain
         ? 'Your budget matches what you burn, so your weight should stay about where it is. It will still wander a little from day to day.'
-        : 'This is the pace you asked for'
-            '${w == null ? '' : ', ${ratePercent(_rate, w).toStringAsFixed(1)}% of your body weight a week'}'
-            '. The budget below is set to ${_goal == GoalKind.lose ? 'cut' : 'add'} about ${_int(_rate * kKcalPerKg / 7)} kcal a day. '
+        : '${w == null ? 'The pace you picked' : 'That is ${ratePercent(shown, w).toStringAsFixed(1)}% of your body weight a week'}. '
+            'To get there you eat about ${_int(daily)} kcal a day ${_goal == GoalKind.lose ? 'less' : 'more'} than you burn. '
             'Real progress depends on how closely you follow it.';
 
     String budgetLine;
@@ -637,18 +666,14 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
     } else {
       final diff = plan.budgetKcal! - est.kcal;
       budgetLine =
-          'You burn about ${_int(est.kcal)} kcal a day, ${_sourceLine(est)}. '
+          'You burn about ${_int(est.kcal)} kcal a day, resting and active together, ${_sourceLine(est)}. '
           '${maintain ? 'Your budget matches it.' : 'Your budget is that ${diff < 0 ? 'minus' : 'plus'} ${_int(diff.abs())} kcal.'}';
-      if (plan.limited && pace != null) {
-        budgetLine +=
-            ' A budget never goes below 1,200 kcal or changes by more than a quarter (a fifth when gaining) of what you burn, so the pace comes out at about ${amount(pace)} $unit a week.';
-      }
     }
 
     String endLine;
     if (plan.endDate != null && _targetKg != null) {
       endLine =
-          'At about ${amount(pace ?? _rate)} $unit a week you reach ${_u(_targetKg!, imperial).toStringAsFixed(1)} $unit in around ${plan.weeks!.round()} weeks. Weight does not move in a straight line, so treat this as a rough guide.';
+          'At ${amount(shown)} $unit a week you reach ${_u(_targetKg!, imperial).toStringAsFixed(1)} $unit in around ${plan.weeks!.round()} weeks. Weight does not move in a straight line, so treat this as a rough guide.';
     } else if (_targetKg == null || w == null) {
       endLine =
           'Add a target weight, and your weight in the journal, and the date is worked out here.';

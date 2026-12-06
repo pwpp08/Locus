@@ -23,12 +23,17 @@ const double kKcalPerKg = 7700;
 /// Never plan below this; below it the plan is a starvation diet, not a goal.
 const double kMinTargetKcal = 1200;
 
-/// A daily deficit/surplus is capped at this fraction of expenditure.
+/// A daily deficit is capped at this fraction of expenditure.
 const double kMaxDeficitFraction = 0.25;
-const double kMaxSurplusFraction = 0.20;
 
-/// Rate presets (kg per week) the goals page offers.
+/// A daily surplus is capped at 0.5 kg a week; gaining faster mostly adds fat.
+const double kMaxSurplusKcal = 550;
+
+/// Rate presets (kg per week) the goals page offers for losing.
 const List<double> kRatePresets = [0.25, 0.5, 0.75];
+
+/// Rate presets (kg per week) for gaining: slower, since muscle comes slowly.
+const List<double> kGainRatePresets = [0.15, 0.25, 0.5];
 
 const String kNutritionGoalsKey = 'nutrition.goals.v1';
 
@@ -120,7 +125,7 @@ class NutritionGoals {
     };
     delta = delta.clamp(
       -kMaxDeficitFraction * expenditureKcal,
-      kMaxSurplusFraction * expenditureKcal,
+      kMaxSurplusKcal,
     );
     final kcal = math.max(kMinTargetKcal, expenditureKcal + delta);
     final protein = proteinGPerKg * weightKg;

@@ -108,6 +108,50 @@ void main() {
     expect(f.limited, isTrue);
   });
 
+  test('the slider only offers paces the budget can deliver', () {
+    // Gaining tops out at 0.5 kg a week, whatever you burn.
+    expect(maxRateFor(GoalKind.gain, 2500), .5);
+    expect(maxRateFor(GoalKind.gain, null), .5);
+    // Losing: a quarter of 2,000 is 500 kcal a day, 0.45 kg a week.
+    expect(maxRateFor(GoalKind.lose, 2000), closeTo(.45, 1e-9));
+    // At the top pace the plan gives exactly what was asked.
+    final p = planGoal(
+        goal: GoalKind.lose,
+        rateKgPerWeek: maxRateFor(GoalKind.lose, 2000),
+        expenditureKcal: 2000);
+    expect(p.limited, isFalse);
+    final g = planGoal(
+        goal: GoalKind.gain, rateKgPerWeek: .5, expenditureKcal: 1500);
+    expect(g.limited, isFalse);
+    expect(g.paceKgPerWeek, closeTo(.5, .01));
+    expect(ratePresetsFor(GoalKind.gain), [0.15, 0.25, 0.5]);
+  });
+
+  testWidgets('gaining: one pace on every card', (t) async {
+    t.view.physicalSize = const Size(780, 1900);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(NutritionGoalsScreen(
+      inputs: _inputs(),
+      onSave: (g, tk) async {},
+    )));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Gain weight'));
+    await t.pump();
+    await _next(t);
+    // Standard for gaining is 0.25 kg a week: 275 kcal over 2,650.
+    expect(find.text('2,925 kcal'), findsOneWidget);
+    expect(find.textContaining('Gaining faster mostly adds fat'), findsOneWidget);
+    await _shoot(t, 'nutri_gain_rate');
+    await _next(t);
+    expect(find.text('+0.25 kg a week'), findsOneWidget);
+    expect(find.textContaining('275 kcal a day more than you burn'), findsOneWidget);
+    expect(find.textContaining('resting and active together'), findsOneWidget);
+    expect(find.textContaining('At 0.25 kg a week'), findsOneWidget);
+    expect(find.textContaining('a fifth'), findsNothing);
+    await _shoot(t, 'nutri_gain_plan');
+  });
+
   testWidgets('the flow computes, edits and saves', (t) async {
     t.view.physicalSize = const Size(780, 1900);
     t.view.devicePixelRatio = 2;

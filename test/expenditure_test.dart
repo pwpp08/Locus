@@ -43,6 +43,18 @@ void main() {
     expect(e.days, 10);
   });
 
+  test('a day the band was off for hours does not drag the strap mean down', () {
+    final strap = {
+      for (var i = 0; i < 6; i++) _d(end, i): 2500.0,
+      _d(end, 6): 1300.0, // worn half the day
+    };
+    final e = computeExpenditure(
+        intakeByDay: const {}, weightByDay: const {}, strapByDay: strap, until: end);
+    expect(e!.source, ExpenditureSource.strap);
+    expect(e.kcal, 2500);
+    expect(e.days, 6);
+  });
+
   test('weight span under 10 days is not enough for adaptive', () {
     final intake = {for (var i = 0; i < 20; i++) _d(end, i): 2000.0};
     final weights = {_d(end, 5): 80.0, _d(end, 0): 79.0};

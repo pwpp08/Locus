@@ -17,15 +17,36 @@ const double kRateMin = 0.1;
 const double kRateMax = 1.0;
 const double kRateStep = 0.05;
 
-/// Names for the three rate presets ([kRatePresets]).
+/// Names for the three rate presets ([ratePresetsFor]).
 const List<String> kRateNames = ['Gentle', 'Standard', 'Fast'];
 
+/// The fastest gain the plan offers, kg per week ([kMaxSurplusKcal]).
+const double kGainRateMax = 0.5;
+
+/// The presets for a goal: gaining is offered slower than losing.
+List<double> ratePresetsFor(GoalKind goal) =>
+    goal == GoalKind.gain ? kGainRatePresets : kRatePresets;
+
 /// The preset a rate sits on, or null when it is somewhere in between.
-int? presetOf(double rate) {
-  for (var i = 0; i < kRatePresets.length; i++) {
-    if ((kRatePresets[i] - rate).abs() < .005) return i;
+int? presetOf(double rate, [GoalKind goal = GoalKind.lose]) {
+  final presets = ratePresetsFor(goal);
+  for (var i = 0; i < presets.length; i++) {
+    if ((presets[i] - rate).abs() < .005) return i;
   }
   return null;
+}
+
+/// The fastest pace the plan can really deliver, so the slider never offers a
+/// pace the budget then quietly cuts. Losing: the deficit stays within a
+/// quarter of what you burn and the budget at or above 1,200 kcal. Gaining:
+/// [kGainRateMax].
+double maxRateFor(GoalKind goal, double? expenditureKcal) {
+  if (goal == GoalKind.gain) return kGainRateMax;
+  if (expenditureKcal == null) return kRateMax;
+  final deficit = math.min(kMaxDeficitFraction * expenditureKcal,
+      expenditureKcal - kMinTargetKcal);
+  final r = ((deficit * 7 / kKcalPerKg) / kRateStep + 1e-9).floor() * kRateStep;
+  return math.max(kRateMin, math.min(kRateMax, r));
 }
 
 class GoalPlan {
@@ -41,7 +62,7 @@ class GoalPlan {
   final double? budgetKcal;
 
   /// The pace the budget really gives, kg per week, signed. Smaller than asked
-  /// when the 25 % / 20 % cap or the 1,200 kcal floor held it back.
+  /// only when the asked pace is past [maxRateFor] (the page never offers it).
   final double? paceKgPerWeek;
 
   /// When the target weight is reached at that pace, or null.
@@ -119,6 +140,5 @@ double defaultTargetKg(double weightKg, GoalKind goal) {
   return (weightKg * f * 2).round() / 2;
 }
 
-double clampRate(double r) =>
-    (math.max(kRateMin, math.min(kRateMax, r)) / kRateStep).round() *
-    kRateStep;
+double clampRate(double r, [double max = kRateMax]) =>
+    (math.max(kRateMin, math.min(max, r)) / kRateStep).round() * kRateStep;

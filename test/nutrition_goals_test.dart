@@ -32,7 +32,10 @@ void main() {
   test('gain adds a capped surplus; carbs never negative', () {
     final g = NutritionGoals.compute(
         expenditureKcal: 2500, weightKg: 70, goal: GoalKind.gain);
-    expect(g.kcal, 3000, reason: "550 capped at 20 percent");
+    expect(g.kcal, 3050, reason: '0.5 kg a week is 550 kcal a day');
+    final fast = NutritionGoals.compute(
+        expenditureKcal: 2500, weightKg: 70, goal: GoalKind.gain, rateKgPerWeek: 1);
+    expect(fast.kcal, 3050, reason: 'a surplus is capped at 550 kcal');
     final heavy = NutritionGoals.compute(
         expenditureKcal: 1200, weightKg: 150, goal: GoalKind.maintain);
     expect(heavy.carbsG, greaterThanOrEqualTo(0));

@@ -229,33 +229,29 @@ class _FoodCameraPageState extends State<_FoodCameraPage>
     }
   }
 
-  Future<void> _start() async {
+  /// Opens the photo camera. Coming back from the barcode scanner, its camera
+  /// is still being let go for a moment, so a refused open is tried again a
+  /// few times (a little later each time) before the page says it failed.
+  /// A denied permission is never retried.
+  Future<void> _start({bool afterScanner = false}) async {
     if (_starting || foodCameraStub != null) return;
     _starting = true;
     try {
-      final cams = await foodCameraList();
-      if (cams.isEmpty) throw StateError('no camera');
-      final back =
-          cams.where((d) => d.lensDirection == CameraLensDirection.back);
-      final cam = CameraController(
-        back.isNotEmpty ? back.first : cams.first,
-        ResolutionPreset.high,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-      await cam.initialize();
-      // The person may have moved to the live scanner (its own camera) or
-      // left while this one was starting.
-      if (!mounted || _live) {
-        await cam.dispose();
-        return;
+      if (afterScanner) await Future<void>.delayed(Motion.slow);
+      for (var attempt = 1;; attempt++) {
+        try {
+          await _open();
+          return;
+        } on CameraException catch (e) {
+          final denied = e.code.startsWith('CameraAccessDenied') ||
+              e.code == 'CameraAccessRestricted';
+          if (denied || attempt >= 4 || !mounted || _live) rethrow;
+          await Future<void>.delayed(Motion.slow * attempt);
+          if (!mounted || _live) return;
+        }
       }
-      setState(() {
-        _cam = cam;
-        _zoom = 1;
-      });
     } on CameraException catch (e) {
-      if (mounted) {
+      if (mounted && !_live) {
         setState(() {
           _failed = true;
           _denied = e.code.startsWith('CameraAccessDenied') ||
@@ -263,10 +259,40 @@ class _FoodCameraPageState extends State<_FoodCameraPage>
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && !_live) setState(() => _failed = true);
     } finally {
       _starting = false;
     }
+  }
+
+  Future<void> _open() async {
+    final cams = await foodCameraList();
+    if (cams.isEmpty) throw StateError('no camera');
+    final back =
+        cams.where((d) => d.lensDirection == CameraLensDirection.back);
+    final cam = CameraController(
+      back.isNotEmpty ? back.first : cams.first,
+      ResolutionPreset.high,
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.jpeg,
+    );
+    try {
+      await cam.initialize();
+    } catch (_) {
+      // Let a half-opened camera go before the next try.
+      await cam.dispose();
+      rethrow;
+    }
+    // The person may have moved to the live scanner (its own camera) or
+    // left while this one was starting.
+    if (!mounted || _live) {
+      await cam.dispose();
+      return;
+    }
+    setState(() {
+      _cam = cam;
+      _zoom = 1;
+    });
   }
 
   void _pickMode(FoodCameraMode m) {
@@ -287,11 +313,14 @@ class _FoodCameraPageState extends State<_FoodCameraPage>
         _cam = null;
         _flash = false;
       }
+      // A camera that failed to open (not a refused permission) gets another
+      // go on every mode change.
+      if (!_live && _failed && !_denied) _failed = false;
     });
     if (_live) {
       cam?.dispose();
-    } else if (wasLive && !_failed) {
-      _start();
+    } else if (_cam == null && !_failed) {
+      _start(afterScanner: wasLive);
     }
   }
 

@@ -91,7 +91,8 @@ class TrendsData {
   final NutritionWindow window;
   final String today;
 
-  /// The strap's measured day calories, by day label (past days only).
+  /// The strap's total day energy (rest + activity), by day label (past days
+  /// only).
   final Map<String, double> strap;
 
   /// Weights entered in the journal, kg, by day label.
@@ -156,7 +157,7 @@ Future<TrendsData> loadTrends(Database db, {DateTime? now}) async {
   final first = window.days.first.date;
   final sRows = await db.query(
     'metric_series',
-    where: "key = 'calories' AND value IS NOT NULL AND date >= ? AND date < ?",
+    where: "key = 'calories_total' AND value IS NOT NULL AND date >= ? AND date < ?",
     whereArgs: [first, today],
   );
   final strap = <String, double>{

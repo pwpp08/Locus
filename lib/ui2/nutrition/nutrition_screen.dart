@@ -5,9 +5,8 @@
 // the day's log grouped by meal. Background meal analyses (FoodJobs) sit at
 // the top of the log as cards of their own.
 //
-// Honest by construction: a figure nobody reported is "—", a total that
-// summed past a food with no figure carries a "+", and calories burned come
-// from the strap or are not shown.
+// Honest by construction: a figure nobody reported is "—", and calories
+// burned are the strap's total day energy or are not shown.
 
 import 'dart:async';
 
@@ -42,7 +41,7 @@ class NutritionDayView {
   final List<FoodEntry> entries;
   final NutritionGoals goals;
 
-  /// The strap's calories for the day, or null.
+  /// The strap's total energy for the day (rest + activity), or null.
   final double? burned;
 
   /// Calories eaten per day label for the week on show (days with no
