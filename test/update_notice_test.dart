@@ -16,7 +16,7 @@ void main() {
           data: MediaQueryData(textScaler: TextScaler.linear(scale)),
           child: Scaffold(
             body: UpdateNoticeCard(
-              version: 'v0.11.4 · build 87',
+              version: 'v0.11.2460',
               onOpen: () => opened++,
               onHide: () => hidden++,
             ),

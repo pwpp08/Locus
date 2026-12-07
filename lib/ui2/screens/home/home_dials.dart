@@ -1,22 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../../compute/onehz_pipeline.dart'
     show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../../l10n/app_localizations.dart';
 import '../../../models/metric.dart' show needMessageFromNote, whyFromNote;
-import '../../../data/day_label.dart';
-import '../../../data/db.dart' show LocalDb;
-import '../../../state/app_state.dart';
-import '../../../state/prefs.dart';
 import '../../../l10n/presentation_text.dart';
 import '../../charts.dart' show DashedRing, Ring;
 import '../../grammar.dart' show Pressable;
 import '../../theme.dart' show C, F, I, P, S, animate;
 import '../../lucide.dart' show LucideIcons;
-import '../status_overlay.dart' show runWithStatus;
 import 'home_data.dart';
-import 'home_get_started.dart' show PromptCard, SleepMoonPainter;
 import 'home_rings.dart';
 
 const kDialOrder = [
@@ -149,131 +142,8 @@ class HomeDials extends StatelessWidget {
             ),
           ),
       ],
-      if (showSleepCard(
-        recoveryState: d.recoveryState,
-        endedToday: Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel(),
-      )) ...[
-        const SizedBox(height: S.x6),
-        const _SleepCard(),
-      ],
     ]);
   }
-}
-
-/// Whether Home's sleep card shows. While the night is still being read as
-/// in progress it does (SLEEP DETECTED). Once the band's data has run past a
-/// detected wake the state is 'provisional': the person is already up, so
-/// END SLEEP would be asking about a sleep that is over, and the card goes.
-/// The app also ends that night itself at the detected wake (see
-/// AppState._refreshSleepNotice), so nothing is left to ask.
-bool showSleepCard({required String? recoveryState, required bool endedToday}) =>
-    switch (recoveryState) {
-      'night_in_progress' => true,
-      'provisional' => false,
-      _ => false,
-    };
-
-/// While today's night is still open, Home says so on a card under the
-/// dials: SLEEP DETECTED, with END SLEEP to end it now (recovery is then
-/// scored as soon as the band's data catches up, instead of waiting out the
-/// settle margin). Once ended, SLEEP PENDING until the scores land.
-class _SleepCard extends StatefulWidget {
-  const _SleepCard();
-
-  @override
-  State<_SleepCard> createState() => _SleepCardState();
-}
-
-class _SleepCardState extends State<_SleepCard> {
-  // Held across Home's reloads: the card is rebuilt whenever the day
-  // refreshes, and a fresh state offered END SLEEP again before recovery was
-  // ready, so it had to be pressed twice. Read on every build, not once: a
-  // sleep ended on Start activity's own screen (Home still under it) or added
-  // by hand marks the day too, and this card must not then ask again.
-  bool _endedHere = false;
-  bool get _ended =>
-      _endedHere || Prefs.getString(Prefs.awakeMarkedDay, '') == todayLabel();
-
-  @override
-  void initState() {
-    super.initState();
-    _checkSaved();
-  }
-
-  /// A night whose end is already on the record (a sleep ended by hand on
-  /// Start activity, or added) is ended, whatever the day mark says: the
-  /// mark alone still let END SLEEP come back (2026-12-04).
-  Future<void> _checkSaved() async {
-    if (_ended) return;
-    try {
-      final day = todayLabel();
-      final o = await LocalDb.getSleepOverride(day);
-      final end = (o?['offset_ts'] as num?)?.toInt();
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      if (end == null || end > now || !mounted) return;
-      Prefs.setString(Prefs.awakeMarkedDay, day);
-      setState(() => _endedHere = true);
-    } catch (_) {}
-  }
-
-  Future<void> _end() async {
-    final app = context.read<AppState>();
-    final ok = await runWithStatus(
-      context,
-      working: 'Processing…',
-      done: 'Success',
-      doneLine: "Your sleep is being scored. We'll let you know when it's "
-          'ready.',
-      task: () async {
-        if (!await app.markAwake()) throw StateError('no night to end');
-      },
-    );
-    if (!mounted) return;
-    if (ok) {
-      setState(() => _endedHere = true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('There is no night to end yet.')));
-    }
-  }
-
-  /// The x was pressed: the detected stretch is stored as discarded and the
-  /// card goes at once, without waiting for Home's next read.
-  bool _discarded = false;
-
-  Future<void> _discard() async {
-    final app = context.read<AppState>();
-    final ok = await app.discardDetectedSleep();
-    if (!mounted) return;
-    if (ok) {
-      setState(() => _discarded = true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('There is no detected sleep to discard.')));
-    }
-  }
-
-  @override
-  Widget build(BuildContext c) => _discarded
-      ? const SizedBox.shrink()
-      : _ended
-      ? const PromptCard(
-          title: 'Sleep Pending',
-          body: 'Your sleep is being worked out: its score, your recovery '
-              "and today's strain target. We'll let you know once it's ready.",
-        )
-      : PromptCard(
-          title: 'Sleep Detected',
-          body: 'Ready for your sleep stats? End your sleep now, or it ends '
-              'on its own once you are up and about.',
-          cta: 'END SLEEP',
-          link: C.dialSleep,
-          picture: const CustomPaint(painter: SleepMoonPainter()),
-          side: S.x16 + S.x8,
-          onOpen: _end,
-          onClose: _discard,
-          closeLabel: 'Not sleep: discard',
-        );
 }
 
 /// The number in a dial: the value large, its unit at half size. One widget

@@ -122,11 +122,11 @@ class _AboutSettingsState extends State<AboutSettings> {
   }
 }
 
-/// `0.9.26 (57)`, or empty when package_info cannot answer.
+/// `0.11.2460`, or empty when package_info cannot answer.
 Future<String> readAppVersion() async {
   try {
     final i = await PackageInfo.fromPlatform();
-    return '${i.version} (${i.buildNumber})';
+    return i.version;
   } catch (_) {
     return '';
   }

@@ -654,7 +654,7 @@ class _SwipeHandleState extends State<SwipeHandle> {
 /// travelled and its speed as it lets go: the coach panel, dragged shut into
 /// the button it came from. [onTap] is the same close, for a screen reader or
 /// a tap on the handle.
-class PullDrag extends StatelessWidget {
+class PullDrag extends StatefulWidget {
   final VoidCallback onStart;
 
   /// Travel since the drag began, in logical px (down is positive).
@@ -677,28 +677,35 @@ class PullDrag extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) {
-    var travel = 0.0;
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) {
-          travel = 0;
-          onStart();
-        },
-        onVerticalDragUpdate: (d) {
-          travel += d.delta.dy;
-          onDrag(travel);
-        },
-        onVerticalDragEnd: (d) => onRelease(d.velocity.pixelsPerSecond.dy),
-        onVerticalDragCancel: () => onRelease(0),
-        child: child,
-      ),
-    );
-  }
+  State<PullDrag> createState() => _PullDragState();
+}
+
+class _PullDragState extends State<PullDrag> {
+  // Kept here, not in build: the panel rebuilds its handle while the finger
+  // is down (the keyboard going), and the travel must survive that.
+  double _travel = 0;
+
+  @override
+  Widget build(BuildContext c) => Semantics(
+        button: true,
+        label: widget.semanticLabel,
+        onTap: widget.onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragStart: (_) {
+            _travel = 0;
+            widget.onStart();
+          },
+          onVerticalDragUpdate: (d) {
+            _travel += d.delta.dy;
+            widget.onDrag(_travel);
+          },
+          onVerticalDragEnd: (d) =>
+              widget.onRelease(d.velocity.pixelsPerSecond.dy),
+          onVerticalDragCancel: () => widget.onRelease(0),
+          child: widget.child,
+        ),
+      );
 }
 
 /// A sideways drag that hands back the finger's velocity when it lets go: a

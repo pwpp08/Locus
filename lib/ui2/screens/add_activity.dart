@@ -11,6 +11,8 @@
 // recovery and sleep kinds apart; Start Activity opens the same list). Saving
 // stays out of reach until an activity is chosen and the window can be saved.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../compute/main_sleep_rule.dart' show ManualSleepPlan;
@@ -19,6 +21,7 @@ import '../../data/day_label.dart';
 import '../../data/db.dart' show LocalDb;
 import '../../health/health_export.dart';
 import '../../l10n/app_localizations.dart';
+import '../../notify/sleep_notice.dart';
 import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../activity/catalogue.dart';
@@ -148,12 +151,15 @@ Future<ManualSleepPlan?> saveRestWindow(
 }) async {
   ManualSleepPlan? plan;
   if (k == WindowKind.sleep) {
-    plan = await app?.setSleepOverride(dayLabelOf(end), start, end, wait: wait);
-    // The person has just said when today's night ended: Home's SLEEP
-    // DETECTED card must not ask them to END SLEEP a second time.
+    // The person has just said when the night ended: mark it and take the
+    // ongoing notification down BEFORE anything slow, so no prompt (the
+    // Sleeping notice, a stale started-sleep) can ask them to end it again.
     if (dayLabelOf(end) == todayLabel()) {
       Prefs.setString(Prefs.awakeMarkedDay, todayLabel());
     }
+    Prefs.setString(Prefs.restPending, '');
+    unawaited(SleepNotice.end());
+    plan = await app?.setSleepOverride(dayLabelOf(end), start, end, wait: wait);
   } else {
     await LocalDb.putNapEdit(
       dayId: dayLabelOf(start),
@@ -475,8 +481,8 @@ class _AddActivitySheetState extends State<_AddActivitySheet> {
       _message = null;
     });
     try {
-      // Waits for the re-analysis so the row is on Home the moment this closes.
-      final plan = await saveRestWindow(app, k, _start, _end, wait: true);
+      // The window is saved at once; the re-analysis lands on its own.
+      final plan = await saveRestWindow(app, k, _start, _end);
       sayRestSaved(messenger, k, _start, _end, plan: plan);
       nav.pop(true);
     } catch (_) {

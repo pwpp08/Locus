@@ -268,8 +268,8 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       _refused = null;
     });
     try {
-      // Waits for the re-analysis so the row is on Home the moment this closes.
-      final plan = await saveRestWindow(app, k, since, now, wait: true);
+      // The window is saved at once; the re-analysis lands on its own.
+      final plan = await saveRestWindow(app, k, since, now);
       Prefs.setString(Prefs.restPending, '');
       sayRestSaved(messenger, k, since, now, plan: plan);
       if (mounted) nav.pop();

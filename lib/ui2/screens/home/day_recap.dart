@@ -13,7 +13,8 @@ import '../../../coach/coach_engine.dart';
 import '../../../data/db.dart' show LocalDb;
 import '../../../state/ai_master.dart';
 import '../coach.dart' show CoachSeed, coachReadyNow, openCoachSheet;
-import '../coach_here.dart' show reviewSystemPrompt;
+import '../../../coach/coach_style.dart' show CoachStyle;
+import '../coach_parts.dart' show aiMarkdown;
 import 'home_my_day.dart' show DayReviewRow;
 
 import '../../grammar.dart' show AppSheet;
@@ -163,6 +164,8 @@ Future<void> runDayReview(
   } finally {
     DayReviewRow.analyzing.value = false;
   }
+  // Opened once: for the rest of the day the strip is the plain coach bar.
+  DayReviewRow.markSeen(day);
   if (!c.mounted) return;
   if (text != null) {
     await openCoachSheet(c,
@@ -173,17 +176,29 @@ Future<void> runDayReview(
       d: d, sessions: sessions, stress: stress, journalCount: logged);
 }
 
+/// What the model is told when it writes Your Day In Review. Unlike the
+/// one-screen reviews this one is formatted, as the coach's own answers are:
+/// short paragraphs, bold figures, a few bullets for tonight.
+String dayReviewPrompt() => [
+      'You are the coach inside a health app. The person has opened Your Day '
+          'In Review and you write the recap of their day.',
+      'Use only the facts given. Never invent a number, a cause or a trend '
+          'that is not in them. If the facts are thin, say so in one sentence.',
+      'Format it in markdown: two short paragraphs, **bold** for the key '
+          'figures and what stood out, then a short bullet list (two or three '
+          'bullets) of what to do or watch tonight. No headings, no '
+          'questions, at most 130 words. Speak to the person as "you". No '
+          'diagnoses.',
+      CoachStyle.promptSection(),
+    ].join('\n\n');
+
 /// The model's recap of [lines], or null when it cannot be had.
 Future<String?> writeDayReview(CoachConfig cfg, List<RecapLine> lines) async {
   try {
     final raw = await CoachEngine.chatOnce(config: cfg, messages: [
       {
         'role': 'system',
-        'content': reviewSystemPrompt()
-            .replaceAll('two or three short sentences, at most 55 words',
-                'four to six short sentences, at most 100 words')
-            .replaceAll('Write two or three short sentences, at most 55 words',
-                'Write four to six short sentences, at most 100 words'),
+        'content': dayReviewPrompt(),
       },
       {
         'role': 'user',
@@ -224,13 +239,14 @@ Future<void> openDayRecap(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('YOUR DAY IN REVIEW', style: F.caps.copyWith(color: p.ink)),
-              for (final l in lines) ...[
-                const SizedBox(height: S.x4),
-                Text(l.title.toUpperCase(),
-                    style: F.caps.copyWith(color: p.ink2)),
-                const SizedBox(height: S.x1),
-                Text(l.body, style: F.body.copyWith(color: p.ink)),
-              ],
+              const SizedBox(height: S.x4),
+              // The same formatting the coach's answers have.
+              aiMarkdown(
+                c,
+                [for (final l in lines) '**${l.title}**\n${l.body}']
+                    .join('\n\n'),
+                F.body.copyWith(color: p.ink),
+              ),
             ],
           ),
         ),

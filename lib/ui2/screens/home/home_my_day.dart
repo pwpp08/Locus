@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../state/prefs.dart';
+
 import '../../../data/day_label.dart' show dayLabelOf;
 import '../../../l10n/app_localizations.dart';
 import '../../../models/activity_suggestion.dart';
@@ -168,6 +170,20 @@ class DayReviewRow extends StatelessWidget {
   /// True while the recap is being written in the background: the strip says
   /// "Analyzing…" and ignores taps.
   static final analyzing = ValueNotifier<bool>(false);
+
+  /// The day whose review was last opened, as a day label.
+  static const readPref = 'review.read_day';
+
+  /// Bumped when a review is opened, so the Home strip can swap back to the
+  /// plain coach bar.
+  static final seen = ValueNotifier<int>(0);
+
+  static bool seenToday(String day) => Prefs.getString(readPref, '') == day;
+
+  static void markSeen(String day) {
+    Prefs.setString(readPref, day);
+    seen.value++;
+  }
 
   /// How long before the usual bedtime the strip appears.
   static const leadMin = 90;

@@ -1,18 +1,20 @@
 // The coach panel: how the coach opens everywhere in the app.
 //
-// It grows out of the floating coach button (a rounded square swelling into
-// a panel across the foot of the screen), half the screen tall while it is
-// empty and nearly all of it once there is a conversation. The keyboard
-// lifts it: the panel's foot stays on the screen's foot and its top rises
-// with the keyboard until it meets the status bar, so the message box always
-// sits on the keys.
+// It is a container transform out of the floating coach button: one spring
+// (`_m`, 0 = the button, 1 = the open panel) carries the panel's bounds, its
+// corner radii and its colour between the button's and the panel's, the
+// button's glyph fading out as it grows and the chat fading in late. The chat
+// is laid out once at its open size and only clipped and faded, so nothing in
+// it is measured again while the panel moves. Close is the same spring the
+// other way, ending exactly on the button; back and a tap outside close it so.
 //
-// It closes by hand. With the keyboard up, pulling the handle only lowers
-// the keyboard and the panel slides down with it. Otherwise pulling it down
-// shrinks the whole panel toward the button, the handle staying under the finger; let go past a short pull
-// (or with a flick) and it folds the rest of the way into the button and is
-// gone. A short pull springs back. Back, and a tap outside it, fold it the
-// same way.
+// The handle is dragged by hand: the panel follows the finger one to one
+// (translated, never resized), and on release a spring carries it, with the
+// finger's speed, either back to rest or on into the button. With the keyboard
+// up the pull first lowers the keyboard; the panel follows the finger from
+// where the keyboard has already taken it and never closes on that pull. The
+// keyboard's height is eased too, so the panel's foot does not jump when it
+// goes. Half the screen tall while empty, nearly all of it with a conversation.
 //
 // The page behind is not dimmed: the panel is a tool over the screen, not a
 // dialog in front of it.
@@ -21,10 +23,15 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../state/ai_button_prefs.dart';
 import '../ui2.dart';
 import 'coach_parts.dart' show CoachGround;
+
+/// The surface that morphs between the button and the panel (for tests).
+@visibleForTesting
+const ValueKey<String> kCoachPanelSurface = ValueKey('coachPanelSurface');
 
 /// The panel's height while it holds no conversation, of the screen.
 const double kCoachPanelShort = .5;
@@ -97,31 +104,54 @@ class _CoachPanel extends StatefulWidget {
 }
 
 class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin {
-  /// Growing out of the button.
-  late final AnimationController _open = AnimationController(vsync: this);
+  /// The morph: 0 is the button, 1 the open panel.
+  late final AnimationController _m = AnimationController(vsync: this);
 
   /// Short (0) to tall (1).
   late final AnimationController _tall = AnimationController(vsync: this);
 
-  /// Folding into the button, from wherever the pull left it.
-  late final AnimationController _fold = AnimationController(vsync: this);
+  /// The pull's spring back to rest; its value is the pull in px.
+  late final AnimationController _dyC = AnimationController.unbounded(vsync: this);
 
-  /// A short pull returning.
-  late final AnimationController _back = AnimationController(vsync: this);
+  /// The keyboard's eased height in px, when it jumps rather than glides.
+  late final AnimationController _kbC = AnimationController.unbounded(vsync: this);
 
-  double _pull = 0, _backFrom = 0;
+  // Critically damped: no overshoot, so a rect never passes the button or the
+  // screen's edge.
+  static final _spring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 260, ratio: 1);
+  static const _tol = Tolerance(distance: .003, velocity: .02);
+  static const _pxTol = Tolerance(distance: .4, velocity: 8);
 
-  /// The shrink the fold starts from.
-  double _foldFrom = 1;
+  /// How far the panel is pulled down, px.
+  double _dy = 0;
   bool _started = false, _closing = false, _wantTall = false;
+
+  /// A pull that began with the keyboard up: it lowers the keyboard and
+  /// never closes the panel.
+  bool _lowering = false;
+  double _kbAtStart = 0;
+
+  /// The keyboard height the panel is built on, and the real one it chases.
+  double _kbShown = 0, _kbTarget = 0;
+
+  /// Where the panel stood when the close began.
+  Rect _closeFrom = Rect.zero;
 
   @override
   void initState() {
     super.initState();
-    for (final a in [_open, _tall, _fold, _back]) {
+    for (final a in [_m, _tall]) {
       a.addListener(_tick);
     }
-    _back.addListener(() => _pull = _backFrom * (1 - _back.value));
+    _dyC.addListener(() {
+      _dy = math.max(0, _dyC.value);
+      _tick();
+    });
+    _kbC.addListener(() {
+      _kbShown = math.max(0, _kbC.value);
+      _tick();
+    });
   }
 
   void _tick() {
@@ -133,19 +163,21 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _open.duration = motion(context, Motion.slow);
     _tall.duration = motion(context, Motion.slow);
-    _fold.duration = motion(context, Motion.slow);
-    _back.duration = motion(context, Motion.base);
-    _open.forward();
+    _kbTarget = _kbShown = MediaQuery.viewInsetsOf(context).bottom;
+    if (Motion.enabled(context)) {
+      _m.animateWith(SpringSimulation(_spring, 0, 1, 0, tolerance: _tol, snapToEnd: true));
+    } else {
+      _m.value = 1;
+    }
   }
 
   @override
   void dispose() {
-    _open.dispose();
+    _m.dispose();
     _tall.dispose();
-    _fold.dispose();
-    _back.dispose();
+    _dyC.dispose();
+    _kbC.dispose();
     super.dispose();
   }
 
@@ -159,45 +191,74 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
     });
   }
 
-  /// A pull that began with the keyboard up only lowers the keyboard: the
-  /// panel slides down with it and stays open.
-  bool _lowering = false;
+  /// The keyboard's height as the panel sees it. The system glides it a frame
+  /// at a time; where it jumps (some phones, a pull that dismisses it) a
+  /// spring carries the panel's foot there instead.
+  void _followKeyboard(double real) {
+    if (real == _kbTarget) return;
+    _kbTarget = real;
+    final jump = (real - _kbShown).abs();
+    if (!Motion.enabled(context) || (!_kbC.isAnimating && jump <= S.x12)) {
+      _kbC.stop();
+      _kbShown = real;
+      return;
+    }
+    final v = _kbC.isAnimating ? _kbC.velocity : 0.0;
+    _kbC.animateWith(SpringSimulation(_spring, _kbShown, real, v, tolerance: _pxTol, snapToEnd: true));
+  }
 
   void _dragStart() {
     if (_closing) return;
-    _back.stop();
-    _lowering = MediaQuery.viewInsetsOf(context).bottom > 0;
+    _dyC.stop();
+    _kbAtStart = _kbShown;
+    _lowering = _kbShown > 0 || MediaQuery.viewInsetsOf(context).bottom > 0;
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
   void _drag(double travel) {
-    if (_closing || _lowering) return;
-    setState(() => _pull = math.max(0, travel));
+    if (_closing) return;
+    // The keyboard has already taken some of the way down; the finger's
+    // travel counts from there, so the handle stays under it.
+    final lowered = _kbAtStart - _kbShown;
+    setState(() => _dy = math.max(0, travel - lowered));
   }
 
   void _release(double speed) {
     if (_closing) return;
-    if (_lowering) {
-      _lowering = false;
-      return;
-    }
     final reach = _reach;
-    if (reach > 0 && (_pull > reach * .18 || speed > 700)) {
-      _shut();
+    if (!_lowering && reach > 0 && (_dy > reach * .18 || speed > 700)) {
+      _shut(speed: speed);
       return;
     }
-    _backFrom = _pull;
-    _back.forward(from: 0);
+    _lowering = false;
+    _springBack(speed);
   }
 
-  /// Fold into the button, then go.
-  Future<void> _shut() async {
+  void _springBack(double speed) {
+    if (_dy <= 0) return;
+    if (!Motion.enabled(context)) {
+      setState(() => _dy = 0);
+      return;
+    }
+    _dyC.value = _dy;
+    _dyC.animateWith(
+        SpringSimulation(_spring, _dy, 0, speed.clamp(-2000.0, 2000.0), tolerance: _pxTol, snapToEnd: true));
+  }
+
+  /// Morph into the button, then go.
+  Future<void> _shut({double speed = 0}) async {
     if (_closing) return;
     _closing = true;
     FocusManager.instance.primaryFocus?.unfocus();
-    _back.stop();
-    _foldFrom = _scale;
-    await _fold.forward(from: 0);
+    _dyC.stop();
+    _closeFrom = _full.shift(Offset(0, _dy));
+    if (Motion.enabled(context)) {
+      final reach = _reach <= 0 ? 1.0 : _reach;
+      final v = -(math.max(0, speed) / reach).clamp(0.0, 6.0);
+      await _m.animateWith(SpringSimulation(_spring, _m.value, 0, v, tolerance: _tol, snapToEnd: true));
+    } else {
+      _m.value = 0;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -208,13 +269,6 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
 
   /// How far the handle can travel before the panel is all button.
   double get _reach => _orb.center.dy - _full.top;
-
-  /// The panel's size against its full self while pulled.
-  double get _scale {
-    final reach = _reach;
-    if (reach <= 0) return 1;
-    return (1 - _pull / reach).clamp(.2, 1.0);
-  }
 
   /// The floating coach button on screen, or where it stands by default when
   /// it is hidden or under another page.
@@ -233,13 +287,6 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
     );
   }
 
-  static Rect _scaled(Rect r, Offset pivot, double s) => Rect.fromLTRB(
-        pivot.dx + (r.left - pivot.dx) * s,
-        pivot.dy + (r.top - pivot.dy) * s,
-        pivot.dx + (r.right - pivot.dx) * s,
-        pivot.dy + (r.bottom - pivot.dy) * s,
-      );
-
   static double _span(double t, double a, double b) =>
       ((t - a) / (b - a)).clamp(0.0, 1.0);
 
@@ -247,49 +294,45 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
   Widget build(BuildContext c) {
     final mq = MediaQuery.of(c);
     _screen = mq.size;
+    _followKeyboard(mq.viewInsets.bottom);
+    final kb = _kbShown;
     final h0 = _screen.height;
     final short = lerpDouble(h0 * kCoachPanelShort, h0 * kCoachPanelTall,
         Ease.standard.transform(_tall.value))!;
     final cap = h0 - mq.padding.top - S.x2;
-    final h = math.min(cap, short + mq.viewInsets.bottom);
+    final h = math.min(cap, short + kb);
     _full = Rect.fromLTWH(0, h0 - h, _screen.width, h);
     _orb = _orbRect(mq);
     final orbRadius = _orb.shortestSide * .31;
-    final pivot = _orb.center;
 
-    late Rect ground;
-    late double top, foot, contentScale, shown;
-    if (_closing) {
-      final t = Ease.standard.transform(_fold.value);
-      final from = _scaled(_full, pivot, _foldFrom);
-      ground = Rect.lerp(from, _orb, t)!;
-      top = lerpDouble(R.xxl * _foldFrom, orbRadius, t)!;
-      foot = top;
-      contentScale = _foldFrom;
-      shown = 1 - _span(_fold.value, 0, .5);
-    } else if (_open.value < 1) {
-      final t = Ease.standard.transform(_open.value);
-      ground = Rect.lerp(_orb, _full, t)!;
-      top = lerpDouble(orbRadius, R.xxl, t)!;
-      foot = lerpDouble(orbRadius, 0, t)!;
-      contentScale = 1;
-      shown = _span(_open.value, .55, 1);
-    } else {
-      final s = _scale;
-      ground = _scaled(_full, pivot, s);
-      top = R.xxl * s;
-      foot = R.xxl * s * _span(_pull, 0, S.x10);
-      contentScale = s;
-      shown = 1;
-    }
-    final shape = BorderRadius.vertical(
-      top: Radius.circular(top),
-      bottom: Radius.circular(foot),
+    final m = _m.value;
+    final open = _closing ? _closeFrom : _full.shift(Offset(0, _dy));
+    // Width leads height a little, so the corners travel on an arc.
+    final across = Curves.easeOutCubic.transform(m);
+    final rect = Rect.fromLTRB(
+      lerpDouble(_orb.left, open.left, across)!,
+      lerpDouble(_orb.top, open.top, m)!,
+      lerpDouble(_orb.right, open.right, across)!,
+      lerpDouble(_orb.bottom, open.bottom, m)!,
     );
-    final rrect = shape.toRRect(ground);
-    final pivotAt = Alignment(
-      (pivot.dx - _full.left) / _full.width * 2 - 1,
-      (pivot.dy - _full.top) / _full.height * 2 - 1,
+    final foot = R.xxl * _span(_closing ? 1 : _dy, 0, S.x10);
+    final shape = BorderRadius.vertical(
+      top: Radius.circular(lerpDouble(orbRadius, R.xxl, m)!),
+      bottom: Radius.circular(lerpDouble(orbRadius, foot, m)!),
+    );
+    final rrect = shape.toRRect(rect);
+
+    // The surface goes from the button's colour to the panel's; the rim and
+    // the glyph are the button's and leave as it grows.
+    final rimOp = 1 - _span(m, 0, .45);
+    final ground = _span(m, .1, .7);
+    final base = Color.lerp(C.aiFrame, C.coachFloor, _span(m, 0, .7))!;
+    final glyph = 1 - _span(m, 0, .3);
+    final shown = _span(m, .6, 1);
+    final rim = S.hair * rimOp;
+    final inner = BorderRadius.vertical(
+      top: Radius.circular(math.max(0, shape.topLeft.x - rim)),
+      bottom: Radius.circular(math.max(0, shape.bottomLeft.x - rim)),
     );
 
     return PopScope(
@@ -300,38 +343,87 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
       child: CoachPanelScope._(
         this,
         child: Stack(children: [
-          Positioned.fromRect(
-            rect: ground,
+          Positioned.fill(
             child: ClipRRect(
-              borderRadius: shape,
-              child: const CoachGround(child: SizedBox.expand()),
-            ),
-          ),
-          if (shown > 0)
-            Positioned.fill(
-              child: ClipRRect(
-                clipper: _RRectClip(rrect),
-                child: Stack(children: [
+              clipper: _RRectClip(rrect),
+              child: Stack(children: [
+                Positioned.fromRect(
+                  rect: rect,
+                  child: Opacity(
+                    opacity: rimOp,
+                    child: DecoratedBox(
+                      key: kCoachPanelSurface,
+                      decoration: BoxDecoration(
+                        borderRadius: shape,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            C.aiRingA.withValues(alpha: .4),
+                            C.aiFrame,
+                            C.aiRingB.withValues(alpha: .14),
+                          ],
+                          stops: const [0, .45, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fromRect(
+                  rect: rect.deflate(rim),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: base, borderRadius: inner),
+                  ),
+                ),
+                if (ground > 0)
+                  Positioned.fromRect(
+                    rect: rect,
+                    child: Opacity(
+                      opacity: ground,
+                      child: const CoachGround(child: SizedBox.expand()),
+                    ),
+                  ),
+                if (glyph > 0)
+                  Positioned.fromRect(
+                    rect: Rect.fromCenter(
+                        center: rect.center,
+                        width: _orb.width,
+                        height: _orb.height),
+                    child: Center(
+                      child: Opacity(
+                        opacity: glyph,
+                        child: AiOrb(size: _orb.shortestSide * .45),
+                      ),
+                    ),
+                  ),
+                if (shown > 0)
+                  // Laid out at its open size and only moved, clipped and
+                  // faded: the chat is never measured again for the morph.
                   Positioned.fromRect(
                     rect: _full,
-                    child: Transform.scale(
-                      scale: contentScale,
-                      alignment: pivotAt,
-                      child: Opacity(
-                        opacity: shown,
-                        child: IgnorePointer(
-                          ignoring: _closing || _open.value < 1,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: widget.child,
+                    child: Transform.translate(
+                      offset: Offset(0, _closing ? _closeFrom.top - _full.top : _dy),
+                      child: RepaintBoundary(
+                        child: Opacity(
+                          opacity: shown,
+                          child: IgnorePointer(
+                            ignoring: _closing || m < 1,
+                            child: MediaQuery(
+                              data: mq.copyWith(
+                                  viewInsets: mq.viewInsets.copyWith(bottom: kb)),
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: widget.child,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ]),
-              ),
+              ]),
             ),
+          ),
         ]),
       ),
     );

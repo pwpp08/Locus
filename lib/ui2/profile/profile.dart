@@ -930,7 +930,7 @@ class ProfileHomeView extends StatelessWidget {
         ),
         if (version.isNotEmpty) ...[
           const SizedBox(height: S.x6),
-          Text('APP VERSION: ${version.replaceFirst('(', '(BUILD ')}',
+          Text('APP VERSION: $version',
               textAlign: TextAlign.center,
               style: ST.head.copyWith(color: p.ink)),
         ],

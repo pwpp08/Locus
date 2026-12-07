@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ui2/app_shell.dart' show AiOrb, kCoachOrbKey;
 import 'package:openstrap_edge/ui2/screens/coach_panel.dart';
 
 void main() {
@@ -71,5 +72,70 @@ void main() {
     t.view.resetViewInsets();
     await t.pumpAndSettle();
     expect(find.text('panel body'), findsOneWidget);
+  });
+
+  testWidgets('the panel follows the finger while it is pulled', (t) async {
+    await open(t);
+    final rest = t.getTopLeft(find.text('handle')).dy;
+    final g = await t.startGesture(t.getCenter(find.text('handle')));
+    await g.moveBy(const Offset(0, 30));
+    await t.pump();
+    final first = t.getTopLeft(find.text('handle')).dy;
+    expect(first, greaterThan(rest));
+    await g.moveBy(const Offset(0, 10));
+    await t.pump();
+    // One to one: another 10 px of finger is another 10 px of panel.
+    expect(t.getTopLeft(find.text('handle')).dy - first, closeTo(10, .5));
+    // Back up most of the way, and held still so it is not a flick.
+    await g.moveBy(const Offset(0, -30));
+    await t.pump(const Duration(milliseconds: 300));
+    await g.up();
+    await t.pumpAndSettle();
+    // A short pull is let go: it springs back to rest.
+    expect(t.getTopLeft(find.text('handle')).dy, closeTo(rest, .5));
+  });
+
+  testWidgets('closing morphs the panel into the button', (t) async {
+    const orb = Rect.fromLTWH(300, 500, 56, 56);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          Positioned.fromRect(
+              rect: orb,
+              child: AiOrb(key: kCoachOrbKey, size: orb.width, framed: true)),
+          Builder(
+            builder: (c) => TextButton(
+              onPressed: () => openCoachPanel<void>(c, builder: inside),
+              child: const Text('open'),
+            ),
+          ),
+        ]),
+      ),
+    ));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    final surface = find.byKey(kCoachPanelSurface);
+    final openRect = t.getRect(surface);
+    expect(openRect.width, closeTo(t.view.physicalSize.width / t.view.devicePixelRatio, 1));
+
+    final nav = t.state<NavigatorState>(find.byType(Navigator));
+    nav.maybePop();
+    Rect? last;
+    var mid = false;
+    for (var i = 0; i < 200 && surface.evaluate().isNotEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 8));
+      if (surface.evaluate().isEmpty) break;
+      last = t.getRect(surface);
+      // Part-way it is neither the panel nor the button.
+      if (last.width < openRect.width - 20 && last.width > orb.width + 20) mid = true;
+    }
+    await t.pumpAndSettle();
+    expect(mid, isTrue);
+    expect(last, isNotNull);
+    expect(last!.center.dx, closeTo(orb.center.dx, 2));
+    expect(last.center.dy, closeTo(orb.center.dy, 2));
+    expect(last.width, closeTo(orb.width, 3));
+    expect(last.height, closeTo(orb.height, 3));
+    expect(find.text('panel body'), findsNothing);
   });
 }

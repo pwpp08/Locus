@@ -1066,7 +1066,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       if (isToday)
         ValueListenableBuilder<int>(
           valueListenable: AiMaster.changed,
-          builder: (c, _, _) => StatefulBuilder(builder: (c, set) {
+          builder: (c, _, _) => ValueListenableBuilder<int>(
+            valueListenable: DayReviewRow.seen,
+            builder: (c, _, _) => StatefulBuilder(builder: (c, set) {
             final now = DateTime.now();
             final period = currentBriefingPeriod(now);
             final today = todayLabel();
@@ -1076,8 +1078,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             // outlook gives way to Your Day In Review. It works without AI:
             // the coach's evening review when there is one, else the day's
             // heart-rate breakdown.
-            if (DayReviewRow.due(now.hour * 60 + now.minute,
-                d.plan.usualBedMin ?? d.bedtime.value?.round())) {
+            // Once it has been opened, the strip is the coach bar again.
+            if (!DayReviewRow.seenToday(today) &&
+                DayReviewRow.due(now.hour * 60 + now.minute,
+                    d.plan.usualBedMin ?? d.bedtime.value?.round())) {
               return DayReviewRow(
                 onOpen: () => unawaited(runDayReview(c,
                     d: d,
@@ -1102,6 +1106,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               },
             );
           }),
+          ),
         ),
       // The workout committed in the coach for today, ready to start.
       if (isToday)

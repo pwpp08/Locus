@@ -4,9 +4,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/screens/add_activity.dart'
+    show saveRestWindow;
 import 'package:openstrap_edge/ui2/screens/start_activity.dart';
+import 'package:openstrap_edge/ui2/screens/window_editor.dart' show WindowKind;
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -170,5 +174,16 @@ void main() {
     await t.pump();
     expect(Prefs.getString(Prefs.restPending, ''), '');
     expect(find.text('START NAP'), findsOneWidget);
+  });
+
+  test('ending a hand-started sleep leaves nothing asking to end it again',
+      () async {
+    final end = DateTime.now();
+    final since = end.subtract(const Duration(hours: 7));
+    Prefs.setString(Prefs.restPending, 'sleep|${since.millisecondsSinceEpoch}');
+    expect(Prefs.restRecording?.sleep, isTrue);
+    await saveRestWindow(null, WindowKind.sleep, since, end);
+    expect(Prefs.restRecording, isNull);
+    expect(Prefs.getString(Prefs.awakeMarkedDay, ''), todayLabel());
   });
 }

@@ -97,6 +97,10 @@ class PatternsData {
   }
 }
 
+/// The Home dials' finish for a bar [t] thick: square ends with the corners
+/// rounded to 28% of the thickness (Ring's softEnds).
+BorderRadius _endR(double t) => BorderRadius.circular(t * .28);
+
 /// A metric's value as the screen writes it.
 String patternValue(PatternMetric m, double v) => switch (m) {
       PatternMetric.recovery => '${v.round()}%',
@@ -311,8 +315,8 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
 
   Widget _card(Widget child) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(S.x4),
-        decoration: const BoxDecoration(color: DC.weekCard, borderRadius: R.rLg),
+        padding: const EdgeInsets.all(kDialPad),
+        decoration: dialCard(),
         child: child,
       );
 
@@ -354,13 +358,8 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
             final wd = box.maxWidth;
             return Stack(clipBehavior: Clip.none, children: [
               Container(
-                decoration: const BoxDecoration(
-                    color: DC.track, borderRadius: R.rPill),
-              ),
-              Container(
-                width: wd * fill,
-                decoration: BoxDecoration(
-                    color: tone, borderRadius: R.rPill),
+                decoration:
+                    BoxDecoration(color: DC.track, borderRadius: _endR(S.x2)),
               ),
               Positioned(
                 left: (wd * usualAt - 1).clamp(0.0, wd - 2),
@@ -368,8 +367,13 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
                 bottom: -S.x1,
                 child: Container(
                     width: 2,
-                    decoration: const BoxDecoration(
-                        color: DC.ink, borderRadius: R.rPill)),
+                    decoration: BoxDecoration(
+                        color: DC.ink3, borderRadius: _endR(2))),
+              ),
+              Container(
+                width: wd * fill,
+                decoration:
+                    BoxDecoration(color: tone, borderRadius: _endR(S.x2)),
               ),
             ]);
           }),
@@ -400,28 +404,32 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x2),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic, children: [
             Expanded(
-                child: Text(label, style: F.dText.copyWith(color: DC.ink2))),
+                child: Text.rich(TextSpan(children: [
+              TextSpan(text: label),
+              TextSpan(
+                  text: '  $n days',
+                  style: F.dLegend.copyWith(color: DC.ink3)),
+            ]), style: F.dText.copyWith(color: DC.ink2))),
             Text(value(v), style: F.nRow.copyWith(color: DC.ink)),
           ]),
-          const SizedBox(height: S.x1 + S.half),
+          const SizedBox(height: S.x2),
           LayoutBuilder(
             builder: (_, box) => Stack(children: [
               Container(
                   height: S.x3,
-                  decoration: const BoxDecoration(
-                      color: DC.track, borderRadius: R.rPill)),
+                  decoration: BoxDecoration(
+                      color: DC.track, borderRadius: _endR(S.x3))),
               Container(
                 height: S.x3,
                 width: box.maxWidth * (top <= 0 ? 0 : v / top),
                 decoration:
-                    BoxDecoration(color: tone, borderRadius: R.rPill),
+                    BoxDecoration(color: tone, borderRadius: _endR(S.x3)),
               ),
             ]),
           ),
-          const SizedBox(height: S.half),
-          Text('$n days', style: F.dLegend.copyWith(color: DC.ink3)),
         ]),
       );
     }
@@ -490,7 +498,7 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
     final hard = bands[2] + bands[3];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ClipRRect(
-        borderRadius: R.rPill,
+        borderRadius: _endR(S.x4),
         child: SizedBox(
           height: S.x4,
           child: Row(children: [
@@ -514,7 +522,7 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
             Container(
                 width: S.x3,
                 height: S.x3,
-                decoration: BoxDecoration(color: tones[i], borderRadius: R.rSm)),
+                decoration: BoxDecoration(color: tones[i], borderRadius: _endR(S.x3))),
             const SizedBox(width: S.x2),
             Expanded(child: Text(names[i], style: F.dText.copyWith(color: DC.ink2))),
             Text('${bands[i]}', style: F.nSmall.copyWith(color: DC.ink2)),
@@ -576,14 +584,22 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
                 child: LayoutBuilder(
                   builder: (_, box) => Align(
                     alignment: Alignment.centerLeft,
-                    child: Container(
-                      height: S.x2,
-                      width: box.maxWidth * (t.counts[s] ?? 0) / total,
-                      decoration: BoxDecoration(
-                        color: s == t.usual ? C.dialStrain : DC.track,
-                        borderRadius: R.rPill,
+                    child: Stack(children: [
+                      Container(
+                        height: S.x2,
+                        width: box.maxWidth,
+                        decoration: BoxDecoration(
+                            color: DC.track, borderRadius: _endR(S.x2)),
                       ),
-                    ),
+                      Container(
+                        height: S.x2,
+                        width: box.maxWidth * (t.counts[s] ?? 0) / total,
+                        decoration: BoxDecoration(
+                          color: s == t.usual ? C.dialStrain : DC.ink3,
+                          borderRadius: _endR(S.x2),
+                        ),
+                      ),
+                    ]),
                   ),
                 ),
               ),
@@ -639,7 +655,7 @@ class _WeekdayPaint extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
-          const Radius.circular(S.x1),
+          Radius.circular(w * .28),
         ),
         Paint()..color = lit ? C.dialStrain : DC.ink3.withValues(alpha: .45),
       );
@@ -653,10 +669,11 @@ class _WeekdayPaint extends CustomPainter {
 /// A dashed horizontal rule across [width] at [y], in the mean's grey.
 void _dashed(Canvas canvas, double y, double width) {
   final p = Paint()
-    ..color = DC.ink3
-    ..strokeWidth = S.hair;
+    ..color = DC.ink3.withValues(alpha: .5)
+    ..strokeWidth = S.hair
+    ..strokeCap = StrokeCap.round;
   for (var x = 0.0; x < width; x += S.x2 + S.x1) {
-    canvas.drawLine(Offset(x, y), Offset(x + S.x2, y), p);
+    canvas.drawLine(Offset(x, y), Offset(math.min(x + S.x2, width), y), p);
   }
 }
 
@@ -685,7 +702,7 @@ class _WeeksPaint extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
-          const Radius.circular(S.x1),
+          Radius.circular(w * .28),
         ),
         Paint()
           ..color = v == hi ? C.dialStrain : DC.ink3.withValues(alpha: .45),

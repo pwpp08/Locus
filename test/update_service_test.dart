@@ -58,16 +58,17 @@ void main() {
       expect(r.apkVersion, '0.11.4');
       expect(r.apkSha256, 'abc123',
           reason: 'no "sha256:" prefix for the plugin');
-      expect(r.label, 'v0.11.4 · c07d50f');
+      expect(r.label, 'v0.11.4');
       expect(r.formattedSize, '41.0 MB');
     });
 
-    test('a CI build carries its build number, and that is its name', () {
-      final r = ReleaseInfo.fromJson(_release(apk: 'locus-0.11.4.87-c07d50f.apk'));
-      expect(r.apkVersion, '0.11.4');
-      expect(r.build, 87);
+    test('a CI build carries its own version; the build number stays hidden', () {
+      final r = ReleaseInfo.fromJson(
+          _release(apk: 'locus-0.11.2460.12460-c07d50f.apk'));
+      expect(r.apkVersion, '0.11.2460');
+      expect(r.build, 12460);
       expect(r.sha, 'c07d50f');
-      expect(r.label, 'v0.11.4 · build 87');
+      expect(r.label, 'v0.11.2460');
     });
 
     test('what is new is the commit message, without the old boilerplate', () {
@@ -235,7 +236,7 @@ void main() {
         (t) async {
       await open(t, ReleaseInfo.fromJson(_release()));
       expect(find.text('New update available'), findsOneWidget);
-      expect(find.text('v0.11.4 · c07d50f'), findsWidgets);
+      expect(find.text('v0.11.4'), findsWidgets);
       expect(find.text('Update'), findsOneWidget);
       expect(find.text('fix things.'), findsOneWidget);
       expect(find.text('Open in browser'), findsNothing,

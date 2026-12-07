@@ -89,13 +89,10 @@ class ReleaseInfo {
   /// The commit the file was built from, when its name says.
   String? get sha => _name.firstMatch(apkName ?? '')?.group(3);
 
-  /// The version a person reads: `v0.11.4 · build 87`, or the commit for a
-  /// file named the older way, or the tag.
-  String get label {
-    final v = apkVersion ?? versionClean;
-    if (build != null) return 'v$v · build $build';
-    return sha == null ? 'v$v' : 'v$v · $sha';
-  }
+  /// The version a person reads: `v0.11.2460`. CI stamps every build with
+  /// its own version (major.minor.commit count), so the build number is
+  /// never shown; it only orders updates behind the scenes.
+  String get label => 'v${apkVersion ?? versionClean}';
 
   /// What changed, as the release notes say it: the commit message, without
   /// the boilerplate older rolling releases wrapped it in or a co-author line.
@@ -217,12 +214,10 @@ class UpdateService extends ChangeNotifier {
   String? get lastError => _lastError;
   String get currentVersion => _currentVersion;
 
-  /// What is installed, as a person reads it: `v0.11.4 · build 87`.
-  String get currentBuild => _currentVersion.isEmpty
-      ? ''
-      : _currentBuildNumber == null
-          ? 'v$_currentVersion'
-          : 'v$_currentVersion · build $_currentBuildNumber';
+  /// What is installed, as a person reads it: `v0.11.2460` (the version only;
+  /// the build number just orders updates).
+  String get currentBuild =>
+      _currentVersion.isEmpty ? '' : 'v$_currentVersion';
 
   /// Whether [remote] is strictly newer than [current] (0.11.3 vs 0.11.4).
   static bool isNewerVersion(String current, String remote) {
