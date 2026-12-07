@@ -51,6 +51,7 @@ void main() {
     await t.tap(find.bySemanticsLabel('Create activity type'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextFormField).last, 'Climbing gym');
+    await t.ensureVisible(find.text('CREATE'));
     await t.tap(find.text('CREATE'));
     await t.pumpAndSettle();
     expect(picked?.activity?.name, 'Climbing gym');

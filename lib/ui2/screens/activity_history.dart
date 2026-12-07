@@ -215,7 +215,8 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
   Future<void> _pickKind(BuildContext anchor, List<String> kinds) async {
     final options = ['All activities', ...kinds];
     final got = await showChoiceMenu(
-        anchor, options, _kind == null ? 0 : kinds.indexOf(_kind!) + 1);
+        anchor, options, _kind == null ? 0 : kinds.indexOf(_kind!) + 1,
+        title: 'Activity');
     if (got == null || !mounted) return;
     setState(() => _kind = got == 0 ? null : kinds[got - 1]);
   }

@@ -1346,7 +1346,6 @@ Future<void> showRestartRequiredSheet(BuildContext c) async {
         ),
       ),
     ),
-    dragHandle: true,
   );
 }
 
@@ -1360,7 +1359,6 @@ Future<void> showReasonSheet(BuildContext c, String reason) async {
         child: Text(reason, style: F.body.copyWith(color: p.ink)),
       ),
     ),
-    dragHandle: true,
   );
 }
 
@@ -2422,16 +2420,15 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
   if (id == null) return;
   final app = c.read<AppState>();
   final l = AppLocalizations.of(c);
-  final ok = await showDialog<bool>(
-    context: c,
+  final ok = await showAppDialog<bool>(
+    c,
     builder: (d) => AppDialog(
       title: l?.devicesForgetSensor(s.displayName(c)) ?? 'Forget ${s.name}?',
       body: withIosUninstallWarning(c, l?.devicesForgetSensorBody ??
             'It stops being used in workouts and has to be paired again. Everything already saved on this phone stays.'),
-      actions: [
-        BigButton(l?.devicesKeepItPaired ?? 'Keep it paired', soft: true, onTap: () => Navigator.of(d).pop(false)),
-        BigButton(l?.devicesForgetIt ?? 'Forget it', onTap: () => Navigator.of(d).pop(true)),
-      ],
+      secondary: l?.devicesKeepItPaired ?? 'Keep it paired',
+      destructive: l?.devicesForgetIt ?? 'Forget',
+      onChoice: (x) => Navigator.of(d).pop(x == DialogChoice.destructive),
     ),
   );
   if (ok != true) return;
@@ -2457,8 +2454,8 @@ Future<void> renameBand(BuildContext c, AppState app, String current) async {
   final l = AppLocalizations.of(c);
   final ctl = TextEditingController(text: current);
   final err = ValueNotifier<String?>(null);
-  final name = await showDialog<String>(
-    context: c,
+  final name = await showAppDialog<String>(
+    c,
     builder: (d) => AppDialog(
       title: l?.devicesNameThisBand ?? 'Name this band',
       content: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2476,8 +2473,11 @@ Future<void> renameBand(BuildContext c, AppState app, String current) async {
         ),
       ]),
       actions: [
-        BigButton(l?.actionCancel ?? 'Cancel', soft: true, onTap: () => Navigator.of(d).pop()),
-        BigButton(l?.actionSave ?? 'Save', onTap: () {
+        SheetActions(
+          cancel: l?.actionCancel ?? 'Cancel',
+          go: l?.actionSave ?? 'Save',
+          onCancel: () => Navigator.of(d).pop(),
+          onGo: () {
                     final v = ctl.text.trim();
                     if (v.isEmpty) {
                       err.value = l?.devicesGiveItAName ?? 'Give it a name';
@@ -2487,7 +2487,8 @@ Future<void> renameBand(BuildContext c, AppState app, String current) async {
                     } else {
                       Navigator.of(d).pop(v);
                     }
-                  }),
+                  },
+        ),
       ],
     ),
   );
@@ -2516,16 +2517,15 @@ Future<void> renameBand(BuildContext c, AppState app, String current) async {
 /// for a device that is gone.
 Future<void> confirmForgetBand(BuildContext c, AppState app, String name) async {
   final l = AppLocalizations.of(c);
-  final ok = await showDialog<bool>(
-    context: c,
+  final ok = await showAppDialog<bool>(
+    c,
     builder: (d) => AppDialog(
       title: l?.devicesForgetBand(name) ?? 'Forget $name?',
       body: withIosUninstallWarning(c, l?.devicesForgetBandBody ??
             'The band stops syncing until you pair it again. Everything already saved on this phone stays.'),
-      actions: [
-        BigButton(l?.devicesKeepItPaired ?? 'Keep it paired', soft: true, onTap: () => Navigator.of(d).pop(false)),
-        BigButton(l?.devicesForgetIt ?? 'Forget it', onTap: () => Navigator.of(d).pop(true)),
-      ],
+      secondary: l?.devicesKeepItPaired ?? 'Keep it paired',
+      destructive: l?.devicesForgetIt ?? 'Forget',
+      onChoice: (x) => Navigator.of(d).pop(x == DialogChoice.destructive),
     ),
   );
   if (ok != true) return;
@@ -2968,7 +2968,6 @@ Future<int?> _pickWearing(BuildContext c) async {
         ]),
       ),
     ),
-    dragHandle: true,
   );
   if (chosen == null) return null;
   // 0 rows = the device row is gone (an unpair raced the sheet).

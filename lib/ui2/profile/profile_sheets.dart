@@ -21,161 +21,6 @@ import '../../data/countries.dart';
 import '../ui2.dart';
 import 'profile.dart' show ProfilePhoto;
 
-// ══════════════════ shared pieces ══════════════════
-
-/// A full-width button of the profile screens: a rounded rectangle, white with
-/// dark type, or [outline]d with white type. With no [onTap] it is dimmed (the
-/// reference's disabled Save).
-class PfButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-  final bool outline;
-  const PfButton(this.label, {super.key, this.onTap, this.outline = false});
-
-  @override
-  Widget build(BuildContext c) {
-    final off = onTap == null;
-    final fill = outline
-        ? null
-        : off
-            ? PF.saveOff
-            : DC.pure;
-    final ink = outline
-        ? DC.pure
-        : off
-            ? PF.saveOffInk
-            : DC.scrim;
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: label,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: PF.saveH),
-        padding: const EdgeInsets.symmetric(horizontal: S.x2),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: R.rButton,
-          border: outline
-              ? Border.all(color: PF.outline, width: PF.outlineW)
-              : null,
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label.toUpperCase(),
-              maxLines: 1, style: PF.button.copyWith(color: ink)),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sheet's ground and shape: slate fading down to near black, a grab bar,
-/// the content padded as the reference has it.
-class _SheetFrame extends StatelessWidget {
-  final List<Widget> children;
-  const _SheetFrame({required this.children});
-
-  @override
-  Widget build(BuildContext c) {
-    final bottom = math.max(PF.gutter, MediaQuery.paddingOf(c).bottom) +
-        MediaQuery.viewInsetsOf(c).bottom;
-    return ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .94),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          borderRadius:
-              BorderRadius.vertical(top: Radius.circular(PF.sheetRadius)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [PF.sheetTop, PF.sheetFoot],
-          ),
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(PF.gutter, S.x4 + S.hair, PF.gutter, bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: PF.handleW,
-                  height: PF.handleH,
-                  decoration: const BoxDecoration(
-                      color: PF.handle, borderRadius: R.rPill),
-                ),
-              ),
-              ...children,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A sheet's title and the line under it.
-Widget _heading(String title, String? body) => Padding(
-      padding: const EdgeInsets.fromLTRB(S.x1, PF.toTitle, S.x1, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(title, style: PF.sheetTitle.copyWith(color: DC.pure)),
-          ),
-          if (body != null) ...[
-            const SizedBox(height: PF.titleToBody),
-            Text(body, style: PF.sheetBody.copyWith(color: PF.soft)),
-          ],
-        ],
-      ),
-    );
-
-/// Cancel and the action beside it, equal halves.
-Widget _actions(
-        {required String cancel,
-        required String go,
-        required VoidCallback? onGo,
-        required VoidCallback onCancel}) =>
-    Row(children: [
-      Expanded(child: PfButton(cancel, outline: true, onTap: onCancel)),
-      const SizedBox(width: PF.buttonGap),
-      Expanded(child: PfButton(go, onTap: onGo)),
-    ]);
-
-/// One option: spaced caps on a slate tile, or dark type on white when it is
-/// the chosen one.
-class _Tile extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _Tile(this.label, {required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext c) => Semantics(
-        selected: selected,
-        child: Pressable(
-          onTap: onTap,
-          semanticLabel: label,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: PF.optionH),
-            padding: const EdgeInsets.symmetric(
-                horizontal: PF.optionPad, vertical: S.x2),
-            alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
-              color: selected ? DC.pure : PF.optionFill,
-              borderRadius: R.rButton,
-            ),
-            child: Text(label.toUpperCase(),
-                style: PF.button.copyWith(
-                    color: selected ? DC.scrim : DC.pure, letterSpacing: 1.6)),
-          ),
-        ),
-      );
-}
-
 // ══════════════════ gender ══════════════════
 
 /// The two answers the sheet offers and the codes the profile keeps.
@@ -211,18 +56,17 @@ class _GenderSheetState extends State<GenderSheet> {
       : null;
 
   @override
-  Widget build(BuildContext c) => _SheetFrame(children: [
-        _heading('Set Your Gender',
-            'Your gender sets the ranges your numbers are read against.'),
-        const SizedBox(height: PF.toOptions),
+  Widget build(BuildContext c) => SheetFrame(children: [
+        SheetHeading('Set your gender', body: 'Your gender sets the ranges your numbers are read against.'),
+        const SizedBox(height: SH.toOptions),
         for (var i = 0; i < kGenders.length; i++) ...[
-          if (i > 0) const SizedBox(height: PF.optionGap),
-          _Tile(kGenders[i].$2,
+          if (i > 0) const SizedBox(height: SH.optionGap),
+          SheetTile(kGenders[i].$2,
               selected: _pick == kGenders[i].$1,
               onTap: () => setState(() => _pick = kGenders[i].$1)),
         ],
-        const SizedBox(height: PF.toButtons),
-        _actions(
+        const SizedBox(height: SH.toButtons),
+        SheetActions(
           cancel: 'Cancel',
           go: 'Confirm',
           onCancel: () => Navigator.of(c).pop(),
@@ -272,8 +116,8 @@ class _CountrySheetState extends State<CountrySheet> {
         if (q.isEmpty || k.$2.toLowerCase().contains(q) || k.$1.toLowerCase() == q)
           k,
     ];
-    return _SheetFrame(children: [
-      _heading('Country', null),
+    return SheetFrame(children: [
+      SheetHeading('Country'),
       const SizedBox(height: S.x4),
       Container(
         constraints: const BoxConstraints(minHeight: PF.fieldH),
@@ -303,11 +147,11 @@ class _CountrySheetState extends State<CountrySheet> {
         child: shown.isEmpty
             ? Center(
                 child: Text('No country by that name',
-                    style: PF.hint.copyWith(color: PF.soft)))
+                    style: PF.hint.copyWith(color: SH.soft)))
             : ListView.separated(
                 itemCount: shown.length,
                 separatorBuilder: (_, _) => const SizedBox(height: S.x2),
-                itemBuilder: (_, i) => _Tile(shown[i].$2,
+                itemBuilder: (_, i) => SheetTile(shown[i].$2,
                     selected: shown[i].$1 == widget.current,
                     onTap: () => Navigator.of(c).pop(shown[i].$1)),
               ),
@@ -327,18 +171,18 @@ class _PhotoChoice extends StatelessWidget {
   const _PhotoChoice();
 
   @override
-  Widget build(BuildContext c) => _SheetFrame(children: [
-        _heading('Your Photo', 'Choose a new one, or take this one off.'),
-        const SizedBox(height: PF.toOptions),
-        _Tile('Choose a new photo',
+  Widget build(BuildContext c) => SheetFrame(children: [
+        SheetHeading('Your photo', body: 'Choose a new one, or take this one off.'),
+        const SizedBox(height: SH.toOptions),
+        SheetTile('Choose a new photo',
             selected: false,
             onTap: () => Navigator.of(c).pop(PhotoAct.choose)),
-        const SizedBox(height: PF.optionGap),
-        _Tile('Remove photo',
+        const SizedBox(height: SH.optionGap),
+        SheetTile('Remove photo',
             selected: false,
             onTap: () => Navigator.of(c).pop(PhotoAct.remove)),
-        const SizedBox(height: PF.toButtons),
-        PfButton('Cancel', outline: true, onTap: () => Navigator.of(c).pop()),
+        const SizedBox(height: SH.toButtons),
+        SheetButton('Cancel', outline: true, onTap: () => Navigator.of(c).pop()),
       ]);
 }
 
@@ -459,8 +303,8 @@ class _SetPhotoSheetState extends State<SetPhotoSheet> {
     final size = _size;
     final child = size == null ? null : _fit(size, _d);
     if (child != null && _view.value.isIdentity()) _centre(child);
-    return _SheetFrame(children: [
-      _heading('Set Your Photo', null),
+    return SheetFrame(children: [
+      SheetHeading('Set your photo'),
       const SizedBox(height: PF.toCrop),
       Center(
         child: Semantics(
@@ -470,7 +314,7 @@ class _SetPhotoSheetState extends State<SetPhotoSheet> {
             dimension: _d,
             child: ClipOval(
               child: ColoredBox(
-                color: PF.optionFill,
+                color: SH.optionFill,
                 child: child == null
                     ? null
                     : RepaintBoundary(
@@ -518,7 +362,7 @@ class _SetPhotoSheetState extends State<SetPhotoSheet> {
         ]),
       ),
       const SizedBox(height: PF.toActions),
-      _actions(
+      SheetActions(
         cancel: 'Cancel',
         go: 'Upload',
         onCancel: () => Navigator.of(c).pop(),

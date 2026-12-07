@@ -55,8 +55,10 @@ import 'detected_activities.dart';
 import 'health_monitor.dart'
     show HealthGlance, healthGlanceOf;
 import '../../compute/energy_reserve.dart';
+import '../../data/day_naps.dart';
 import 'home/home_energy.dart';
 import 'home/home_card_deck.dart';
+import 'home/battery_watch.dart' show BatteryWatch;
 import 'home/home_connect.dart';
 import 'home/home_cards.dart';
 import 'home/home_insights.dart';
@@ -733,8 +735,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final todayHr = hrOf(timeline);
     final todayScores = await scoresOf(day);
 
-    // Yesterday, run up to last night's onset.
+    // Yesterday, run up to last night's onset. What it covers from midnight
+    // on is drawn too: a night shift's early sleep and morning lie there.
     double? onsetLevel;
+    EnergyReserve? before;
     final yday = dayLabelBefore(day, 1);
     if (onset != null && yday != null) {
       try {
@@ -753,13 +757,23 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               : (yStrain['max_hr_used'] as num?)?.toDouble() ?? maxHr,
           midnight: localDayStartSec(yday) ?? midnight,
           stress: [...await scoresOf(yday), ...todayScores],
+          naps: [
+            for (final n in [
+              ...await dayNapsOf(repo, yday),
+              ...naps,
+            ])
+              if (n['start'] is num && n['end'] is num)
+                ((n['start'] as num).round(), (n['end'] as num).round()),
+          ],
           until: onset,
+          countFrom: midnight,
         );
         onsetLevel = yRun?.level;
+        before = yRun;
       } catch (_) {}
     }
 
-    return energyReserve(
+    final run = energyReserve(
       hr: todayHr,
       onsetTs: onset,
       wakeTs: wake,
@@ -775,6 +789,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       stress: todayScores,
       onsetLevel: onsetLevel,
     );
+    return run == null ? null : carryEnergyFromMidnight(run, before, midnight);
   }
 
   EnergyReserve? _energy;
@@ -1193,11 +1208,16 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           // morning it already holds the next one.
           final tonight =
               first != null && armedWakeMin(alarm, now) != null ? alarm : null;
-          return _TonightsSleep(
-            bedtimeMin: plannedBedMin(d.plan, wake) ?? d.bedtime.value?.round(),
-            wakeMin: tonight == null ? wake : null,
-            wakeIsAlarm: first != null,
-            alarm: tonight,
+          return BatteryWatch(
+            wakeMin: first ?? wake,
+            builder: (c, wontLast) => _TonightsSleep(
+              bedtimeMin:
+                  plannedBedMin(d.plan, wake) ?? d.bedtime.value?.round(),
+              wakeMin: tonight == null ? wake : null,
+              wakeIsAlarm: first != null,
+              chargeBeforeBed: wontLast,
+              alarm: tonight,
+            ),
           );
         }),
       ],

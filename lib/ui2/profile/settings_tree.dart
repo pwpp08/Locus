@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../coach/coach_config.dart';
+import '../../coach/coach_engine.dart' show CoachEngine;
 import '../../coach/coach_memory.dart';
 import '../../coach/coach_style.dart';
 import '../../ai/briefing.dart' show OutlookLength;
@@ -30,7 +31,8 @@ import '../../state/units_controller.dart';
 import '../community/community.dart' show CommunityScreen;
 import 'privacy_parts.dart';
 import 'import_hub.dart' show ImportHubScreen;
-import '../screens/coach.dart' show CoachSetup, openCoachSheet;
+import '../screens/coach.dart'
+    show CoachSetup, foodModelOptions, kGeminiModels, openCoachSheet;
 import '../screens/ai_sent_screen.dart' show openAiSent;
 import '../screens/coach_memory_screen.dart' show CoachMemoryScreen;
 import '../screens/heart_rate_settings.dart' show HeartRateSettingsScreen;
@@ -411,6 +413,9 @@ class _DetectionPainter extends CustomPainter {
 
 // ══════════════════ AI SETTINGS ══════════════════
 
+/// The first choice of the food model row: no model of its own.
+const kFoodSameAsCoach = 'Same as coach';
+
 /// Everything about the coach's chat, with the model it runs on at the foot:
 /// the provider is set once, the rest is tuned often.
 class AiSettings extends StatefulWidget {
@@ -421,6 +426,23 @@ class AiSettings extends StatefulWidget {
 }
 
 class _AiSettingsState extends State<AiSettings> {
+  /// The provider's own model list, asked once for the food row; empty until
+  /// it answers (or when it cannot).
+  List<String> _listed = const [];
+  String _listedFor = '';
+
+  void _listModels(CoachConfig cfg) {
+    final origin = coachEndpointOrigin(cfg.baseUrl);
+    if (!cfg.configured || _listedFor == origin) return;
+    _listedFor = origin;
+    CoachEngine.fetchModels(cfg.baseUrl, cfg.apiKey ?? '').then((ids) {
+      if (mounted) {
+        setState(() =>
+            _listed = [for (final x in ids) x.replaceFirst('models/', '')]);
+      }
+    }, onError: (_) {});
+  }
+
   void _openMemory(BuildContext c) {
     final key = (c.read<AppState>().user?['id'] ?? 'local').toString();
     goto(
@@ -430,6 +452,29 @@ class _AiSettingsState extends State<AiSettings> {
         onOpenChat: (id) => openCoachSheet(c, sessionId: id),
         onSent: () => openAiSent(c),
       ),
+    );
+  }
+
+  /// "Same as coach", then the provider's models. The key and provider are the
+  /// coach's; only the model differs, so there is nothing else to set up.
+  Widget _foodModelRow(BuildContext c, CoachConfig cfg) {
+    _listModels(cfg);
+    final isGemini = coachEndpointOrigin(cfg.baseUrl) ==
+        'https://generativelanguage.googleapis.com';
+    final models = foodModelOptions(
+      _listed.isNotEmpty ? _listed : (isGemini ? kGeminiModels : const []),
+      chosen: cfg.foodModel,
+      local: cfg.isLocalEndpoint,
+    );
+    final at = cfg.foodModel.isEmpty ? 0 : models.indexOf(cfg.foodModel) + 1;
+    return SetDropdown(
+      LucideIcons.utensils,
+      'Model for food',
+      [kFoodSameAsCoach, ...models],
+      at,
+      sub: 'Reads meal photos and descriptions with your coach key. '
+          'Pick one that can see images',
+      onChanged: (i) => cfg.save(foodModel: i == 0 ? '' : models[i - 1]),
     );
   }
 
@@ -516,6 +561,8 @@ class _AiSettingsState extends State<AiSettings> {
               setState(() => OutlookLength.set(OutlookLength.values[i])),
         ),
       ]),
+      if (cfg.configured)
+        settingsGroup(c, 'Food', [_foodModelRow(c, cfg)]),
       settingsGroup(c, 'AI button', [
         SetRow(LucideIcons.messageCircle, C.dialStrain, 'AI button',
             sub: 'The floating button that opens the coach anywhere',

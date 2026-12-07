@@ -299,26 +299,11 @@ class _SelectActivitiesSheetState extends State<SelectActivitiesSheet> {
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
       child: Container(
         height: mq.size.height - widget.top,
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: JC.sheetColors,
-            stops: JC.sheetStops,
-          ),
-        ),
+        decoration: sheetGround,
         child: Column(
           children: [
             const SizedBox(height: S.x4 + S.x1 / 2 + S.hair),
-            Container(
-              width: JC.grabW,
-              height: JC.grabH,
-              decoration: const BoxDecoration(
-                color: JC.grab,
-                borderRadius: R.rPill,
-              ),
-            ),
+            const SheetHandle(),
             const SizedBox(height: S.x6 + S.hair / 4),
             Semantics(
               header: true,

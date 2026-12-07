@@ -556,7 +556,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
       title: 'Delete this meal?',
       body: 'It is removed from the day and its totals.',
       destructive: 'Delete',
-      secondary: 'Keep',
+      secondary: 'Cancel',
     );
     if (ok != DialogChoice.destructive || !mounted) return;
     final db = await LocalDb.instance;

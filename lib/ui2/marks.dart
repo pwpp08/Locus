@@ -705,8 +705,10 @@ class StrapIcon extends StatelessWidget {
         child: Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(
               child: CustomPaint(
-                  painter: _StrapPaint(
-                      color, k, closed, stroke == null ? 22 : stroke! / k))),
+                  // Nothing to sit in the gap: the loop is drawn whole, so no
+                  // band is left with an empty bite out of its top.
+                  painter: _StrapPaint(color, k, closed || badge == null,
+                      stroke == null ? 22 : stroke! / k))),
           if (badge != null)
             Positioned(
               left: 290 * k,

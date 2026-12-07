@@ -38,7 +38,7 @@ const _below = S.x1;
 const _flingSpeed = 700.0;
 const _throwShare = .35;
 
-/// The badge is full of pink this share of the way to a throw, so it reads
+/// The badge is full this share of the way to a throw, so it reads
 /// "let go now" before the card is gone.
 const _fillShare = .55;
 
@@ -261,7 +261,12 @@ class _DailyCardDeckState extends State<DailyCardDeck>
           _eased(
             c,
             n == 0
-                ? const SizedBox(width: double.infinity)
+                ? (widget.cards.isEmpty
+                    ? const SizedBox(width: double.infinity)
+                    : const Padding(
+                        padding: EdgeInsets.only(top: _above, bottom: _below),
+                        child: _AllSetMark(),
+                      ))
                 : Padding(
                     padding: const EdgeInsets.only(top: _above, bottom: _below),
                     child: Stack(
@@ -345,8 +350,15 @@ class DailyCardFace extends StatelessWidget {
                   child: FractionallySizedBox(
                     heightFactor: fill,
                     widthFactor: 1,
-                    // The app's pink, as the calibration marks wear it.
-                    child: const ColoredBox(color: C.calibrate),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [DC.swipeA, DC.swipeB],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -633,3 +645,55 @@ class _Coin extends StatelessWidget {
       );
 }
 
+
+/// What stands where the cards were once the last is put away: a thin ring
+/// with a tick, and one quiet line. It eases in; under reduced motion it is
+/// simply there.
+class _AllSetMark extends StatelessWidget {
+  const _AllSetMark();
+
+  static const _ring = S.x10;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: motion(c, Motion.slow),
+      curve: Ease.standard,
+      builder: (c, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(scale: lerpDouble(.92, 1, t)!, child: child),
+      ),
+      child: Semantics(
+        label: 'You’re all set.',
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: _ring,
+                    height: _ring,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: p.ink3, width: S.hair),
+                    ),
+                    child: Icon(LucideIcons.check, size: I.md, color: p.ink3),
+                  ),
+                  const SizedBox(height: S.x2),
+                  Text('You’re all set.',
+                      style: F.body.copyWith(color: p.ink3)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -118,7 +118,6 @@ class _ChatTabState extends State<_ChatTab> {
     final mine = m.userId == _svc.myId;
     final pick = await AppSheet.open<String>(
       context,
-      dragHandle: true,
       builder: (s) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x4),
@@ -949,7 +948,6 @@ Future<bool> shareToTeam(BuildContext c, List<int> image,
   final posted = await AppSheet.open<bool>(
     c,
     scroll: true,
-    dragHandle: true,
     builder: (s) => StatefulBuilder(
       builder: (s, setS) => Padding(
         padding: EdgeInsets.fromLTRB(

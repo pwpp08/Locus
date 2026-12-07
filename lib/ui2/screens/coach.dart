@@ -588,8 +588,8 @@ class _CoachScreenState extends State<CoachScreen> {
     final destructive = req.tool.startsWith('delete_');
     final p = P.of(context);
     final l = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
+    final ok = await showAppDialog<bool>(
+      context,
       builder: (d) => AppDialog(
         title: uiText(context, req.title),
         content: Column(
@@ -611,8 +611,15 @@ class _CoachScreenState extends State<CoachScreen> {
           ],
         ),
         actions: [
-          BigButton(l?.actionCancel ?? 'Cancel', soft: true, onTap: () => Navigator.of(d).pop(false)),
-          BigButton(destructive ? (l?.coachDeleteIt ?? 'Delete it') : (l?.coachSaveIt ?? 'Save it'), onTap: () => Navigator.of(d).pop(true)),
+          SheetActions(
+            cancel: l?.actionCancel ?? 'Cancel',
+            go: destructive
+                ? (l?.coachDeleteIt ?? 'Delete it')
+                : (l?.coachSaveIt ?? 'Save it'),
+            destructive: destructive,
+            onCancel: () => Navigator.of(d).pop(false),
+            onGo: () => Navigator.of(d).pop(true),
+          ),
         ],
       ),
     );
@@ -1414,6 +1421,18 @@ List<String> standardModels(List<String> ids, {bool local = false}) {
   return kept.isEmpty ? ids : kept;
 }
 
+/// What the "Model for food" row offers, after "Same as coach": the standard
+/// models the provider lists (the coach picker's own filter), the one already
+/// chosen even when the list no longer has it, and nothing twice.
+List<String> foodModelOptions(List<String> listed,
+    {String chosen = '', bool local = false}) {
+  final out = standardModels(listed, local: local);
+  return [
+    if (chosen.isNotEmpty && !out.contains(chosen)) chosen,
+    ...out,
+  ];
+}
+
 /// A provider preset. Local ones come first and carry no key, because a model
 /// running on the user's own machine is the only configuration where the health
 /// data never leaves their control.
@@ -1428,7 +1447,7 @@ const _geminiKeyUrl = 'https://aistudio.google.com/apikey';
 
 /// Offered before the endpoint has been asked; the first is the default. All
 /// three are on Google's free tier (checked 2026-11-28).
-const _geminiModels = [
+const kGeminiModels = [
   'gemini-3.8-flash',
   'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
@@ -1519,9 +1538,9 @@ class _CoachSetupState extends State<CoachSetup> {
         cfg.baseUrl == CoachConfig.defaultBaseUrl) {
       _base.text = _geminiUrl;
       _api = CoachApi.chatCompletions;
-      _model = _geminiModels.first;
+      _model = kGeminiModels.first;
     }
-    if (_isGemini) _models = _geminiModels;
+    if (_isGemini) _models = kGeminiModels;
     _custom = !_isPreset(_base.text);
     _keyOrigin = coachEndpointOrigin(_base.text);
     // The base URL decides which preset is lit and whether a key is needed, and
@@ -1581,7 +1600,7 @@ class _CoachSetupState extends State<CoachSetup> {
       if (_isGemini) {
         // Google lists them as `models/…`; both spellings are accepted.
         ids = [for (final id in ids) id.replaceFirst('models/', '')];
-        if (ids.isEmpty) ids = _geminiModels;
+        if (ids.isEmpty) ids = kGeminiModels;
       }
       if (!mounted) return;
       final l = AppLocalizations.of(context);
@@ -1629,10 +1648,6 @@ class _CoachSetupState extends State<CoachSetup> {
           pendingKeyDelete: _pendingKeyDelete,
         ),
         model: chosen,
-        // The separate food-photo model is gone from this screen; clearing it
-        // here means food logging uses the coach's model, rather than one the
-        // user can no longer see or change.
-        foodModel: '',
         api: _asksApi ? _api : CoachApi.defaultFor(_base.text),
         timeoutSeconds: timeoutSeconds,
       );
@@ -1693,8 +1708,8 @@ class _CoachSetupState extends State<CoachSetup> {
             _base.text = url;
             _custom = false;
             _api = CoachApi.defaultFor(url);
-            _models = _isGemini ? _geminiModels : const [];
-            _model = _isGemini ? _geminiModels.first : '';
+            _models = _isGemini ? kGeminiModels : const [];
+            _model = _isGemini ? kGeminiModels.first : '';
           }),
         ),
       ]),
@@ -1774,7 +1789,7 @@ class _CoachSetupState extends State<CoachSetup> {
         ),
       ],
       const SizedBox(height: S.x6),
-      if (!_isGemini || _models.length > _geminiModels.length) ...[
+      if (!_isGemini || _models.length > kGeminiModels.length) ...[
         OsTextField(
           controller: _search,
           label: l?.coachModelLabel ?? 'Model',

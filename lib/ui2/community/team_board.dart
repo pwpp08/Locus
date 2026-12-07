@@ -103,7 +103,6 @@ class _BoardTabState extends State<_BoardTab> {
     final r = await AppSheet.open<(BoardPeriod, DateTime, BoardSort)>(
       context,
       scroll: true,
-      dragHandle: true,
       builder: (s) => _FilterSheet(
           metric: widget.metric, period: _period, anchor: _anchor, sort: _sort),
     );

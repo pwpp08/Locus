@@ -125,7 +125,9 @@ void main() {
     );
     await t.tap(find.text('UNITS'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Imperial').last);
+    await t.tap(find.text('IMPERIAL').last);
+    await t.pump();
+    await t.tap(find.text('CONFIRM'));
     await t.pumpAndSettle();
     expect(picked, 1);
   });

@@ -103,7 +103,7 @@ void main() {
     ));
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    expect(find.text('YOUR SLEEP RECOMMENDATION'), findsOneWidget);
+    expect(find.text('Your sleep recommendation'), findsOneWidget);
     expect(find.text('9:46'), findsOneWidget);
     expect(find.text('+1:03'), findsOneWidget);
     expect(find.text('−0:20'), findsOneWidget);

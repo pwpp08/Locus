@@ -25,7 +25,7 @@ import '../ui2.dart';
 import 'my_profile.dart' show PfAvatar;
 import 'profile.dart' show goto;
 import 'profile_sheets.dart'
-    show PfButton, changeProfilePhoto, genderWord, pickCountry, pickGender;
+    show changeProfilePhoto, genderWord, pickCountry, pickGender;
 
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', //
@@ -344,7 +344,7 @@ class _EditProfileViewState extends State<EditProfileView> {
                     S.x3,
                     PF.inset,
                     PF.toEnd - S.x3 + MediaQuery.paddingOf(c).bottom / 2),
-                child: PfButton('Save', onTap: _dirty ? _save : null),
+                child: SheetButton('Save', onTap: _dirty ? _save : null),
               ),
             ),
           ]),

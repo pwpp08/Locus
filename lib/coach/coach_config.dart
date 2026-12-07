@@ -137,6 +137,7 @@ class CoachConfig extends ChangeNotifier {
   static const _kBaseUrl = 'coach_base_url';
   static const _kModel = 'coach_model';
   static const _kFoodModel = 'coach_food_model';
+  static const _kFoodModelOrigin = 'coach_food_model_origin';
   static const _kApi = 'coach_api';
   static const _kKey = 'coach_api_key'; // secure storage
   static const _kTimeoutSeconds = 'coach_timeout_seconds';
@@ -194,6 +195,10 @@ class CoachConfig extends ChangeNotifier {
   CoachApi _api = CoachApi.defaultFor(defaultBaseUrl);
   String _model = '';
   String _foodModel = '';
+
+  /// The endpoint origin [_foodModel] was picked for. A model id belongs to
+  /// one provider, so it is ignored once the endpoint moves elsewhere.
+  String _foodModelOrigin = '';
   String? _key; // cached in-memory after load
   int _timeoutSeconds = defaultTimeoutSeconds;
 
@@ -263,10 +268,12 @@ class CoachConfig extends ChangeNotifier {
   /// The model for food photos and descriptions, when it is not the coach's.
   /// A coach can want a big model for its answers while a plate is better read
   /// by one that sees pictures, or by a cheaper one; empty means "the same".
-  String get foodModel => _foodModel;
+  /// Empty too when the provider changed since it was picked.
+  String get foodModel =>
+      _foodModelOrigin == coachEndpointOrigin(_baseUrl) ? _foodModel : '';
 
   /// The model a food estimate actually uses.
-  String get foodModelOrCoach => _foodModel.isEmpty ? _model : _foodModel;
+  String get foodModelOrCoach => foodModel.isEmpty ? _model : foodModel;
   /// The saved, user-configurable timeout — meaningful only for a local
   /// endpoint (see [requestTimeout]), but kept intact and readable regardless
   /// of the endpoint currently configured so a UI can show/restore it as the
@@ -324,6 +331,7 @@ class CoachConfig extends ChangeNotifier {
     }
     _model = prefs.getString(_kModel) ?? '';
     _foodModel = prefs.getString(_kFoodModel) ?? '';
+    _foodModelOrigin = prefs.getString(_kFoodModelOrigin) ?? '';
     _timeoutSeconds = prefs.getInt(_kTimeoutSeconds) ?? defaultTimeoutSeconds;
     final marker = prefs.getBool(_kKeyPresent); // null = undetermined
     final generation = _generation;
@@ -446,7 +454,9 @@ class CoachConfig extends ChangeNotifier {
     }
     if (foodModel != null) {
       _foodModel = foodModel.trim();
+      _foodModelOrigin = coachEndpointOrigin(_baseUrl);
       await prefs.setString(_kFoodModel, _foodModel);
+      await prefs.setString(_kFoodModelOrigin, _foodModelOrigin);
     }
     // A non-positive value would fail every request instantly, so it is
     // rejected in favour of whatever was already in effect rather than

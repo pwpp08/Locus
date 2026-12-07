@@ -76,7 +76,6 @@ class _TeamScreenState extends State<TeamScreen> {
     final c = context;
     final pick = await AppSheet.open<String>(
       c,
-      dragHandle: true,
       builder: (s) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x4),
@@ -424,7 +423,6 @@ class _ManageTeamScreenState extends State<_ManageTeamScreen> {
     final picked = await AppSheet.open<Object>(
       context,
       scroll: true,
-      dragHandle: true,
       builder: (s) => _PictureChooser(banner: banner),
     );
     if (!mounted || picked == null) return;
@@ -455,7 +453,6 @@ class _ManageTeamScreenState extends State<_ManageTeamScreen> {
     await AppSheet.open<void>(
       context,
       scroll: true,
-      dragHandle: true,
       builder: (s) => SafeArea(
         child: StatefulBuilder(
           builder: (s, setS) => ListView(

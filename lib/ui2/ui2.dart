@@ -23,6 +23,7 @@ export 'marks.dart';
 export 'paint_activity.dart';
 export 'revision.dart';
 export 'scroll_hint.dart';
+export 'sheet_parts.dart';
 export 'scrub.dart';
 export 'theme.dart';
 export 'trend.dart';

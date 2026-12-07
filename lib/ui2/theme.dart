@@ -990,6 +990,11 @@ class AC {
 }
 
 class DC {
+  /// The deck's put-away badge as a swipe fills it (and the done tick of the
+  /// all-set mark): violet into cyan, top-left to bottom-right.
+  static const swipeA = Color(0xFF867EF8);
+  static const swipeB = Color(0xFF5ACCFF);
+
   static const bgTop = Color(0xFF283238);
   static const bgMid = Color(0xFF15181F);
   static const bgFoot = Color(0xFF0F1317);
@@ -1060,8 +1065,9 @@ class DC {
   /// of its catching-up ring.
   static const syncBar = Color(0xFF000000);
   static const syncTrack = Color(0xFF333334);
-  static const sheetTop = Color(0xFF293741);
-  static const sheetFoot = Color(0xFF182226);
+  /// The one sheet ground, sampled off the Set your gender reference.
+  static const sheetTop = Color(0xFF283339);
+  static const sheetFoot = Color(0xFF101518);
   static const chip = Color(0xFF3A4249);
   static const field = Color(0xFF2E353B);
   static const grab = Color(0xFF56616A);
@@ -2699,25 +2705,7 @@ class PF {
   static const saveOffInk = Color(0xFF54585B);
   static const toEnd = 36.0;
 
-  // ── sheets ──
-  static const sheetTop = Color(0xFF2A353B);
-  static const sheetFoot = Color(0xFF10151A);
-  static const sheetRadius = 30.0;
-  static const handleW = 72.0;
-  static const handleH = 5.0;
-  static const handle = Color(0xFF50595E);
-  static const sheetPadX = 24.0;
-  static const toTitle = 44.0;
-  static const titleToBody = 5.0;
-  static const toOptions = 28.0;
-  static const optionH = 54.0;
-  static const optionGap = 14.0;
-  static const optionPad = 19.0;
-  static const optionFill = Color(0xFF2C3235);
-  static const toButtons = 39.5;
-  static const buttonGap = 14.0;
-  static const outline = Color(0xFF404447);
-  static const outlineW = 1.5;
+  // ── sheets (the shared ones live in SH) ──
   static const hintH = 50.0;
   static const hintRadius = 12.0;
   static const hintFill = Color(0xFF232B30);
@@ -2780,15 +2768,6 @@ class PF {
   static const segText = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13.5, height: 1.2,
       fontWeight: FontWeight.w700, letterSpacing: .2);
-  static const button = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
-      fontWeight: FontWeight.w700, letterSpacing: 1.7);
-  static const sheetTitle = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 23, height: 1.2,
-      fontWeight: FontWeight.w500, letterSpacing: -.1);
-  static const sheetBody = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.27,
-      fontWeight: FontWeight.w500, letterSpacing: 0);
   static const hint = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.25,
       fontWeight: FontWeight.w500, letterSpacing: 0);
@@ -2846,6 +2825,10 @@ class R {
   static const xl = 14.0;
   static const xxl = 18.0;
   static const pill = 999.0;
+
+  /// Every sheet's top corners (the Set your gender reference).
+  static const sheet = 30.0;
+  static const rSheetTop = BorderRadius.vertical(top: Radius.circular(sheet));
 
   static const rSm = BorderRadius.all(Radius.circular(sm));
   static const rMd = BorderRadius.all(Radius.circular(md));
@@ -3711,4 +3694,43 @@ class SK {
   static const tilesGap = 22.0;
   static const toastH = 40.0;
   static const grabW = 64.0;
+}
+
+/// The shared sheet: every popup in the app is built from these (see
+/// `sheet_parts.dart`). Sampled off the Set your gender reference.
+class SH {
+  SH._();
+  static const _f = F.family;
+  static const _fb = ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+
+  static const handleW = 72.0;
+  static const handleH = 5.0;
+  static const handle = Color(0xFF52595F);
+  static const padX = 24.0;
+  static const toHandle = 16.0;
+  static const toTitle = 28.0;
+  static const titleToBody = 5.0;
+  static const toOptions = 28.0;
+  static const optionH = 54.0;
+  static const optionGap = 14.0;
+  static const optionPad = 19.0;
+  static const optionFill = Color(0xFF2C3235);
+  static const toButtons = 32.0;
+  static const buttonH = 54.0;
+  static const buttonGap = 14.0;
+  static const outline = Color(0xFF414548);
+  static const outlineW = 2.0;
+  static const soft = Color(0xFFB8BBBE);
+  static const offFill = Color(0xFF282D30);
+  static const offInk = Color(0xFF54585B);
+
+  static const button = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.7);
+  static const title = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 23, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: -.1);
+  static const body = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.27,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
 }

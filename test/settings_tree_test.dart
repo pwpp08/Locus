@@ -22,14 +22,14 @@ void main() {
     await Prefs.ensureLoaded();
   });
 
-  Future<void> pump(WidgetTester t, Widget page) async {
+  Future<void> pump(WidgetTester t, Widget page, {CoachConfig? config}) async {
     t.view.physicalSize = const Size(393 * 3, 2400 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider<AppState>.value(value: AppState()),
-        ChangeNotifierProvider<CoachConfig>.value(value: CoachConfig()),
+        ChangeNotifierProvider<CoachConfig>.value(value: config ?? CoachConfig()),
       ],
       child: MaterialApp(theme: buildTheme(), home: page),
     ));
@@ -80,6 +80,27 @@ void main() {
     expect(provider, greaterThan(tone), reason: 'provider is last');
     // Not set up: it says so rather than naming a model.
     expect(find.textContaining('Not set up'), findsOneWidget);
+  });
+
+  testWidgets('AI settings: the food model row waits for a provider',
+      (t) async {
+    await pump(t, const AiSettings());
+    expect(find.text('MODEL FOR FOOD'), findsNothing);
+  });
+
+  testWidgets('AI settings: the food model starts as the coach model and is picked from the list',
+      (t) async {
+    final cfg = CoachConfig();
+    await cfg.save(baseUrl: 'http://localhost:11434/v1', model: 'big');
+    await pump(t, const AiSettings(), config: cfg);
+    expect(find.text('MODEL FOR FOOD'), findsOneWidget);
+    expect(find.text('Same as coach'), findsOneWidget);
+    expect(find.textContaining('can see images'), findsOneWidget);
+    // Once a model is chosen the row shows it, and "Same as coach" is gone.
+    await cfg.save(foodModel: 'vision');
+    await t.pump();
+    expect(find.text('vision'), findsOneWidget);
+    expect(find.text('Same as coach'), findsNothing);
   });
 
   testWidgets('Integrations holds what comes in, Data export does not',

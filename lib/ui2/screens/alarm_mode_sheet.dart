@@ -42,13 +42,12 @@ class _ModeSheetState extends State<_ModeSheet> {
     final p = P.of(c);
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(p.ink.withValues(alpha: .08), p.bg),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xxl)),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(
-          S.gutter, S.x6, S.gutter, S.x8 + MediaQuery.paddingOf(c).bottom),
+          S.gutter, S.x3, S.gutter, S.x8 + MediaQuery.paddingOf(c).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SheetHandle(),
+        const SizedBox(height: S.x4),
         Row(children: [
           Pressable(
             onTap: () => Navigator.of(c).pop(),

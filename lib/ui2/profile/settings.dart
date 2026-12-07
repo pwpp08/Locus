@@ -201,8 +201,8 @@ Future<void> toggleHealthShare(BuildContext c, AppState app) async {
     final last = await HealthUploader.instance.lastUploadAt();
     if (!c.mounted) return;
     final l = AppLocalizations.of(c);
-    await showDialog<void>(
-      context: c,
+    await showAppDialog<void>(
+      c,
       builder: (d) => AppDialog(
         title: l?.settingsHealthShareOffTitle ?? 'Contribution off',
         body: last == null
@@ -221,16 +221,15 @@ Future<void> toggleHealthShare(BuildContext c, AppState app) async {
                       'once and is not retried, so if this phone is offline it '
                       'will not have arrived, and we cannot show you that the copy '
                       'is gone either.'),
-        actions: [
-          BigButton(l?.settingsOk ?? 'OK', onTap: () => Navigator.of(d).pop()),
-        ],
+        primary: l?.settingsOk ?? 'OK',
+        onChoice: (_) => Navigator.of(d).pop(),
       ),
     );
     return;
   }
   final l = AppLocalizations.of(c);
-  final ok = await showDialog<bool>(
-    context: c,
+  final ok = await showAppDialog<bool>(
+    c,
     builder: (d) => AppDialog(
       title: l?.settingsHealthShareOnTitle ?? 'Contribute your health data?',
       body: l?.settingsHealthShareOnBody ??
@@ -240,10 +239,9 @@ Future<void> toggleHealthShare(BuildContext c, AppState app) async {
                 'It is not anonymous in any meaningful sense: it is your whole health '
                 'history. You can switch this off at any time, and nothing further '
                 'is sent from that moment.',
-      actions: [
-        BigButton(l?.settingsNo ?? 'No', soft: true, onTap: () => Navigator.of(d).pop(false)),
-        BigButton(l?.settingsContribute ?? 'Contribute', onTap: () => Navigator.of(d).pop(true)),
-      ],
+      secondary: l?.settingsNo ?? 'No',
+      primary: l?.settingsContribute ?? 'Contribute',
+      onChoice: (x) => Navigator.of(d).pop(x == DialogChoice.primary),
     ),
   );
   if (ok == true) await app.setHealthShareConsent(true);
@@ -251,8 +249,8 @@ Future<void> toggleHealthShare(BuildContext c, AppState app) async {
 
 Future<void> confirmReset(BuildContext c, AppState app) async {
   final l = AppLocalizations.of(c);
-  final ok = await showDialog<bool>(
-    context: c,
+  final ok = await showAppDialog<bool>(
+    c,
     builder: (d) => AppDialog(
       title: l?.settingsResetTitle ?? 'Delete everything?',
       // Enumerated, because the previous wording ("every measured day, session
@@ -273,10 +271,9 @@ Future<void> confirmReset(BuildContext c, AppState app) async {
                 'may remain. Delete those separately.\n\n'
                 'The band is unpaired, and it cannot re-send history it has already '
                 'handed over. Export from Your data first if you want a copy.'),
-      actions: [
-        BigButton(l?.settingsResetKeepData ?? 'Keep my data', soft: true, onTap: () => Navigator.of(d).pop(false)),
-        BigButton(l?.settingsResetDeleteEverything ?? 'Delete everything', onTap: () => Navigator.of(d).pop(true)),
-      ],
+      secondary: l?.settingsResetKeepData ?? 'Cancel',
+      destructive: l?.settingsResetDeleteEverything ?? 'Delete',
+      onChoice: (x) => Navigator.of(d).pop(x == DialogChoice.destructive),
     ),
   );
   if (ok != true || !c.mounted) return;

@@ -63,7 +63,8 @@ void main() {
     await _show(t);
     await t.tap(find.text('All'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Running').last);
+    await t.tap(find.text('RUNNING').last);
+    await t.tap(find.text('CONFIRM'));
     await t.pumpAndSettle();
     expect(find.text('31m'), findsWidgets);
     expect(find.text('Wed, 2 Dec'), findsNothing);

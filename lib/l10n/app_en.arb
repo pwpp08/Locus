@@ -845,7 +845,7 @@
   "@devicesKeepItPaired": {
     "description": "Dialog action: cancel forget."
   },
-  "devicesForgetIt": "Forget it",
+  "devicesForgetIt": "Forget",
   "@devicesForgetIt": {
     "description": "Dialog action: confirm forget."
   },
@@ -10611,11 +10611,11 @@
   "@settingsResetBody": {
     "description": "Confirmation dialog body listing exactly what a full reset deletes"
   },
-  "settingsResetKeepData": "Keep my data",
+  "settingsResetKeepData": "Cancel",
   "@settingsResetKeepData": {
     "description": "Cancel button on the reset-everything confirmation dialog"
   },
-  "settingsResetDeleteEverything": "Delete everything",
+  "settingsResetDeleteEverything": "Delete",
   "@settingsResetDeleteEverything": {
     "description": "Confirm button on the reset-everything confirmation dialog"
   },

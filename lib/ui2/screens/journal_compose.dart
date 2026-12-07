@@ -1494,8 +1494,8 @@ class _WeightRow extends StatelessWidget {
     final imperial = u?.isImperial ?? false;
     final ctrl = TextEditingController(text: u?.weightField(kg) ?? '');
     final l = AppLocalizations.of(c);
-    return showDialog<({double? value})>(
-      context: c,
+    return showAppDialog<({double? value})>(
+      c,
       builder: (dc) => AppDialog(
         title: l?.journalComposeWeightToday ?? 'Weight today',
         content: Column(
@@ -1519,20 +1519,19 @@ class _WeightRow extends StatelessWidget {
           ],
         ),
         actions: [
-          if (kg != null)
-            BigButton(
+          if (kg != null) ...[
+            SheetButton(
               l?.journalComposeClear ?? 'Clear',
-              soft: true,
+              outline: true,
               onTap: () => Navigator.of(dc).pop((value: null)),
             ),
-          BigButton(
-            l?.actionCancel ?? 'Cancel',
-            soft: true,
-            onTap: () => Navigator.of(dc).pop(),
-          ),
-          BigButton(
-            l?.actionSave ?? 'Save',
-            onTap: () {
+            const SizedBox(height: S.x3),
+          ],
+          SheetActions(
+            cancel: l?.actionCancel ?? 'Cancel',
+            go: l?.actionSave ?? 'Save',
+            onCancel: () => Navigator.of(dc).pop(),
+            onGo: () {
               // A typo is not a blank. Nothing is saved from an unreadable
               // field, and the form says which one rather than storing a hole.
               if (Typed.of(ctrl.text).bad) {

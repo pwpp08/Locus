@@ -137,14 +137,6 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: S.x10,
-              height: S.x1,
-              decoration: BoxDecoration(color: p.line, borderRadius: R.rPill),
-            ),
-          ),
-          const SizedBox(height: S.x5),
           Semantics(
             header: true,
             child: Text(widget.title, style: F.t2.copyWith(color: p.ink)),

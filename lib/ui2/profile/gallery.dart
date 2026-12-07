@@ -409,9 +409,30 @@ Map<String, Widget> componentCases() => {
         body: 'Its history stays on this phone. You can pair it again '
             'at any time.',
         destructive: 'Forget band',
-        secondary: 'Keep it',
+        secondary: 'Cancel',
         onChoice: (_) {},
       )),
+      // The parts every popup is built from: SheetFrame (ground, corners,
+      // SheetHandle), SheetHeading, SheetTile (the chosen one white),
+      // SheetButton and SheetActions (Cancel outlined, Confirm white).
+      // SheetGround is the same ground for a sheet that lays out its own body.
+      'sheet_parts': Material(
+        type: MaterialType.transparency,
+        child: SheetFrame(children: [
+          const SheetHeading('Set your gender',
+              body: 'Your gender sets the ranges your numbers are read against.'),
+          const SizedBox(height: SH.toOptions),
+          SheetTile('Woman', selected: false, onTap: () {}),
+          const SizedBox(height: SH.optionGap),
+          SheetTile('Man', selected: true, onTap: () {}),
+          const SizedBox(height: SH.toButtons),
+          SheetActions(cancel: 'Cancel', go: 'Confirm', onGo: () {}),
+        ]),
+      ),
+      'sheet_ground': const Material(
+        type: MaterialType.transparency,
+        child: SheetGround(child: SizedBox(height: S.x16)),
+      ),
       // The window switch and the window pager, as every paged chart
       // wears them.
       'range_segments': RangeSegments(const ['D', 'W', 'M', '6M'], 1, (_) {}),

@@ -152,22 +152,11 @@ class _EditTimeInBedSheetState extends State<EditTimeInBedSheet> {
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .92),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [DC.sheetTop, DC.sheetFoot],
-        ),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(
           kDialMargin, S.x4 + S.half + S.hair, kDialMargin, 0),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: S.x16 + S.x2,
-          height: S.x1 + S.hair,
-          decoration: const BoxDecoration(color: DC.grab, borderRadius: R.rPill),
-        ),
+        const SheetHandle(),
         const SizedBox(height: S.x4 + S.hair),
         SizedBox(
           height: S.x8,

@@ -35,8 +35,8 @@ There is one palette, `P`, and one set of tokens, `C F S R I Motion`.
 | `GestureDetector` / `InkWell` / `Listener` | `Pressable`, or `Scrubber` for a drag |
 | `BackdropFilter(` | `Glass` (carries the blur budget) |
 | `TextButton` | `TextAction`, or `BigButton` |
-| `AlertDialog(` | `AppDialog.show` |
-| `showModalBottomSheet(` | `AppSheet.open` / `AppSheet.show` |
+| `AlertDialog(` / `showDialog(` | `AppDialog.show` / `showAppDialog` (a bottom sheet in the shared style) |
+| `showModalBottomSheet(` | `AppSheet.open` / `AppSheet.show`; build the body from `SheetFrame`, `SheetHeading`, `SheetTile`, `SheetActions` (`sheet_parts.dart`) |
 | `TextField(` / `TextFormField(` | `AppField` |
 | `Switch(` | `AppSwitch` |
 | numeric `Icon(size:)` | `I.sm` … `I.hero` |

@@ -119,14 +119,7 @@ class _ShareSheetState extends State<_ShareSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(
-            child: Container(
-              width: SK.grabW,
-              height: S.x1 + S.hair,
-              decoration: const BoxDecoration(
-                color: DC.grab,
-                borderRadius: R.rPill,
-              ),
-            ),
+            child: const SheetHandle(),
           ),
           const SizedBox(height: S.x8),
           Semantics(

@@ -142,8 +142,8 @@ const int kMinPassphraseChars = 8;
 /// hint field and NO recovery code: both would make it feel safer while being
 /// the thing that lets someone else open the file.
 Future<String?> askBackupPassphrase(BuildContext c, {bool creating = false}) =>
-    showDialog<String>(
-      context: c,
+    showAppDialog<String>(
+      c,
       builder: (_) => _PassphraseDialog(creating: creating),
     );
 
@@ -196,8 +196,7 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
       title: creating
           ? (l?.welcomeChoosePassphrase ?? 'Choose a passphrase')
           : (l?.welcomePassphrase ?? 'Passphrase'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(creating
+      body: (creating
             // Both halves, in the same breath. The second half is not a
             // warning bolted onto a feature — it IS the feature: nothing can
             // open this file without the passphrase, including us, because
@@ -206,7 +205,7 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
                 'The file can’t be opened without it. There is no account or server holding a copy, so a forgotten passphrase means the backup is lost.')
             : (l?.welcomePassphraseOpenNote ??
                 'The one you chose when this backup was written.')),
-        const SizedBox(height: S.x4),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
         AppField(
           controller: _a,
           obscure: true,
@@ -229,10 +228,13 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
         ],
       ]),
       actions: [
-        BigButton(l?.actionCancel ?? 'Cancel', soft: true, onTap: () => Navigator.of(c).pop()),
-        BigButton(creating
-                        ? (l?.welcomeEncrypt ?? 'Encrypt')
-                        : (l?.welcomeUnlock ?? 'Unlock'), onTap: _submit),
+        SheetActions(
+          cancel: l?.actionCancel ?? 'Cancel',
+          go: creating
+              ? (l?.welcomeEncrypt ?? 'Encrypt')
+              : (l?.welcomeUnlock ?? 'Unlock'),
+          onGo: _submit,
+        ),
       ],
     );
   }

@@ -145,13 +145,29 @@ void main() {
       await t.tap(find.byIcon(LucideIcons.check).hitTestable());
       await t.pumpAndSettle();
       expect(find.text('Step goal reached'), findsNothing);
-      expect(
-        t.getTopLeft(find.byKey(const ValueKey('below'))).dy,
-        S.x4,
-        reason: 'no cards, no deck: not even its gap',
-      );
+      expect(find.text('You’re all set.'), findsOneWidget,
+          reason: 'the last card goes: the all-set mark stands in its place');
     },
   );
+
+  testWidgets('no cards today: no deck, no all-set mark', (t) async {
+    await t.pumpWidget(_app(cards: const []));
+    await t.pumpAndSettle();
+    expect(find.text('You’re all set.'), findsNothing);
+    expect(
+      t.getTopLeft(find.byKey(const ValueKey('below'))).dy,
+      S.x4,
+      reason: 'never any cards, not even the deck gap',
+    );
+  });
+
+  testWidgets('cards all put away earlier today: all set on arrival', (t) async {
+    Prefs.setString(Prefs.dailyCardsDismissed,
+        '${todayLabel()}|${[for (final c in _cards) c.kind.name].join(',')}');
+    await t.pumpWidget(_app());
+    await t.pumpAndSettle();
+    expect(find.text('You’re all set.'), findsOneWidget);
+  });
 
   testWidgets('the badge fills pink with the swipe and drains on release', (
     t,
@@ -162,11 +178,13 @@ void main() {
     await t.pumpWidget(_app());
     double? pink() {
       final f = find.byWidgetPredicate(
-        (w) => w is FractionallySizedBox && w.child is ColoredBox,
+        (w) => w is FractionallySizedBox && w.child is DecoratedBox,
       );
       if (f.evaluate().isEmpty) return null;
       final box = t.widget<FractionallySizedBox>(f.first);
-      expect((box.child! as ColoredBox).color, C.calibrate);
+      final g = ((box.child! as DecoratedBox).decoration as BoxDecoration)
+          .gradient! as LinearGradient;
+      expect(g.colors, const [DC.swipeA, DC.swipeB]);
       return box.heightFactor;
     }
 

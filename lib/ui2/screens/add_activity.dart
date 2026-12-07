@@ -197,7 +197,7 @@ void sayRestSaved(
   ));
 }
 
-/// The sheet's ground: lit at the top, a handle, then [child].
+/// The shared sheet ground and handle, then [child].
 class _SheetFrame extends StatelessWidget {
   final Widget child;
 
@@ -207,37 +207,16 @@ class _SheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
-    final top = compact
-        ? PH.pickTop
-        : PH.chooseTop;
     return FractionallySizedBox(
       heightFactor: compact ? .92 : .86,
       alignment: Alignment.bottomCenter,
       child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(compact ? R.xxl : R.xxl + S.x3),
-          ),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [top, compact ? PH.pickGround : PH.chooseBottom],
-            stops: const [0, .55],
-          ),
-        ),
+        decoration: sheetGround,
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
         child: Column(
           children: [
-            const SizedBox(height: S.x4),
-            Container(
-              width: compact ? PH.pickHandle : S.x16 + S.x4,
-              height: compact ? S.half + S.hair : S.x1,
-              decoration: BoxDecoration(
-                color: p.ink.withValues(alpha: compact ? .18 : .22),
-                borderRadius: R.rPill,
-              ),
-            ),
+            const SizedBox(height: SH.toHandle - S.x1),
+            const SheetHandle(),
             Expanded(child: child),
           ],
         ),

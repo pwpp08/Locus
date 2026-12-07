@@ -340,35 +340,15 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
   }
 
   Future<void> _menu(Offset at) async {
-    final size = MediaQuery.sizeOf(context);
-    final p = P.of(context);
-    PopupMenuItem<String> item(String value, IconData icon, String label) =>
-        PopupMenuItem(
-          value: value,
-          height: S.x12,
-          child: Row(
-            children: [
-              Icon(icon, size: I.md, color: p.ink2),
-              const SizedBox(width: S.x4),
-              Text(label, style: F.caps.copyWith(color: p.ink)),
-            ],
-          ),
-        );
-    final pick = await showMenu<String>(
-      context: context,
-      color: p.card,
-      elevation: 12,
-      position: RelativeRect.fromLTRB(at.dx - 140, at.dy, size.width - at.dx, 0),
-      shape: RoundedRectangleBorder(
-        borderRadius: R.rXxl,
-        side: BorderSide(color: C.white.withValues(alpha: .14), width: 1.0),
-      ),
-      items: [
-        item('edit', LucideIcons.pencil, 'EDIT NAP'),
+    final pick = await showSheetActions<String>(
+      context,
+      title: 'Nap',
+      actions: [
+        ('edit', 'Edit nap'),
         // Unanswered: Discard and Save in the bar are the answers.
         if (widget.pending == null) ...[
-          item('delete', LucideIcons.trash2, 'DELETE NAP'),
-          item('convert', LucideIcons.bedDouble, 'CONVERT TO SLEEP'),
+          ('delete', 'Delete nap'),
+          ('convert', 'Convert to sleep'),
         ],
       ],
     );

@@ -19,11 +19,16 @@ class HomeTonightsSleep extends StatelessWidget {
   /// recommendation.
   final bool wakeIsAlarm;
   final (DateTime?, AlarmArmState)? alarm;
+
+  /// The band's battery will probably not last until the wake time: the label
+  /// under it says to charge first.
+  final bool chargeBeforeBed;
   const HomeTonightsSleep(
       {super.key,
       required this.bedtimeMin,
       this.wakeMin,
       this.wakeIsAlarm = false,
+      this.chargeBeforeBed = false,
       required this.alarm});
 
   @override
@@ -94,7 +99,14 @@ class HomeTonightsSleep extends StatelessWidget {
                   : wakeMin == null
                       ? '--'
                       : clock(wakeMin!),
-              at == null && wakeMin != null
+              chargeBeforeBed
+                  ? Text('CHARGE BEFORE\nBED',
+                      textAlign: TextAlign.center,
+                      style: F.over.copyWith(
+                          color: C.recRed,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .4))
+                  : at == null && wakeMin != null
                   ? Text(wakeIsAlarm ? 'NOT ON THE\nBAND YET' : 'RECOMMENDED\nWAKE',
                       textAlign: TextAlign.center,
                       style: F.over.copyWith(color: p.ink3, letterSpacing: .4))

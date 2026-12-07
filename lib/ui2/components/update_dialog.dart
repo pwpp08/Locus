@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import '../../updater/update_service.dart';
 import '../grammar.dart';
 import '../lucide.dart';
+import '../sheet_parts.dart';
 import '../screens/dial_parts.dart' show dialCard, kDialMargin, kDialPad;
 import '../theme.dart';
 
@@ -75,14 +76,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .92),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [DC.sheetTop, DC.sheetFoot],
-        ),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(kDialMargin, S.x4 + S.half + S.hair,
           kDialMargin, S.x5 + MediaQuery.paddingOf(c).bottom),
       child: Column(
@@ -90,12 +84,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
-            child: Container(
-              width: S.x16 + S.x2,
-              height: S.x1 + S.hair,
-              decoration:
-                  const BoxDecoration(color: DC.grab, borderRadius: R.rPill),
-            ),
+            child: const SheetHandle(),
           ),
           const SizedBox(height: S.x5),
           Center(

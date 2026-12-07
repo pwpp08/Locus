@@ -61,7 +61,9 @@ Future<void> _preset(WidgetTester tester, String name) async {
   // The providers are a dropdown: open it, then pick from the menu.
   await tester.tap(find.byType(SetDropdown));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(name).last);
+  await tester.tap(find.text(name.toUpperCase()).last);
+  await tester.pump();
+  await tester.tap(find.text('CONFIRM'));
   await tester.pumpAndSettle();
 }
 

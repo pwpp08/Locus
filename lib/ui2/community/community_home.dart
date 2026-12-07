@@ -270,7 +270,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _rankSheet(BuildContext c) async {
     final picked = await AppSheet.open<(BoardMetric, BoardPeriod)>(
       c,
-      dragHandle: true,
       builder: (s) => _RankDisplaySheet(metric: _rankMetric, period: _rankPeriod),
     );
     if (picked == null) return;

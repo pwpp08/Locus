@@ -127,6 +127,17 @@ final _rules = <_Rule>[
     allow: {_gestureFile, ..._pendingOverhaul},
   ),
   _Rule(
+    'raw showDialog',
+    RegExp(r'showDialog\s*[<(]'),
+    'Every popup is a sheet in the shared style: showAppDialog with an '
+        'AppDialog, or AppSheet.open with SheetFrame (see sheet_parts.dart).',
+    allow: {
+      _gestureFile,
+      // The analysing pill is a wait indicator, not a popup.
+      'lib/ui2/nutrition/food_parts.dart',
+    },
+  ),
+  _Rule(
     'raw TextField',
     RegExp(r'\b(TextField|TextFormField)\s*\('),
     'Use AppField.',
@@ -321,6 +332,9 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Draws nothing of its own: asks whether the band lasts the night and
+  // hands the answer to a builder (battery_states_test draws both users)
+  'BatteryWatch',
   // Levels: a whole page; levels_screen_test draws it at 1x and 3.1x
   'LevelsScreen',
   // Weekly plans: screens and the pieces only they use, drawn by
@@ -403,7 +417,7 @@ const _notComponents = {
   // The profile's own top, its avatar, sheets and saved screen: routes and
   // sheets over the profile map, drawn by profile_header_test, edit_profile_test
   // and profile_photo_flow_test.
-  'PfAvatar', 'ProfileGround', 'MyProfileHeader', 'PfButton', 'GenderSheet',
+  'PfAvatar', 'ProfileGround', 'MyProfileHeader', 'GenderSheet',
   'CountrySheet', 'SetPhotoSheet', 'PhotoSavedScreen',
   // The two comparison cards need a TrendLoader (database reads) or a whole
   // WorkoutDetail; a gallery case would be a photograph of a fixture.

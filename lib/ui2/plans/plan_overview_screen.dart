@@ -218,8 +218,8 @@ class _PlanOverviewScreenState extends State<PlanOverviewScreen> {
           body:
               'Your weeks so far are kept. You can start a plan again '
               'whenever you like.',
-          destructive: 'End plan',
-          secondary: 'Keep it',
+          destructive: 'End',
+          secondary: 'Cancel',
         );
         if (sure == DialogChoice.destructive) {
           PlanStore.setActive(null);

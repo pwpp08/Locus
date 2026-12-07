@@ -447,72 +447,13 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   }
 
   Future<void> _menu(BuildContext c, Offset at) async {
-    final size = MediaQuery.sizeOf(c);
-    final p = P.of(c);
-    final pick = await showMenu<String>(
-      context: c,
-      color: p.card,
-      elevation: 12,
-      position: RelativeRect.fromLTRB(at.dx - 120, at.dy, size.width - at.dx, 0),
-      shape: RoundedRectangleBorder(
-        borderRadius: R.rXxl,
-        side: BorderSide(color: C.white.withValues(alpha: .14), width: 1.0),
-      ),
-      items: [
-        PopupMenuItem(
-          value: 'share',
-          height: S.x12,
-          child: Row(
-            children: [
-              Icon(LucideIcons.share2, size: I.md, color: p.ink2),
-              const SizedBox(width: S.x4),
-              Text(
-                'SHARE',
-                style: F.caps.copyWith(
-                  color: p.ink,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'edit',
-          height: S.x12,
-          child: Row(
-            children: [
-              Icon(LucideIcons.pencil, size: I.md, color: p.ink2),
-              const SizedBox(width: S.x4),
-              Text(
-                'EDIT',
-                style: F.caps.copyWith(
-                  color: p.ink,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'delete',
-          height: S.x12,
-          child: Row(
-            children: [
-              Icon(LucideIcons.trash2, size: I.md, color: p.ink2),
-              const SizedBox(width: S.x4),
-              Text(
-                'DELETE',
-                style: F.caps.copyWith(
-                  color: p.ink,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
+    final pick = await showSheetActions<String>(
+      c,
+      title: 'Workout',
+      actions: [
+        ('share', 'Share'),
+        ('edit', 'Edit'),
+        ('delete', 'Delete'),
       ],
     );
     if (!mounted || pick == null) return;

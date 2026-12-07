@@ -191,7 +191,8 @@ double energyRatePerMin({
 /// the minute's start, 0–3 score). [naps] are (start, end) epochs.
 /// [onsetLevel] is where last night began, carried over from yesterday's own
 /// run; without it the morning is anchored on [recovery] instead, the night
-/// drawn back from it. [midnight] clips charged and drained to today.
+/// drawn back from it. [midnight] clips charged and drained to today, or
+/// [countFrom] when a run of yesterday is read only for today's part of it.
 EnergyReserve? energyReserve({
   required List<(int, double)> hr,
   required int? onsetTs,
@@ -204,6 +205,7 @@ EnergyReserve? energyReserve({
   List<(int, double)> stress = const [],
   double? onsetLevel,
   int? until,
+  int? countFrom,
 }) {
   if (wakeTs == null ||
       onsetTs == null ||
@@ -226,7 +228,7 @@ EnergyReserve? energyReserve({
 
   var charged = 0.0, drained = 0.0;
   void count(int t, double delta) {
-    if (t < midnight) return;
+    if (t < (countFrom ?? midnight)) return;
     if (delta > 0) {
       charged += delta;
     } else {
@@ -269,7 +271,13 @@ EnergyReserve? energyReserve({
     if (chartStart < wakeTs) {
       final from = math.max(startLevel, atChartStart);
       points.add((chartStart, from));
-      charged += woke - from;
+      // Only the part of the night after the counting start is charged.
+      final countAt = math.max(chartStart, countFrom ?? midnight);
+      if (countAt < wakeTs) {
+        final atCount = math.max(startLevel,
+            woke - (wakeTs - countAt) / 60 * kEnergySleepChargeUnscored);
+        charged += woke - math.max(from, atCount);
+      }
     }
     points.add((wakeTs, woke));
   }
@@ -335,5 +343,36 @@ EnergyReserve? energyReserve({
     restRate: restSec >= kEnergyProjectMinMin * 60
         ? restDelta / (restSec / 60)
         : null,
+  );
+}
+
+/// Today's [today] with the stretch before its night put back: [before] is
+/// yesterday's run to today's onset (see [energyReserve] with `until` and
+/// `countFrom`). Its points from [midnight] on are drawn ahead of today's,
+/// and what it charged and drained since midnight is added to today's, so a
+/// night shift's early sleep and morning show from 00:00. Points of
+/// [before] at or after today's first point are dropped; nothing is made up.
+EnergyReserve carryEnergyFromMidnight(
+    EnergyReserve today, EnergyReserve? before, int midnight) {
+  if (before == null || today.points.isEmpty) return today;
+  final first = today.points.first.$1;
+  final lead = [
+    for (final p in before.points)
+      if (p.$1 >= midnight && p.$1 < first) p,
+  ];
+  if (lead.isEmpty) return today;
+  return EnergyReserve(
+    level: today.level,
+    wokeLevel: today.wokeLevel,
+    wokeTs: today.wokeTs,
+    charged: today.charged + before.charged,
+    drained: today.drained + before.drained,
+    points: [...lead, ...today.points],
+    activities: [
+      for (final a in before.activities)
+        if (a.ts >= midnight && a.ts < first) a,
+      ...today.activities,
+    ],
+    restRate: today.restRate,
   );
 }

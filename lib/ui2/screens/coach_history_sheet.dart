@@ -93,24 +93,10 @@ class _CoachHistorySheetState extends State<CoachHistorySheet> {
     final height = MediaQuery.sizeOf(c).height * .92;
     return Container(
       height: height,
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          // Dark by halfway down, as the reference's sheet.
-          colors: [HIST.top, HIST.mid, HIST.foot],
-          stops: [0, .5, 1],
-        ),
-      ),
+      decoration: sheetGround,
       child: Column(children: [
         const SizedBox(height: S.x2),
-        Container(
-          width: S.x16,
-          height: S.x1,
-          decoration: const BoxDecoration(
-              color: HIST.grab, borderRadius: R.rPill),
-        ),
+        const SheetHandle(),
         // No cross: the sheet is pulled down to close, as the reference's.
         Container(
           alignment: Alignment.centerLeft,

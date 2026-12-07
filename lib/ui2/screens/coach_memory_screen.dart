@@ -111,7 +111,7 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
       context,
       title: 'Forget everything?',
       body: 'The AI loses every note on this page. Your data is not touched.',
-      destructive: 'Forget all',
+      destructive: 'Forget',
       secondary: 'Cancel',
     );
     if (ok == DialogChoice.destructive) await CoachMemory.clear();

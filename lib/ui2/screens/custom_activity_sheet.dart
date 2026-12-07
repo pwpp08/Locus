@@ -51,7 +51,8 @@ class _CustomActivitySheetState extends State<CustomActivitySheet> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
             S.x5, S.x5, S.x5, S.x5 + MediaQuery.viewInsetsOf(c).bottom),
-        child: Column(
+        child: SingleChildScrollView(
+         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -112,6 +113,7 @@ class _CustomActivitySheetState extends State<CustomActivitySheet> {
             const SizedBox(height: S.x6),
             BigButton('Create', onTap: _create),
           ],
+         ),
         ),
       ),
     );

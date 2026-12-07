@@ -153,15 +153,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .85),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: JC.sheetColors,
-          stops: JC.sheetStops,
-        ),
-      ),
+      decoration: sheetGround,
       padding: const EdgeInsets.symmetric(horizontal: JC.gutter + S.hair),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -169,12 +161,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
         children: [
           const SizedBox(height: S.x4 + S.x1 / 2 + S.hair),
           Center(
-            child: Container(
-              width: JC.grabW,
-              height: JC.grabH,
-              decoration:
-                  const BoxDecoration(color: JC.grab, borderRadius: R.rPill),
-            ),
+            child: const SheetHandle(),
           ),
           const SizedBox(height: S.x6),
           Semantics(

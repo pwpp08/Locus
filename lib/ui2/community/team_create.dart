@@ -409,7 +409,6 @@ class _OrRule extends StatelessWidget {
 /// The invite sheet: the team's code to copy, and a way to send it (6.10).
 Future<void> _showInvite(BuildContext c, CommunityTeam team) => AppSheet.open<void>(
       c,
-      dragHandle: true,
       builder: (s) => _InviteSheet(team),
     );
 

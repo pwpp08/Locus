@@ -53,6 +53,7 @@ import 'charts.dart';
 import 'glyphs.dart';
 import 'marks.dart';
 import 'scroll_hint.dart';
+import 'sheet_parts.dart';
 import 'device_icons.dart';
 import 'theme.dart';
 import 'trend.dart';
@@ -2691,41 +2692,16 @@ Future<bool> confirmRemove(
   required String title,
   required String body,
   String remove = 'Remove',
-  String keep = 'Keep it',
+  String keep = 'Cancel',
 }) async {
-  final ok = await showModalBottomSheet<bool>(
-    context: c,
-    sheetAnimationStyle: sheetMotion(c),
-    backgroundColor: P.of(c).card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-    ),
-    builder: (s) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(S.x5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: F.head.copyWith(color: P.of(s).ink)),
-            const SizedBox(height: S.x2),
-            Text(body, style: F.cap.copyWith(color: P.of(s).ink2, height: 1.5)),
-            const SizedBox(height: S.x5),
-            BigButton(
-              uiText(s, remove),
-              icon: LucideIcons.trash2,
-              tone: ButtonTone.danger,
-              onTap: () => Navigator.of(s).pop(true),
-            ),
-            const SizedBox(height: S.x3),
-            BigButton(
-              uiText(s, keep),
-              soft: true,
-              onTap: () => Navigator.of(s).pop(false),
-            ),
-          ],
-        ),
-      ),
+  final ok = await showAppDialog<bool>(
+    c,
+    builder: (s) => AppDialog(
+      title: title,
+      body: body,
+      destructive: uiText(s, remove),
+      secondary: uiText(s, keep),
+      onChoice: (d) => Navigator.of(s).pop(d == DialogChoice.destructive),
     ),
   );
   return ok == true;
@@ -2933,19 +2909,19 @@ class ConfirmedBadge extends StatelessWidget {
       label: text,
       child: Container(
         padding: const EdgeInsets.symmetric(
-            horizontal: S.x3, vertical: S.x1 + S.half),
+            horizontal: S.x2 + S.x1, vertical: S.x1),
         decoration: BoxDecoration(
           color: Color.alphaBlend(C.optimal.withValues(alpha: .2), p.bg),
           borderRadius: R.rMd,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(LucideIcons.badgeCheck, size: I.md, color: C.optimal),
-          const SizedBox(width: S.x2),
+          const Icon(LucideIcons.badgeCheck, size: I.sm, color: C.optimal),
+          const SizedBox(width: S.x1 + S.half),
           Flexible(
             child: Text(text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(
+                style: F.cap.copyWith(
                     color: p.ink, fontWeight: FontWeight.w700)),
           ),
         ]),
@@ -4259,50 +4235,51 @@ class AppField extends StatelessWidget {
   }
 }
 
-/// The dropdown menu every chooser opens: the [options] in a card under
-/// [anchor], the [selected] one ticked. Returns the index picked, or null when
-/// it is dismissed.
+/// The chooser every dropdown opens: a sheet with the [options] as tiles, the
+/// [selected] one white, then Cancel and Confirm. Returns the index confirmed,
+/// or null when it is cancelled or dismissed. [anchor] only supplies the
+/// context; the sheet always rises from the bottom.
 Future<int?> showChoiceMenu(
-    BuildContext anchor, List<String> options, int selected) {
-  final p = P.of(anchor);
-  final box = anchor.findRenderObject()! as RenderBox;
-  final overlay =
-      Overlay.of(anchor).context.findRenderObject()! as RenderBox;
-  final at = box.localToGlobal(Offset.zero, ancestor: overlay);
-  final r = at & box.size;
-  return showMenu<int>(
-    context: anchor,
-    color: p.card2,
-    elevation: S.x3,
-    constraints: BoxConstraints(minWidth: math.max(r.width, S.x16 * 2.5)),
-    position: RelativeRect.fromRect(
-        Rect.fromLTWH(r.left, r.bottom + S.x1, r.width, 0),
-        Offset.zero & overlay.size),
-    shape: RoundedRectangleBorder(
-      borderRadius: R.rLg,
-      side: BorderSide(color: p.ink.withValues(alpha: .1)),
-    ),
-    items: [
-      for (var i = 0; i < options.length; i++)
-        PopupMenuItem<int>(
-          value: i,
-          height: S.tap,
-          child: Row(children: [
-            Expanded(
-              child: Text(options[i],
-                  style: F.body.copyWith(
-                      color: p.ink,
-                      fontWeight:
-                          i == selected ? FontWeight.w700 : FontWeight.w500)),
-            ),
-            if (i == selected) ...[
-              const SizedBox(width: S.x3),
-              Icon(LucideIcons.check, size: I.sm, color: p.ink),
-            ],
-          ]),
-        ),
-    ],
+    BuildContext anchor, List<String> options, int selected,
+    {String? title}) {
+  return AppSheet.open<int>(
+    anchor,
+    bare: true,
+    scroll: true,
+    builder: (_) => _ChoiceSheet(options, selected, title),
   );
+}
+
+class _ChoiceSheet extends StatefulWidget {
+  final List<String> options;
+  final int selected;
+  final String? title;
+  const _ChoiceSheet(this.options, this.selected, this.title);
+
+  @override
+  State<_ChoiceSheet> createState() => _ChoiceSheetState();
+}
+
+class _ChoiceSheetState extends State<_ChoiceSheet> {
+  late int _pick = widget.selected;
+
+  @override
+  Widget build(BuildContext c) => SheetFrame(children: [
+        SheetHeading(widget.title ?? 'Choose one'),
+        const SizedBox(height: SH.toOptions),
+        for (var i = 0; i < widget.options.length; i++) ...[
+          if (i > 0) const SizedBox(height: SH.optionGap),
+          SheetTile(widget.options[i],
+              selected: i == _pick, onTap: () => setState(() => _pick = i)),
+        ],
+        const SizedBox(height: SH.toButtons),
+        SheetActions(
+          cancel: 'Cancel',
+          go: 'Confirm',
+          onCancel: () => Navigator.of(c).pop(),
+          onGo: _pick < 0 ? null : () => Navigator.of(c).pop(_pick),
+        ),
+      ]);
 }
 
 /// A labelled field that opens [showChoiceMenu]: the chosen option and a
@@ -4339,7 +4316,7 @@ class AppDropdown extends StatelessWidget {
           onTap: onChanged == null
               ? null
               : () async {
-                  final i = await showChoiceMenu(field, options, index);
+                  final i = await showChoiceMenu(field, options, index, title: label.isEmpty ? null : label);
                   if (i != null && i != index) onChanged!(i);
                 },
           child: Container(
@@ -4380,39 +4357,21 @@ class AppSheet extends StatelessWidget {
   /// Opens a sheet that builds its own content. Everything a sheet shares —
   /// the card ground, the [R.xxl] top corners, the reduced-motion gate — is
   /// decided here, so a screen passes only what is its own: [builder], and
-  /// whether it [scroll]s (a keyboard, long text), wants the [dragHandle], or
-  /// is [bare] (it paints its own ground and corners).
+  /// whether it [scroll]s (a keyboard, long text) or is [bare] (it is built
+  /// from [SheetFrame] or [SheetGround] itself).
   static Future<T?> open<T>(BuildContext context,
           {required WidgetBuilder builder,
           bool scroll = false,
-          bool dragHandle = false,
           bool bare = false,
           Color? scrim}) =>
       showModalBottomSheet<T>(
         context: context,
         isScrollControlled: scroll,
         barrierColor: scrim,
-        showDragHandle: dragHandle,
         sheetAnimationStyle: sheetMotion(context),
         backgroundColor: const Color(0x00000000),
-        builder: bare
-            ? builder
-            : (c) => DecoratedBox(
-                  decoration: sheetGround,
-                  child: builder(c),
-                ),
+        builder: bare ? builder : (c) => SheetGround(child: builder(c)),
       );
-
-  /// The ground every sheet stands on: the dial slate, fading to a darker
-  /// foot, [R.xxl] top corners. One definition, so a sheet never picks its own.
-  static const sheetGround = BoxDecoration(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [DC.sheetTop, DC.sheetFoot],
-    ),
-  );
 
   /// A sheet or dialog title in sentence case: a caller that still passes
   /// capitals ("QUICK ACTIONS") reads "Quick actions".
@@ -4436,67 +4395,49 @@ class AppSheet extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext c) {
-    // The keyboard: the sheet rises above it, read here in the sheet's own
-    // context so it follows the keyboard as it opens. What is inside sees no
-    // inset, so nothing pads for it a second time.
-    final keyboard = MediaQuery.viewInsetsOf(c).bottom;
-    return Container(
-      width: double.infinity,
-      decoration: sheetGround,
-      padding: EdgeInsets.fromLTRB(S.gutter, S.x3, S.gutter,
-          S.x5 + (keyboard > 0 ? keyboard : MediaQuery.paddingOf(c).bottom)),
-      child: MediaQuery.removeViewInsets(
-        context: c,
-        removeBottom: true,
-        child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: S.x16 + S.x2,
-              height: S.x1 + S.hair,
-              decoration:
-                  const BoxDecoration(color: DC.grab, borderRadius: R.rPill),
-            ),
-          ),
-          SizedBox(height: title == null ? S.x3 : S.x4),
-          if (title != null) ...[
-            Semantics(
-              header: true,
-              child: Text(sentence(title!),
-                  style: F.head.copyWith(color: DC.ink)),
-            ),
-            const SizedBox(height: S.x3),
-          ],
-          Flexible(child: SingleChildScrollView(child: child)),
-          for (final a in actions) ...[const SizedBox(height: S.x3), a],
-        ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext c) => SheetFrame(children: [
+        if (title != null) SheetHeading(title!),
+        SizedBox(height: title == null ? S.x3 : S.x4),
+        child,
+        if (actions.isNotEmpty) const SizedBox(height: SH.toButtons - S.x3),
+        for (final a in actions) ...[const SizedBox(height: S.x3), a],
+      ]);
 }
 
 /// Which button closed an [AppDialog].
 enum DialogChoice { primary, secondary, destructive }
 
-/// The dialog: a title, a body (text) or [content] (any widget), and
-/// full-width buttons stacked below. Either name the three standard buttons
-/// — [primary] (volt), [destructive] (coral) and [secondary] (soft), in that
-/// order — or hand [actions] over for a dialog whose buttons are its own
-/// (`BigButton`s, usually). [AppDialog.show] covers the common confirm and
-/// returns which button was pressed, or null when dismissed. Replaces
-/// `AlertDialog`; it carries its own `Dialog` shell, so it also works as the
-/// builder of a plain `showDialog`.
+/// Opens [builder] as a popup in the one sheet style (the ground, handle and
+/// corners come from the [SheetFrame] the builder returns, usually an
+/// [AppDialog]) and hands back what it pops. Replaces `showDialog`.
+Future<T?> showAppDialog<T>(BuildContext context,
+        {required WidgetBuilder builder, bool dismissible = true}) =>
+    showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: dismissible,
+      enableDrag: dismissible,
+      useSafeArea: true,
+      backgroundColor: const Color(0x00000000),
+      sheetAnimationStyle: sheetMotion(context),
+      builder: builder,
+    );
+
+/// The popup: a title, a grey body line, [content] (any widget) and the
+/// buttons, on the shared sheet ground. Name the buttons — [primary],
+/// [destructive] and [secondary] — or hand [actions] over for a popup whose
+/// buttons are its own. Cancel ([secondary], outlined) sits beside the one
+/// action ([primary], or [destructive] with a red label) as equal halves; a
+/// popup with just one button gets it full width; more than two stack.
+/// [AppDialog.show] covers the common confirm and returns which button was
+/// pressed, or null when dismissed. Replaces `AlertDialog`.
 class AppDialog extends StatelessWidget {
   final String title, body;
   final Widget? content;
   final String? primary, secondary, destructive;
   final List<Widget> actions;
 
-  /// Where a press of a named button goes. Defaults to closing the dialog
+  /// Where a press of a named button goes. Defaults to closing the popup
   /// with the choice.
   final ValueChanged<DialogChoice>? onChoice;
 
@@ -4518,8 +4459,8 @@ class AppDialog extends StatelessWidget {
           String? primary,
           String? secondary,
           String? destructive}) =>
-      showDialog<DialogChoice>(
-        context: context,
+      showAppDialog<DialogChoice>(
+        context,
         builder: (_) => AppDialog(
           title: title,
           body: body,
@@ -4531,55 +4472,43 @@ class AppDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     void pick(DialogChoice d) =>
         onChoice != null ? onChoice!(d) : Navigator.of(c).pop(d);
-    final named = [
-      if (primary != null)
-        BigButton(primary!, onTap: () => pick(DialogChoice.primary)),
-      if (destructive != null)
-        BigButton(destructive!,
-            tone: ButtonTone.danger,
-            onTap: () => pick(DialogChoice.destructive)),
-      if (secondary != null)
-        BigButton(secondary!,
-            soft: true, onTap: () => pick(DialogChoice.secondary)),
+    final go = [
+      if (primary != null) (primary!, DialogChoice.primary, false),
+      if (destructive != null) (destructive!, DialogChoice.destructive, true),
     ];
-    final buttons = [...named, ...actions];
-    return Dialog(
-      backgroundColor: p.card,
-      surfaceTintColor: const Color(0x00000000),
-      shape: const RoundedRectangleBorder(borderRadius: R.rXl),
-      insetPadding:
-          const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x6),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(S.x6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(AppSheet.sentence(title),
-                  style: F.head.copyWith(color: p.ink)),
-            ),
-            if (body.isNotEmpty) ...[
-              const SizedBox(height: S.x2),
-              Text(body, style: F.body.copyWith(color: p.ink2)),
-            ],
-            if (content != null) ...[
-              const SizedBox(height: S.x3),
-              content!,
-            ],
-            if (buttons.isNotEmpty) const SizedBox(height: S.x5),
-            for (var i = 0; i < buttons.length; i++) ...[
-              if (i > 0) const SizedBox(height: S.x2),
-              buttons[i],
-            ],
-          ],
+    final paired = go.length == 1 && actions.isEmpty;
+    final stacked = [
+      if (!paired) ...[
+        for (final g in go)
+          SheetButton(g.$1, destructive: g.$3, onTap: () => pick(g.$2)),
+        if (secondary != null)
+          SheetButton(secondary!,
+              outline: true, onTap: () => pick(DialogChoice.secondary)),
+      ],
+      ...actions,
+    ];
+    return SheetFrame(children: [
+      SheetHeading(title, body: body),
+      if (content != null) ...[
+        const SizedBox(height: S.x4),
+        content!,
+      ],
+      if (paired || stacked.isNotEmpty) const SizedBox(height: SH.toButtons),
+      if (paired)
+        SheetActions(
+          cancel: secondary,
+          go: go.first.$1,
+          destructive: go.first.$3,
+          onCancel: () => pick(DialogChoice.secondary),
+          onGo: () => pick(go.first.$2),
         ),
-      ),
-    );
+      for (var i = 0; i < stacked.length; i++) ...[
+        if (i > 0) const SizedBox(height: S.x3),
+        stacked[i],
+      ],
+    ]);
   }
 }
 

@@ -620,8 +620,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   Future<String?> _askName(BuildContext c, String title, String hint) {
     final ctrl = TextEditingController();
-    return showDialog<String>(
-      context: c,
+    return showAppDialog<String>(
+      c,
       builder: (d) {
         final l = AppLocalizations.of(d);
         return AppDialog(
@@ -632,8 +632,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             hint: hint,
           ),
           actions: [
-            BigButton(l?.actionCancel ?? 'Cancel', soft: true, onTap: () => Navigator.of(d).pop()),
-            BigButton(l?.wellnessAdd ?? 'Add', onTap: () => Navigator.of(d).pop(ctrl.text.trim())),
+            SheetActions(
+              cancel: l?.actionCancel ?? 'Cancel',
+              go: l?.wellnessAdd ?? 'Add',
+              onCancel: () => Navigator.of(d).pop(),
+              onGo: () => Navigator.of(d).pop(ctrl.text.trim()),
+            ),
           ],
         );
       },
@@ -870,7 +874,6 @@ Future<MedSchedule?> pickMedSchedule(
         ),
       ),
     ),
-    dragHandle: true,
     scroll: true,
   );
 }

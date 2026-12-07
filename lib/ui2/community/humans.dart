@@ -407,7 +407,6 @@ class _PrivacyScreenState extends State<_PrivacyScreen> {
       {bool withAll = true}) async {
     final pick = await AppSheet.open<Audience>(
       context,
-      dragHandle: true,
       builder: (s) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x4),
@@ -430,17 +429,19 @@ class _PrivacyScreenState extends State<_PrivacyScreen> {
 
   Future<String?> _askText(String title, String? now, {int max = 40}) async {
     final t = TextEditingController(text: now ?? '');
-    final r = await showDialog<String>(
-      context: context,
+    final r = await showAppDialog<String>(
+      context,
       builder: (d) => AppDialog(
         title: title,
         content: AppField(
             controller: t, maxLength: max, autofocus: true, semanticLabel: title),
         actions: [
-          BigButton('Cancel', soft: true, compact: true, fill: true,
-              onTap: () => Navigator.of(d).pop()),
-          BigButton('Save', compact: true, fill: true,
-              onTap: () => Navigator.of(d).pop(t.text.trim())),
+          SheetActions(
+            cancel: 'Cancel',
+            go: 'Save',
+            onCancel: () => Navigator.of(d).pop(),
+            onGo: () => Navigator.of(d).pop(t.text.trim()),
+          ),
         ],
       ),
     );
@@ -550,7 +551,6 @@ class _PrivacyScreenState extends State<_PrivacyScreen> {
             me.privacyOf(k).followers ? 'Followers' : 'No One',
             () => AppSheet.open<void>(
               c,
-              dragHandle: true,
               scroll: true,
               builder: (_) => _MetricPrivacySheet(k),
             ).then((_) {

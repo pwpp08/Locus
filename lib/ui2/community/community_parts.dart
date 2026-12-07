@@ -14,22 +14,15 @@ void _say(BuildContext c, String text) => ScaffoldMessenger.maybeOf(c)
 
 Future<bool> _confirm(BuildContext c, String title, String body, String yes,
     {String no = 'No', bool danger = false}) async {
-  final ok = await showDialog<bool>(
-    context: c,
+  final ok = await showAppDialog<bool>(
+    c,
     builder: (d) => AppDialog(
       title: title,
-      content: Text(body,
-          textAlign: TextAlign.center,
-          style: F.body.copyWith(color: P.of(d).ink2)),
-      actions: [
-        BigButton(no, soft: true, compact: true, fill: true,
-            onTap: () => Navigator.of(d).pop(false)),
-        BigButton(yes,
-            compact: true,
-            fill: true,
-            tone: danger ? ButtonTone.danger : ButtonTone.standard,
-            onTap: () => Navigator.of(d).pop(true)),
-      ],
+      body: body,
+      secondary: no,
+      primary: danger ? null : yes,
+      destructive: danger ? yes : null,
+      onChoice: (x) => Navigator.of(d).pop(x != DialogChoice.secondary),
     ),
   );
   return ok ?? false;

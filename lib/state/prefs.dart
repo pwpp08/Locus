@@ -162,6 +162,11 @@ class Prefs {
   /// need) or 'consistent' (the usual bedtime).
   static const String sleepPlannerGoal = 'sleep_planner.goal';
 
+  /// The wake day (a day label) the planner's low-battery banner was closed
+  /// for: it is put away for that night only.
+  static const String plannerLowBatteryDismissed =
+      'sleep_planner.low_battery_dismissed';
+
   /// A VO₂ max test taken in a lab, entered by hand: `yyyy-MM-dd|value`.
   static const String vo2maxLab = 'vo2max.lab';
   static const String recapRange = 'ui.recap_range';

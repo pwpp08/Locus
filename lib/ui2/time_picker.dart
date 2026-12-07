@@ -144,14 +144,6 @@ class _BirthdayPickerSheetState extends State<BirthdayPickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: S.x10,
-              height: S.x1,
-              decoration: BoxDecoration(color: p.line, borderRadius: R.rPill),
-            ),
-          ),
-          const SizedBox(height: S.x5),
           Semantics(
             header: true,
             child: Text('Your birthday', style: F.t2.copyWith(color: p.ink)),
@@ -263,14 +255,6 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: S.x10,
-              height: S.x1,
-              decoration: BoxDecoration(color: p.line, borderRadius: R.rPill),
-            ),
-          ),
-          const SizedBox(height: S.x5),
           Semantics(
             header: true,
             child: Text(widget.title, style: F.t2.copyWith(color: p.ink)),

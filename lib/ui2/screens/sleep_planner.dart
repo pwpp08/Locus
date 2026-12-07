@@ -25,8 +25,10 @@ import '../../state/alarm_mode.dart';
 import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../profile/alarm.dart' show AlarmArmState, AlarmScreen;
+import '../../data/day_label.dart' show dayLabelOf;
 import '../ui2.dart';
 import 'alarm_mode_sheet.dart';
+import 'home/battery_watch.dart' show BatteryWatch;
 import 'home_screen.dart' show alarmArmOfContext, clock, go, repoOf;
 import 'travel_plan_screen.dart' show TravelLink;
 
@@ -256,7 +258,11 @@ String hMm(int? min, {bool sign = false}) {
 const String kPlannerAlarmId = 'planner';
 
 class SleepPlannerScreen extends StatefulWidget {
-  const SleepPlannerScreen({super.key});
+  /// Tests: the answer to "will the band last the night" without a band.
+  @visibleForTesting
+  final bool? lowBattery;
+
+  const SleepPlannerScreen({super.key, this.lowBattery});
 
   @override
   State<SleepPlannerScreen> createState() => _SleepPlannerScreenState();
@@ -267,6 +273,9 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
   static const double _minBodyH = 500;
 
   SleepPlan? _plan;
+
+  /// The warning is put away for one night: the wake day it was closed for.
+  late String _dismissedFor = Prefs.getString(Prefs.plannerLowBatteryDismissed, '');
 
   @override
   void initState() {
@@ -503,7 +512,13 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
           ),
         );
 
-    return Scaffold(
+    final night = dayLabelOf(wakeDayOf(now));
+    return BatteryWatch(
+      wakeMin: wake,
+      builder: (c, watched) {
+        final low = widget.lowBattery ?? watched;
+        final warn = low && wake != null && _dismissedFor != night;
+        return Scaffold(
       backgroundColor: p.bg,
       body: Stack(children: [
         // Full screen deep slate-to-obsidian gradient
@@ -681,7 +696,6 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                   inBedLabel: hMm(inBed),
                   recFrom: plan.optimalBedMin,
                   recTo: usualWake,
-                  alarmOn: armedAt != null,
                   onWake: () => _pickWake(wake),
                   onInBed: () => showSleepRecommendation(c, plan),
                 ),
@@ -693,6 +707,15 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                 ),
               )),
             ),
+            if (warn)
+              _LowBatteryBanner(
+                text: 'Charge your band so your alarm goes off by '
+                    '${_said(wake).replaceAll(' ', ' ')}.',
+                onClose: () {
+                  Prefs.setString(Prefs.plannerLowBatteryDismissed, night);
+                  setState(() => _dismissedFor = night);
+                },
+              ),
             // The alarm dock.
             Container(
               width: double.infinity,
@@ -714,7 +737,16 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                 Row(children: [
-                  StrapIcon(color: p.ink, height: S.x5),
+                  StrapIcon(color: low ? C.recRed : p.ink, height: S.x5),
+                  if (low) ...[
+                    const SizedBox(width: S.x2),
+                    Text('LOW\nBATTERY',
+                        style: F.over.copyWith(
+                            color: C.recRed,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .6,
+                            height: 1.1)),
+                  ],
                   const SizedBox(width: S.x3),
                   Expanded(
                     child: Text('ALARM',
@@ -753,6 +785,8 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
         ),
       ]),
     );
+      },
+    );
   }
 }
 
@@ -766,13 +800,12 @@ class _AskAlarm extends StatelessWidget {
     final p = P.of(c);
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(p.ink.withValues(alpha: .08), p.bg),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xxl)),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(
-          S.gutter, S.x8, S.gutter, S.x6 + MediaQuery.paddingOf(c).bottom),
+          S.gutter, S.x3, S.gutter, S.x6 + MediaQuery.paddingOf(c).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SheetHandle(),
+        const SizedBox(height: S.x4),
         Text('Wake time set to ${clock(wake)}',
             textAlign: TextAlign.center,
             style: F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w500)),
@@ -829,13 +862,12 @@ class _GoalSheet extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(p.ink.withValues(alpha: .08), p.bg),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xxl)),
-      ),
+      decoration: sheetGround,
       padding: EdgeInsets.fromLTRB(
-          S.gutter, S.x6, S.gutter, S.x8 + MediaQuery.paddingOf(c).bottom),
+          S.gutter, S.x3, S.gutter, S.x8 + MediaQuery.paddingOf(c).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SheetHandle(),
+        const SizedBox(height: S.x4),
         Text('Tomorrow I want to',
             style: F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w500)),
         const SizedBox(height: S.x5),
@@ -854,7 +886,6 @@ class _GoalSheet extends StatelessWidget {
 class _PlannerBar extends StatefulWidget {
   final int? bed, wake, recFrom, recTo;
   final String bedLabel, wakeLabel, inBedLabel;
-  final bool alarmOn;
   final VoidCallback onWake, onInBed;
 
   const _PlannerBar({
@@ -865,7 +896,6 @@ class _PlannerBar extends StatefulWidget {
     required this.inBedLabel,
     required this.recFrom,
     required this.recTo,
-    required this.alarmOn,
     required this.onWake,
     required this.onInBed,
   });
@@ -1038,18 +1068,6 @@ class _PlannerBarState extends State<_PlannerBar>
                   ),
                 ),
               ),
-              if (widget.alarmOn)
-                Positioned(
-                  left: xr - S.x4 - S.half,
-                  top: barTop - S.x8 - S.x2,
-                  child: Container(
-                    width: S.x8,
-                    height: S.x8,
-                    decoration:
-                        BoxDecoration(color: p.ink, shape: BoxShape.circle),
-                    child: Center(child: StrapIcon(color: C.char, height: S.x4)),
-                  ),
-                ),
               // The optimal night your own nights give, or why there is none.
               Positioned(
                 left: 0,
@@ -1186,8 +1204,8 @@ class _BarPaint extends CustomPainter {
 /// mint-tinted panel with the need, its parts, the time awake and the time in
 /// bed they add up to.
 Future<void> showSleepRecommendation(BuildContext c, SleepPlan plan) =>
-    showDialog<void>(
-      context: c,
+    showAppDialog<void>(
+      c,
       builder: (_) => _RecommendationDialog(plan),
     );
 
@@ -1212,46 +1230,13 @@ class _RecommendationDialog extends StatelessWidget {
           ]),
         );
 
-    return Dialog(
-      backgroundColor: p.card,
-      surfaceTintColor: const Color(0x00000000),
-      insetPadding: const EdgeInsets.symmetric(horizontal: S.x4),
-      shape: const RoundedRectangleBorder(borderRadius: R.rXl),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(S.x6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: S.x3),
-                  child: Semantics(
-                    header: true,
-                    child: Text('YOUR SLEEP RECOMMENDATION', style: caps),
-                  ),
-                ),
-              ),
-              Pressable(
-                onTap: () => Navigator.of(c).pop(),
-                semanticLabel: 'Close',
-                child: SizedBox(
-                  width: S.tap,
-                  height: S.tap,
-                  child: Icon(LucideIcons.x, size: I.lg, color: p.ink),
-                ),
-              ),
-            ]),
-            const SizedBox(height: S.x4),
-            Text(
-              'Locus uses your own nights — how long you sleep when nothing '
+    return SheetFrame(children: [
+      const SheetHeading('Your sleep recommendation',
+          body: 'Locus uses your own nights — how long you sleep when nothing '
               'cuts it short, and how efficiently you sleep — to set a time in '
               'bed that covers tonight’s sleep need, including what today’s '
-              'strain, recent sleep debt and naps add or take away.',
-              style: F.body.copyWith(color: p.ink2, height: 1.4),
-            ),
-            const SizedBox(height: S.x5),
+              'strain, recent sleep debt and naps add or take away.'),
+      const SizedBox(height: S.x5),
             Container(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
               decoration: BoxDecoration(
@@ -1287,10 +1272,9 @@ class _RecommendationDialog extends StatelessWidget {
                 ]),
               ]),
             ),
-          ],
-        ),
-      ),
-    );
+      const SizedBox(height: SH.toButtons),
+      SheetActions(go: 'Done', onGo: () => Navigator.of(c).pop()),
+    ]);
   }
 }
 
@@ -1328,4 +1312,76 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter old) => old.color != color;
+}
+
+/// "Band battery low": a red banner over the alarm dock, its pointer tail
+/// over the band icon, closed with the cross.
+class _LowBatteryBanner extends StatelessWidget {
+  final String text;
+  final VoidCallback onClose;
+  const _LowBatteryBanner({required this.text, required this.onClose});
+
+  @override
+  Widget build(BuildContext c) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(S.x3, 0, S.x3, 0),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x2, S.x3),
+          decoration:
+              const BoxDecoration(color: C.recRed, borderRadius: R.rSm),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Band battery low',
+                        style: F.body.copyWith(
+                            color: C.white, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: S.x1),
+                    Text(text, style: F.cap.copyWith(color: C.white)),
+                  ]),
+            ),
+            Pressable(
+              onTap: onClose,
+              semanticLabel: 'Dismiss for tonight',
+              child: const SizedBox(
+                width: S.tap - S.x4,
+                height: S.tap - S.x4,
+                child: Center(
+                    child: Icon(LucideIcons.x, size: I.md, color: C.white)),
+              ),
+            ),
+          ]),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(left: S.x6),
+            child: CustomPaint(
+                size: const Size(S.x3 + S.x1, S.x2), painter: _TailPaint()),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The banner's pointer: a small triangle hanging from its foot.
+class _TailPaint extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width / 2, size.height)
+        ..close(),
+      Paint()..color = C.recRed,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TailPaint o) => false;
 }

@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import '../../compute/sleep_stress.dart';
 import '../../compute/stress_monitor.dart';
 import '../../data/day_label.dart';
+import '../../data/day_naps.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -362,6 +363,20 @@ class StressSource {
     final scores = stressScores(today, baseline);
     final asleep = [...today.asleep];
     _markNights(today, nights, asleep);
+    // Today's naps are sleep too, for the bands and the Sleep part. The
+    // waking baseline and the days before are left as they were built.
+    final napMinutes = <int>[];
+    for (final n in await dayNapsOf(repo, day)) {
+      final a = n['start'], b = n['end'];
+      if (a is! num || b is! num) continue;
+      for (var ts = a.toInt(); ts < b.toInt(); ts += 60) {
+        final at = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+        if (dayLabelOf(at) != day) continue;
+        final i = at.hour * 60 + at.minute;
+        asleep[i] = true;
+        napMinutes.add(i);
+      }
+    }
 
     // How a typical day splits, from the days before, on the same baseline,
     // and the same for the minutes outside workouts and the ones asleep.
@@ -391,6 +406,11 @@ class StressSource {
     }
 
     final mask = masks[day];
+    if (mask != null) {
+      for (final i in napMinutes) {
+        if (mask[i] == _kAwakeMin) mask[i] = _kSleepMin;
+      }
+    }
     ({int low, int medium, int high}) partOf(StressPart part) =>
         mask == null ? (low: 0, medium: 0, high: 0) : stressMinutes(_only(scores, mask, part));
 

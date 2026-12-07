@@ -38,7 +38,7 @@ void main() {
     ));
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    expect(find.text('Set Your Photo'), findsOneWidget);
+    expect(find.text('Set your photo'), findsOneWidget);
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
