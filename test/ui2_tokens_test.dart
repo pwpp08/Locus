@@ -321,6 +321,14 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Weekly plans: screens and the pieces only they use, drawn by
+  // plans_screens_test at 1x and 3.1x
+  'SelectPlanScreen', 'PlanDetailsScreen', 'MetricGoalsScreen',
+  'BehaviorGoalScreen', 'ActivityGoalsScreen', 'SelectActivitiesSheet',
+  'PlanOverviewScreen', 'WeeklyResultsScreen', 'HomeMyPlan', 'PlanPage',
+  'PlanButton', 'PlanRule', 'PlanEdit', 'PlanSectionHead', 'PlanLegend',
+  'PlanCard', 'PlanInfoMark', 'PlanRing', 'PlanDayCircle', 'PlanToggle',
+  'PlanAddBox', 'PlanGauge',
   // The Nutrition page's card entrance (fade, rise, glow): motion only
   'CardReveal',
   // Home's MY JOURNAL card: home_journal_test draws it at 3.1x

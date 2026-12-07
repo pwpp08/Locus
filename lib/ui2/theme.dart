@@ -2041,6 +2041,274 @@ class HJ {
       F.caps.copyWith(fontSize: 10.5, height: 1.2, letterSpacing: 1.4);
 }
 
+/// ── WEEKLY PLANS ── Select a Weekly Plan, Plan Details, Behavior Goal, Plan
+/// Overview, the weekly results and Home's My Plan card, measured off the
+/// user's reference at 1.23 px to the dp (a 480 px wide capture of a 390 pt
+/// phone). Colours are sampled; sizes are the measured px divided by 1.23.
+class PL {
+  PL._();
+
+  // ── the page: slate teal at the top falling to near black ──
+  static const pageColors = [
+    Color(0xFF26333A), Color(0xFF1E292E), Color(0xFF181E23),
+    Color(0xFF13191B), Color(0xFF101617), Color(0xFF0E1313),
+  ];
+  static const pageStops = [0.0, .2, .4, .6, .8, 1.0];
+  static const foot = Color(0xFF0E1313);
+
+  // ── ink ──
+  static const ink = Color(0xFFFFFFFF);
+  static const lead = Color(0xFFB9C1C5);
+  static const body = Color(0xFFCBD3D6);
+  static const label = Color(0xFF9CA2A6);
+  static const dim = Color(0xFF8D9396);
+  static const hairline = Color(0xFF272E32);
+  static const onLight = Color(0xFF000000);
+
+  // ── Select a Weekly Plan: a tint per plan, bright corner to dark corner ──
+  static const boostHi = Color(0xFF512615);
+  static const boostLo = Color(0xFF1D1916);
+  static const boostInk = Color(0xFFEE7B45);
+  static const feelHi = Color(0xFF213E38);
+  static const feelLo = Color(0xFF131A1C);
+  static const feelInk = Color(0xFF7BC6AC);
+  /// A pale teal-white for the Feel Better title: green is not set in words.
+  static const feelTitle = Color(0xFFC9DDD6);
+  static const sleepHi = Color(0xFF2F3941);
+  static const sleepLo = Color(0xFF151B1E);
+  static const sleepInk = Color(0xFF98B2C2);
+  static const customCard = Color(0xFF282C2F);
+
+  // ── cards on the details page ──
+  static const cardTop = Color(0xFF30363A);
+  static const cardFoot = Color(0xFF2B3134);
+  static const rowCard = Color(0xFF292D2E);
+  static const slot = Color(0xFF3E4243);
+  static const chevDim = Color(0xFF626769);
+  static const chevBright = Color(0xFFCACED1);
+  static const info = Color(0xFF8CB0CA);
+
+  // ── the legend, and the 30-day average's tiers ──
+  static const poor = Color(0xFFF5B043);
+  static const sufficient = Color(0xFF8D9396);
+  static const optimal = C.optimal;
+  static const avgPoor = Color(0xFFF5B043);
+  static const avgSufficient = Color(0xFFB4B9BC);
+  static const avgOptimal = Color(0xFFFFFFFF);
+
+  // ── Behavior Goal ──
+  static const behTop = Color(0xFF1F2628);
+  static const behFoot = Color(0xFF262C31);
+  static const avoid = Color(0xFFFFA822);
+  static const doIt = Color(0xFF67AEE6);
+  static const dayChip = Color(0xFF383D3D);
+  static const onAccent = Color(0xFF14181A);
+  static const harmChip = Color(0xFF463D2C);
+  static const harmInk = Color(0xFFEBBC70);
+  static const helpChip = Color(0xFF19433A);
+  static const helpInk = Color(0xFFD3DDD9);
+  static const addBox = Color(0xFF2B3031);
+  static const footnote = Color(0xFF949899);
+
+  // ── Plan Overview ──
+  static const curTop = Color(0xFF353D41);
+  static const curFoot = Color(0xFF30373B);
+  static const goalTop = Color(0xFF1F2628);
+  static const goalFoot = Color(0xFF1D1F20);
+  static const track = Color(0xFF30363A);
+  static const column = Color(0xFF35393C);
+  static const barPast = Color(0xFF4D626F);
+  static const barToday = Color(0xFF7FA8C0);
+  static const barLabel = Color(0xFF7FA3BA);
+  static const grid = Color(0xFF2A2F2F);
+  static const goalLine = Color(0xFFFFFFFF);
+  static const goalTag = Color(0xFFFFFFFF);
+  static const cellRing = Color(0xFF575B5E);
+  static const cellMiss = Color(0xFF8A9094);
+  static const cellToday = Color(0xFFFFFFFF);
+  static const cellHitFill = Color(0xFF6D8FA3);
+  static const ringTrack = Color(0xFF454B50);
+  static const ringDone = C.optimal;
+
+  // ── Home: My Plan ──
+  static const homeCardTop = Color(0xFF30363A);
+  static const homeCardFoot = Color(0xFF2A2E31);
+  static const homeButton = Color(0xFF404448);
+  static const homeBar = Color(0xFF464C51);
+  static const artDisc = Color(0xFF3D4447);
+  static const artTrack = Color(0xFF3F464A);
+  static const emptyTop = Color(0xFF343C40);
+  static const emptyFoot = Color(0xFF2E3539);
+  static const link = DC.linkBlue;
+
+  // ── the results gauge ──
+  static const gaugeDone = Color(0xFF1AE6A6);
+  static const gaugeRest = Color(0xFF8D9396);
+
+  // ── sizes (dp) ──
+  static const gutter = 16.0;
+  static const gutterDetails = 20.0;
+  static const barH = 51.0;
+  static const rCard = BorderRadius.all(Radius.circular(11));
+  static const rSlot = BorderRadius.all(Radius.circular(8));
+  static const rChip = BorderRadius.all(Radius.circular(6));
+  static const buttonH = 49.0;
+  static const ringSize = 36.0;
+  static const ringStroke = 2.6;
+  static const cell = 32.0;
+  static const footerSpace = 112.0;
+  static const keyW = 11.0;
+  static const choiceIcon = 26.0;
+  static const cardPad = 16.0;
+  static const rowH = 55.0;
+  static const slotH = 39.0;
+  static const stepSize = 36.0;
+  static const planCardH = 58.0;
+  static const barThick = 4.0;
+  static const colInset = 7.0;
+  static const colW = 31.0;
+  static const chartH = 150.0;
+  static const goalTagH = 20.0;
+  static const goalTagW = 46.0;
+  static const barW = 15.0;
+  static const metricCell = 26.0;
+  static const dayCell = 34.0;
+  static const addH = 54.0;
+  static const impactKeyW = 34.0;
+  static const impactKeyH = 17.0;
+  static const dayChipH = 32.0;
+  static const boxSide = 30.0;
+  static const toggleW = 58.0;
+  static const toggleH = 30.0;
+  static const gaugeSize = 290.0;
+  static const gaugeTick = 3.2;
+  static const artW = 104.0;
+  static const artH = 96.0;
+  static const artBig = 48.0;
+  static const artSmall = 29.0;
+  static const artMid = 39.0;
+  static const homeButtonH = 39.0;
+  static const navOff = Color(0xFF4A5155);
+  static const barLabelToday = Color(0xFFA9C7DA);
+  static const chevW = 31.0;
+  static const chevH = 16.0;
+  static const rowValue = Color(0xFFB8BDBF);
+  static const labelOnCard = Color(0xFFB0B5B8);
+
+  // ── more colours: buttons, rings, legend ──
+  static const outlineFill = Color(0xFF151A1C);
+  static const outlineEdge = Color(0xFF3A4044);
+  static const ringInk = Color(0xFFD2D6DA);
+  static const cellMissFill = Color(0xFF2D3132);
+
+  // ── type ──
+  static const _f = F.family;
+  static const _fb = ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+  static const _n = F.numerals;
+  static const _nb = [
+    F.family, 'Manrope', 'Helvetica Neue', 'Helvetica', 'Arial',
+  ];
+
+  /// A page's own title: "Select a Weekly Plan", "Sleep Deeper".
+  static const title = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 22, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: -.3);
+
+  /// The line under it, and the card words on Select a Weekly Plan.
+  static const lede = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1.34,
+      fontWeight: FontWeight.w400, letterSpacing: 0);
+  static const cardName = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14.5, height: 1.3,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const cardText = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5, height: 1.4,
+      fontWeight: FontWeight.w400, letterSpacing: 0);
+
+  /// CHOOSE A PLAN, CUSTOM, "30-DAY AVG.", RECOMMENDED BEHAVIORS.
+  static const kicker = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 9.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.3);
+
+  /// Metrics (2), My Progress: a section's head.
+  static const head = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 20, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: -.2);
+
+  /// The caption under a chart.
+  static const caption = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.65,
+      fontWeight: FontWeight.w400, letterSpacing: 0);
+
+  /// The impact chip's words.
+  static const chip = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+
+  /// 11% in "11% ACCOMPLISHED".
+  static const progressFigure = TextStyle(
+      fontFamily: _n, fontFamilyFallback: _nb, fontSize: 17, height: 1.1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+
+  /// Poor, Sufficient, Optimal.
+  static const legend = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.2,
+      fontWeight: FontWeight.w400, letterSpacing: 0);
+
+  /// EDIT, SLEEP CONSISTENCY, LATE MEAL: tracked caps on a card.
+  static const caps = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static const capsSmall = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.3);
+
+  /// START PLAN, CONTINUE PLAN: the button's caps.
+  static const button = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.6);
+
+  /// The number on a metric card: 75 and 80.
+  static const figure = TextStyle(
+      fontFamily: _n, fontFamilyFallback: _nb, fontSize: 24, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0,
+      fontFeatures: [FontFeature.tabularFigures()]);
+  static const figureUnit = TextStyle(
+      fontFamily: _n, fontFamilyFallback: _nb, fontSize: 14, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+
+  /// A goal on Home and on the results screen.
+  static const goal = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14.5, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+
+  /// 1/3 in a ring, and a bar's value.
+  static const ringText = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1,
+      fontWeight: FontWeight.w600, letterSpacing: 0);
+
+  /// The weekday names over a chart (Mon…) and over the dots (MON…).
+  static const weekday = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10.5, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const weekdayCaps = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.1);
+
+  /// The value above a bar.
+  static const barValue = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11.5, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+
+  /// The weekly gauge's figure.
+  static const gaugeFigure = TextStyle(
+      fontFamily: _n, fontFamilyFallback: _nb, fontSize: 68, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+  static const gaugePct = TextStyle(
+      fontFamily: _n, fontFamilyFallback: _nb, fontSize: 28, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+}
+
 /// ── SPACING ── 4pt base ───────────────────────────────────────────────────
 class S {
   /// Half a step: the 2 pt optical nudge (a text baseline against an icon).

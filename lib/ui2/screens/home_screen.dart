@@ -44,6 +44,7 @@ import 'calibration.dart' show Calibration, CalibrationCard;
 import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
 import 'home/home_journal.dart' show HomeJournal;
+import '../plans/plan_home_card.dart' show HomeMyPlan;
 import '../../state/ai_master.dart';
 import 'coach.dart' show openCoachSheet;
 import 'coach_workout.dart' show TodayPlanCard;
@@ -1237,6 +1238,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           },
         ),
       ],
+
+      // My Plan sits above the dashboard, as the reference's does.
+      const HomeMyPlan(),
 
       _SectionHead(
         'My Dashboard',

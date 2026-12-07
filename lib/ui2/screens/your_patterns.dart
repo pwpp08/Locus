@@ -657,7 +657,7 @@ class _WeekdayPaint extends CustomPainter {
           Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
           Radius.circular(w * .28),
         ),
-        Paint()..color = lit ? C.dialStrain : DC.ink3.withValues(alpha: .45),
+        Paint()..color = lit ? C.dialStrain : _column,
       );
     }
   }
@@ -665,6 +665,10 @@ class _WeekdayPaint extends CustomPainter {
   @override
   bool shouldRepaint(_WeekdayPaint o) => o.r != r;
 }
+
+/// The unlit column: the old 45 % grey flattened onto the card, so it is
+/// opaque and the dashed mean really sits behind it instead of showing through.
+final Color _column = Color.alphaBlend(DC.ink3.withValues(alpha: .45), DC.card);
 
 /// A dashed horizontal rule across [width] at [y], in the mean's grey.
 void _dashed(Canvas canvas, double y, double width) {
@@ -704,8 +708,7 @@ class _WeeksPaint extends CustomPainter {
           Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
           Radius.circular(w * .28),
         ),
-        Paint()
-          ..color = v == hi ? C.dialStrain : DC.ink3.withValues(alpha: .45),
+        Paint()..color = v == hi ? C.dialStrain : _column,
       );
     }
   }

@@ -24,6 +24,7 @@ Future<List<String>?> openSelectBehaviors(
   required Future<JournalFieldSpec?> Function(BuildContext) onWriteOwn,
   List<String>? recommended,
   String? intro,
+  bool Function(JournalBehavior)? where,
 }) => AppSheet.open<List<String>>(
   c,
   scroll: true,
@@ -38,6 +39,7 @@ Future<List<String>?> openSelectBehaviors(
       onWriteOwn: onWriteOwn,
       recommended: recommended,
       intro: intro,
+      where: where,
     ),
 );
 
@@ -50,7 +52,12 @@ class SelectBehaviorsSheet extends StatefulWidget {
     this.top = JC.sheetTop,
     this.recommended,
     this.intro,
+    this.where,
   });
+
+  /// Offers only the behaviors this accepts (a weekly plan asks for yes/no
+  /// questions). Null offers them all.
+  final bool Function(JournalBehavior)? where;
 
   /// The first open: these lead the list under "TOP 10 FOR RECOVERY", the rest
   /// below them. Null is the plain sheet.
@@ -93,7 +100,7 @@ class _SelectBehaviorsSheetState extends State<SelectBehaviorsSheet> {
   List<JournalBehavior> get _all => [
     for (final s in _custom) JournalBehavior.custom(s),
     ...kJournalBehaviors,
-  ];
+  ].where(widget.where ?? (_) => true).toList();
 
   /// What the list shows: a search reaches every category; otherwise the tab.
   List<JournalBehavior> get _shown {
