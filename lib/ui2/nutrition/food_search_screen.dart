@@ -14,7 +14,6 @@ import '../../ai/food_ai.dart';
 import '../../data/db.dart' show LocalDb;
 import '../../data/nutrition_store.dart';
 import '../../data/off_lookup.dart';
-import '../../state/clock_format.dart' show use24HourClock;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../ui2.dart';
 import 'food_parts.dart';
@@ -405,13 +404,29 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           if (_tab == FoodSearchTab.search)
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x1, S.x4, S.x2),
-              child: AppField(
-                controller: _query,
-                hint: 'Search foods',
-                textInputAction: TextInputAction.search,
-                onChanged: _onQuery,
-                autocorrect: false,
-                autofocus: true,
+              // The app's resting search field: a card-ground box with a
+              // glyph, no outline of its own.
+              child: Container(
+                constraints: const BoxConstraints(minHeight: S.tap),
+                padding: const EdgeInsets.symmetric(horizontal: S.x4),
+                decoration: const BoxDecoration(
+                    color: HM.card, borderRadius: R.rMd),
+                child: Row(children: [
+                  Icon(LucideIcons.search, size: I.md, color: P.of(c).ink3),
+                  const SizedBox(width: S.x3),
+                  Expanded(
+                    child: AppField(
+                      controller: _query,
+                      bare: true,
+                      hint: 'Search foods',
+                      semanticLabel: 'Search foods',
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onQuery,
+                      autocorrect: false,
+                      autofocus: true,
+                    ),
+                  ),
+                ]),
               ),
             ),
           Expanded(child: _body(c)),
@@ -464,10 +479,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (_q.length < 2) {
       final empty =
           _picks.isEmpty && _recent.isEmpty && _frequent.isEmpty && _saved.isEmpty;
-      final h = DateTime.now().hour;
-      final label = use24HourClock
-          ? '${h.toString().padLeft(2, '0')}:00 picks'
-          : '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'} picks';
+      // What this person usually has around now, named for the meal.
+      final label =
+          '${mealName(widget.meal ?? mealForHour(DateTime.now().hour))} picks';
       return _list(c, [
         if (empty)
           _empty(c, LucideIcons.utensils, _loaded
@@ -540,8 +554,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (rows.isEmpty) return const [];
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(S.x1, S.x3, S.x1, S.x2),
-        child: Text(title, style: F.head.copyWith(color: P.of(c).ink)),
+        padding: const EdgeInsets.fromLTRB(S.x1, S.x4, S.x1, S.x2),
+        child: FoodKicker(title),
       ),
       for (final r in rows) _rowFor(c, r),
     ];
@@ -558,27 +572,40 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
         ),
       );
 
+  /// The coach's look: the violet-navy ground under a hairline edge, the orb
+  /// at the left (the sparkle of AI in the coach's own colours).
   Widget _generateRow(BuildContext c) {
-    final p = P.of(c);
-    return FoodCard(
-      pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+    return Pressable(
       onTap: _generate,
       semanticLabel: 'Generate with AI',
-      child: Row(children: [
-        Icon(LucideIcons.sparkles, size: I.md, color: p.ink),
-        const SizedBox(width: S.x3),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Generate with AI',
-                style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-            Text('Estimate "$_q" with your AI model',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: F.cap.copyWith(color: p.ink3)),
-          ]),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x3),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(HT.radius)),
+          border: Border.all(color: C.aiEdge, width: S.hair),
+          gradient: const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [C.aiPillA, C.aiPillB],
+          ),
         ),
-        Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
-      ]),
+        child: Row(children: [
+          const AiOrb(size: S.x10),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Generate with AI',
+                  style: F.body.copyWith(
+                      color: C.white, fontWeight: FontWeight.w700)),
+              Text('Estimate "$_q" with your AI model',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: F.cap.copyWith(color: C.aiWordDim)),
+            ]),
+          ),
+          const Icon(LucideIcons.chevronRight, size: I.md, color: C.aiWordDim),
+        ]),
+      ),
     );
   }
 }
@@ -610,8 +637,10 @@ class _FoodRow extends StatelessWidget {
       semanticLabel: cand.name,
       child: Row(children: [
         FoodGlyphDisc(
-            cand.isMeal ? LucideIcons.layers : LucideIcons.utensils, NC.food,
-            size: S.x10, soft: true),
+            cand.isMeal ? LucideIcons.layers : foodGlyph(cand.name),
+            NC.food,
+            size: S.x10,
+            soft: true),
         const SizedBox(width: S.x3),
         Expanded(
           child: Padding(

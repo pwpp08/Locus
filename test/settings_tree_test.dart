@@ -91,9 +91,9 @@ void main() {
 
   testWidgets('Privacy: two switches, then plain facts', (t) async {
     await pump(t, const PrivacySettings());
-    expect(find.text('CRASH REPORTS'), findsOneWidget);
+    expect(find.text('Crash reports'), findsOneWidget);
     for (final f in kPrivacyFacts) {
-      expect(find.text(f.$2.toUpperCase()), findsOneWidget, reason: f.$2);
+      expect(find.text(f.$2), findsOneWidget, reason: f.$2);
     }
     // Each fact with a door names it in its own words (drawn in bold).
     for (final f in kPrivacyFacts) {

@@ -7,9 +7,9 @@ import '../../l10n/display_text.dart';
 //     theatre — it clears a session that does not exist while leaving every
 //     byte on disk. The destructive action here is the honest one, and it says
 //     what it destroys.
-//   · Email, username, bio, location and date of birth are gone from the edit
-//     form. None of them feed a metric, and a field that changes nothing is a
-//     field that implies an account.
+//   · Email, username and bio are gone from the edit form: a field that
+//     changes nothing is a field that implies an account. City and country
+//     are there because the profile page shows them.
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -17,8 +17,6 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
-import '../../compute/profile.dart' show birthDateOf, wholeYearsOn;
-import '../../data/day_label.dart';
 import '../../health/health_export.dart' show HealthLinkState;
 import '../../l10n/app_localizations.dart';
 import '../../platform/tasker_bridge.dart';
@@ -31,17 +29,16 @@ import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../../telemetry/health_uploader.dart';
 import '../ui2.dart';
-import '../screens/weight_trend_screen.dart' show WeightTrendScreen;
 import '../../updater/update_service.dart';
-import '../onboarding/profile_setup.dart'
-    show BirthdayPage, BodyPage, NamePage, SexPage, nameFields, namesOf;
 import 'band_notifications.dart' show BandNotifications;
 import 'notices.dart' show NoticesScreen;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import 'data.dart' show DataScreen;
 import 'gestures.dart' show BandGestures;
 import 'storage_screen.dart' show StorageScreen;
+import 'edit_profile_view.dart' show EditProfileView;
 import 'gallery.dart';
+export 'edit_profile_view.dart' show EditProfileView;
 import 'profile.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
 
@@ -1012,6 +1009,9 @@ class NotificationSettingsView extends StatelessWidget {
 }
 
 // ══════════════════ EDIT PROFILE ══════════════════
+//
+// The form itself, [EditProfileView], is in edit_profile_view.dart; it is
+// re-exported here for the pages that import this file.
 
 class EditProfile extends StatelessWidget {
   /// The page's name; My account opens this form as itself.
@@ -1044,6 +1044,8 @@ class EditProfile extends StatelessWidget {
             'last_name',
             'username',
             'sex',
+            'city',
+            'country',
             'age',
             'birth_date',
             'height_cm',
@@ -1053,337 +1055,6 @@ class EditProfile extends StatelessWidget {
         });
         if (c.mounted) Navigator.of(c).maybePop();
       },
-    );
-  }
-}
-
-class EditProfileView extends StatefulWidget {
-  final Map<String, dynamic> initial;
-  final Future<void> Function(Map<String, dynamic> fields) onSave;
-
-  /// Display units for the height and weight fields. Null is metric, which is
-  /// also what the storage is — the conversion only exists for imperial.
-  final UnitsController? units;
-
-  final String? title;
-  final List<Widget> extra;
-
-  const EditProfileView(
-      {super.key,
-      required this.onSave,
-      this.initial = const {},
-      this.units,
-      this.title,
-      this.extra = const []});
-
-  @override
-  State<EditProfileView> createState() => _EditProfileViewState();
-}
-
-class _EditProfileViewState extends State<EditProfileView> {
-  late final UnitsController _u =
-      widget.units ?? UnitsController.seed(UnitSystem.metric);
-  late var _names = nameFields(
-      namesOf(widget.initial).first, namesOf(widget.initial).last);
-  late final _age =
-      TextEditingController(text: _s(widget.initial['age']));
-  late DateTime? _birth = birthDateOf(widget.initial);
-  late final _height =
-      TextEditingController(text: _u.heightField(widget.initial['height_cm'] as num?));
-  late final _weight =
-      TextEditingController(text: _u.weightField(widget.initial['weight_kg'] as num?));
-  late String? _sex = (widget.initial['sex'] as String?)?.toLowerCase();
-
-
-  static String _s(Object? v) => v == null ? '' : '$v';
-
-  @override
-  void dispose() {
-    _age.dispose();
-    _height.dispose();
-    _weight.dispose();
-    super.dispose();
-  }
-
-  /// A field that cannot be read is NOT a cleared field.
-  ///
-  /// Every key here is written unconditionally, precisely so a cleared one is
-  /// removed rather than merged over — which meant a typo ("78 kg", "78,5")
-  /// parsed to null and wiped the stored weight while the screen popped as if
-  /// it had saved. Blank still clears; a typo now stops the save and says so.
-  void _save() {
-    final l = AppLocalizations.of(context);
-    final age = Typed.of(_age.text);
-    final height = Typed.of(_height.text);
-    final weight = Typed.of(_weight.text);
-    final birth = _birth;
-    final bad = [
-      if (birth == null && age.bad) (l?.settingsAgeFieldLabel ?? 'Age'),
-      if (height.bad) uiText(context, _u.heightLabel),
-      if (weight.bad) uiText(context, _u.weightLabel),
-    ];
-    if (bad.isNotEmpty) {
-      sayUnreadable(context, bad);
-      return;
-    }
-    widget.onSave({
-      ..._names,
-      'sex': _sex,
-      // The birth date decides the age when there is one.
-      'age': birth == null
-          ? age.value?.round()
-          : wholeYearsOn(birth, DateTime.now()),
-      'birth_date': birth == null ? null : dayLabelOf(birth),
-      // Typed in the units on the label, stored in metric.
-      'height_cm': height.value == null ? null : _u.heightToCm(_height.text),
-      'weight_kg': weight.value == null ? null : _u.weightToKg(_weight.text),
-    });
-  }
-
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
-  String _sexWord(AppLocalizations? l) => switch (_sex) {
-        'm' => l?.settingsSexMale ?? 'Male',
-        'f' => l?.settingsSexFemale ?? 'Female',
-        'other' => 'Other',
-        _ => '',
-      };
-
-  String _birthWord() {
-    final b = _birth;
-    if (b == null) return '';
-    final years = wholeYearsOn(b, DateTime.now());
-    return '${b.day} ${_months[b.month - 1]} ${b.year} · $years';
-  }
-
-  /// One value, typed in a sheet: the field, and Done.
-  Future<void> _editText(String title, TextEditingController ctl,
-      TextInputType kind, {String? unit}) async {
-    final draft = TextEditingController(text: ctl.text);
-    final ok = await AppSheet.show<bool>(
-      context,
-      title: title,
-      child: Row(children: [
-          Expanded(
-            child: AppField(
-              controller: draft,
-              keyboardType: kind,
-              autofocus: true,
-              textStyle: F.head,
-              hint: AppLocalizations.of(context)?.settingsNotSetHint ?? 'Not set',
-            ),
-          ),
-          if (unit != null) ...[
-            const SizedBox(width: S.x3),
-            Text(unit, style: F.body.copyWith(color: P.of(context).ink2)),
-          ],
-        ]),
-      actions: [
-        Builder(
-          builder: (s) => BigButton('Done',
-              onTap: () => Navigator.of(s).pop(true)),
-        ),
-      ],
-    );
-    if (ok == true && mounted) setState(() => ctl.text = draft.text.trim());
-    draft.dispose();
-  }
-
-  /// The profile as this form holds it, for a setup page to start from.
-  Map<String, dynamic> get _current => {
-        ..._names,
-        'sex': _sex,
-        if (_birth case final b?) 'birth_date': dayLabelOf(b),
-        'height_cm': _u.heightToCm(_height.text),
-        'weight_kg': _u.weightToKg(_weight.text),
-      };
-
-  /// Opens one of setup's pages with SAVE; its answer comes back here and is
-  /// written with the rest when the form is saved.
-  Future<Map<String, dynamic>?> _page(
-          Widget Function(ValueChanged<Map<String, dynamic>> done,
-                  VoidCallback back)
-              build) =>
-      Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
-          builder: (r) => build((f) => Navigator.of(r).pop(f),
-              () => Navigator.of(r).pop())));
-
-  Future<void> _editName() async {
-    final f = await _page((done, back) => NamePage(
-        initial: _current,
-        editing: true,
-        action: 'SAVE',
-        progress: 1,
-        onBack: back,
-        onDone: done));
-    if (f != null && mounted) setState(() => _names = f);
-  }
-
-  Future<void> _editSex() async {
-    final f = await _page((done, back) => SexPage(
-        initial: _current,
-        action: 'SAVE',
-        progress: 1,
-        onBack: back,
-        onDone: done));
-    if (f != null && mounted) setState(() => _sex = f['sex'] as String?);
-  }
-
-  Future<void> _editBirthday() async {
-    final f = await _page((done, back) => BirthdayPage(
-        initial: _current,
-        action: 'SAVE',
-        progress: 1,
-        onBack: back,
-        onDone: done));
-    if (f != null && mounted) {
-      setState(() => _birth = DateTime.parse(f['birth_date'] as String));
-    }
-  }
-
-  Future<void> _editBody() async {
-    final f = await _page((done, back) => BodyPage(
-        initial: _current,
-        units: _u,
-        action: 'SAVE',
-        progress: 1,
-        onBack: back,
-        onDone: done));
-    if (f != null && mounted) {
-      setState(() {
-        _height.text = _u.heightField(f['height_cm'] as num?);
-        _weight.text = _u.weightField(f['weight_kg'] as num?);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    String unitOf(String label) {
-      final m = RegExp(r'\(([^)]+)\)').firstMatch(label);
-      return m == null ? '' : m.group(1)!;
-    }
-
-    final hUnit = unitOf(_u.heightLabel);
-    final wUnit = unitOf(_u.weightLabel);
-    String withUnit(String v, String unit) =>
-        v.isEmpty ? '' : (unit.isEmpty ? v : '$v $unit');
-    final rows = <Widget>[
-      _Line('Name',
-          value: (_names['name'] as String?) ?? '', onTap: _editName),
-      _Line('Sex',
-          value: _sexWord(l), onTap: _editSex),
-      _Line('Birthday', value: _birthWord(), onTap: _editBirthday),
-      if (_birth == null)
-        _Line('Age',
-            value: _age.text.trim(),
-            onTap: () =>
-                _editText('Age', _age, TextInputType.number, unit: 'years')),
-      _Line('Height',
-          value: withUnit(_height.text.trim(), hUnit), onTap: _editBody),
-      _Line('Weight',
-          value: withUnit(_weight.text.trim(), wUnit), onTap: _editBody),
-    ];
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(
-                widget.title ?? l?.settingsEditProfileNavTitle ?? 'Edit profile',
-                trailing: Pressable(
-                  semanticLabel: l?.actionSave ?? 'Save',
-                  onTap: _save,
-                  child: Text(l?.actionSave ?? 'Save',
-                      style: F.body.copyWith(
-                          color: p.ink, fontWeight: FontWeight.w600)),
-                )),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x10),
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: S.x4),
-                  decoration: moreCard(p),
-                  child: Column(children: [
-                    for (var i = 0; i < rows.length; i++) ...[
-                      if (i > 0) Divider(height: S.hair, color: p.line),
-                      rows[i],
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: S.x3),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: S.x4),
-                  decoration: moreCard(p),
-                  child: _Line('Weight over time',
-                      value: null,
-                      onTap: () => goto(c, const WeightTrendScreen())),
-                ),
-                const SizedBox(height: S.x3),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: S.x1),
-                  child: Text(
-                    'Your strain, calories, heart rate zones and Locus Age '
-                    'are worked out from these.',
-                    style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                  ),
-                ),
-                ...widget.extra,
-              ],
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-/// One line of Edit profile: what it is on the left, its value on the right,
-/// a chevron, and the whole line a tap.
-class _Line extends StatelessWidget {
-  final String label;
-
-  /// Null shows no value at all; empty says "Not set".
-  final String? value;
-  final VoidCallback onTap;
-  const _Line(this.label, {required this.value, required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel:
-          value == null || value!.isEmpty ? label : '$label, $value',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: S.x12 + S.x2),
-        child: Row(children: [
-          Text(label, style: F.body.copyWith(color: p.ink)),
-          const SizedBox(width: S.x4),
-          Expanded(
-            child: value == null
-                ? const SizedBox.shrink()
-                : Text(
-                    value!.isEmpty ? 'Not set' : value!,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.num(F.body)
-                        .copyWith(color: value!.isEmpty ? p.ink3 : p.ink2),
-                  ),
-          ),
-          const SizedBox(width: S.x2),
-          Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink3),
-        ]),
-      ),
     );
   }
 }

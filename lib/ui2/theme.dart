@@ -2012,7 +2012,7 @@ class JC {
 
   /// The question under a name on the sheet, and a row's small print.
   static const sub = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5, height: 1.25,
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.25,
       fontWeight: FontWeight.w500, letterSpacing: 0);
   static const searchText = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15.5, height: 1.2,
@@ -2307,6 +2307,497 @@ class PL {
   static const gaugePct = TextStyle(
       fontFamily: _n, fontFamilyFallback: _nb, fontSize: 28, height: 1,
       fontWeight: FontWeight.w700, letterSpacing: 0);
+}
+
+/// One material of the Levels badges: its metal, strip, ring and stars, lit
+/// and locked. Colours only; the shapes are in ui2/profile/level_badge.dart.
+class LVTone {
+  const LVTone({
+    required this.body,
+    required this.strip,
+    required this.sheen,
+    required this.outline,
+    required this.flapLift,
+    required this.locked,
+    required this.ring,
+    required this.arcFrom,
+    required this.arcTo,
+    required this.star,
+    required this.starLocked,
+    this.ringFaint,
+    this.gem,
+  });
+
+  /// The strap's metal at [LV.bodyStops], top to foot.
+  final List<Color> body;
+
+  /// The strip across the foot, and how bright the glint over it is.
+  final Color strip;
+  final double sheen;
+
+  /// The edge round the number.
+  final Color outline;
+
+  /// How far the side flaps are lifted toward white.
+  final double flapLift;
+
+  /// A locked tile: top, upper third, foot.
+  final List<Color> locked;
+
+  /// The ring, dim; the lit arc along its foot from [arcFrom] (at the ends)
+  /// to [arcTo] (at the bottom); the star lit and locked.
+  final Color ring, arcFrom, arcTo, star, starLocked;
+
+  /// The faint outer ring of diamond.
+  final Color? ringFaint;
+
+  /// Diamond only: the gem, light to deep.
+  final List<Color>? gem;
+}
+
+/// ── LEVELS ── the Levels page and its badges, measured off the reference ──
+class LV {
+  LV._();
+
+  // ── ground ──
+  static const hero = Color(0xFF1A2127);
+  static const grid = Color(0xFF111619);
+  static const ink = Color(0xFFFFFFFF);
+  static const matInk = Color(0xFF5B5C60);
+  static const heroMat = Color(0xFF61666C);
+  static const recInk = Color(0xFF888C8F);
+  static const lockedInk = Color(0xFF5B5C60);
+  static const track = Color(0xFF31393C);
+  static const fill = Color(0xFFFFFFFF);
+  static const helpInk = Color(0xFF60656B);
+  static const glyph = Color(0xFFC5C9CC);
+  static const shade = Color(0x26000000);
+  static const engrave = Color(0x40000000);
+  static const glint = Color(0xFFFFFFFF);
+  static const sheetInk = Color(0xFFB9C1C5);
+  static const toNextInk = Color(0xFF9AA0A4);
+
+  // ── the strap, in tenths of its height ──
+  /// Where [LVTone.body]'s colours sit down the strap.
+  static const bodyStops = [0.0, .26, .5, .74, .92, 1.0];
+
+  // ── sizes (dp) ──
+  static const barH = 66.0;
+  static const barLeft = 22.0;
+  static const titleLeft = 78.6;
+  static const helpSize = 28.0;
+  static const helpRight = 14.5;
+  static const helpStroke = 1.7;
+  static const heroBadge = 110.8;
+  static const heroTop = 3.4;
+  static const heroGapTop = 32.8;
+  static const heroGapMid = 8.4;
+  static const heroGapBar = 16.4;
+  static const heroFoot = 19.0;
+  static const toNextGap = 3.0;
+  static const progressInset = 55.0;
+  static const progressGap = 15.6;
+  static const progressBadge = 24.4;
+  static const glyphBadge = 14.2;
+  static const progressEnd = 14.6;
+  static const trackH = 9.5;
+  static const fillH = 4.7;
+  static const fillInset = 2.4;
+  static const gridBadge = 51.8;
+  static const gridTop = 9.6;
+  static const gridGap = 8.0;
+  static const gridRow = 20.0;
+  static const gridFoot = 20.0;
+  static const cellGapA = 2.4;
+  static const cellGapB = 5.3;
+
+  /// The badge's own square, as a multiple of the strap's height: wide enough
+  /// for the outermost ring of diamond.
+  static const box = 1.92;
+
+  // ── the badge, in units of the strap's height ──
+  static const strapW = .627;
+  static const bodyW = .566;
+  static const lockInk = Color(0xFFFFFFFF);
+
+  // ── type ──
+  static const _f = F.family;
+  static const _fb = ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+  static const _n = F.numerals;
+  static const _nb = [F.family, 'Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+
+  static const title = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: .8);
+  static const help = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+  static const heroMatStyle = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.3);
+  static const heroLevelStyle = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 19.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 2.3);
+  static const cellMat = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: .8);
+  static const cellLevel = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: .7);
+  static const cellRec = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13.5, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: .25);
+  static const toNext = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
+      fontWeight: FontWeight.w400, letterSpacing: .3);
+  static const sheetBody = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1.4,
+      fontWeight: FontWeight.w400, letterSpacing: 0);
+
+  /// The numeral on a badge: [size] is the font size, [paint] the edge when
+  /// the numeral is drawn as an outline.
+  static TextStyle numeral(double size, {Color? color, Paint? paint}) =>
+      TextStyle(
+        fontFamily: _n,
+        fontFamilyFallback: _nb,
+        fontSize: size,
+        height: 1,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0,
+        color: paint == null ? color : null,
+        foreground: paint,
+      );
+
+  // ── the ten materials, in the order they are climbed ──
+  static const tones = <LVTone>[
+    // carbon
+    LVTone(
+      body: [Color(0xFF2A2A2A), Color(0xFF3A3A38), Color(0xFF333332),
+        Color(0xFF242424), Color(0xFF2F2F2D), Color(0xFF2F2F2F)],
+      strip: Color(0xFF232323), sheen: .10, outline: Color(0xFF161616),
+      flapLift: .16,
+      locked: [Color(0xFF1B1E20), Color(0xFF202427), Color(0xFF181B1D)],
+      ring: Color(0xFF2A2F32), arcFrom: Color(0xFF8A9094),
+      arcTo: Color(0xFF5E6468), star: Color(0xFF8A9094),
+      starLocked: Color(0xFF2A2F32),
+    ),
+    // iron
+    LVTone(
+      body: [Color(0xFF323433), Color(0xFF3D3F41), Color(0xFF393E41),
+        Color(0xFF383D41), Color(0xFF404447), Color(0xFF404447)],
+      strip: Color(0xFF777777), sheen: .35, outline: Color(0xFF25282A),
+      flapLift: .5,
+      locked: [Color(0xFF1B2023), Color(0xFF1F2427), Color(0xFF191E21)],
+      ring: Color(0xFF2A2F32), arcFrom: Color(0xFF8A9094),
+      arcTo: Color(0xFF5E6468), star: Color(0xFF8A9094),
+      starLocked: Color(0xFF2A2F32),
+    ),
+    // steel
+    LVTone(
+      body: [Color(0xFF353535), Color(0xFF454545), Color(0xFF504C4D),
+        Color(0xFF54504F), Color(0xFF605655), Color(0xFF605655)],
+      strip: Color(0xFF777777), sheen: .35, outline: Color(0xFF2A2828),
+      flapLift: .5,
+      locked: [Color(0xFF1E2020), Color(0xFF232526), Color(0xFF1B1D1D)],
+      ring: Color(0xFF2A2F32), arcFrom: Color(0xFF8A9094),
+      arcTo: Color(0xFF5E6468), star: Color(0xFF8A9094),
+      starLocked: Color(0xFF2A2F32),
+    ),
+    // gunmetal
+    LVTone(
+      body: [Color(0xFF3D3E40), Color(0xFF525252), Color(0xFF5E5A5B),
+        Color(0xFF625E5F), Color(0xFF6D6563), Color(0xFF6D6563)],
+      strip: Color(0xFF7C7C7C), sheen: .35, outline: Color(0xFF353334),
+      flapLift: .45,
+      locked: [Color(0xFF212324), Color(0xFF272A2B), Color(0xFF1D1F20)],
+      ring: Color(0xFF2A2F32), arcFrom: Color(0xFF8A9094),
+      arcTo: Color(0xFF5E6468), star: Color(0xFF8A9094),
+      starLocked: Color(0xFF2A2F32),
+    ),
+    // titanium
+    LVTone(
+      body: [Color(0xFF535353), Color(0xFF656565), Color(0xFF686465),
+        Color(0xFF6A6667), Color(0xFF706464), Color(0xFF706464)],
+      strip: Color(0xFF858585), sheen: .38, outline: Color(0xFF3E3C3C),
+      flapLift: .4,
+      locked: [Color(0xFF26292A), Color(0xFF2D3031), Color(0xFF222526)],
+      ring: Color(0xFF2A2F32), arcFrom: Color(0xFF8A9094),
+      arcTo: Color(0xFF5E6468), star: Color(0xFF8A9094),
+      starLocked: Color(0xFF2A2F32),
+    ),
+    // bronze
+    LVTone(
+      body: [Color(0xFFA47552), Color(0xFFEEB580), Color(0xFFD39468),
+        Color(0xFFA36943), Color(0xFF8F5432), Color(0xFF8C502E)],
+      strip: Color(0xFFC78354), sheen: .62, outline: Color(0xFFC0916C),
+      flapLift: .04,
+      locked: [Color(0xFF382F26), Color(0xFF3E372D), Color(0xFF34271F)],
+      ring: Color(0xFF3E3935), arcFrom: Color(0xFFCB885D),
+      arcTo: Color(0xFFAE6942), star: Color(0xFFE6BA95),
+      starLocked: Color(0xFF3B3833),
+    ),
+    // silver
+    LVTone(
+      body: [Color(0xFF8E979D), Color(0xFFDDE2E5), Color(0xFFB5BCC1),
+        Color(0xFF8D969C), Color(0xFF737C82), Color(0xFF6F787E)],
+      strip: Color(0xFFA9B1B6), sheen: .62, outline: Color(0xFF9AA3A9),
+      flapLift: .06,
+      locked: [Color(0xFF2A2E31), Color(0xFF2C3033), Color(0xFF3C4043)],
+      ring: Color(0xFF2F3336), arcFrom: Color(0xFFC9CFD3),
+      arcTo: Color(0xFF8E979D), star: Color(0xFFDDE2E6),
+      starLocked: Color(0xFF2C3134),
+    ),
+    // gold
+    LVTone(
+      body: [Color(0xFF9A7424), Color(0xFFF2D27A), Color(0xFFD6AE48),
+        Color(0xFFA67C28), Color(0xFF86601C), Color(0xFF7F5A18)],
+      strip: Color(0xFFC49A3A), sheen: .6, outline: Color(0xFFB8903A),
+      flapLift: .05,
+      locked: [Color(0xFF332C19), Color(0xFF3B3623), Color(0xFF332C19)],
+      ring: Color(0xFF383320), arcFrom: Color(0xFFF0CB6E),
+      arcTo: Color(0xFFB98A2E), star: Color(0xFFF2D27A),
+      starLocked: Color(0xFF393627),
+    ),
+    // platinum
+    LVTone(
+      body: [Color(0xFF7F8E9A), Color(0xFFE6F0F7), Color(0xFFB9C8D3),
+        Color(0xFF8FA1AE), Color(0xFF6F808D), Color(0xFF687987)],
+      strip: Color(0xFFA2B3BF), sheen: .62, outline: Color(0xFF8FA0AC),
+      flapLift: .06,
+      locked: [Color(0xFF3B3D3C), Color(0xFF3E4243), Color(0xFF38383A)],
+      ring: Color(0xFF3D4142), arcFrom: Color(0xFFE4EAEE),
+      arcTo: Color(0xFF9AA3A8), star: Color(0xFFE6ECF0),
+      starLocked: Color(0xFF3A3F42),
+    ),
+    // diamond
+    LVTone(
+      body: [Color(0xFF2E8CA8), Color(0xFFBDEFF8), Color(0xFF7FD2E6),
+        Color(0xFF4FB0CC), Color(0xFF2E8CA8), Color(0xFF287E98)],
+      strip: Color(0xFF4FB0CC), sheen: .5, outline: Color(0xFF2E8CA8),
+      flapLift: .05,
+      locked: [Color(0xFF2C4047), Color(0xFF2C4047), Color(0xFF2C4047)],
+      ring: Color(0xFF2D4047), arcFrom: Color(0xFFA7E7F3),
+      arcTo: Color(0xFF4FB0CC), star: Color(0xFFBDEFF8),
+      starLocked: Color(0xFF3B5560), ringFaint: Color(0xFF26343A),
+      gem: [Color(0xFFD5F6FB), Color(0xFF8BDCEC), Color(0xFF4FB0CC),
+        Color(0xFF2E8CA8)],
+    ),
+  ];
+}
+
+/// ── PROFILE ── the profile page, Edit profile, the gender and photo sheets
+/// and the saved screen, measured off their references (about 2.95 px to the
+/// dp at a 412 wide phone). The ground, bar and cards of Data Highlights
+/// underneath are [PH] and [DC].
+class PF {
+  PF._();
+
+  // ── ground ──
+  static const page = Color(0xFF14191D);
+  static const washFoot = Color(0x00000000);
+  /// The wash behind the top of the profile with no photo to blur: neutral
+  /// slate, lightest at the top.
+  static const slateTop = Color(0xFF50565A);
+  static const slateMid = Color(0xFF292F33);
+  /// What darkens a blurred photo, top and foot, so any picture sits as the
+  /// reference's does: dim and soft.
+  static const washShadeTop = Color(0x66101417);
+  static const washShadeFoot = Color(0xE614191D);
+  static const washHeight = 440.0;
+  static const washBlur = 38.0;
+  /// Edit profile's page: slate at the top, going to near black.
+  static const editTop = Color(0xFF283339);
+  static const editMid = Color(0xFF171F22);
+  static const editFoot = Color(0xFF12171A);
+  static const editMidAt = .24;
+
+  // ── the profile page (dp) ──
+  static const photo = 118.0;
+  static const toPhoto = 30.0;
+  static const photoToName = 20.0;
+  static const nameToSub = 3.0;
+  static const editW = 105.0;
+  static const editH = 47.0;
+  static const editRadius = 14.0;
+  static const editGap = 12.0;
+  static const toSince = 19.0;
+  static const sinceH = 43.0;
+  static const sinceRadius = 14.0;
+  static const sincePadX = 15.0;
+  static const sinceMark = 20.0;
+  static const toCards = 21.0;
+  static const cardH = 182.0;
+  static const cardGap = 14.0;
+  static const cardRadius = 19.0;
+  static const rowH = 66.0;
+  static const cardPadX = 19.0;
+  static const chevronRight = 16.0;
+  static const chevronTop = 16.0;
+  static const artTop = 32.0;
+  static const artBox = 70.0;
+  static const badge = 45.0;
+  static const orb = 68.0;
+  static const artToTitle = 27.0;
+  static const titleToSub = 1.0;
+  static const toHeading = 28.0;
+  static const bulb = 24.0;
+  static const bulbToTitle = 16.0;
+  static const flame = 20.0;
+
+  static const cardTop = Color(0xFF2E3235);
+  static const cardFoot = Color(0xFF2A2F32);
+  static const edit = Color(0x24FFFFFF);
+  static const since = Color(0x59000000);
+  static const sinceRing = Color(0xFFFFFFFF);
+  static const soft = Color(0xFFB8BBBE);
+  static const chevron = Color(0xFF8B8E91);
+  static const memoryA = Color(0xFF2A2A46);
+  static const memoryB = Color(0xFF263346);
+  static const memoryC = Color(0xFF223A46);
+  static const avatarA = Color(0xFF4DB8EA);
+  static const avatarB = Color(0xFF6DF1CF);
+  static const avatarInk = Color(0xFF0B0F12);
+  static const bulbA = Color(0xFF8E7BFA);
+  static const bulbB = Color(0xFF5FAAFF);
+  static const spark = Color(0xFF6C9DFF);
+
+  // ── Edit profile ──
+  static const gutter = 20.0;
+  static const inset = 24.0;
+  static const barTitleTop = 46.0;
+  static const editPhoto = 118.0;
+  static const penW = 50.0;
+  static const penRadius = 15.0;
+  static const penHalo = 3.0;
+  static const penOutX = 25.0;
+  static const penOutY = 2.0;
+  static const penFill = Color(0xFF31393C);
+  static const penHaloInk = Color(0xFF1A2127);
+  static const toName = 24.0;
+  static const toFirst = 38.5;
+  static const labelToField = 10.0;
+  static const editToPhoto = 35.0;
+  static const fieldH = 52.0;
+  static const bodyFieldH = 65.0;
+  static const fieldGap = 28.5;
+  static const fieldPad = 19.0;
+  static const fieldBorder = .75;
+  static const fieldFill = Color(0xFF0A0D10);
+  static const fieldEdge = Color(0xFF222627);
+  static const label = Color(0xFFA9ADB0);
+  static const unit = Color(0xFFB8B9BB);
+  static const segH = 43.0;
+  static const segPad = 4.5;
+  static const segFill = Color(0xFF0C1013);
+  static const segEdge = Color(0xFF0A0B0D);
+  static const segOn = Color(0xFF27282A);
+  static const segOff = Color(0xFF9C9FA3);
+  static const bodyGap = 20.0;
+  static const toSave = 38.0;
+  static const saveH = 54.0;
+  static const saveOff = Color(0xFF282D30);
+  static const saveOffInk = Color(0xFF54585B);
+  static const toEnd = 36.0;
+
+  // ── sheets ──
+  static const sheetTop = Color(0xFF2A353B);
+  static const sheetFoot = Color(0xFF10151A);
+  static const sheetRadius = 30.0;
+  static const handleW = 72.0;
+  static const handleH = 5.0;
+  static const handle = Color(0xFF50595E);
+  static const sheetPadX = 24.0;
+  static const toTitle = 44.0;
+  static const titleToBody = 5.0;
+  static const toOptions = 28.0;
+  static const optionH = 54.0;
+  static const optionGap = 14.0;
+  static const optionPad = 19.0;
+  static const optionFill = Color(0xFF2C3235);
+  static const toButtons = 39.5;
+  static const buttonGap = 14.0;
+  static const outline = Color(0xFF404447);
+  static const outlineW = 1.5;
+  static const hintH = 50.0;
+  static const hintRadius = 12.0;
+  static const hintFill = Color(0xFF232B30);
+  static const hintInk = Color(0xFFB8BCC0);
+  static const cropRatio = .64;
+  static const cropMax = 300.0;
+  static const cropOut = 768.0;
+  static const cropZoom = 5.0;
+  static const toCrop = 28.0;
+  static const toHint = 24.0;
+  static const toActions = 20.0;
+  static const removeInk = Color(0xFFB8BBBE);
+
+  // ── saved screen ──
+  static const savedRing = 100.0;
+  static const savedStroke = 3.5;
+  static const savedMark = 38.0;
+  static const savedToTitle = 26.0;
+  static const savedGap = 8.0;
+  static const savedSub = Color(0xFF9A9A9A);
+  static const savedGround = Color(0xFF000000);
+
+  // ── type ──
+  static const _f = F.family;
+  static const _fb = ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+
+  static const initials = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 34, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 0);
+  static const name = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 26, height: 1.15,
+      fontWeight: FontWeight.w500, letterSpacing: -.2);
+  static const sub = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const editBtn = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.5);
+  static const sinceText = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const cardTitle = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.8);
+  static const cardSub = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13.5, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const streakValue = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15.5, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const bar = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.6);
+  static const fieldLabel = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.6);
+  static const fieldText = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const segText = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13.5, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: .2);
+  static const button = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 1.7);
+  static const sheetTitle = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 23, height: 1.2,
+      fontWeight: FontWeight.w500, letterSpacing: -.1);
+  static const sheetBody = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.27,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const hint = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const saved = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 2.2);
+  static const savedLine = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
 }
 
 /// ── SPACING ── 4pt base ───────────────────────────────────────────────────
@@ -2940,4 +3431,284 @@ class DV {
   static const watchA = Color(0xFF2E4566), watchB = Color(0xFF1A202C);
   static const scaleA = Color(0xFF574A30), scaleB = Color(0xFF25211A);
   static const hcA = Color(0xFF2F5249), hcB = Color(0xFF1A2522);
+}
+
+/// ── PRIVACY PAGES ── both privacy pages, measured off the reference screenshot
+/// (1216 px across, 2.95 px per dp): a slate page falling to near black, one
+/// rounded row card per setting lit by a faint white over the page, big
+/// sentence headings, grey paragraphs and a hairline between sections.
+class PV {
+  PV._();
+
+  /// The page: the top of the reference's slate down to its near-black.
+  static const pageColors = [
+    Color(0xFF283339), Color(0xFF1B2228), Color(0xFF13181C), Color(0xFF101518),
+  ];
+  static const pageStops = [0.0, .30, .53, 1.0];
+
+  /// A row card: white at 10.5% over the page, which is how the reference's
+  /// cards pick up the page's fall from slate to black.
+  static const card = Color(0x1AFFFFFF);
+
+  /// The rule between sections.
+  static const rule = Color(0x1AFFFFFF);
+  static const ruleH = 1.5;
+
+  /// Paragraph and value grey, and the chevron's.
+  static const lead = Color(0xFFBFC1C5);
+  static const chevron = Color(0xFF999A9E);
+
+  // ── measure (dp) ──
+  static const margin = 19.0;
+  static const rowH = 71.0;
+  static const gap = 19.0;
+  static const radius = 14.0;
+  static const rRow = BorderRadius.all(Radius.circular(radius));
+  static const inset = 19.0;
+
+  /// Space around a rule, and from a rule down to the next heading.
+  static const ruleAbove = 38.0;
+  static const ruleBelow = 19.0;
+
+  /// Between two paragraphs, and from the last line down to the cards.
+  static const paraGap = 9.0;
+  static const toCards = 19.0;
+
+  /// The first card under the intro, whose paragraph runs closer to it.
+  static const toFirstCard = 16.0;
+  static const headToBody = 5.0;
+
+  /// The foot paragraph's distance below the last card, and the page's foot.
+  static const footGap = 56.0;
+  static const bottom = 90.0;
+
+  // ── type ──
+  static const heading = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 25.6,
+      height: 30 / 25.6,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.3);
+  static const body = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 16,
+      height: 20.3 / 16,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1,
+      color: lead);
+  static const bullet = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 16,
+      height: 19.3 / 16,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1,
+      color: lead);
+  static const rowTitle = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 16,
+      height: 22 / 16,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -.1,
+      color: Color(0xFFFFFFFF));
+  static const rowValue = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 16,
+      height: 22 / 16,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1,
+      color: Color(0xFFC1C2C6));
+  /// A row's second line, under its title.
+  static const rowSub = TextStyle(
+      fontFamily: F.family,
+      fontFamilyFallback: ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'],
+      fontSize: 14,
+      height: 20 / 14,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1,
+      color: lead);
+}
+
+/// ── DAY STREAK ── the streak page, its explainer and its share sheet ───────
+///
+/// Measured off the reference screens (393 pt wide, 3 px to the pt).
+class SK {
+  SK._();
+
+  // ── ground and cards ──
+  static const ground = Color(0xFF0F1518);
+  static const card = Color(0xFF1F2628);
+  static const raised = Color(0xFF292D30);
+  static const shadow = Color(0x59000000);
+  static const hairline = Color(0xFF272E32);
+
+  // ── ink ──
+  static const ink = Color(0xFFFFFFFF);
+  static const sub = Color(0xFF9EA4A8);
+  static const body = Color(0xFFB4BABD);
+  static const label = Color(0xFF8A9094);
+  static const link = DC.linkBlue;
+
+  // ── the week row ──
+  static const missRing = Color(0xFF383C3F);
+  static const missCross = Color(0xFF8A9094);
+  static const dash = Color(0xFF4D5154);
+
+  // ── the milestone card ──
+  static const bar = Color(0xFFFF6324);
+  static const track = Color(0xFF494D50);
+  static const ringHi = Color(0xFFF2762F);
+  static const ringLo = Color(0xFFC9501C);
+  static const ringGreyHi = Color(0xFF6A6C6D);
+  static const ringGreyLo = Color(0xFF2E3233);
+  static const medalTop = Color(0xFF16191B);
+  static const medalFoot = Color(0xFF050606);
+  static const medalWarm = Color(0xFF2A1C14);
+
+  // ── the flames: a gold small one, an orange large one, a grey locked one ──
+  static const goldTop = Color(0xFFF5CD64);
+  static const goldMid = Color(0xFFE9B95A);
+  static const goldLow = Color(0xFFD9A850);
+  static const goldInner = Color(0xFFF1D7A4);
+  static const fireTip = Color(0xFFF38246);
+  static const fireHi = Color(0xFFFC6C2A);
+  static const fireMid = Color(0xFFF56329);
+  static const fireDeep = Color(0xFFE24F21);
+  static const fireLow = Color(0xFFC4501F);
+  static const fireInner = Color(0xFFED924B);
+  static const fireCore = Color(0xFFF7C27A);
+  static const greyTop = Color(0xFFB4B7B9);
+  static const greyLow = Color(0xFF5A5E61);
+  static const greyCore = Color(0xFF8E9295);
+  static const shade = Color(0xFF3A1206);
+  static const shine = Color(0xFFFFF1C9);
+  static const spark = Color(0xFFE9A94E);
+  static const sparkDim = Color(0xFF6B6F72);
+
+  // ── the share sheet ──
+  static const cardFlat = Color(0xFF1C2227);
+  static const warmTop = Color(0xFFC98A4E);
+  static const warmMid = Color(0xFF8D673D);
+  static const warmLow = Color(0xFF705432);
+  static const warmFade = Color(0xFF2A241D);
+  static const tile = Color(0xFFFFFFFF);
+  static const tileInk = Color(0xFF11181A);
+  static const tileDark = Color(0xFF2B2F33);
+  static const tileDarkInk = Color(0xFFE6E9EA);
+  static const rule = Color(0xFF43474A);
+  static const toast = Color(0xFF263138);
+  static const check = Color(0xFF0EC28C);
+
+  // ── the explainer's art ──
+  static const artTop = Color(0xFF353D43);
+  static const artFoot = Color(0xFF161C1F);
+  static const strap = Color(0xFF9AA3A8);
+  static const strapGlow = Color(0xFFFF6324);
+  static const calBody = Color(0xFF4A5156);
+  static const calFoot = Color(0xFF353B3F);
+  static const calDot = Color(0xFF5E9BDB);
+  static const studyTop = Color(0xFF232A44);
+  static const studyFoot = Color(0xFF1B3036);
+  static const warmPanelTop = Color(0xFF6A4A2B);
+  static const warmPanelFoot = Color(0xFF1C1A18);
+
+  // ── type ──
+  static TextStyle _t(double size, FontWeight w,
+          {double h = 1.25, double ls = 0, bool num = false}) =>
+      TextStyle(
+        fontFamily: num ? F.numerals : F.family,
+        fontFamilyFallback:
+            num ? const [F.family, 'Helvetica Neue', 'Arial'] : F._fb,
+        fontSize: size,
+        height: h,
+        fontWeight: w,
+        letterSpacing: ls,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  static final title = _t(24, FontWeight.w500, h: 1.2, ls: -.4);
+  static final tagline = _t(16, FontWeight.w400, h: 1.25);
+  static final statValue = _t(12, FontWeight.w700, h: 1.2);
+  static final statLabel = _t(13, FontWeight.w400, h: 1.15);
+  static final heroNum = _t(86, FontWeight.w700, h: 1, num: true);
+  static final cardCap = _t(11.5, FontWeight.w800, h: 1.15, ls: 1.3);
+  static final dayCap = _t(11, FontWeight.w700, h: 1.15, ls: 1.0);
+  static final medalNum = _t(34, FontWeight.w700, h: 1, num: true);
+  static final toGo = _t(12.5, FontWeight.w500, h: 1.2);
+  static final toGoSub = _t(12.5, FontWeight.w400, h: 1.3);
+  static final msgTitle = _t(16.5, FontWeight.w500, h: 1.2);
+  static final msgBody = _t(14.7, FontWeight.w400, h: 1.38);
+  static final button = _t(11, FontWeight.w800, h: 1.15, ls: 1.4);
+  static final cardTitle = _t(16, FontWeight.w500, h: 1.2);
+  static final cardBody = _t(13.5, FontWeight.w400, h: 1.28);
+  static final linkCap = _t(10.5, FontWeight.w800, h: 1.15, ls: 1.4);
+  static final howHead = _t(22.5, FontWeight.w500, h: 1.3, ls: -.3);
+  static final howH2 = _t(22, FontWeight.w500, h: 1.3, ls: -.3);
+  static final howBody = _t(14, FontWeight.w400, h: 1.4);
+  static final miniCap = _t(10, FontWeight.w800, h: 1.15, ls: 1.1);
+  static final miniDay = _t(9, FontWeight.w800, h: 1.15, ls: .8);
+  static final sheetTitle = _t(21.5, FontWeight.w500, h: 1.2, ls: -.2);
+  static final shareNum = _t(52, FontWeight.w700, h: 1, num: true);
+  static final shareTitle = _t(24, FontWeight.w500, h: 1.2, ls: -.3);
+  static final shareDate = _t(12, FontWeight.w700, h: 1.2);
+  static final shareSub = _t(13, FontWeight.w400, h: 1.2);
+  static final toggleLabel = _t(13, FontWeight.w500, h: 1.2);
+  static final via = _t(11, FontWeight.w800, h: 1.2, ls: 1.2);
+  static final tileLabel = _t(13, FontWeight.w500, h: 1.2);
+  static final toastText = _t(15, FontWeight.w500, h: 1.2);
+
+  // ── sizes (dp) ──
+  static const barH = 52.0;
+  static const stageH = 345.0;
+  static const flameFoot = 42.0;
+  static const smallW = 79.0;
+  static const smallH = 140.0;
+  static const midW = 100.0;
+  static const midH = 148.0;
+  static const bigW = 124.0;
+  static const bigH = 177.0;
+  static const heroNumTop = 272.0;
+  static const glowW = 300.0;
+  static const glowH = 150.0;
+  static const titleGap = 23.0;
+  static const taglineGap = 5.0;
+  static const statGap = 23.0;
+  static const statDivH = 32.0;
+  static const afterStats = 35.0;
+  static const gap = 16.0;
+  static const rCard = BorderRadius.all(Radius.circular(14));
+  static const weekH = 116.0;
+  static const dayCell = 32.0;
+  static const dayFlame = 28.0;
+  static const dashStroke = 1.8;
+  static const missStroke = 1.8;
+  static const milestoneH = 128.0;
+  static const medal = 59.0;
+  static const medalStroke = 2.6;
+  static const medalRow = 87.0;
+  static const barW = 153.0;
+  static const barThick = 4.0;
+  static const buttonH = 40.0;
+  static const learnH = 124.0;
+  static const calW = 55.0;
+  static const calH = 60.0;
+  static const artH = 190.0;
+  static const strapH = 130.0;
+  static const sheetCardW = 283.0;
+  static const sheetCardH = 400.0;
+  static const sheetCardR = 24.0;
+  static const shareFlameTop = 133.0;
+  static const shareTitleTop = 261.0;
+  static const shareDateTop = 308.0;
+  static const shareSubTop = 328.0;
+  static const shareFlameH = 92.0;
+  static const tileSide = 40.0;
+  static const tileR = 10.0;
+  static const tilesGap = 22.0;
+  static const toastH = 40.0;
+  static const grabW = 64.0;
 }

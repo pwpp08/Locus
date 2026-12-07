@@ -721,12 +721,41 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
               const SizedBox(height: S.x3),
               ErrorLine(_error!),
             ],
+            // With a photo the delete sits in the glass pane over it; without
+            // one it is a quiet line at the foot (the bar keeps one icon, so
+            // its title stays centred).
+            if (_editing && !hasPhoto) ...[
+              const SizedBox(height: S.x3),
+              Pressable(
+                onTap: _delete,
+                semanticLabel: 'Delete meal',
+                child: ExcludeSemantics(
+                  child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: S.tap),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(LucideIcons.trash2, size: I.md, color: C.danger),
+                        const SizedBox(width: S.x2),
+                        Text('Delete meal',
+                            style: F.cap.copyWith(
+                                color: C.danger, fontWeight: FontWeight.w700)),
+                      ]),
+                ),
+                ),
+              ),
+            ],
           ]),
         ),
       ],
     );
-    final dock = Padding(
-      padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
+    // One footer: a hairline over it, the outlined secondary action, the
+    // caution as a centred caption, then the primary button.
+    final dock = DecoratedBox(
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.line, width: S.hair))),
+      child: Padding(
+      padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (dockFix) ...[
           BigButton('Fix results',
@@ -756,7 +785,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
           ),
         ),
       ]),
-    );
+    ));
     return Column(children: [
       if (!hasPhoto)
         Padding(
@@ -767,10 +796,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
               _barIcon(c, LucideIcons.bookmark, _toggleSaved,
                   _saved ? 'Remove from saved foods' : 'Save food',
                   on: _saved),
-              if (_editing)
-                _barIcon(c, LucideIcons.trash2, _delete, 'Delete meal'),
             ]),
-            trailingWidth: _editing ? S.x12 * 2 : S.x12,
           ),
         ),
       Expanded(
@@ -901,7 +927,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.only(top: S.half),
-            child: const FoodGlyphDisc(LucideIcons.utensils, NC.food, size: S.x10),
+            child: FoodGlyphDisc(
+                foodGlyph(_title, meal: _meal), NC.food,
+                size: S.x10, soft: true),
           ),
           const SizedBox(width: S.x3),
           Expanded(child: _titleBlock(c)),
@@ -911,7 +939,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
   Widget _titleBlock(BuildContext c) {
     final p = P.of(c);
     final at = _atTs == null
-        ? 'No time'
+        ? 'Add a time'
         : formatClock(
             DateTime.fromMillisecondsSinceEpoch(_atTs! * 1000).hour,
             DateTime.fromMillisecondsSinceEpoch(_atTs! * 1000).minute);
@@ -940,7 +968,28 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
         Text(brand, style: F.cap.copyWith(color: p.ink3)),
       const SizedBox(height: S.x2),
       Row(children: [
-        FoodChip(at, icon: LucideIcons.clock, onTap: _pickTime),
+        // The time is a plain tappable line, not a second chip next to the
+        // meal chips below it.
+        Flexible(
+          child: Pressable(
+            onTap: _pickTime,
+            semanticLabel: 'Change time',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: S.x8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(LucideIcons.clock, size: I.sm, color: p.ink3),
+                const SizedBox(width: S.x1),
+                Flexible(
+                  child: Text(at,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: F.cap.copyWith(
+                          color: p.ink2, fontWeight: FontWeight.w600)),
+                ),
+              ]),
+            ),
+          ),
+        ),
         const Spacer(),
         if (_multi)
           _Stepper(
@@ -1542,6 +1591,43 @@ class _FoodFixPageState extends State<FoodFixPage> {
     }
   }
 
+  /// What is being fixed: the name, what it holds and its calories, so the
+  /// words typed below have something to point at.
+  Widget _summary(BuildContext c) {
+    final p = P.of(c);
+    final est = widget.previous;
+    double? kcal;
+    for (final i in est.items) {
+      if (i.kcal != null) kcal = (kcal ?? 0) + i.kcal!;
+    }
+    return FoodCard(
+      pad: const EdgeInsets.all(S.x4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const FoodGlyphDisc(LucideIcons.sparkles, NC.tileDescribe,
+            size: S.x10, soft: true),
+        const SizedBox(width: S.x3),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(est.title.isEmpty ? 'Meal' : est.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: F.body.copyWith(
+                    color: p.ink, fontWeight: FontWeight.w700)),
+            Text(
+              [for (final i in est.items) i.name].join(', '),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: F.cap.copyWith(color: p.ink3),
+            ),
+          ]),
+        ),
+        const SizedBox(width: S.x3),
+        Text(kcal == null ? '—' : '${fmtNum(kcal)} kcal',
+            maxLines: 1, style: F.nSmall.copyWith(color: p.ink)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -1552,20 +1638,13 @@ class _FoodFixPageState extends State<FoodFixPage> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: const NavBar('Nutrition'),
+            child: const NavBar('Fix result'),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x6),
               children: [
-                Row(children: [
-                  Icon(LucideIcons.sparkles, size: I.lg, color: p.ink),
-                  const SizedBox(width: S.x2),
-                  Expanded(
-                    child: Text('Fix result',
-                        style: F.t1.copyWith(color: p.ink)),
-                  ),
-                ]),
+                _summary(c),
                 const SizedBox(height: S.x4),
                 if (!ready)
                   const FoodAiOffCard(what: 'Fixing results')
@@ -1576,22 +1655,28 @@ class _FoodFixPageState extends State<FoodFixPage> {
                         child: FoodAnalyzingPill(caption: 'Updating the estimate')),
                   )
                 else ...[
-                  AppField(
-                    controller: _ctl,
-                    hint: 'Describe what needs to be fixed',
-                    minLines: 3,
-                    maxLines: 6,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.sentences,
-                    onChanged: (_) => setState(() {}),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: S.x4, vertical: S.x2),
+                    decoration: const BoxDecoration(
+                        color: HM.card, borderRadius: R.rMd),
+                    child: AppField(
+                      controller: _ctl,
+                      bare: true,
+                      hint: 'Describe what needs to be fixed',
+                      semanticLabel: 'What needs to be fixed',
+                      minLines: 3,
+                      maxLines: 6,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (_) => setState(() {}),
+                    ),
                   ),
                   const SizedBox(height: S.x3),
-                  FoodCard(
-                    pad: const EdgeInsets.all(S.x4),
-                    child: Text(
-                      'Example: it was 2 eggs, not 3, and there was no butter.',
-                      style: F.cap.copyWith(color: p.ink2, height: 1.5),
-                    ),
+                  Text(
+                    'Example: it was 2 eggs, not 3, and there was no butter.',
+                    textAlign: TextAlign.center,
+                    style: F.cap.copyWith(color: p.ink3, height: 1.5),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: S.x3),

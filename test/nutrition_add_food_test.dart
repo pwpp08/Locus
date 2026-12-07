@@ -365,7 +365,7 @@ void main() {
     final fields = find.byType(TextFormField);
     await t.enterText(fields.at(1), '20');
     await t.pump();
-    await t.enterText(find.byType(TextFormField).at(2), '10');
+    await t.enterText(find.byType(TextFormField).at(3), '10');
     await t.pump();
     await _snap(t, 'quick_add');
     expect(find.textContaining('Macro sum is 170'), findsOneWidget);

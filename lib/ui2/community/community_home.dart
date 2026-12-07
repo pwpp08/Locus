@@ -449,8 +449,9 @@ Widget _outlineRow(BuildContext c,
       onTap: onTap,
       semanticLabel: label,
       child: Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: S.x4),
+        // A floor, not a fixed height: large text grows the row.
+        constraints: BoxConstraints(minHeight: height),
+        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
         decoration: BoxDecoration(
           color: Color.alphaBlend(P.of(c).card.withValues(alpha: .3), P.of(c).bg),
           borderRadius: R.rXl,

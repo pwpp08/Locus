@@ -11,6 +11,7 @@
 // knows — how much it has measured, and from what.
 
 import 'dart:io';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ import '../../updater/update_service.dart';
 import '../components/update_dialog.dart' show UpdateDialog;
 import 'data_highlights.dart' show DataHighlightsScreen;
 import 'device_settings.dart' show DeviceSettings;
+import 'profile_sheets.dart' show changeProfilePhoto;
 import 'report_issue.dart' show ReportIssueScreen;
 import 'settings.dart';
 import 'settings_tree.dart';
@@ -428,20 +430,36 @@ class ProfilePhoto {
     return p.isNotEmpty && File(p).existsSync() ? p : null;
   }
 
-  /// Ask for an image and make it the picture. False when nothing was
-  /// picked. The copy gets a new name each time, so an image cache keyed on
-  /// the path never shows the previous picture.
-  static Future<bool> pick() async {
+  /// Ask for an image. The path of what was picked, or null when nothing was.
+  static Future<String?> chooseFile() async {
     final picked = await FilePicker.platform.pickFiles(type: FileType.image);
-    final src = picked?.files.single.path;
+    return picked?.files.single.path;
+  }
+
+  /// Ask for an image and make it the picture as it is. False when nothing
+  /// was picked. The copy gets a new name each time, so an image cache keyed
+  /// on the path never shows the previous picture.
+  static Future<bool> pick() async {
+    final src = await chooseFile();
     if (src == null) return false;
-    final dir = await getApplicationDocumentsDirectory();
     final ext = src.contains('.') ? src.substring(src.lastIndexOf('.')) : '';
-    final dest =
-        '${dir.path}/profile_photo_${DateTime.now().millisecondsSinceEpoch}$ext';
+    final dest = await _newPath(ext);
     await File(src).copy(dest);
     await _replace(dest);
     return true;
+  }
+
+  /// Make [bytes], an encoded image already cropped to the circle, the
+  /// picture.
+  static Future<void> saveBytes(Uint8List bytes, {String ext = '.jpg'}) async {
+    final dest = await _newPath(ext);
+    await File(dest).writeAsBytes(bytes, flush: true);
+    await _replace(dest);
+  }
+
+  static Future<String> _newPath(String ext) async {
+    final dir = await getApplicationDocumentsDirectory();
+    return '${dir.path}/profile_photo_${DateTime.now().millisecondsSinceEpoch}$ext';
   }
 
   static Future<void> remove() => _replace(null);
@@ -491,22 +509,7 @@ class ProfilePhotoHeader extends StatelessWidget {
   final String? name;
   const ProfilePhotoHeader({super.key, this.name});
 
-  Future<void> _change(BuildContext c) async {
-    final has = ProfilePhoto.path.value != null;
-    if (!has) {
-      await ProfilePhoto.pick();
-      return;
-    }
-    final choice = await AppDialog.show(
-      c,
-      title: 'Profile picture',
-      body: 'Choose a new picture, or remove this one.',
-      primary: 'Choose new',
-      destructive: 'Remove',
-    );
-    if (choice == DialogChoice.primary) await ProfilePhoto.pick();
-    if (choice == DialogChoice.destructive) await ProfilePhoto.remove();
-  }
+  Future<void> _change(BuildContext c) => changeProfilePhoto(c);
 
   @override
   Widget build(BuildContext c) {

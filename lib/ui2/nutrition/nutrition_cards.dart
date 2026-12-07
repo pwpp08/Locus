@@ -17,7 +17,7 @@ import '../../ai/food_ai.dart' show FoodEstimate;
 import '../../ai/food_jobs.dart';
 import '../../data/nutrition_store.dart';
 import '../ui2.dart';
-import 'food_parts.dart' show FoodAnalyzingPill;
+import 'food_parts.dart' show FoodAnalyzingPill, foodGlyph;
 
 // ══════════════════ the ground ══════════════════
 
@@ -516,12 +516,20 @@ class _DialPainter extends CustomPainter {
     for (var i = 1; i < 4; i++) {
       ring(first + (i - 1) * pitch, thin, fracs[i], colors[i]);
     }
+    // The second lap: what was eaten past the target, over the full ring.
+    if (fracs.length > 4 && fracs[4] > 0) {
+      final d = s.shortestSide;
+      Ring(fracs[4], C.poor, Colors.transparent,
+              stroke: outer, solid: true, softEnds: true)
+          .paint(cv, Size.square(d));
+    }
   }
 
   @override
   bool shouldRepaint(_DialPainter o) {
-    for (var i = 0; i < 4; i++) {
-      if (o.fracs[i] != fracs[i] || o.colors[i] != colors[i]) return true;
+    for (var i = 0; i < fracs.length; i++) {
+      if (o.fracs[i] != fracs[i]) return true;
+      if (i < 4 && o.colors[i] != colors[i]) return true;
     }
     return false;
   }
@@ -673,10 +681,19 @@ class _CalorieCardState extends State<CalorieCard> {
     final String caption = left
         ? (over ? 'over' : 'kcal left')
         : (t == null ? 'kcal eaten' : 'of ${nutriInt(t)} kcal');
+    // Past the target the ring keeps its weight: the lap is full in ink and
+    // the overshoot runs on top of it as a second, amber lap.
+    final overshoot = (t != null && t > 0 && e != null && e > t)
+        ? (e / t - 1).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    final overLine = (!left && t != null && e != null && e > t)
+        ? '${nutriInt(e - t)} over'
+        : null;
     final macros = widget.macros.take(3).toList();
     final fracs = [
       (t == null || t <= 0 || e == null) ? 0.0 : (e / t).clamp(0, 1).toDouble(),
       for (var i = 0; i < 3; i++) i < macros.length ? macros[i].fraction : 0.0,
+      overshoot,
     ];
     final colors = [
       p.ink,
@@ -690,7 +707,7 @@ class _CalorieCardState extends State<CalorieCard> {
       child: SizedBox.square(
         dimension: _dial,
         child: TweenAnimationBuilder<List<double>>(
-          tween: _Fracs(begin: const [0, 0, 0, 0], end: fracs),
+          tween: _Fracs(begin: const [0, 0, 0, 0, 0], end: fracs),
           duration: motion(c, Motion.roll),
           curve: _settle,
           builder: (c, f, _) => CustomPaint(
@@ -711,6 +728,13 @@ class _CalorieCardState extends State<CalorieCard> {
                         maxLines: 1,
                         style: F.over.copyWith(
                             color: p.ink3, letterSpacing: 0)),
+                    if (overLine != null)
+                      Text(overLine,
+                          maxLines: 1,
+                          style: F.over.copyWith(
+                              color: C.poor,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0)),
                   ]),
                 ),
                 ),
@@ -843,9 +867,10 @@ class MealHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: HM.caps.copyWith(color: HM.label)),
         ),
-        Text(v == null ? '—' : '${nutriInt(v)} kcal',
-            maxLines: 1,
-            style: F.num(F.cap).copyWith(color: p.ink2)),
+        if (v != null)
+          Text('${nutriInt(v)} kcal',
+              maxLines: 1,
+              style: F.num(F.cap).copyWith(color: p.ink2)),
       ]),
     );
   }
@@ -933,24 +958,31 @@ class EntryCard extends StatelessWidget {
             TimeOfDay.fromDateTime(
                 DateTime.fromMillisecondsSinceEpoch(ts * 1000)),
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c));
+    // A figure nobody reported is left out, not drawn as a dash; a food with
+    // no figures at all says what to do.
     final k = item.kcal;
-    final kcal = Text(
-        k.value == null ? '—' : '${nutriInt(k.value)} kcal',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: F.nSmall.copyWith(color: p.ink));
+    final kcal = k.value == null
+        ? null
+        : Text('${nutriInt(k.value)} kcal',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: F.nSmall.copyWith(color: p.ink));
     final dots = [
-      _Dot(NC.protein, _grams(item.protein)),
-      _Dot(NC.carbs, _grams(item.carbs)),
-      _Dot(NC.fat, _grams(item.fat)),
+      if (item.protein.value != null)
+        _Dot(NC.protein, _grams(item.protein)),
+      if (item.carbs.value != null) _Dot(NC.carbs, _grams(item.carbs)),
+      if (item.fat.value != null) _Dot(NC.fat, _grams(item.fat)),
     ];
+    final bare = kcal == null && dots.isEmpty;
     return _card(
       onTap: onTap,
       onLongPress: onLongPress,
       label: item.title,
       pad: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x3),
       Row(children: [
-        _Thumb(path: item.photoPath, icon: mealIcon(item.meal)),
+        _Thumb(
+            path: item.photoPath,
+            icon: foodGlyph(item.title, meal: item.meal)),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(
@@ -974,11 +1006,17 @@ class EntryCard extends StatelessWidget {
                 ],
               ]),
               const SizedBox(height: S.x1),
-              if (bigText(c))
-                Wrap(spacing: S.x3, runSpacing: S.x1, children: [kcal, ...dots])
+              if (bare)
+                Text('Tap to add numbers',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.cap.copyWith(color: p.ink3))
+              else if (bigText(c))
+                Wrap(spacing: S.x3, runSpacing: S.x1,
+                    children: [?kcal, ...dots])
               else
                 Row(children: [
-                  Expanded(child: kcal),
+                  Expanded(child: kcal ?? const SizedBox.shrink()),
                   for (var i = 0; i < dots.length; i++) ...[
                     if (i > 0) const SizedBox(width: S.x3),
                     dots[i],
@@ -1045,6 +1083,38 @@ class JobCard extends StatelessWidget {
         ]),
     };
 
+    if (job.state == FoodJobState.analyzing) {
+      // One row of the log: the photo if there is one, then the coach's
+      // analysing pill at full width, with the shimmer.
+      final words = job.text.trim();
+      final label = job.photo != null
+          ? (job.labelPhoto ? 'Reading your label…' : 'Analyzing your photo…')
+          : (words.isEmpty ? 'Analyzing…' : 'Estimating “$words”…');
+      return Row(children: [
+        if (job.photo != null) ...[
+          SizedBox.square(
+            dimension: S.x16,
+            child: ClipRRect(
+              borderRadius: R.rMd,
+              child: Image.memory(job.photo!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stack) =>
+                      const ColoredBox(color: HM.card)),
+            ),
+          ),
+          const SizedBox(width: S.x2),
+        ],
+        Expanded(
+          child: FoodAnalyzingPill(
+              expand: true,
+              side: bigText(c) ? S.x16 * 2.5 : S.x16,
+              label: label,
+              sub: 'Keeps going if you leave'),
+        ),
+      ]);
+    }
+
     return _card(
       onTap: job.state == FoodJobState.ready ? onTap : null,
       label: title,
@@ -1062,20 +1132,11 @@ class JobCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (job.state == FoodJobState.analyzing)
-                  SizedBox(
-                    height: S.x8,
-                    child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: FoodAnalyzingPill()),
-                  )
-                else
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: F.body.copyWith(
-                          color: p.ink, fontWeight: FontWeight.w700)),
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.body.copyWith(
+                        color: p.ink, fontWeight: FontWeight.w700)),
                 const SizedBox(height: S.half),
                 Text(sub,
                     maxLines: 2,
@@ -1165,10 +1226,15 @@ class NutritionLinkCard extends StatelessWidget {
     required this.title,
     this.sub = '',
     this.onTap,
+    this.bars,
   });
   final IconData icon;
   final String title, sub;
   final VoidCallback? onTap;
+
+  /// Seven days as a small bar chart (1.0 is the day's target; null is a day
+  /// with nothing logged): the door to Trends carries this week's shape.
+  final List<double?>? bars;
 
   @override
   Widget build(BuildContext c) {
@@ -1200,9 +1266,50 @@ class NutritionLinkCard extends StatelessWidget {
             ],
           ),
         ),
+        if (bars != null) ...[
+          const SizedBox(width: S.x3),
+          _MiniBars(bars!),
+        ],
         const SizedBox(width: S.x2),
         Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
       ]),
+    );
+  }
+}
+
+/// Seven thin bars on a baseline, the day's calories against its target.
+class _MiniBars extends StatelessWidget {
+  const _MiniBars(this.v);
+  final List<double?> v;
+
+  static const _h = S.x8;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return SizedBox(
+      height: _h,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < v.length; i++) ...[
+            if (i > 0) const SizedBox(width: S.half * 3),
+            Container(
+              width: S.x1 + S.half,
+              height: v[i] == null
+                  ? S.x1 - S.half
+                  : (_h * v[i]!.clamp(.12, 1.0)).toDouble(),
+              decoration: BoxDecoration(
+                color: v[i] == null
+                    ? NC.track
+                    : (v[i]! > 1 ? C.poor : p.ink2),
+                borderRadius: R.rPill,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

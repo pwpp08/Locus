@@ -344,6 +344,21 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ];
   }
 
+  /// This week's calories as bars: against the target when there is one, else
+  /// against the biggest day.
+  List<double?> _bars(NutritionDayView v) {
+    final strip = _strip(v);
+    final t = v.goals.kcal;
+    final top = v.weekKcal.values.fold<double>(0, (a, b) => b > a ? b : a);
+    final base = (t != null && t > 0) ? t : top;
+    return [
+      for (final d in strip)
+        (base <= 0 || v.weekKcal[d.day] == null)
+            ? null
+            : v.weekKcal[d.day]! / base,
+    ];
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -552,8 +567,9 @@ class _NutritionScreenState extends State<NutritionScreen> {
               reveal(NutritionLinkCard(
                 icon: LucideIcons.chartColumn,
                 title: 'Trends',
-                sub: 'Weeks of calories, macros and what you burn.',
+                sub: 'Calories and macros',
                 onTap: _trends,
+                bars: _bars(v),
               )),
             ]),
           ),

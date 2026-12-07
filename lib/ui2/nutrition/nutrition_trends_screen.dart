@@ -558,15 +558,19 @@ class _AveragesCard extends StatelessWidget {
             label: name('Counted in averages'),
             value: '$counted',
           ),
-          const SizedBox(height: S.x3),
-          head(),
-          row('Calories', win.meanKcal, g.kcal, p.ink, unit: ' kcal'),
-          _hair(p),
-          row('Protein', win.meanProtein, g.proteinG, NC.protein),
-          _hair(p),
-          row('Carbs', win.meanCarbs, g.carbsG, NC.carbs),
-          _hair(p),
-          row('Fat', win.meanFat, g.fatG, NC.fat),
+          // With no complete day there is nothing to average: no table of
+          // dashes, just the reason below.
+          if (counted > 0) ...[
+            const SizedBox(height: S.x3),
+            head(),
+            row('Calories', win.meanKcal, g.kcal, p.ink, unit: ' kcal'),
+            _hair(p),
+            row('Protein', win.meanProtein, g.proteinG, NC.protein),
+            _hair(p),
+            row('Carbs', win.meanCarbs, g.carbsG, NC.carbs),
+            _hair(p),
+            row('Fat', win.meanFat, g.fatG, NC.fat),
+          ],
           _Note(
             counted == 0
                 ? 'No complete day in this range yet. A day counts once it is logged through the evening with calories on every entry.'

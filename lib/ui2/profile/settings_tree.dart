@@ -28,6 +28,7 @@ import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../../state/units_controller.dart';
 import '../community/community.dart' show CommunityScreen;
+import 'privacy_parts.dart';
 import 'import_hub.dart' show ImportHubScreen;
 import '../screens/coach.dart' show CoachSetup, openCoachSheet;
 import '../screens/ai_sent_screen.dart' show openAiSent;
@@ -720,27 +721,49 @@ class PrivacySettings extends StatelessWidget {
     final app = c.watch<AppState>();
     final l = AppLocalizations.of(c);
     final showShare = kHealthDataContributionEnabled || app.healthShareConsent;
-    return settingsPage(c, 'Privacy settings', [
-      settingsGroup(c, 'What you share', [
-        SetRow(LucideIcons.bug, C.dialStrain,
-            l?.settingsCrashReportsRowTitle ?? 'Crash reports',
-            sub: l?.settingsCrashReportsRowSub ??
-                'Nothing is sent until you say so',
-            switchValue: app.telemetryConsent,
-            onTap: () => app.setTelemetryConsent(!app.telemetryConsent)),
-        if (showShare)
-          SetRow(LucideIcons.cloudUpload, C.dialStrain,
-              l?.settingsContributeHealthDataRowTitle ??
-                  'Contribute my health data',
-              sub: l?.settingsContributeHealthDataRowSub ??
-                  'Uploads your whole database once a day, on '
-                      'Wi-Fi and charging, to improve the algorithms',
-              switchValue: app.healthShareConsent,
-              onTap: () => toggleHealthShare(c, app)),
+    final crashOn = app.telemetryConsent;
+    return privacyPage(c, 'Privacy', [
+      ...privacyIntro('Your Data Stays Yours', [
+        'Locus keeps everything your band records on this phone. Nothing '
+            'leaves it unless you switch something on below.',
+        'Both choices start off, and you can change them whenever you like.',
       ]),
-      settingsGroup(c, 'How Locus treats your data', [
-        for (final (icon, title, body) in kPrivacyFacts)
-          _privacyFact(c, icon, title, body),
+      ...privacyRule(),
+      ...privacyIntro('What You Share', [
+        'Choose what, if anything, leaves this phone.',
+      ]),
+      ...privacyCards([
+        PrivacyRow(
+          l?.settingsCrashReportsRowTitle ?? 'Crash reports',
+          below: Text(
+              l?.settingsCrashReportsRowSub ??
+                  'Nothing is sent until you say so',
+              style: PV.rowSub),
+          trailing: AppSwitch(crashOn, (_) => app.setTelemetryConsent(!crashOn)),
+          onTap: () => app.setTelemetryConsent(!crashOn),
+        ),
+        if (showShare)
+          PrivacyRow(
+            l?.settingsContributeHealthDataRowTitle ??
+                'Contribute my health data',
+            below: Text(
+                l?.settingsContributeHealthDataRowSub ??
+                    'Uploads your whole database once a day, on '
+                        'Wi-Fi and charging, to improve the algorithms',
+                style: PV.rowSub),
+            trailing: AppSwitch(
+                app.healthShareConsent, (_) => toggleHealthShare(c, app)),
+            onTap: () => toggleHealthShare(c, app),
+          ),
+      ]),
+      ...privacyRule(),
+      ...privacyIntro('How Locus Treats Your Data', [
+        'Plain facts about what the app does with your information. Where '
+            'one has a setting, tap it to go there.',
+      ]),
+      ...privacyCards([
+        for (final (_, title, body) in kPrivacyFacts)
+          _privacyFact(c, title, body),
       ]),
     ]);
   }
@@ -773,12 +796,11 @@ class PrivacySettings extends StatelessWidget {
       _ => null,
     };
 
-/// One privacy fact: a door to its setting when it has one, the words that
-/// name the setting in bold.
-Widget _privacyFact(BuildContext c, IconData icon, String title, String body) {
-  final p = P.of(c);
+/// One privacy fact as a row card: its title, the short body in grey under it
+/// (the words that name a setting in bold) and a chevron when it has a door.
+Widget _privacyFact(BuildContext c, String title, String body) {
   final link = privacyLink(title);
-  final style = F.cap.copyWith(color: p.ink2, height: 1.5);
+  const style = PV.rowSub;
   final at = link == null ? -1 : body.indexOf(link.$1);
   final text = at < 0
       ? Text(body, style: style)
@@ -786,42 +808,16 @@ Widget _privacyFact(BuildContext c, IconData icon, String title, String body) {
           TextSpan(text: body.substring(0, at)),
           TextSpan(
               text: link!.$1,
-              style: style.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+              style: style.copyWith(
+                  color: P.of(c).ink, fontWeight: FontWeight.w700)),
           TextSpan(text: body.substring(at + link.$1.length)),
         ]));
-  final row = Padding(
-    padding: const EdgeInsets.symmetric(vertical: S.x4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: I.lg + S.x1,
-          child: Icon(icon, size: I.lg, color: p.ink2),
-        ),
-        const SizedBox(width: S.x5),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title.toUpperCase(), style: setRowTitle(p)),
-              const SizedBox(height: S.x1),
-              text,
-            ],
-          ),
-        ),
-        if (link != null) ...[
-          const SizedBox(width: S.x2),
-          Padding(
-            padding: const EdgeInsets.only(top: S.half),
-            child: Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink3),
-          ),
-        ],
-      ],
-    ),
+  return PrivacyRow(
+    title,
+    below: text,
+    chevron: link != null,
+    onTap: link == null ? null : () => goto(c, link.$2),
   );
-  if (link == null) return row;
-  return Pressable(
-      onTap: () => goto(c, link.$2), semanticLabel: title, child: row);
 }
 
 /// What the privacy page says, each line something the code does. Kept as

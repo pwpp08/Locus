@@ -493,123 +493,114 @@ class _PrivacyScreenState extends State<_PrivacyScreen> {
         ),
       );
     }
-    SetRow row(IconData icon, String title, String value, VoidCallback onTap) =>
-        SetRow(icon, p.ink, title, value: value, onTap: onTap);
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
-          const Padding(
-              padding: EdgeInsets.symmetric(horizontal: S.x4),
-              child: NavBar('Privacy')),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(S.gutter, S.x2, S.gutter, S.x10),
-              children: [
-                Text(
-                  'Choose who can find you, what your profile shows and what '
-                  'your followers see. Teams see what their boards share, '
-                  'whatever you set here.',
-                  style: F.body.copyWith(color: p.ink2, height: 1.45),
-                ),
-                settingsGroup(c, 'Search settings', [
-                  row(LucideIcons.search, 'Searchable by', me.searchable.label,
-                      () => _audience('Who can find you', 'searchable', me.searchable)),
-                  row(LucideIcons.cake, 'Age', me.showAge.label,
-                      () => _audience('Who sees your age', 'show_age', me.showAge)),
-                  row(LucideIcons.mapPin, 'Region',
-                      me.region?.isNotEmpty == true
-                          ? '${me.region} · ${me.showRegion.label}'
-                          : 'Not set', () async {
-                    final r = await _askText('Region', me.region);
-                    if (r == null || !mounted) return;
-                    await _save({'region': r.isEmpty ? null : r});
-                    if (r.isNotEmpty && mounted) {
-                      await _audience(
-                          'Who sees your region', 'show_region', me.showRegion);
-                    }
-                  }),
-                  row(LucideIcons.users, 'Follower lists', me.showLists.label,
-                      () => _audience('Who sees who you follow', 'show_lists',
-                          me.showLists)),
-                  row(LucideIcons.camera, 'Profile photo', me.showPhoto.label,
-                      () => _audience('Who sees your photo', 'show_photo',
-                          me.showPhoto)),
-                  SetRow(LucideIcons.userCheck, p.ink, 'Mutual following',
-                      sub: 'Accepting a request follows them back',
-                      switchValue: me.mutualFollow,
-                      onTap: () => _save({'mutual_follow': !me.mutualFollow})),
-                ]),
-                settingsGroup(c, 'Data settings', [
-                  for (final k in kPrivacyMetrics)
-                    row(
-                      _metricIcon(k),
-                      _metricNames[k]!,
-                      me.privacyOf(k).followers ? 'Followers' : 'No One',
-                      () => AppSheet.open<void>(
-                        c,
-                        dragHandle: true,
-                        scroll: true,
-                        builder: (_) => _MetricPrivacySheet(k),
-                      ).then((_) {
-                        if (mounted) setState(() {});
-                      }),
-                    ),
-                ]),
-                const SizedBox(height: S.x4),
-                _label(c, 'Never shared', color: p.ink3),
-                const SizedBox(height: S.x2),
-                Text(
-                  'Your raw heart data, health notes, journal, location and '
-                  'routes, and anything you mark private stay on this phone.',
-                  style: F.cap.copyWith(color: p.ink3, height: 1.45),
-                ),
-                settingsGroup(c, 'Account', [
-                  row(LucideIcons.userRound, 'Name', me.name, () async {
-                    final r = await _askText('Name', me.name);
-                    if (r != null && r.isNotEmpty) await _save({'display_name': r});
-                  }),
-                  row(LucideIcons.atSign, 'Username', me.username ?? 'Not set',
-                      () async {
-                    final r = await _askText('Username', me.username, max: 24);
-                    if (r == null) return;
-                    final u = r.replaceFirst('@', '').toLowerCase();
-                    if (u.isNotEmpty && !RegExp(r'^[a-z0-9_.]{3,24}$').hasMatch(u)) {
-                      if (mounted) {
-                        _say(context,
-                            'Use 3 to 24 letters, numbers, dots or underscores.');
-                      }
-                      return;
-                    }
-                    await _save({'username': u.isEmpty ? null : u});
-                  }),
-                  row(LucideIcons.image, 'Photo',
-                      me.avatarPath == null ? 'None' : 'Set', _photo),
-                  if (!_svc.anonymous)
-                    SetRow(LucideIcons.logOut, p.ink, 'Sign out', onTap: () async {
-                      await _svc.signOut();
-                      if (mounted) Navigator.of(context).maybePop();
-                    }),
-                  SetRow(LucideIcons.trash2, p.ink, 'Delete account',
-                      danger: true, onTap: _deleteAccount),
-                ]),
-              ],
-            ),
+    PrivacyRow row(String title, String value, VoidCallback onTap) =>
+        PrivacyRow(title, value: value, onTap: onTap);
+    return privacyPage(c, 'Privacy', [
+      ...privacyIntro('You Set the Limits', [
+        'The community is for the people you actually train, sleep and '
+            'recover alongside. Nothing about you reaches anyone until you '
+            'say so, so you can share your days with friends and family and '
+            'still keep hold of your data.',
+        'You decide who can find you, which scores your followers see and '
+            'when to stop showing them. Change any of it whenever you like. '
+            'Close ties should never cost you your privacy.',
+      ]),
+      ...privacyCards([
+        PrivacyRow('Humans',
+            chevron: true, onTap: () => go(c, const _HumansScreen())),
+      ], top: PV.toFirstCard),
+      ...privacyRule(),
+      ...privacyIntro('Search Settings', [
+        'Decide who can look you up and what your search card shows. A '
+            'little more on it helps friends tell it is really you before '
+            'they ask to follow. With Mutual Following on, accepting a '
+            'request follows that person back.',
+      ]),
+      ...privacyCards([
+        row('Searchable by', me.searchable.label,
+            () => _audience('Who can find you', 'searchable', me.searchable)),
+        row('Age', me.showAge.label,
+            () => _audience('Who sees your age', 'show_age', me.showAge)),
+        row(
+            'Region',
+            me.region?.isNotEmpty == true
+                ? '${me.region} · ${me.showRegion.label}'
+                : 'Not set', () async {
+          final r = await _askText('Region', me.region);
+          if (r == null || !mounted) return;
+          await _save({'region': r.isEmpty ? null : r});
+          if (r.isNotEmpty && mounted) {
+            await _audience('Who sees your region', 'show_region', me.showRegion);
+          }
+        }),
+        row('Follower Lists', me.showLists.label,
+            () => _audience('Who sees who you follow', 'show_lists', me.showLists)),
+        row('Profile Photo', me.showPhoto.label,
+            () => _audience('Who sees your photo', 'show_photo', me.showPhoto)),
+        row('Mutual Following', me.mutualFollow ? 'On' : 'Off',
+            () => _save({'mutual_follow': !me.mutualFollow})),
+      ]),
+      ...privacyRule(),
+      ...privacyIntro('Data Settings',
+          ['Pick which of your scores your followers can see.']),
+      ...privacyCards([
+        for (final k in kPrivacyMetrics)
+          row(
+            _metricNames[k]!,
+            me.privacyOf(k).followers ? 'Followers' : 'No One',
+            () => AppSheet.open<void>(
+              c,
+              dragHandle: true,
+              scroll: true,
+              builder: (_) => _MetricPrivacySheet(k),
+            ).then((_) {
+              if (mounted) setState(() {});
+            }),
           ),
-        ]),
-      ),
-    );
+      ]),
+      const SizedBox(height: PV.footGap),
+      Text('Whatever you set here, these are never shared with your '
+          'followers:', style: PV.body),
+      for (final t in const [
+        'Raw heart data',
+        'Health notes',
+        'Journal entries',
+        'Location and routes',
+        'Anything you mark private',
+      ])
+        Text('• $t', style: PV.bullet),
+      ...privacyRule(),
+      ...privacyIntro('Account', [
+        'Your name, username and photo, and the way out.',
+      ]),
+      ...privacyCards([
+        row('Name', me.name, () async {
+          final r = await _askText('Name', me.name);
+          if (r != null && r.isNotEmpty) await _save({'display_name': r});
+        }),
+        row('Username', me.username ?? 'Not set', () async {
+          final r = await _askText('Username', me.username, max: 24);
+          if (r == null) return;
+          final u = r.replaceFirst('@', '').toLowerCase();
+          if (u.isNotEmpty && !RegExp(r'^[a-z0-9_.]{3,24}$').hasMatch(u)) {
+            if (mounted) {
+              _say(context, 'Use 3 to 24 letters, numbers, dots or underscores.');
+            }
+            return;
+          }
+          await _save({'username': u.isEmpty ? null : u});
+        }),
+        row('Photo', me.avatarPath == null ? 'None' : 'Set', _photo),
+        if (!_svc.anonymous)
+          PrivacyRow('Sign out', onTap: () async {
+            await _svc.signOut();
+            if (mounted) Navigator.of(context).maybePop();
+          }),
+        PrivacyRow('Delete account', danger: true, onTap: _deleteAccount),
+      ]),
+    ]);
   }
 }
-
-IconData _metricIcon(String k) => switch (k) {
-      'sleep' => LucideIcons.moon,
-      'recovery' => LucideIcons.heartPulse,
-      'strain' => LucideIcons.activity,
-      'activities' => LucideIcons.dumbbell,
-      'age' => LucideIcons.hourglass,
-      _ => LucideIcons.medal,
-    };
 
 /// One metric's setting: No One or Followers, and with followers whether the
 /// daily values and the weekly trends go too (humans_5).

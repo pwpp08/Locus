@@ -18,6 +18,8 @@ import '../screens/home/home_data.dart' show recoveryColor, thousands;
 import '../screens/home_screen.dart' show repoOf;
 import '../screens/trend_view.dart' show shiftDay;
 import '../ui2.dart';
+import 'my_profile.dart' show MyProfileHeader, ProfileGround;
+import 'profile.dart' show openProfile;
 
 /// The stretch of time a card reads.
 enum HighlightPeriod {
@@ -233,12 +235,17 @@ class DataHighlightsScreen extends StatefulWidget {
 
   /// Whose figures these are, for the empty lines: "your" by default.
   final String title;
+
+  /// Your own profile's top, when it is handed in (a test, a picture);
+  /// built from the app's own figures when null.
+  final MyProfileHeader? mine;
   const DataHighlightsScreen({
     super.key,
     this.series,
     this.sessions,
     this.header = const [],
     this.title = 'Profile',
+    this.mine,
   });
 
   @override
@@ -297,13 +304,18 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
       _activity.fromDay(today),
       nameOf: (a) => a.displayName(c),
     );
+    // Your own profile (no header handed in) has the picture wash and the
+    // settings gear; a teammate's keeps the flat band and its own header.
+    final own = widget.header.isEmpty;
     return DialScaffold(
       title: widget.title,
       barHeight: PH.barHeight,
-      band: true,
+      band: !own,
+      backdrop: own ? const ProfileGround() : null,
+      trailing: own ? const _SettingsGear() : null,
       children: [
-        ...widget.header,
-        const SizedBox(height: PH.toHeading),
+        if (own) widget.mine ?? const MyProfileHeader() else ...widget.header,
+        SizedBox(height: own ? PF.toHeading : PH.toHeading),
         dialHeading('Data Highlights'),
         const SizedBox(height: PH.headingGap),
         _HighlightsCard(
@@ -324,6 +336,23 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
       ],
     );
   }
+}
+
+/// The gear in the bar: the settings and everything else behind the profile.
+class _SettingsGear extends StatelessWidget {
+  const _SettingsGear();
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: () => openProfile(c),
+        semanticLabel: 'Settings',
+        child: const SizedBox(
+          width: S.x10,
+          height: S.x8 + S.x1,
+          child: Center(
+              child: Icon(LucideIcons.settings, size: I.xl, color: DC.pure)),
+        ),
+      );
 }
 
 /// The three-way period switch, the selected part a lighter pill.

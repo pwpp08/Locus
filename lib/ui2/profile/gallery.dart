@@ -32,6 +32,8 @@ import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../data/day_label.dart';
+import 'level_badge.dart';
+import 'streak_flame.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
 import '../../ai/nightly_sweep.dart' show SweepFinding;
@@ -98,6 +100,7 @@ import 'setup_guide.dart';
 import 'import_hub.dart';
 import '../screens/home/home_insights.dart';
 import 'data_sources.dart';
+import 'privacy_parts.dart' show PrivacyRow;
 import '../screens/locus_age.dart' show LocusAgeTrends;
 import '../../compute/stress_monitor.dart' show StressBaseline;
 import '../../compute/inputs/source_order.dart' show SourceUse;
@@ -2063,6 +2066,39 @@ Map<String, Widget> _stateCases() => {
         ),
       ),
       'confirmed_badge': const Center(child: ConfirmedBadge()),
+      'privacy_row': Column(mainAxisSize: MainAxisSize.min, children: [
+        PrivacyRow('Searchable by', value: 'All Members', onTap: () {}),
+        const SizedBox(height: S.x3),
+        PrivacyRow('Update checks',
+            below: const Text(
+                'Looking for a new version asks GitHub for the latest '
+                'release, which sees your IP address.',
+                style: PV.rowSub),
+            chevron: true,
+            onTap: () {}),
+        const SizedBox(height: S.x3),
+        PrivacyRow('Crash reports',
+            trailing: AppSwitch(false, (_) {}), onTap: () {}),
+      ]),
+      'streak_flame': const Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StreakFlame(size: I.hero),
+            SizedBox(width: S.x4),
+            StreakFlame(size: I.hero, lit: false),
+          ],
+        ),
+      ),
+      'level_badge': const Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LevelBadge(level: 7, unlocked: true, current: true),
+            LevelBadge(level: 12, unlocked: false),
+          ],
+        ),
+      ),
       'coach_callout': const CoachCallout(Text('Keep today easy: a 30-min walk, bed by 23:00.')),
       'alarm_countdown': AlarmCountdown(
         DateTime(2026, 10, 31, 7),

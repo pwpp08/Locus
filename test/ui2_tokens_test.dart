@@ -321,6 +321,8 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Levels: a whole page; levels_screen_test draws it at 1x and 3.1x
+  'LevelsScreen',
   // Weekly plans: screens and the pieces only they use, drawn by
   // plans_screens_test at 1x and 3.1x
   'SelectPlanScreen', 'PlanDetailsScreen', 'MetricGoalsScreen',
@@ -329,6 +331,8 @@ const _notComponents = {
   'PlanButton', 'PlanRule', 'PlanEdit', 'PlanSectionHead', 'PlanLegend',
   'PlanCard', 'PlanInfoMark', 'PlanRing', 'PlanDayCircle', 'PlanToggle',
   'PlanAddBox', 'PlanGauge',
+  // The day streak page and its explainer: whole pages (a Scaffold)
+  'DayStreakScreen', 'DayStreakHowScreen',
   // The Nutrition page's card entrance (fade, rise, glow): motion only
   'CardReveal',
   // Home's MY JOURNAL card: home_journal_test draws it at 3.1x
@@ -396,6 +400,11 @@ const _notComponents = {
   'HealthTab', 'HealthTabView', 'LocusAgeScreen', 'TouchWatcher', 'StorageScreen',
   'WhoopImportScreen',
   'DataHighlightsScreen',
+  // The profile's own top, its avatar, sheets and saved screen: routes and
+  // sheets over the profile map, drawn by profile_header_test, edit_profile_test
+  // and profile_photo_flow_test.
+  'PfAvatar', 'ProfileGround', 'MyProfileHeader', 'PfButton', 'GenderSheet',
+  'CountrySheet', 'SetPhotoSheet', 'PhotoSavedScreen',
   // The two comparison cards need a TrendLoader (database reads) or a whole
   // WorkoutDetail; a gallery case would be a photograph of a fixture.
   'MyDevices', 'MyDevicesView', 'DeviceDetail', 'DeviceDetailView', 'RePair',

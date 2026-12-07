@@ -120,7 +120,7 @@ class _QuickAddFormState extends State<QuickAddForm> {
         child: AppField(
           controller: c,
           label: label,
-          hint: 'g',
+          hint: '0',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(() {}),
         ),
@@ -131,9 +131,9 @@ class _QuickAddFormState extends State<QuickAddForm> {
     final p = P.of(c);
     final sum = _macroKcal;
     final fields = [
-      _num3('Protein', _protein),
-      _num3('Fat', _fat),
-      _num3('Carbs', _carbs),
+      _num3('Protein (g)', _protein),
+      _num3('Carbs (g)', _carbs),
+      _num3('Fat (g)', _fat),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -141,16 +141,19 @@ class _QuickAddFormState extends State<QuickAddForm> {
           child: AppField(
             controller: _energy,
             label: 'Energy',
-            hint: _kj ? 'kJ' : 'kcal',
+            hint: '0',
             keyboardType:
                 const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
           ),
         ),
         const SizedBox(width: S.x2),
-        FoodChip('kcal', on: !_kj, onTap: () => setState(() => _kj = false)),
-        const SizedBox(width: S.x1),
-        FoodChip('kJ', on: _kj, onTap: () => setState(() => _kj = true)),
+        RangeSegments(
+          const ['kcal', 'kJ'],
+          _kj ? 1 : 0,
+          (i) => setState(() => _kj = i == 1),
+          width: S.x16 * 2,
+        ),
       ]),
       if (sum != null) ...[
         const SizedBox(height: S.x2),
@@ -181,7 +184,7 @@ class _QuickAddFormState extends State<QuickAddForm> {
       const SizedBox(height: S.x3),
       AppField(
         controller: _name,
-        label: 'Name',
+        label: 'Name (optional)',
         hint: 'Quick add',
         textCapitalization: TextCapitalization.sentences,
       ),

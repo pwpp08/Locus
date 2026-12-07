@@ -412,12 +412,18 @@ class CoachPill extends StatelessWidget {
   final bool analyzing;
   final String? text;
   final double side;
+
+  /// The words while analyzing (default "Analyzing…"), and an optional quiet
+  /// line under them.
+  final String? label, sub;
   const CoachPill({
     super.key,
     required this.sweep,
     required this.analyzing,
     required this.side,
     this.text,
+    this.label,
+    this.sub,
   });
 
   @override
@@ -447,15 +453,27 @@ class CoachPill extends StatelessWidget {
                 duration: motion(c, Motion.slow),
                 switchInCurve: const Interval(.4, 1, curve: Curves.easeOut),
                 child: analyzing
-                    ? _Shimmer(
+                    ? Column(
                         key: const ValueKey('a'),
-                        sweep: sweep,
-                        child: Text('Analyzing…',
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            softWrap: false,
-                            style: F.body.copyWith(
-                                color: C.white, fontWeight: FontWeight.w600)),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Shimmer(
+                            sweep: sweep,
+                            child: Text(label ?? 'Analyzing…',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: F.body.copyWith(
+                                    color: C.white,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                          if (sub != null)
+                            Text(sub!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: F.cap.copyWith(color: C.aiWordDim)),
+                        ],
                       )
                     : Row(key: const ValueKey('r'), children: [
                         Expanded(
@@ -485,7 +503,7 @@ class CoachPill extends StatelessWidget {
 class _Shimmer extends StatelessWidget {
   final Animation<double> sweep;
   final Widget child;
-  const _Shimmer({super.key, required this.sweep, required this.child});
+  const _Shimmer({required this.sweep, required this.child});
 
   @override
   Widget build(BuildContext c) => AnimatedBuilder(

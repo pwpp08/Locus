@@ -278,8 +278,9 @@ void main() {
     expect(find.text('SNACKS'), findsOneWidget);
     // The three lunch foods are ONE card.
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
-    // The food with no calories reads "—", never 0.
-    expect(find.text('—'), findsWidgets);
+    // The food with no figures says so; no dash, never a 0.
+    expect(find.text('Tap to add numbers'), findsOneWidget);
+    expect(find.text('Analyzing your photo…'), findsOneWidget);
     expect(find.textContaining('no calories'), findsNothing);
     expect(find.textContaining('894+'), findsNothing);
     expect(find.text('Chicken and rice'), findsOneWidget);

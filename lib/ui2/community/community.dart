@@ -32,7 +32,7 @@ import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/data_highlights.dart'
     show DataHighlightsScreen;
-import '../profile/profile.dart' show SetRow, settingsGroup;
+import '../profile/privacy_parts.dart';
 import '../screens/dial_parts.dart' show dialSeries;
 import '../screens/home_screen.dart' show go, repoOf;
 import '../screens/locus_age.dart' show locusAgeText;

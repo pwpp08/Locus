@@ -83,14 +83,58 @@ String fmtG(double? v) => v == null
     ? '—'
     : '${fmtNum(v, dec: v >= 100 ? 0 : 1)} g';
 
-/// 'name · 98 kcal · P 8 · C 7 · F 1' text of a candidate row.
-String macroLine(double? kcal, double? p, double? c, double? f) =>
-    '${kcal == null ? '—' : fmtNum(kcal)} kcal  ·  '
-    'P ${fmtNum(p)}  C ${fmtNum(c)}  F ${fmtNum(f)}';
-
 int? stampFor(String date, [DateTime? now]) {
   final n = now ?? DateTime.now();
   return date == todayLabel(n) ? n.millisecondsSinceEpoch ~/ 1000 : null;
+}
+
+/// A glyph for a food, from its name; the meal's own glyph when the name says
+/// nothing. One vocabulary for the day log, search rows and the result head.
+IconData foodGlyph(String name, {String? meal}) {
+  final n = name.toLowerCase();
+  bool has(List<String> w) => w.any(n.contains);
+  if (has(['egg', 'omelet', 'omelette'])) return LucideIcons.egg;
+  if (has(['chicken', 'turkey', 'wing'])) return LucideIcons.drumstick;
+  if (has(['beef', 'steak', 'pork', 'bacon', 'sausage', 'ham', 'lamb', 'meat'])) {
+    return LucideIcons.beef;
+  }
+  if (has(['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'cod'])) return LucideIcons.fish;
+  if (has(['milk', 'yogurt', 'yoghurt', 'cheese', 'kefir', 'cream cheese'])) {
+    return LucideIcons.milk;
+  }
+  if (has(['pizza'])) return LucideIcons.pizza;
+  if (has(['burger'])) return LucideIcons.hamburger;
+  if (has(['sandwich', 'toast', 'wrap', 'sub'])) return LucideIcons.sandwich;
+  if (has(['soup', 'stew', 'curry', 'ramen'])) return LucideIcons.soup;
+  if (has(['salad', 'lettuce', 'broccoli', 'spinach', 'vegetable', 'veg'])) {
+    return LucideIcons.salad;
+  }
+  if (has(['carrot'])) return LucideIcons.carrot;
+  if (has(['banana'])) return LucideIcons.banana;
+  if (has(['berry', 'berries', 'cherry', 'grape'])) return LucideIcons.cherry;
+  if (has(['apple', 'pear', 'orange', 'fruit', 'peach'])) return LucideIcons.apple;
+  if (has(['bread', 'croissant', 'bagel', 'pastry', 'bakery'])) {
+    return LucideIcons.croissant;
+  }
+  if (has(['rice', 'pasta', 'noodle', 'oat', 'cereal', 'granola', 'porridge', 'wheat', 'flour'])) {
+    return LucideIcons.wheat;
+  }
+  if (has(['cake', 'brownie', 'muffin'])) return LucideIcons.cake;
+  if (has(['cookie', 'biscuit'])) return LucideIcons.cookie;
+  if (has(['ice cream', 'gelato'])) return LucideIcons.iceCreamCone;
+  if (has(['chocolate', 'candy', 'sweet'])) return LucideIcons.candy;
+  if (has(['nut', 'almond', 'peanut', 'seed'])) return LucideIcons.nut;
+  if (has(['bean', 'lentil', 'chickpea', 'tofu'])) return LucideIcons.bean;
+  if (has(['coffee', 'tea', 'latte'])) return LucideIcons.coffee;
+  if (has(['juice', 'soda', 'cola', 'smoothie', 'shake'])) return LucideIcons.cupSoda;
+  if (has(['beer'])) return LucideIcons.beer;
+  if (has(['wine'])) return LucideIcons.wine;
+  return switch (meal) {
+    'breakfast' => LucideIcons.coffee,
+    'lunch' => LucideIcons.salad,
+    'snack' => LucideIcons.apple,
+    _ => LucideIcons.utensils,
+  };
 }
 
 // ── chip ────────────────────────────────────────────────────────────────────
@@ -434,11 +478,13 @@ class FoodGlyphDisc extends StatelessWidget {
     final p = P.of(c);
     final fill = p.fill(tone);
     final glyph = size >= S.x10 ? I.lg : I.md;
+    // Soft is the app's neutral glyph disc (the log's): a faint wash of ink
+    // and the glyph in muted ink. Only the add sheet's tiles keep a colour.
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: soft ? tone.withValues(alpha: .16) : fill,
+        color: soft ? p.ink.withValues(alpha: .08) : fill,
         shape: BoxShape.circle,
         boxShadow: soft
             ? null
@@ -450,7 +496,7 @@ class FoodGlyphDisc extends StatelessWidget {
                 ),
               ],
       ),
-      child: Icon(icon, size: glyph, color: soft ? p.on(tone) : p.inkOn(fill)),
+      child: Icon(icon, size: glyph, color: soft ? p.ink2 : p.inkOn(fill)),
     );
   }
 }
@@ -579,7 +625,20 @@ class FoodEmpty extends StatelessWidget {
 /// "Analyzing…": the coach button's pill, light running round its edge.
 class FoodAnalyzingPill extends StatefulWidget {
   final String? caption;
-  const FoodAnalyzingPill({super.key, this.caption});
+
+  /// The words in the pill and a quiet line under them; with [expand] the
+  /// pill takes the width it is given at [side] tall (a row of the log).
+  final String? label, sub;
+  final bool expand;
+  final double side;
+  const FoodAnalyzingPill({
+    super.key,
+    this.caption,
+    this.label,
+    this.sub,
+    this.expand = false,
+    this.side = S.x12 + S.x2,
+  });
 
   @override
   State<FoodAnalyzingPill> createState() => _FoodAnalyzingPillState();
@@ -618,13 +677,18 @@ class _FoodAnalyzingPillState extends State<FoodAnalyzingPill>
 
   @override
   Widget build(BuildContext c) {
-    const side = S.x12 + S.x2;
+    final side = widget.side;
     final cap = widget.caption;
     return Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
-        width: side * 2.9,
+        width: widget.expand ? double.infinity : side * 2.9,
         height: side,
-        child: CoachPill(sweep: _sweep, analyzing: true, side: side),
+        child: CoachPill(
+            sweep: _sweep,
+            analyzing: true,
+            side: side,
+            label: widget.label,
+            sub: widget.sub),
       ),
       if (cap != null && cap.isNotEmpty) ...[
         const SizedBox(height: S.x3),
