@@ -100,7 +100,6 @@ class _CreateTeamFlowState extends State<_CreateTeamFlow> {
         ? Image.memory(_bannerImage!, fit: BoxFit.cover)
         : TeamBanner(_banners[_banner]);
     return Scaffold(
-      backgroundColor: p.bg,
       resizeToAvoidBottomInset: true,
       body: Stack(children: [
         // The photo: the create page's own on step one, the banner after.

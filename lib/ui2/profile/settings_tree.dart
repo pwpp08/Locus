@@ -586,7 +586,9 @@ class _AiSettingsState extends State<AiSettings> {
         SetRow.brand((t) => CoachMark(size: I.lg, color: t), C.dialStrain,
             'Provider and model',
             sub: cfg.configured
-                ? [cfg.model, host].where((x) => x.isNotEmpty).join(' · ')
+                ? [cfg.autoModel ? 'Auto' : cfg.model, host]
+                    .where((x) => x.isNotEmpty)
+                    .join(' · ')
                 : 'Not set up. Add a provider to turn the coach on',
             onTap: () => goto(c, const CoachSetup())),
       ]),

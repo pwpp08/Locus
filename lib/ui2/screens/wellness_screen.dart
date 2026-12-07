@@ -227,9 +227,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           ? const Center(child: CircularProgressIndicator())
           : _recovery(c);
     }
-    final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

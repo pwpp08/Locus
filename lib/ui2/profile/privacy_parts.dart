@@ -98,7 +98,6 @@ class PrivacyRow extends StatelessWidget {
 /// page margin.
 Widget privacyPage(BuildContext c, String title, List<Widget> children) {
   return Scaffold(
-    backgroundColor: P.of(c).bg,
     body: Stack(children: [
       const Positioned.fill(
         child: DecoratedBox(

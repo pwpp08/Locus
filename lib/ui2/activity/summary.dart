@@ -1028,7 +1028,6 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final l = AppLocalizations.of(c);
     final iconCount = 1 + (canChangeType ? 1 : 0);
     return Scaffold(
-      backgroundColor: p.bg,
       body: CoachHere(
         // A session that did not save has nothing to review yet.
         auto: true,

@@ -519,7 +519,6 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
         final low = widget.lowBattery ?? watched;
         final warn = low && wake != null && _dismissedFor != night;
         return Scaffold(
-      backgroundColor: p.bg,
       body: Stack(children: [
         // Full screen deep slate-to-obsidian gradient
         Positioned.fill(

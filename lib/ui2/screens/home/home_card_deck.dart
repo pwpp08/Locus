@@ -4,6 +4,7 @@
 // The card beneath rises into its place as the top one leaves, and the deck's
 // height follows. The badge in the corner puts the top card away the same way.
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -75,6 +76,12 @@ class _DailyCardDeckState extends State<DailyCardDeck>
   DailyCardKind? _leaving;
   double _width = 1;
 
+  /// "You're all set." stands for [Motion.tick] after the last card is put
+  /// away, then fades and the space folds. It is not brought back on a later
+  /// open of Home that day: those find the deck empty and show nothing.
+  bool _allSet = false;
+  Timer? _hold;
+
   List<DailyCard> get _live => [
     for (final card in widget.cards)
       if (!_gone.contains(card.kind.name)) card,
@@ -90,6 +97,7 @@ class _DailyCardDeckState extends State<DailyCardDeck>
 
   @override
   void dispose() {
+    _hold?.cancel();
     _x.dispose();
     super.dispose();
   }
@@ -146,6 +154,13 @@ class _DailyCardDeckState extends State<DailyCardDeck>
             _gone = {..._gone, top.kind.name};
             _leaving = null;
             _x.value = 0;
+            if (_live.isEmpty) {
+              _allSet = true;
+              _hold?.cancel();
+              _hold = Timer(Motion.tick, () {
+                if (mounted) setState(() => _allSet = false);
+              });
+            }
           });
         });
   }
@@ -261,12 +276,18 @@ class _DailyCardDeckState extends State<DailyCardDeck>
           _eased(
             c,
             n == 0
-                ? (widget.cards.isEmpty
-                    ? const SizedBox(width: double.infinity)
-                    : const Padding(
-                        padding: EdgeInsets.only(top: _above, bottom: _below),
-                        child: _AllSetMark(),
-                      ))
+                ? AnimatedSwitcher(
+                    duration: motion(c, Motion.slow),
+                    child: _allSet
+                        ? const Padding(
+                            key: ValueKey('all-set'),
+                            padding:
+                                EdgeInsets.only(top: _above, bottom: _below),
+                            child: _AllSetMark(),
+                          )
+                        : const SizedBox(
+                            key: ValueKey('none'), width: double.infinity),
+                  )
                 : Padding(
                     padding: const EdgeInsets.only(top: _above, bottom: _below),
                     child: Stack(
@@ -401,11 +422,9 @@ class DailyCardFace extends StatelessWidget {
     );
     return Container(
       width: double.infinity,
-      decoration: panelDecoration(c).copyWith(
-        boxShadow: const [
-          BoxShadow(color: DC.cardHalo, blurRadius: S.x5, spreadRadius: S.hair),
-        ],
-      ),
+      // No halo: the card is a translucent veil, and a shadow under it would
+      // show through.
+      decoration: panelDecoration(c),
       child: Opacity(
         opacity: content.clamp(0.0, 1.0),
         child: Stack(
@@ -647,8 +666,8 @@ class _Coin extends StatelessWidget {
 
 
 /// What stands where the cards were once the last is put away: a thin ring
-/// with a tick, and one quiet line. It eases in; under reduced motion it is
-/// simply there.
+/// with a tick, and one quiet line. It eases in, the deck holds it about a
+/// second, and it fades out; under reduced motion it is simply there then gone.
 class _AllSetMark extends StatelessWidget {
   const _AllSetMark();
 

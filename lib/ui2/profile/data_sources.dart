@@ -108,7 +108,6 @@ class DataSourcesView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

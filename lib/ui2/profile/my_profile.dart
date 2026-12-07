@@ -30,7 +30,7 @@ import '../screens/coach.dart' show openCoachSheet;
 import '../screens/coach_memory_screen.dart' show CoachMemoryScreen;
 import '../screens/home_screen.dart' show repoOf;
 import '../screens/locus_age.dart'
-    show LocusAgeScreen, locusAgeText, locusRoughness, locusTones;
+    show LocusAgeScreen, kLocusAgeFloor, locusAgeText, locusRoughness, locusTones;
 import '../screens/locus_blob.dart' show BlobSim, LocusBlobPainter;
 import '../screens/trend_view.dart' show TrendLoader;
 import '../ui2.dart';
@@ -39,7 +39,6 @@ import 'level_badge.dart';
 import 'levels_screen.dart' show LevelsScreen, loadRecoveryCount;
 import 'profile.dart' show ProfilePhoto, goto;
 import 'profile_sheets.dart' show changeProfilePhoto;
-import 'settings.dart' show EditProfile;
 import 'streak_flame.dart' show FlameTier, StreakFlame;
 
 const _months = [
@@ -332,31 +331,25 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
           ),
         ),
         const SizedBox(height: PF.photoToName),
-        Row(children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (whole.isNotEmpty)
-                  Text(whole,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: PF.name.copyWith(color: DC.pure)),
-                if (line.isNotEmpty) ...[
-                  const SizedBox(height: PF.nameToSub),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(line,
-                        maxLines: 1, style: PF.sub.copyWith(color: PF.soft)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: PF.editGap),
-          _EditButton(onTap: () => goto(c, const EditProfile())),
-        ]),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (whole.isNotEmpty)
+              Text(whole,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: PF.name.copyWith(color: DC.pure)),
+            if (line.isNotEmpty) ...[
+              const SizedBox(height: PF.nameToSub),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(line,
+                    maxLines: 1, style: PF.sub.copyWith(color: PF.soft)),
+              ),
+            ],
+          ],
+        ),
         if (joined != null) ...[
           const SizedBox(height: PF.toSince),
           _Since(joined),
@@ -392,7 +385,7 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
               child: _SquareCard(
                 title: 'LOCUS AGE',
                 sub: r.whoopAge != null
-                    ? locusAgeText(r.whoopAge!)
+                    ? _gapWords(r.whoopAge!, r.age)
                     : switch (r.why) {
                         'under_18' => 'under 18',
                         'needs_age' => 'add your birthday',
@@ -404,7 +397,14 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
                 onTap: () => goto(c, const LocusAgeScreen(page: true)),
                 art: SizedBox(
                   height: PF.badge * 1.54,
-                  child: Center(child: _Orb(result: r)),
+                  child: Center(
+                    child: _Orb(
+                      result: r,
+                      figure: r.whoopAge == null
+                          ? null
+                          : locusAgeText(r.whoopAge!),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -422,7 +422,9 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
                   style: PF.cardTitle.copyWith(color: DC.pure)),
             ),
             StreakFlame(
-                size: PF.flame, lit: days > 0, tier: FlameTier.of(days)),
+                size: PF.flame,
+                lit: days > 0,
+                tier: FlameTier.of(days, frozen: _streak?.frozen ?? false)),
             const SizedBox(width: S.x2),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: S.x16 + S.x10),
@@ -465,34 +467,6 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
       ],
     );
   }
-}
-
-/// Edit: a pencil and the word on a faint rounded rectangle.
-class _EditButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _EditButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext c) => Pressable(
-        onTap: onTap,
-        semanticLabel: 'Edit profile',
-        child: Container(
-          width: PF.editW,
-          constraints: const BoxConstraints(minHeight: PF.editH),
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-              color: PF.edit,
-              borderRadius: BorderRadius.all(Radius.circular(PF.editRadius))),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(LucideIcons.pencil, size: I.md, color: DC.pure),
-              const SizedBox(width: S.x2),
-              Text('EDIT', style: PF.editBtn.copyWith(color: DC.pure)),
-            ]),
-          ),
-        ),
-      );
 }
 
 /// "Member since April 2025", the mark in a ring at the left.
@@ -641,7 +615,10 @@ class _RowCard extends StatelessWidget {
 /// The Locus Age blob, small: alive while motion is allowed, still otherwise.
 class _Orb extends StatefulWidget {
   final WhoopAgeResult result;
-  const _Orb({required this.result});
+
+  /// The Locus Age written inside the blob; null leaves it empty (no data).
+  final String? figure;
+  const _Orb({required this.result, this.figure});
 
   @override
   State<_Orb> createState() => _OrbState();
@@ -700,11 +677,33 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
               glow: false,
               repaint: _frame,
             ),
+            child: widget.figure == null
+                ? null
+                : Center(
+                    child: SizedBox(
+                      width: PF.orb * .78,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(widget.figure!,
+                            style: PF.orbNum.copyWith(color: DC.pure)),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The line under the title: how far the Locus Age sits from the real age.
+String _gapWords(double age, double? real) {
+  if (age < kLocusAgeFloor) return 'younger than $kLocusAgeFloor';
+  if (real == null) return 'add your birthday';
+  final d = age - real;
+  return d.abs() < .05
+      ? 'same as your age'
+      : '${d.abs().toStringAsFixed(1)} years ${d > 0 ? 'older' : 'younger'}';
 }
 
 // ══════════════════ the memory's bulb ══════════════════

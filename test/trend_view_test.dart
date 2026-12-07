@@ -94,15 +94,32 @@ void main() {
     expect(trendBars(hrv, d, TrendRange.week, _today).last.v, 100);
   });
 
-  test('six months is 26 weekly bars, summed for a weekly metric', () {
+  test('six months is 25 weekly bars for a weekly metric, a bar a day for the rest',
+      () {
     final d = _days([for (var i = 0; i < 14; i++) 10]);
     final bars = trendBars(zones, d, TrendRange.sixMonths, _today);
-    expect(bars, hasLength(26));
+    expect(bars, hasLength(25));
     expect(bars.last.v, 70);
     expect(bars.first.v, isNull);
-    final avgBars = trendBars(hrv, _days([for (var i = 0; i < 7; i++) 50]),
+    final days = trendBars(hrv, _days([for (var i = 0; i < 7; i++) 50]),
         TrendRange.sixMonths, _today);
-    expect(avgBars.last.v, 50);
+    expect(days, hasLength(180));
+    expect(days.last.v, 50);
+    expect(days.last.from, days.last.to);
+    // The window each range steps by: a week, a month, six months.
+    expect(trendWindowDays(hrv, TrendRange.week), 7);
+    expect(trendWindowDays(hrv, TrendRange.month), 30);
+    expect(trendWindowDays(hrv, TrendRange.sixMonths), 180);
+    expect(trendWindowDays(zones, TrendRange.month), 28);
+    expect(trendWindowDays(zones, TrendRange.sixMonths), 175);
+  });
+
+  test('a month is a bar a day, or four bars of weekly totals', () {
+    final d = _days([for (var i = 0; i < 40; i++) 10]);
+    expect(trendBars(hrv, d, TrendRange.month, _today), hasLength(30));
+    final w = trendBars(zones, d, TrendRange.month, _today);
+    expect(w, hasLength(4));
+    expect(w.last.v, 70);
   });
 
   test('signed hours format with their sign', () {
@@ -250,9 +267,8 @@ void main() {
     // No minute data to open on, so the week is what it opens on.
     expect(find.text('100'), findsAtLeastNWidgets(1));
     expect(find.text('ms'), findsAtLeastNWidgets(1));
-    // The chip says only how much; the pager beside it names the window, and
-    // a screen reader hears what the figure is against.
-    expect(find.text('25%'), findsOneWidget);
+    // The chip says how much and against what, as the reference's does.
+    expect(find.text('25% vs. prior week'), findsOneWidget);
     expect(
         find.byWidgetPredicate((w) =>
             w is Semantics && w.properties.label == '25% up vs. prior week'),
@@ -339,17 +355,18 @@ void main() {
         _Loader({'zones_13': {...week, ...before}},
             layered: {'zones_13': [layer(10), layer(10), layer(10)]}));
     // 7 days × 30 minutes: 3:30. The week before was half that: up 100 %.
-    // The header reads the week's total zone by zone (1:10 each), three rows.
-    expect(find.text('ZONE 3'), findsOneWidget);
+    // At rest the header is the week's total alone; a touched column splits
+    // into its zones.
+    expect(find.text('ZONE 3'), findsNothing);
     expect(find.textContaining('3:30'), findsWidgets);
     expect(find.text('WEEKLY TOTAL'), findsWidgets);
-    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('100% vs. prior week'), findsOneWidget);
     expect(find.textContaining('your previous 7-day total of 1:45'), findsOneWidget);
     // And the breakdown under the chart, a line per zone: 7 × 10 = 1:10 each.
     expect(find.textContaining('HR ZONES BREAKDOWN'), findsOneWidget);
     expect(find.text('Zone 1'), findsOneWidget);
     expect(find.text('Zone 3'), findsOneWidget);
-    expect(find.text('1:10'), findsNWidgets(6), reason: 'header + breakdown');
+    expect(find.text('1:10'), findsNWidgets(3), reason: 'the breakdown');
   });
 
   testWidgets('touching a night of restorative sleep splits it into deep and REM',
@@ -362,7 +379,7 @@ void main() {
         'restorative_hours',
         _Loader({'restorative_hours': days(240)},
             layered: {'restorative_hours': [days(100), days(140)]}));
-    expect(find.text('SWS (DEEP)'), findsNWidgets(2), reason: 'legend and header');
+    expect(find.text('SWS (DEEP)'), findsOneWidget, reason: 'the legend');
     final box = t.getRect(find.byType(ScrubColumns));
     final g = await t.startGesture(Offset(box.right - 4, box.center.dy));
     await t.pump();
@@ -370,11 +387,12 @@ void main() {
     expect(find.text('2:20'), findsOneWidget);
     expect(find.text('1:40'), findsOneWidget);
     expect(find.text('REM'), findsWidgets);
+    expect(find.text('SWS (DEEP)'), findsNWidgets(2), reason: 'legend and row');
     await g.up();
     await t.pump();
-    // At rest: the average night's deep and REM (every night alike here).
-    expect(find.text('2:20'), findsOneWidget);
-    expect(find.text('1:40'), findsOneWidget);
+    // At rest: the night's total, not its layers.
+    expect(find.text('2:20'), findsNothing);
+    expect(find.text('4:00'), findsWidgets);
   });
 
   testWidgets('time in bed floats each night from bed to wake on a clock',

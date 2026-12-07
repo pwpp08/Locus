@@ -13,7 +13,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
-import '../../grammar.dart' show HoldDrag, Pressable, TapAway;
+import '../../grammar.dart'
+    show HoldDrag, PanelScope, PanelTone, Pressable, TapAway;
 import '../../theme.dart' show C, F, HS, I, Motion, P, R, S, motion;
 import '../../ui2.dart' show LucideIcons;
 
@@ -332,7 +333,7 @@ class DashboardGridState extends State<DashboardGrid>
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: R.rXl,
+                  borderRadius: R.rCard,
                   border: Border.all(color: p.ink.withValues(alpha: .25), width: 1.5),
                 ),
               ),
@@ -377,7 +378,10 @@ class DashboardGridState extends State<DashboardGrid>
     final drag = _drag, finger = _finger, held = _rects[drag];
     final bubble = _bubble == null ? null : byId[_bubble];
     final bubbleRect = bubble == null ? null : _rects[bubble.id];
-    return TapAway(
+    // The reference's dashboard cards are a flat 10 % white veil, no grading.
+    return PanelScope(
+      tone: PanelTone.lift,
+      child: TapAway(
       // A tap anywhere else puts the bubble away.
       onTap: _bubble == null ? null : () => setState(() => _bubble = null),
       child: Stack(clipBehavior: Clip.none, children: [
@@ -429,7 +433,7 @@ class DashboardGridState extends State<DashboardGrid>
             ),
           ),
       ]),
-    );
+    ));
   }
 }
 
@@ -521,7 +525,6 @@ class _DashboardAddScreenState extends State<DashboardAddScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

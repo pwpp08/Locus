@@ -33,7 +33,6 @@ class NoticesScreen extends StatelessWidget {
           ]),
         );
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x16),
@@ -129,7 +128,6 @@ class _OpenSourceLicencesState extends State<OpenSourceLicences> {
     final all = _byPackage;
     final names = all == null ? const <String>[] : (all.keys.toList()..sort());
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x16),
@@ -173,7 +171,6 @@ class _LicenceText extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x16),

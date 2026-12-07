@@ -2,6 +2,9 @@ import 'dart:async';
 import 'coach_text.dart';
 import 'coach_chart_picker.dart';
 import '../../coach/coach_chart_attachment.dart';
+import '../../coach/coach_files.dart';
+import '../../coach/coach_model_router.dart';
+import 'coach_ask.dart';
 // COACH — the door onto the agentic AI that was already built.
 //
 // `lib/coach` has had a working tool-calling loop for months: read-only SQL over
@@ -23,7 +26,7 @@ import '../../coach/coach_chart_attachment.dart';
 
 import '../../data/db.dart';
 import '../../l10n/display_text.dart';
-import 'dart:convert' show jsonEncode, utf8;
+import 'dart:convert' show jsonEncode;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -153,8 +156,8 @@ const double kCoachMaxHeight = .92;
 /// The doors behind the composer's (+).
 enum _Plus { newChat, chart, image, file, camera }
 
-/// The text files the coach can be handed, read as UTF-8.
-const _textFiles = ['txt', 'csv', 'tsv', 'md', 'json', 'log', 'xml', 'gpx'];
+/// Documents one message can carry.
+const _maxFiles = 3;
 
 /// The most of one file that goes to the model; the rest is cut, and the
 /// model is told so.
@@ -202,8 +205,12 @@ class _CoachScreenState extends State<CoachScreen> {
 
   /// What waits in the composer to go with the next message.
   final List<CoachImage> _images = [];
-  ({String name, String text})? _file;
+  final List<CoachFile> _files = [];
   final List<CoachChartAttachment> _charts = [];
+
+  /// The coach's open multiple-choice question, waiting for the person.
+  ({String id, Completer<AskAnswer?> done})? _ask;
+  final _inputFocus = FocusNode();
 
   /// The last question asked, for Retry on an error.
   String? _lastAsked;
@@ -411,26 +418,52 @@ class _CoachScreenState extends State<CoachScreen> {
     }
   }
 
-  /// A text file — a CSV export, notes, a GPX track — read whole and sent
-  /// after the question.
+  /// Documents (PDF, Word, Excel, CSV, text, GPX), read on the phone and sent
+  /// after the question. One that cannot be read says so instead of going.
   Future<void> _pickFile() async {
     try {
       final r = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: _textFiles,
+        allowedExtensions: kCoachFileExts,
+        allowMultiple: true,
         withData: true,
       );
-      final f = r?.files.single;
-      final bytes = f?.bytes;
-      if (f == null || bytes == null || !mounted) return;
-      final String text;
-      try {
-        text = utf8.decode(bytes);
-      } on FormatException {
-        _attachError('${f.name} is not a text file the coach can read.');
-        return;
+      if (r == null || !mounted) return;
+      final native = _engine?.config.api == CoachApi.responses;
+      for (final f in r.files) {
+        final bytes = f.bytes;
+        if (bytes == null) {
+          _attachError('${f.name} could not be opened.');
+          continue;
+        }
+        var file = readCoachFile(f.name, bytes);
+        // A provider that reads PDFs itself does not need our text.
+        if (!file.readable &&
+            file.kind == CoachFileKind.pdf &&
+            native &&
+            bytes.length <= kCoachFileMaxBytes) {
+          file = CoachFile(
+              name: f.name,
+              size: bytes.length,
+              kind: file.kind,
+              pdfBytes: bytes);
+        }
+        if (!file.readable) {
+          _attachError('${f.name} was not attached: ${file.problem}.');
+          continue;
+        }
+        if (_files.length >= _maxFiles) {
+          _attachError('${f.name} was not attached: $_maxFiles files at most '
+              'go with one message.');
+          continue;
+        }
+        if (!mounted) return;
+        setState(() => _files.add(file));
+        if (file.clipped) {
+          _attachError('${f.name} is long: only its first '
+              '$kCoachFileMaxChars characters go to the coach.');
+        }
       }
-      setState(() => _file = (name: f.name, text: clipFileText(text)));
     } catch (e) {
       _attachError('The file could not be opened: $e');
     }
@@ -438,6 +471,8 @@ class _CoachScreenState extends State<CoachScreen> {
 
   @override
   void dispose() {
+    if (_ask != null && !_ask!.done.isCompleted) _ask!.done.complete(null);
+    _inputFocus.dispose();
     _input.dispose();
     _scroll.dispose();
     // Not `_engine?.dispose()`: a `send` can still be in flight (a local
@@ -467,10 +502,17 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _send(String text, {String? display}) async {
     var t = text.trim();
     final engine = _engine;
+    // A question is open: whatever they type is their own answer to it.
+    final open = _ask;
+    if (open != null && t.isNotEmpty) {
+      _input.clear();
+      _answerAsk(AskAnswer(const [], other: t));
+      return;
+    }
     final images = List<CoachImage>.of(_images);
-    final file = _file;
+    final files = List<CoachFile>.of(_files);
     final charts = List<CoachChartAttachment>.of(_charts);
-    final attached = images.isNotEmpty || file != null || charts.isNotEmpty;
+    final attached = images.isNotEmpty || files.isNotEmpty || charts.isNotEmpty;
     if ((t.isEmpty && !attached) || _busy || engine == null) return;
     if (t.isEmpty) {
       t = charts.isNotEmpty
@@ -485,24 +527,20 @@ class _CoachScreenState extends State<CoachScreen> {
     // The bubble names what went with the question; the file itself goes to
     // the model in full, after it.
     final shown = display ??
-        (images.isEmpty && file == null
-        ? (charts.isEmpty ? null : t)
-        : [
-            t,
-            if (images.length == 1) '(a picture attached)',
-            if (images.length > 1) '(${images.length} pictures attached)',
-            if (file != null) '(attached: ${file.name})',
-          ].join('\n'));
-    final sent = [
-      t,
-      for (final ch in charts) ch.toModelText(),
-      if (file != null) '--- ${file.name} ---\n${file.text}',
-    ].join('\n\n');
+        (images.isEmpty
+            ? (charts.isEmpty ? null : t)
+            : [
+                t,
+                if (images.length == 1) '(a picture attached)',
+                if (images.length > 1) '(${images.length} pictures attached)',
+              ].join('\n'));
+    // The documents' text is added by the engine, after the question.
+    final sent = [t, for (final ch in charts) ch.toModelText()].join('\n\n');
     _input.clear();
     setState(() {
       _busy = true;
       _images.clear();
-      _file = null;
+      _files.clear();
       _charts.clear();
     });
     // Read before the await: `send` can outlive this screen.
@@ -514,6 +552,17 @@ class _CoachScreenState extends State<CoachScreen> {
       await engine.send(
         sent,
         images: images,
+        files: files,
+        ask: (req) {
+          final done = Completer<AskAnswer?>();
+          if (!mounted) return Future.value(null);
+          setState(() {
+            _status = null;
+            _ask = (id: req.id, done: done);
+          });
+          _scrollDown();
+          return done.future;
+        },
         shown: shown,
         figures: [for (final ch in charts) ch.toFigure()],
         onDelta: (delta) {
@@ -578,6 +627,18 @@ class _CoachScreenState extends State<CoachScreen> {
       if (wrote) await app.refreshAiReminders();
       _scrollDown();
     }
+  }
+
+  /// The person answered the open question: hand it back to the engine.
+  void _answerAsk(AskAnswer a) {
+    final open = _ask;
+    if (open == null) return;
+    _ask = null;
+    if (!open.done.isCompleted) open.done.complete(a);
+    // The engine writes the answer into the card; draw it after that.
+    scheduleMicrotask(() {
+      if (mounted) setState(() {});
+    });
   }
 
   /// THE write gate. Every action tool routes through here, and the dialog
@@ -922,7 +983,7 @@ class _CoachScreenState extends State<CoachScreen> {
         ],
       );
     }
-    final waiting = _busy && _streamingItem == null;
+    final waiting = _busy && _streamingItem == null && _ask == null;
     final lastAnswer =
         _items.lastIndexWhere((i) => i.kind == CoachItemKind.assistant);
     // The lines fade out into the composer rather than stop at a hard edge.
@@ -964,6 +1025,9 @@ class _CoachScreenState extends State<CoachScreen> {
                   '$said\n\n[A2UI action] ${jsonEncode(msg)}',
                   display: said),
           onRegenerate: !_busy && i == lastAnswer ? _regenerate : null,
+          askOpenId: _ask?.id,
+          onAskConfirm: (picks) => _answerAsk(AskAnswer(picks)),
+          onAskOther: () => _inputFocus.requestFocus(),
           // Only the latest error, and only once nothing is on its way.
           // ponytail: the failed question stays in the history, so a retry
           // sends it a second time; models take two user turns in a row.
@@ -984,8 +1048,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Widget _composer(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
     final attached =
-        _images.isNotEmpty || _file != null || _charts.isNotEmpty;
-    final canSend = !_busy && (_input.text.trim().isNotEmpty || attached);
+        _images.isNotEmpty || _files.isNotEmpty || _charts.isNotEmpty;
+    final asking = _ask != null;
+    final canSend =
+        (!_busy || asking) && (_input.text.trim().isNotEmpty || (attached && !asking));
     return Padding(
       padding: EdgeInsets.fromLTRB(
           S.x4, S.x1, S.x4, S.x3 + MediaQuery.of(c).viewInsets.bottom),
@@ -1036,9 +1102,10 @@ class _CoachScreenState extends State<CoachScreen> {
                         controller: _input,
                         minLines: 1,
                         maxLines: 4,
-                        enabled: !_busy,
+                        enabled: !_busy || asking,
+                        focusNode: _inputFocus,
                         textInputAction: TextInputAction.send,
-                        onSubmitted: _busy ? null : _send,
+                        onSubmitted: _busy && !asking ? null : _send,
                         bare: true,
                         autofocus: _typeFirst(c),
                         hint: 'Ask Locus anything',
@@ -1118,22 +1185,11 @@ class _CoachScreenState extends State<CoachScreen> {
                       () => setState(() => _charts.removeAt(i))),
                 ]),
               ),
-            if (_file case final f?)
-              Container(
-                padding: const EdgeInsets.only(left: S.x3),
-                decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(LucideIcons.fileText, size: I.sm, color: p.ink2),
-                  const SizedBox(width: S.x2),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(f.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: F.cap.copyWith(color: p.ink)),
-                  ),
-                  remove('Remove ${f.name}', () => setState(() => _file = null)),
-                ]),
+            for (var i = 0; i < _files.length; i++)
+              CoachFileChipView(
+                file: CoachFileChip(
+                    _files[i].name, _files[i].size, _files[i].kind),
+                onRemove: () => setState(() => _files.removeAt(i)),
               ),
           ],
         ),
@@ -1307,8 +1363,16 @@ class _Bubble extends StatelessWidget {
 
   /// A button on an A2UI card was tapped; null while an answer is on its way.
   final A2uiActionHandler? onA2uiAction;
+
+  /// The id of the coach's open question, and what its card calls.
+  final String? askOpenId;
+  final ValueChanged<List<String>>? onAskConfirm;
+  final VoidCallback? onAskOther;
   const _Bubble({
     required this.item,
+    this.askOpenId,
+    this.onAskConfirm,
+    this.onAskOther,
     this.onAlternatives,
     this.onA2uiAction,
     this.streaming = false,
@@ -1327,13 +1391,16 @@ class _Bubble extends StatelessWidget {
         );
     switch (item.kind) {
       case CoachItemKind.user:
-        return CoachUserBubble(item.text ?? '');
+        return CoachUserBubble(item.text ?? '', files: [
+          for (final f in item.files) ?CoachFileChip.fromJson(f),
+        ]);
       case CoachItemKind.assistant:
         final text = item.text ?? '';
         return CoachAnswer(
           streaming ? withoutRepliesTail(text) : text,
           actions: !streaming,
           onRegenerate: onRegenerate,
+          model: item.model,
         );
       case CoachItemKind.chart:
         return figure(item.chart!.toJson());
@@ -1354,6 +1421,25 @@ class _Bubble extends StatelessWidget {
                 onCommit: WorkoutPlanStore.save,
                 onAlternatives: onAlternatives,
               ),
+            ),
+          );
+        }
+        if (spec['type'] == 'ask') {
+          final isOpen = askOpenId != null && askOpenId == spec['id'];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: S.x5),
+            child: CoachAskCard(
+              question: '${spec['question'] ?? ''}',
+              options: [for (final o in (spec['options'] as List? ?? const [])) '$o'],
+              multi: spec['multi'] == true,
+              answer: isOpen
+                  ? null
+                  : [for (final a in (spec['answer'] as List? ?? const [])) '$a']
+                      .where((a) => a != spec['other'])
+                      .toList(),
+              other: spec['other'] as String?,
+              onConfirm: isOpen ? onAskConfirm : null,
+              onOther: isOpen ? onAskOther : null,
             ),
           );
         }
@@ -1480,6 +1566,9 @@ class _CoachSetupState extends State<CoachSetup> {
   late final TextEditingController _timeout;
   late CoachApi _api;
   String _model = '';
+
+  /// Auto model choice is picked: [_model] is its everyday model.
+  bool _auto = false;
   List<String> _models = const [];
   bool _loading = false;
   String? _msg;
@@ -1516,6 +1605,10 @@ class _CoachSetupState extends State<CoachSetup> {
 
   bool get _isGemini => _base.text.contains('googleapis.com');
 
+  /// The provider's everyday and stronger model, when its list has an obvious
+  /// pair; Auto is hidden without one.
+  ModelPair? get _pair => autoPairFor(_models);
+
   /// The wire format is only a question for a server of their own out on the
   /// internet: every preset and every local server has one right answer.
   bool get _asksApi => _custom && !_isLocal;
@@ -1530,6 +1623,7 @@ class _CoachSetupState extends State<CoachSetup> {
     _timeout = TextEditingController(text: cfg.timeoutSeconds.toString());
     _api = cfg.api;
     _model = cfg.model;
+    _auto = cfg.autoModel;
     // Nothing set up yet: start on Gemini, whose key costs nothing.
     if (!cfg.hasKey &&
         !cfg.keyUnreadable &&
@@ -1648,6 +1742,7 @@ class _CoachSetupState extends State<CoachSetup> {
           pendingKeyDelete: _pendingKeyDelete,
         ),
         model: chosen,
+        autoStrong: _auto && _pair != null ? _pair!.strong : '',
         api: _asksApi ? _api : CoachApi.defaultFor(_base.text),
         timeoutSeconds: timeoutSeconds,
       );
@@ -1811,9 +1906,21 @@ class _CoachSetupState extends State<CoachSetup> {
           padding: const EdgeInsets.symmetric(horizontal: ST.inset),
           decoration: moreCard(p),
           child: Column(children: [
+            if (_pair case final pair?)
+              AutoModelRow(
+                pair: pair,
+                selected: _auto,
+                onTap: () => setState(() {
+                  _auto = true;
+                  _model = pair.lite;
+                }),
+              ),
             for (final m in shown.take(60))
               Pressable(
-                onTap: () => setState(() => _model = m),
+                onTap: () => setState(() {
+                  _model = m;
+                  _auto = false;
+                }),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: S.tap),
                   child: Row(children: [
@@ -1821,16 +1928,20 @@ class _CoachSetupState extends State<CoachSetup> {
                       child: Text(
                         m,
                         style: F.cap.copyWith(
-                            color: m == _model ? p.ink : p.ink2),
+                            color: m == _model && !_auto ? p.ink : p.ink2),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: S.x3),
                     Icon(
-                      m == _model ? LucideIcons.circleCheck : LucideIcons.circle,
+                      m == _model && !_auto
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
                       size: I.sm,
-                      color: m == _model ? p.on(kCoachAccent) : p.ink3,
+                      color: m == _model && !_auto
+                          ? p.on(kCoachAccent)
+                          : p.ink3,
                     ),
                   ]),
                 ),

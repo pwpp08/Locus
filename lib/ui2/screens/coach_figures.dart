@@ -95,6 +95,20 @@ AxisSpec? _axisFor(
   return AxisSpec.of(flat, format: axisFixedOrInt);
 }
 
+/// A scale the app fixed for the figure (the Stress Monitor's 0–3), or null.
+AxisSpec? _fixedAxis(Map<String, dynamic> spec) {
+  final a = spec['axis'];
+  if (a is! Map) return null;
+  final lo = _num(a['min']), hi = _num(a['max']);
+  if (lo == null || hi == null || hi <= lo) return null;
+  return AxisSpec(
+    min: lo,
+    max: hi,
+    ticks: (_num(a['ticks']) ?? 3).round().clamp(2, 8),
+    format: axisFixedOrInt,
+  );
+}
+
 // ── annotations ──────────────────────────────────────────────────────────────
 
 /// A figure's reference line, usual range and events, read from its spec.
@@ -341,13 +355,14 @@ class CoachFigure extends StatelessWidget {
   Widget _lines(BuildContext c, P p, String title, String unit) {
     final series = _seriesOf(spec);
     final notes = _Notes.of(spec);
-    final axis = _axisFor(
+    final auto = _axisFor(
       series.map((s) => s.values),
       alsoShow: notes.values,
     );
-    if (axis == null) {
+    if (auto == null) {
       return _frame(c, title, unit, const SizedBox.shrink(), empty: const NoData());
     }
+    final axis = _fixedAxis(spec) ?? auto;
     final l = AppLocalizations.of(c);
     final inks = _inks(p);
     final count = series.fold<int>(0, (m, s) => math.max(m, s.values.length));

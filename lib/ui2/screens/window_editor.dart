@@ -304,7 +304,6 @@ class _WindowEditorState extends State<WindowEditor> {
     final problem = windowProblem(widget.kind, _start, _end, _now);
     final minutes = _end.difference(_start).inMinutes;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: pad,

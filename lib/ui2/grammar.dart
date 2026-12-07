@@ -829,38 +829,60 @@ class TapAway extends StatelessWidget {
 
 /// How much a dark card is graded from its top-left corner to its bottom-right.
 enum PanelTone {
-  /// A hint of light in one corner: every ordinary card.
+  /// A flat 5 % white veil over the page backdrop (`PageBackdrop`): every
+  /// ordinary card. Nothing is graded; the card darkens with the ground.
   subtle,
+
+  /// The same veil at 10 %: a row that has to stand out from the page, as
+  /// the My dashboard rows and tiles do on Home.
+  lift,
 
   /// A real fall-off to near the page colour: the figures panels under a dial.
   rich,
 }
 
-/// A card's ground: graded from a touch lighter at the top left to a touch
-/// darker at the bottom right, with no outline.
+/// A card's ground, with no outline. The ordinary card is a flat white veil
+/// (5 %, or 10 % for [PanelTone.lift]) over whatever it stands on, which is
+/// the screen-space page backdrop: measured off the reference, a card is
+/// always the backdrop plus 12 (5 %) or 23 (10 %) levels at that height, with
+/// no grading across it. [PanelTone.rich] stays a graded panel.
 BoxDecoration panelDecoration(BuildContext c,
     {PanelTone tone = PanelTone.subtle,
-    BorderRadius radius = R.rXl,
+    BorderRadius radius = R.rCard,
     Color? color}) {
   final p = P.of(c);
-  final base = color ?? p.card;
-  final rich = tone == PanelTone.rich;
+  if (tone == PanelTone.rich) {
+    return BoxDecoration(
+      borderRadius: radius,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.alphaBlend(p.ink.withValues(alpha: .05), p.bg),
+          Color.alphaBlend(C.char.withValues(alpha: .4), p.bg),
+        ],
+      ),
+    );
+  }
   return BoxDecoration(
     borderRadius: radius,
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: rich
-          ? [
-              Color.alphaBlend(p.ink.withValues(alpha: .05), p.bg),
-              Color.alphaBlend(C.char.withValues(alpha: .4), p.bg),
-            ]
-          : [
-              Color.alphaBlend(p.ink.withValues(alpha: .035), base),
-              Color.alphaBlend(C.char.withValues(alpha: .16), base),
-            ],
-    ),
+    color: color ??
+        p.ink.withValues(alpha: tone == PanelTone.lift ? .10 : .05),
   );
+}
+
+/// Sets the tone of every [Surface] below it that was not given one: the My
+/// dashboard grid wraps its cards in [PanelTone.lift].
+class PanelScope extends InheritedWidget {
+  final PanelTone tone;
+  const PanelScope({super.key, required this.tone, required super.child});
+
+  static PanelTone of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<PanelScope>()?.tone ??
+      PanelTone.subtle;
+
+  @override
+  bool updateShouldNotify(PanelScope old) => tone != old.tone;
 }
 
 /// The base card surface. Dark: the card, graded a little, no outline and no
@@ -874,8 +896,9 @@ class Surface extends StatelessWidget {
   final int elevation;
   final String? semanticLabel;
 
-  /// How strongly the ground is graded. Ignored with a [color].
-  final PanelTone tone;
+  /// The card's ground. Ignored with a [color]. Null takes the nearest
+  /// [PanelScope], else [PanelTone.subtle].
+  final PanelTone? tone;
 
   const Surface({
     super.key,
@@ -885,7 +908,7 @@ class Surface extends StatelessWidget {
     this.color,
     this.elevation = 1,
     this.semanticLabel,
-    this.tone = PanelTone.subtle,
+    this.tone,
   });
 
   @override
@@ -900,10 +923,10 @@ class Surface extends StatelessWidget {
         decoration: color != null || elevation == 0
             ? BoxDecoration(
                 color: color ?? p.card,
-                borderRadius: R.rXl,
+                borderRadius: R.rCard,
                 boxShadow: p.el(elevation),
               )
-            : panelDecoration(c, tone: tone),
+            : panelDecoration(c, tone: tone ?? PanelScope.of(c)),
         child: child,
       ),
     );
@@ -3980,15 +4003,23 @@ class RangeSegments extends StatelessWidget {
   /// readout beside it keeps a stable width.
   final double? width;
 
+  /// The track's height and the labels' style; Trend View draws the switch a
+  /// little lower and lighter than the strength trainer does.
+  final double height;
+  final TextStyle? labelStyle;
+
   const RangeSegments(this.labels, this.index, this.onTap,
-      {super.key, this.width = S.x16 * 2.8});
+      {super.key,
+      this.width = S.x16 * 2.8,
+      this.height = S.tap,
+      this.labelStyle});
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return SizedBox(
       width: width,
-      height: S.tap,
+      height: height,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Color.alphaBlend(C.char.withValues(alpha: .5), p.bg),
@@ -4011,8 +4042,8 @@ class RangeSegments extends StatelessWidget {
                       child: Text(
                         labels[i],
                         maxLines: 1,
-                        style:
-                            F.caps.copyWith(color: i == index ? p.ink : p.ink3),
+                        style: (labelStyle ?? F.caps)
+                            .copyWith(color: i == index ? p.ink : p.ink3),
                       ),
                     ),
                   ),
@@ -4036,8 +4067,15 @@ class WindowPager extends StatelessWidget {
   /// centred between them (the report's pill).
   final bool spread;
 
+  /// The label's tracking; Trend View sets the date a little wider.
+  final double tracking;
+
   const WindowPager(this.label,
-      {super.key, this.onEarlier, this.onLater, this.spread = false});
+      {super.key,
+      this.onEarlier,
+      this.onLater,
+      this.spread = false,
+      this.tracking = 1});
 
   @override
   Widget build(BuildContext c) {
@@ -4069,7 +4107,9 @@ class WindowPager extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: spread ? TextAlign.center : null,
             style: F.over.copyWith(
-                color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 1),
+                color: p.ink,
+                fontWeight: FontWeight.w800,
+                letterSpacing: tracking),
           ),
         ),
         step(false, onLater),
@@ -4136,8 +4176,12 @@ class AppField extends StatelessWidget {
   /// Capitals the keyboard offers: words for a name.
   final TextCapitalization textCapitalization;
 
+  /// Lets a screen move the caret here (the coach's "Other…" choice).
+  final FocusNode? focusNode;
+
   const AppField({
     super.key,
+    this.focusNode,
     this.label = '',
     this.controller,
     this.initialValue,
@@ -4174,6 +4218,7 @@ class AppField extends StatelessWidget {
     final style = (textStyle ?? F.body).copyWith(color: p.ink);
     final named = semanticLabel ?? (label.isEmpty ? null : label);
     final input = TextFormField(
+        focusNode: focusNode,
         controller: controller,
         initialValue: controller == null ? initialValue : null,
         keyboardType: keyboardType,

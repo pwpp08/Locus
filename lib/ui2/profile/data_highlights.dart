@@ -19,7 +19,8 @@ import '../screens/home_screen.dart' show repoOf;
 import '../screens/trend_view.dart' show shiftDay;
 import '../ui2.dart';
 import 'my_profile.dart' show MyProfileHeader, ProfileGround;
-import 'profile.dart' show openProfile;
+import 'profile.dart' show goto;
+import 'settings.dart' show EditProfile;
 
 /// The stretch of time a card reads.
 enum HighlightPeriod {
@@ -312,7 +313,7 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
       barHeight: PH.barHeight,
       band: !own,
       backdrop: own ? const ProfileGround() : null,
-      trailing: own ? const _SettingsGear() : null,
+      trailing: own ? const _EditGear() : null,
       children: [
         if (own) widget.mine ?? const MyProfileHeader() else ...widget.header,
         SizedBox(height: own ? PF.toHeading : PH.toHeading),
@@ -338,14 +339,14 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
   }
 }
 
-/// The gear in the bar: the settings and everything else behind the profile.
-class _SettingsGear extends StatelessWidget {
-  const _SettingsGear();
+/// The gear in the bar: opens Edit profile. Settings stay on the More tab.
+class _EditGear extends StatelessWidget {
+  const _EditGear();
 
   @override
   Widget build(BuildContext c) => Pressable(
-        onTap: () => openProfile(c),
-        semanticLabel: 'Settings',
+        onTap: () => goto(c, const EditProfile()),
+        semanticLabel: 'Edit profile',
         child: const SizedBox(
           width: S.x10,
           height: S.x8 + S.x1,

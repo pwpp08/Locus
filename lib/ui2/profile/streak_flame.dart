@@ -1,29 +1,50 @@
-// The streak's flame, drawn: a gold teardrop for a young streak, an orange fire
-// from the first week, a big three-tongued fire from twenty-five days, and a
-// grey one for a milestone still locked.
+// The streak's flame, drawn. Orange while a streak is young (a teardrop, then a
+// fire, then a big three-tongued one), blue from 1000 days, gold from 3000, an
+// ice crystal while the streak is frozen, and grey for a milestone still locked.
 
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'streak_flame_art.dart';
 
-/// How big a fire the streak has earned.
+/// Which fire a streak has earned: its size and its colours.
 enum FlameTier {
   small,
   medium,
-  large;
+  large,
+
+  /// 1000 to 2999 days.
+  blue,
+
+  /// 3000 days and more.
+  gold,
+
+  /// A frozen streak.
+  ice;
 
   /// The tier a streak of [days] is drawn at.
-  static FlameTier of(int days) => days >= 25
+  static FlameTier of(int days, {bool frozen = false}) => frozen
+      ? ice
+      : days >= 3000
+      ? gold
+      : days >= 1000
+      ? blue
+      : days >= 25
       ? large
       : days >= 5
       ? medium
       : small;
+
+  /// The blue and gold ones share one shape.
+  bool get bloom => this == blue || this == gold;
 
   /// Width over height.
   double get aspect => switch (this) {
     small => 100 / 177,
     medium => 100 / 150,
     large => 100 / 142,
+    blue || gold => 100 / kBloomBoxH,
+    ice => 100 / kIceBoxH,
   };
 }
 
@@ -140,12 +161,16 @@ class FlamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (tier.bloom) {
+      return paintBloomFlame(canvas, size,
+          gold: tier == FlameTier.gold, lit: lit, glow: glow);
+    }
+    if (tier == FlameTier.ice) return paintIceFlame(canvas, size, glow: glow);
     final (body, h) = switch (tier) {
       FlameTier.small => (_path(_smallBody), 177.0),
       FlameTier.medium => (_path(_mediumBody), 150.0),
-      FlameTier.large => (_path(_largeBody), 142.0),
+      _ => (_path(_largeBody), 142.0),
     };
-    final gold = lit && tier == FlameTier.small;
     canvas.save();
     canvas.scale(size.width / 100, size.height / h);
     final box = Rect.fromLTWH(0, 0, 100, h);
@@ -155,7 +180,7 @@ class FlamePainter extends CustomPainter {
       canvas.drawPath(
         body,
         Paint()
-          ..color = (gold ? SK.goldMid : SK.fireHi).withValues(alpha: .2)
+          ..color = SK.fireHi.withValues(alpha: .2)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
       );
     }
@@ -163,8 +188,6 @@ class FlamePainter extends CustomPainter {
     // The body.
     final colors = !lit
         ? const [SK.greyTop, SK.greyTop, SK.greyLow]
-        : gold
-        ? const [SK.goldTop, SK.goldMid, SK.goldLow]
         : const [SK.fireTip, SK.fireHi, SK.fireLow];
     canvas.drawPath(
       body,
@@ -201,7 +224,7 @@ class FlamePainter extends CustomPainter {
           ..cubicTo(8, h * .48, 8, h * .66, 16, h * .78)
           ..cubicTo(12, h * .62, 14, h * .46, 26, h * .34)
           ..close(),
-        Paint()..color = SK.shine.withValues(alpha: gold ? .16 : .07),
+        Paint()..color = SK.shine.withValues(alpha: .07),
       );
     }
     if (lit && tier != FlameTier.small) {
@@ -229,9 +252,7 @@ class FlamePainter extends CustomPainter {
     }
     // The lighter flame inside, in two layers with a soft edge.
     final tongues = <Path>[
-      _tongue(50, tier == FlameTier.small ? 46 : 52, h * .50, h * .93),
-      if (tier == FlameTier.large) _tongue(70, 24, h * .62, h * .93),
-      if (tier == FlameTier.large) _tongue(30, 20, h * .68, h * .93),
+      _tongue(50, tier == FlameTier.small ? 46 : 56, h * .50, h * .93),
     ];
     for (final t in tongues) {
       final b = t.getBounds();
@@ -243,8 +264,6 @@ class FlamePainter extends CustomPainter {
             end: Alignment.bottomCenter,
             colors: !lit
                 ? [SK.greyCore.withValues(alpha: 0), SK.greyCore]
-                : gold
-                ? [SK.goldInner.withValues(alpha: .15), SK.goldInner]
                 : [SK.fireInner.withValues(alpha: .3), SK.fireInner],
           ).createShader(b)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .5),
@@ -295,6 +314,7 @@ class FlamePainter extends CustomPainter {
     }
     canvas.restore();
   }
+
 
   @override
   bool shouldRepaint(FlamePainter old) =>

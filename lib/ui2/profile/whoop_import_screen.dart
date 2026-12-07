@@ -72,7 +72,6 @@ class _WhoopImportScreenState extends State<WhoopImportScreen> {
     );
     final done = _done;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
           children: [

@@ -11,6 +11,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../compute/day_streak.dart' show DayStreak, loadDayStreak;
 import '../../compute/findings.dart' show isRecentFindingDate;
 import '../../compute/profile.dart' show Profile;
 import '../../compute/whoop_age.dart' show whoopVo2Target;
@@ -31,7 +32,6 @@ import '../profile/alarm.dart'
         alarmArmOf,
         alarmDoor;
 import '../../models/activity_suggestion.dart';
-import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHomeWearableRows;
 import '../ui2.dart';
@@ -395,6 +395,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ? await HomeData.load(repo, l)
           : await HomeData.loadForDay(repo, day, l);
       final days = reuse ? _days : await repo.availableDays();
+      unawaited(_loadStreak(repo));
       await _loadExtras(repo, d, reuse: reuse);
       if (stillNewest(#home, t)) {
         setState(() => (_d = d, _days = days, _loading = false, _failed = false));
@@ -825,6 +826,17 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   TrendLoader? _loader;
   String? _firstDay;
 
+  DayStreak? _streak;
+
+  Future<void> _loadStreak(LocalRepository repo) async {
+    try {
+      final s = await loadDayStreak(repo);
+      if (mounted) setState(() => _streak = s);
+    } catch (_) {
+      // No streak figure: the plain avatar.
+    }
+  }
+
   Widget _header(BuildContext c, String? dayId) {
     final today = todayLabel(widget.now);
     final cur = _day ?? dayId ?? today;
@@ -837,6 +849,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           // fits there and moves off centre only as far as it must.
           final room = box.maxWidth -
               S.x8 -
+              (HomeAvatar.shows(_streak)
+                  ? HomeAvatar.extraWidth('${_streak!.current}'.length)
+                  : 0) -
               HomeDeviceStatus.widestOf(c) -
               2 * S.x3;
           return SizedBox(
@@ -856,8 +871,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ),
               LayoutId(
                   id: #avatar,
-                  child:
-                      ProfileAvatar(accent: C.dialStrain, size: S.x8)),
+                  child: HomeAvatar(streak: _streak)),
               LayoutId(id: #status, child: _DeviceStatus()),
             ]),
           );
@@ -889,16 +903,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         const SizedBox(height: S.x5),
         const SizedBox(height: S.x3),
         if (_loading)
-          // The mark drawing itself while the day is read (a long first read
-          // after an update runs the migrations and the re-derive).
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: S.x8),
-            child: Column(children: [
-              const LocusMark(loop: true, size: S.x16 + S.x8),
-              const SizedBox(height: S.x3),
-              Text('Getting your day ready',
-                  style: F.cap.copyWith(color: P.of(c).ink3)),
-            ]),
+          // Home is here at once: the three dials stand with "--" while the
+          // stored day is read, and fill in when it arrives (no loader).
+          _Dials(
+            d: const HomeData(),
+            onOpen: (_) {},
+            keys: _dialKeys,
+            scroll: _scroll,
+            note: null,
+            onNote: null,
           )
         else if (_failed)
           StatusCard(

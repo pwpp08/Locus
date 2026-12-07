@@ -10,6 +10,7 @@ import '../compute/stress_monitor.dart' show stressLevel;
 import '../compute/whoop_age.dart' show WhoopAgeResult, kWhoopAgeUnlockRecoveries;
 import '../data/day_label.dart';
 import '../data/local_repository.dart';
+import 'coach_intraday.dart' show kStressScaleNote;
 import '../ui2/screens/health_monitor.dart' show healthMonitorReadings;
 import '../ui2/screens/locus_age.dart' show finishedSaturdays;
 import '../ui2/screens/stress_monitor.dart' show StressSource;
@@ -107,7 +108,9 @@ Future<Map<String, Object?>> coachHealth(LocalRepository repo) async {
             'score_now': _r(score),
             'level_now': score == null ? null : stressLevel(score).name,
             'at_minute_of_day': last,
-            'scale': '0 calm to 3 highest; under 1 low, 1-2 medium, 2+ high',
+            'scale': kStressScaleNote,
+            'whole_day': 'get_intraday(metric: "stress", dates: [...]) gives '
+                'any day minute by minute.',
             'minutes': {
               'low': d.minutes.low,
               'medium': d.minutes.medium,

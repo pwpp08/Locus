@@ -40,7 +40,6 @@ class _JoinByCodeScreenState extends State<_JoinByCodeScreen> {
     final p = P.of(c);
     final ready = _code.text.trim().isNotEmpty;
     return Scaffold(
-      backgroundColor: p.bg,
       body: Stack(children: [
         _Backdrop(
           _photo('join_bg'),
@@ -196,7 +195,6 @@ class _TeamDetailsScreenState extends State<_TeamDetailsScreen> {
     final p = P.of(c);
     final t = _t;
     return Scaffold(
-      backgroundColor: p.bg,
       body: t == null
           ? SafeArea(
               child: Column(children: [

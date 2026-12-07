@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 
 import '../../data/day_label.dart';
 import '../../data/db.dart';
@@ -23,6 +24,7 @@ import '../../data/journal_fields.dart' show weightTrendEwma;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../compute/profile.dart' show Profile, exactAgeOn;
+import '../../compute/vo2_norms.dart';
 import '../../compute/vo2max_estimate.dart';
 import '../../compute/whoop_age.dart' as wa;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
@@ -694,6 +696,28 @@ class TrendLoader {
       return const Vo2Result(why: 'The estimate could not be read.');
     }
   }();
+
+  /// Where the latest VO₂ max sits among people of the same age and sex
+  /// (`compute/vo2_norms.dart`). Null without a figure, an age or a sex.
+  Future<Vo2Level?> cardioLevel() async {
+    final r = repo;
+    if (r == null) return null;
+    try {
+      final p = Profile.fromMap(await r.getProfile());
+      final sex = switch ((p.sex ?? '').toLowerCase()) {
+        'm' || 'male' => NormSex.male,
+        'f' || 'female' => NormSex.female,
+        _ => null,
+      };
+      return vo2Level(
+        age: p.ageYears,
+        sex: sex,
+        vo2: (await vo2max()).latest,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Locus Age and Pace of Aging as of [asOf] (see `compute/whoop_age.dart`).
   Future<WhoopAgeResult> whoopAge({String? asOf}) async {
@@ -1804,6 +1828,41 @@ class DashboardRows extends StatelessWidget {
   }
 }
 
+/// A chart that runs out past the page's side padding, as the reference's
+/// does: its axis figures start a few points from the screen's edge. Touches in
+/// that strip are not the chart's.
+class _Bleed extends SingleChildRenderObjectWidget {
+  static const left = S.x3, right = 0.0;
+  const _Bleed({required Widget child}) : super(child: child);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBleed();
+}
+
+class _RenderBleed extends RenderShiftedBox {
+  _RenderBleed() : super(null);
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    final w = constraints.maxWidth + _Bleed.left + _Bleed.right;
+    c.layout(
+      BoxConstraints(minWidth: w, maxWidth: w, maxHeight: constraints.maxHeight),
+      parentUsesSize: true,
+    );
+    (c.parentData! as BoxParentData).offset = const Offset(-_Bleed.left, 0);
+    size = Size(constraints.maxWidth, c.size.height);
+  }
+}
+
+/// A chart's height, plot and labels: the reference's plot runs about 213
+/// pt from its top line to zero.
+const _chartHeight = S.x16 * 4 + S.x3 + S.x1;
+
 /// Trend View's own pieces, for a chart drawn outside it (Compare metrics):
 /// a layered metric's colours, its axis labels, and the clock axis nights
 /// are drawn on (minutes after noon, earliest at the top).
@@ -2059,15 +2118,20 @@ enum TrendRange { day, week, month, sixMonths }
 
 /// How many days one step back moves the window. A weekly metric's month is
 /// four whole weeks (a bar per week); anything else's is thirty days.
-int trendWindowDays(TrendMetric m, TrendRange r) =>
-    r == TrendRange.month && m.weekly ? 28 : r.days;
+int trendWindowDays(TrendMetric m, TrendRange r) => m.weekly
+    ? switch (r) {
+        TrendRange.month => 28,
+        TrendRange.sixMonths => 175,
+        _ => r.days,
+      }
+    : r.days;
 
 extension on TrendRange {
   int get days => switch (this) {
     TrendRange.day => 1,
     TrendRange.week => 7,
     TrendRange.month => 30,
-    TrendRange.sixMonths => 182,
+    TrendRange.sixMonths => 180,
   };
   String get word => switch (this) {
     TrendRange.day => 'day',
@@ -2080,8 +2144,8 @@ extension on TrendRange {
 /// One bar: the days it covers and its value.
 typedef TrendBar = ({String from, String to, double? v});
 
-/// The bars for a window ending [end] — days for a week or a month, weeks for
-/// six months (summed for a weekly metric, averaged otherwise).
+/// The bars for a window ending [end] — a bar per day, or for a weekly metric a
+/// bar per week (four for a month, twenty-five for six months) summed.
 ///
 /// [skip] leaves one day out entirely (today, for an average).
 List<TrendBar> trendBars(
@@ -2101,9 +2165,9 @@ List<TrendBar> trendBars(
                     d.compareTo(end) <= 0
                 ? 0
                 : null);
-  if (range == TrendRange.week ||
-      range == TrendRange.day ||
-      (range == TrendRange.month && !m.weekly)) {
+  // A daily figure is a bar per day on every range (a month, six months of
+  // them); only a weekly total is a bar per week.
+  if (!m.weekly || range == TrendRange.week || range == TrendRange.day) {
     return [
       for (var i = range.days - 1; i >= 0; i--)
         (
@@ -2113,9 +2177,9 @@ List<TrendBar> trendBars(
         ),
     ];
   }
-  // A bar per week: four of them for a month, twenty-six for six months.
+  // A bar per week: four of them for a month, twenty-five for six months.
   return [
-    for (var w = range == TrendRange.month ? 3 : 25; w >= 0; w--)
+    for (var w = range == TrendRange.month ? 3 : 24; w >= 0; w--)
       () {
         final last = shiftDay(end, -w * 7);
         final vs = [for (var i = 6; i >= 0; i--) ?on(shiftDay(last, -i))];
@@ -2358,7 +2422,10 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   }
 
   /// A lab result was entered or cleared: read the estimate again from scratch.
+  int _vo2Key = 0;
+
   void _vo2Changed() {
+    setState(() => _vo2Key++);
     if (widget.loader == null) _loader = TrendLoader(repoOf(context));
     _loader?._vo2 = null;
     _load();
@@ -2442,7 +2509,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   static String _tickText(TrendMetric m, double t) {
     if (m.fmt == TrendFmt.hmm) {
       final h = t ~/ 60, mi = (t.abs() % 60).round();
-      return mi == 0 ? '${h}h' : '$h:${mi.toString().padLeft(2, '0')}';
+      return '$h:${mi.toString().padLeft(2, '0')}';
     }
     if (m.fmt == TrendFmt.decimal1 && t % 1 != 0) return t.toStringAsFixed(1);
     // Whole figures with their thousands marked, as the reference's axis.
@@ -2459,8 +2526,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       TrendRange.month when _m.weekly => () {
         final a = _dateOf(bars[i].from);
         return a.month == d.month
-            ? '${monthShortName(a.month, l)} ${a.day} – ${d.day}'
-            : '${monthShortName(a.month, l)} ${a.day} – ${monthShortName(d.month, l)} ${d.day}';
+            ? '${monthShortName(a.month, l)} ${a.day} - ${d.day}'
+            : '${monthShortName(a.month, l)} ${a.day} - ${monthShortName(d.month, l)} ${d.day}';
       }(),
       TrendRange.month =>
         (bars.length - 1 - i) % 7 == 0
@@ -2628,17 +2695,20 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           : stressPartOf(m.id) != null
           ? 'Avg. high stress'
           : 'Average';
-      value = trendFormat(m, avg);
+      value = m.id == 'vo2max' && avg != null
+          ? avg.round().toString()
+          : trendFormat(m, avg);
     }
 
     // Hours vs. needed carries a chip on each of its two figures instead.
     final chip =
         !isDay &&
+            m.id != 'vo2max' &&
             m.kind != TrendKind.dual &&
             avg != null &&
             prev != null &&
             !(monthly && _range == TrendRange.sixMonths)
-        ? _DeltaChip(m: m, avg: avg, prev: prev, range: _range)
+        ? _DeltaChip(m: m, avg: avg, prev: prev, range: _range, window: true)
         : null;
 
     final labels = [
@@ -2658,9 +2728,21 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         trendBars(m, _layers![k], _range, e, firstDay: _firstDay),
       );
       final i = _selected;
+      // Six months reads out the whole month under the finger.
+      double? monthOf(int k, int day) {
+        final sp = monthBars!.spanOf(day);
+        return sp == null
+            ? null
+            : _mean([
+                for (var d = sp.from; d <= sp.to; d++) ?layerBars[k][d].v,
+              ]);
+      }
+
       String at(int k) => trendFormat(
         m,
-        i != null && i < bars.length ? layerBars[k][i].v : la(k, end),
+        i != null && i < bars.length
+            ? (monthly ? monthOf(k, i) : layerBars[k][i].v)
+            : la(k, end),
       );
       Widget? chipFor(int k) {
         if (i != null) return null;
@@ -2677,7 +2759,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       }
 
       readout = _MultiReadout(
-        caption: i != null && i < bars.length ? _caption(bars[i], l) : null,
+        caption: i != null && i < bars.length
+            ? _caption(monthly ? sel ?? bars[i] : bars[i], l)
+            : null,
         rows: [
           (
             value: at(0),
@@ -2701,11 +2785,12 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         layerBars != null &&
         layerBars.isNotEmpty &&
         layerBars.first.isNotEmpty &&
-        (sel != null ? _selected! < layerBars.first.length : !m.stackPercent)) {
+        sel != null &&
+        _selected! < layerBars.first.length) {
       // The parts a column (or the window) is made of, the top of the stack
       // first, at most three rows: Zone 3 over Zone 2 over Zone 1, or for all
       // five zones the reference's grouping, Zones 4-5 over Zones 1-3.
-      final i = sel != null ? _selected! : null;
+      final i = _selected!;
       final names = _layerNames(m);
       final colours = _layerColours(m);
       final groups = _layerGroups(m);
@@ -2713,21 +2798,14 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         double? sum;
         for (final k in ks) {
           final lb = layerBars[k];
-          final double? v;
-          if (i != null) {
-            v = lb[i].v;
-          } else if (m.weekly && _range == TrendRange.week) {
-            v = lb.fold<double?>(null, (a, b) => b.v == null ? a : (a ?? 0) + b.v!);
-          } else {
-            v = _mean([for (final b in lb) ?b.v]);
-          }
+          final v = lb[i].v;
           if (v != null) sum = (sum ?? 0) + v;
         }
         return sum;
       }
 
       readout = _MultiReadout(
-        caption: i != null ? _caption(sel!, l) : caption,
+        caption: _caption(sel, l),
         rows: [
           for (final g in groups.reversed)
             (
@@ -2749,6 +2827,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         caption: caption,
         value: value,
         unit: value == '--' ? null : m.unit,
+        captionStyle: _captionStyle,
+        gap: S.x2,
+        unitStyle: F.trendUnit,
         // The chip rides the pager's row, not under the figure: under it the
         // chip wrapped and pushed the pager onto a row of its own.
         under: null,
@@ -2769,7 +2850,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           padding: pad,
           children: [
             const NavBar('Trend View'),
-            const SizedBox(height: S.x3),
+            const SizedBox(height: S.x5 + S.half),
             _MetricPill(
               m: m,
               compare: _compare,
@@ -2813,7 +2894,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
               ),
               const SizedBox(height: S.x6),
             ] else ...[
-              const SizedBox(height: S.x6),
+              const SizedBox(height: S.x6 + S.x1 + S.half),
               if (m.absent != null)
                 StatusCard(
                   'Not available',
@@ -2822,59 +2903,26 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   icon: LucideIcons.circleSlash,
                 )
               else ...[
-                // The figures on the left, the range switch with the window
-                // pager right under it on the right: however many figures
-                // there are, the pager stays beside them.
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: readout),
-                    const SizedBox(width: S.x3),
-                    SizedBox(
-                      width: S.x16 * 3.2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          RangeSegments(
-                            labels,
-                            _ranges.indexOf(_range),
-                            (i) => _setRange(_ranges[i]),
-                            width: null,
-                          ),
-                          const SizedBox(height: S.x2),
-                          WindowPager(
-                            isDay
-                                ? _dayName(_dayShown, l)
-                                : '${_shortDate(bars.first.from, l)} - '
-                                    '${_shortDate(end, l)}, '
-                                    '${(_dateOf(end).year % 100).toString().padLeft(2, '0')}',
-                            onEarlier: () => _stepBack(1),
-                            onLater: _back == 0 ? null : () => _stepBack(-1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                // The figures on the left, the range switch on the right. The
+                // pager sits under the switch, level with the change chip
+                // that rides under the figure; with two figures (hours vs.
+                // needed) it stays beside them instead.
+                ..._header(
+                  readout: readout,
+                  labels: labels,
+                  pager: isDay
+                      ? _dayName(_dayShown, l)
+                      : '${_shortDate(shiftDay(end, -(_win - 1)), l)} - '
+                          '${_shortDate(end, l)}, '
+                          '${(_dateOf(end).year % 100).toString().padLeft(2, '0')}',
+                  chip: chip,
+                  chipHidden: sel != null,
                 ),
-                if (chip != null) ...[
-                  const SizedBox(height: S.x2),
-                  // Kept in place (only hidden) while a night is touched, so
-                  // the chart never moves under the finger.
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Visibility(
-                      visible: sel == null,
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: chip,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: S.x3),
+                const SizedBox(height: S.x4),
                 Text(
                   _sentence(m, avg, prev, band, dayValue, layerBars, l),
-                  style: F.body.copyWith(color: p.ink, height: 1.25),
+                  style: F.body.copyWith(
+                      color: p.ink, height: 1.4, fontWeight: FontWeight.w500),
                 ),
                 if (band != null)
                   _legend(p, [
@@ -2882,11 +2930,11 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                       label: 'TYPICAL RANGE',
                       color: p.ink.withValues(alpha: .12),
                     ),
-                  ]),
+                  ], small: true),
                 if (isDay && m.id == 'hrv' && _sleep != null)
                   _legend(p, [
                     (label: 'SLEEP', color: C.dialSleep.withValues(alpha: .4)),
-                  ]),
+                  ], small: true),
                 if (!isDay && stressPartOf(m.id) != null)
                   _legend(p, const [
                     (label: 'HIGH', color: C.stressHigh),
@@ -2946,14 +2994,14 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                             ),
                           ),
                         )
-                      : _dayChart(m, intra)
+                      : _Bleed(child: _dayChart(m, intra))
                 else if (_daily == null)
                   const SizedBox(
                     height: S.x16 * 4,
                     child: Center(child: CircularProgressIndicator()),
                   )
                 else
-                  _chartFor(m, bars, layerBars, lineAvg, band, l),
+                  _Bleed(child: _chartFor(m, bars, layerBars, lineAvg, band, l)),
                 if (leavesOutToday) ...[
                   const SizedBox(height: S.x4),
                   Row(
@@ -2963,7 +3011,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                       Expanded(
                         child: Text(
                           'Average does not include today (${_shortDate(_today, l)})',
-                          style: F.cap.copyWith(color: p.ink3),
+                          style: F.trendNote.copyWith(color: p.ink3),
                         ),
                       ),
                     ],
@@ -2987,7 +3035,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                       Expanded(
                         child: Text(
                           'Zone time is derived from your heart rate.',
-                          style: F.cap.copyWith(color: p.ink3),
+                          style: F.trendNote.copyWith(color: p.ink3),
                         ),
                       ),
                     ],
@@ -3010,6 +3058,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                 // Where the VO₂ max figure came from, and a lab result to anchor it.
                 if (m.id == 'vo2max' && _loader != null) ...[
                   const SizedBox(height: S.x6),
+                  _CardioLevel(loader: _loader!, refresh: _vo2Key),
+                  const SizedBox(height: S.x3),
                   _Vo2Panel(loader: _loader!, onLab: _vo2Changed),
                 ],
                 // What the figure is, in a few plain sentences.
@@ -3029,6 +3079,101 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       ),
       ),
     );
+  }
+
+  /// The readout row and the window pager under it. Rows of figures, each with
+  /// its own chip, keep the pager in the right column; otherwise the chip and
+  /// the pager share a row of their own.
+  List<Widget> _header({
+    required Widget readout,
+    required List<String> labels,
+    required String pager,
+    required Widget? chip,
+    required bool chipHidden,
+  }) {
+    final segments = RangeSegments(
+      labels,
+      _ranges.indexOf(_range),
+      (i) => _setRange(_ranges[i]),
+      width: null,
+      height: S.x10 + S.half / 2,
+      labelStyle: F.trendSwitch,
+    );
+    final pagerRow = WindowPager(
+      pager,
+      tracking: 1.1,
+      onEarlier: () => _stepBack(1),
+      onLater: _back == 0 ? null : () => _stepBack(-1),
+    );
+    const side = S.x16 * 3.4;
+    if (readout is _MultiReadout || chip == null) {
+      return [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: readout),
+            const SizedBox(width: S.x3),
+            SizedBox(
+              width: side,
+              child: Padding(
+                padding: const EdgeInsets.only(right: S.x2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [segments, const SizedBox(height: S.x2), pagerRow],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
+    // One child, whichever layout: the page's children keep their places, so
+    // the chart under it is not rebuilt (and its touch lost) when a column's
+    // split replaces the total.
+    return [
+      Column(children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: readout),
+          const SizedBox(width: S.x3),
+          SizedBox(
+            width: side,
+            child: Padding(
+              padding: const EdgeInsets.only(right: S.x2),
+              child: segments,
+            ),
+          ),
+        ],
+      ),
+      Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              // Kept in place (only hidden) while a night is touched, so the
+              // chart never moves under the finger.
+              child: Visibility(
+                visible: !chipHidden,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: FittedBox(fit: BoxFit.scaleDown, child: chip),
+              ),
+            ),
+          ),
+          const SizedBox(width: S.x3),
+          SizedBox(
+            width: side,
+            child: Padding(
+              padding: const EdgeInsets.only(right: S.x2),
+              child: Align(alignment: Alignment.centerRight, child: pagerRow),
+            ),
+          ),
+        ],
+      ),
+      ]),
+    ];
   }
 
   /// What the coach is told about the chart on screen: the metric, the window
@@ -3077,7 +3222,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       Padding(
     padding: const EdgeInsets.only(top: S.x5),
     child: Align(
-      alignment: small ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: Alignment.centerLeft,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3102,6 +3247,10 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   );
 
   static const _lineBlue = C.dialStrain;
+
+  /// The readout's small caption as the reference sets it: a size down and
+  /// tracked wider than the app's overline.
+  static final _captionStyle = F.num(F.trendCaption);
 
   static Color _colorOf(TrendMetric m) => m.line
       ? _lineBlue
@@ -3140,7 +3289,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           markers: false,
           smooth: true,
           gap: 3,
-          height: S.x16 * 4 + S.x8,
+          height: _chartHeight,
           // The night, shaded: the part of the day that is counted.
           paintUnder: m.id == 'hrv' && _sleep != null
               ? (canvas, plot, xOf, yOf) {
@@ -3183,7 +3332,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         ticks: axis.ticks,
         tickText: (t) => _tickText(m, t),
         color: _colorOf(m),
-        height: S.x16 * 4 + S.x8,
+        height: _chartHeight,
         onScrub: (i) => setState(() => _selected = i),
       );
     }
@@ -3240,7 +3389,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
           gap: 25,
           // Strain is the day's running total: a heavier trace than a reading.
           stroke: m.cumulative ? 2.5 : null,
-          height: S.x16 * 4 + S.x8,
+          height: _chartHeight,
           onScrub: (i) =>
               setState(() => _selected = i == null ? null : from + i),
           onPinch: _pinch,
@@ -3289,6 +3438,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     final color = _colorOf(m);
     final week = _range == TrendRange.week;
     final xs = [for (var i = 0; i < bars.length; i++) _xLabel(i, bars, l)];
+    if (m.id == 'vo2max' && _range == TrendRange.month && bars.isNotEmpty) {
+      return _vo2Weekly(m, bars, xs, band);
+    }
     if (m.line) {
       return ScrubLine(
         values: [for (final b in bars) b.v],
@@ -3300,12 +3452,17 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         hi: axis.hi,
         ticks: axis.ticks,
         tickText: (t) => _tickText(m, t),
-        avg: avg,
+        // A single line carries no average line (its figure is above it).
         band: band,
         color: color,
         markers: week,
+        // Every line view ends on a ring and its figure, the latest day.
+        lastLabel: () {
+          final real = [for (final b in bars) ?b.v];
+          return real.isEmpty ? null : trendFormat(m, real.last);
+        }(),
         gap: 1,
-        height: S.x16 * 4 + S.x8,
+        height: _chartHeight,
         onScrub: (i) => setState(() => _selected = i),
       );
     }
@@ -3320,11 +3477,54 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       hi: axis.hi,
       ticks: axis.ticks,
       tickText: (t) => _tickText(m, t),
-      avg: avg,
+      // The dashed average is the month's: a week and six months have none.
+      avg: _range == TrendRange.month ? avg : null,
       marks: _monthMarks(m, bars, [for (final b in bars) b.v]),
+      ghost: _range == TrendRange.sixMonths,
       color: color,
       colorOf: m.id == 'recovery' ? (i, v) => trendRecoveryColor(v) : null,
-      height: S.x16 * 4 + S.x8,
+      height: _chartHeight,
+      onScrub: (i) => setState(() => _selected = i),
+    );
+  }
+
+  /// VO₂ max on a month: its estimate moves weekly, so the line is the weekly
+  /// readings, a ring and a figure on each, not a flat run of days. The day
+  /// still being lived is left out, as the average leaves it out.
+  Widget _vo2Weekly(
+    TrendMetric m,
+    List<TrendBar> bars,
+    List<String> xs,
+    ({double lo, double hi})? band,
+  ) {
+    final n = bars.length;
+    bool keep(int i) => (n - 1 - i) % 7 == 0 && !(i == n - 1 && _back == 0);
+    final values = [for (var i = 0; i < n; i++) keep(i) ? bars[i].v : null];
+    final vs = [for (final v in values) ?v];
+    // Round numbers four apart with the readings in the middle of them.
+    var lo = 0.0, hi = 4.0;
+    if (vs.isNotEmpty) {
+      final mid = ((vs.reduce(math.min) + vs.reduce(math.max)) / 2).round();
+      final half = math.max(
+        8.0,
+        ((vs.reduce(math.max) - vs.reduce(math.min)) / 2 / 4).ceil() * 4 + 4.0,
+      );
+      lo = mid - half;
+      hi = mid + half;
+    }
+    return ScrubLine(
+      values: values,
+      xLabels: xs,
+      valueLabels: [
+        for (final v in values) v == null ? '' : v.round().toString(),
+      ],
+      lo: lo,
+      hi: hi,
+      ticks: [for (var t = lo; t <= hi; t += 4) t],
+      tickText: (t) => t.round().toString(),
+      color: _colorOf(m),
+      markers: true,
+      height: _chartHeight,
       onScrub: (i) => setState(() => _selected = i),
     );
   }
@@ -3337,7 +3537,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     List<double?> totals,
   ) {
     if (_range != TrendRange.sixMonths) return const [];
-    final out = <ColumnMark>[];
+    final spans = <({int from, int to, double v})>[];
     var from = 0;
     for (var i = 1; i <= bars.length; i++) {
       if (i < bars.length &&
@@ -3345,12 +3545,40 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         continue;
       }
       final avg = _mean([for (var k = from; k < i; k++) ?totals[k]]);
-      if (avg != null) {
-        out.add((from: from, to: i - 1, v: avg, text: trendFormat(m, avg)));
-      }
+      // A sliver of a month (the window's first or last days) is not a month's
+      // average: it gets no line.
+      final sliver = (i - from) * 4 < bars.length / 6;
+      if (avg != null && !sliver) spans.add((from: from, to: i - 1, v: avg));
       from = i;
     }
-    return out;
+    // The newest month wears its change on the one before it.
+    String? note;
+    Color? tone;
+    if (spans.length >= 2 && spans[spans.length - 2].v != 0) {
+      final pct =
+          ((spans.last.v - spans[spans.length - 2].v) /
+                  spans[spans.length - 2].v.abs() *
+                  100)
+              .round();
+      if (pct != 0) {
+        note = '${pct > 0 ? '+' : '-'}${pct.abs()}%';
+        final good = m.higherBetter;
+        tone = good == null
+            ? null
+            : ((pct > 0) == good ? C.optimal : C.strainDown);
+      }
+    }
+    return [
+      for (final (k, sp) in spans.indexed)
+        (
+          from: sp.from,
+          to: sp.to,
+          v: sp.v,
+          text: trendFormat(m, sp.v),
+          note: k == spans.length - 1 ? note : null,
+          tone: k == spans.length - 1 ? tone : null,
+        ),
+    ];
   }
 
   Widget _stackedChart(
@@ -3364,7 +3592,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     layerBars,
     xs: [for (var i = 0; i < bars.length; i++) _xLabel(i, bars, l)],
     week: _range == TrendRange.week,
-    avg: avg,
+    avg: _range == TrendRange.month ? avg : null,
     ink: P.of(context).ink,
     marks: (totals) => _monthMarks(m, bars, totals),
     onScrub: (i) => setState(() => _selected = i),
@@ -3382,7 +3610,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     required ValueChanged<int?> onScrub,
     List<ColumnMark> Function(List<double?> totals)? marks,
     int? highlight,
-    double height = S.x16 * 4 + S.x8,
+    double height = _chartHeight,
   }) {
     final n = xs.length;
     final stacks = <List<double>?>[];
@@ -3423,6 +3651,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       tickText: pct ? (t) => '${t.round()}%' : (t) => _tickText(m, t),
       avg: pct ? null : avg,
       marks: pct ? const [] : marks?.call(totals) ?? const [],
+      ghost: !pct && (marks?.call(totals).isNotEmpty ?? false),
       barFill: pct && n > 8 ? .84 : null,
       highlight: highlight,
       labelColor: ink,
@@ -3443,7 +3672,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     xs: [for (var i = 0; i < bars.length; i++) _xLabel(i, bars, l)],
     week: _range == TrendRange.week,
     onScrub: (i) => setState(() => _selected = i),
-    avgs: [for (final lb in layerBars) trendAverage(lb)],
+    avgs: _range == TrendRange.month
+        ? [for (final lb in layerBars) trendAverage(lb)]
+        : null,
     selected: _selected,
   );
 
@@ -3454,15 +3685,20 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     required List<String> xs,
     required bool week,
     required ValueChanged<int?> onScrub,
-    double height = S.x16 * 4 + S.x8,
+    double height = _chartHeight,
     List<double?>? avgs,
     int? selected,
   }) {
     final a = [for (final b in layerBars[0]) b.v];
     final b2 = [for (final b in layerBars[1]) b.v];
-    final axis = trendAxis(m, [
-      for (final v in [...a, ...b2]) ?v,
-    ], line: false);
+    // Hours on a scale of their own: 0 3 6 9 12, as plain numbers.
+    final top = [...a, ...b2].fold<double>(0, (x, v) => math.max(x, v ?? 0));
+    final hiMin = math.max(720.0, (top / 180).ceil() * 180.0);
+    final axis = (
+      lo: 0.0,
+      hi: hiMin,
+      ticks: [for (var t = 0.0; t <= hiMin; t += 180) t],
+    );
     String lab(double? v) => v == null ? '' : trendFormat(m, v);
     final pair = ScrubPair(
       a: a,
@@ -3473,13 +3709,13 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       lo: axis.lo,
       hi: axis.hi,
       ticks: axis.ticks,
-      tickText: (t) => _tickText(m, t),
+      tickText: (t) => '${(t / 60).round()}',
       colorA: C.optimal,
       colorB: C.dialSleep,
+      markers: week,
       height: height,
       onScrub: onScrub,
     );
-    if (avgs == null) return pair;
     // Each line's average on a tag of its own colour, and the touched night's
     // two points picked out in full (the lines themselves are drawn by the
     // pair).
@@ -3494,8 +3730,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   p: P.of(c),
                   a: a,
                   b: b2,
-                  avgA: avgs[0],
-                  avgB: avgs[1],
+                  avgA: avgs?[0],
+                  avgB: avgs?[1],
                   colorA: C.optimal,
                   colorB: C.dialSleep,
                   lo: axis.lo,
@@ -3519,10 +3755,11 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       _range == TrendRange.sixMonths &&
       m.absent == null &&
       (m.kind == TrendKind.floating ||
+          m.kind == TrendKind.dual ||
           (m.kind == TrendKind.columns && !m.weekly));
 
   _MonthBars _monthBars(TrendMetric m, Map<String, double> daily, String end) {
-    final days = [for (var i = 181; i >= 0; i--) shiftDay(end, -i)];
+    final days = [for (var i = 179; i >= 0; i--) shiftDay(end, -i)];
     final spans = <({int from, int to})>[];
     var start = 0;
     for (var i = 1; i <= days.length; i++) {
@@ -3543,12 +3780,58 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     return _MonthBars(days, spans, avgs);
   }
 
+  /// Sleep need and hours slept over six months: both daily lines faint, and a
+  /// short line at each month's average of each, the need in its green, the
+  /// hours in the sleep colour.
+  Widget _dualMonths(TrendMetric m, _MonthBars md, AppLocalizations? l) {
+    final need = [for (final d in md.days) _layers![0][d]];
+    final got = [for (final d in md.days) _layers![1][d]];
+    final marks = <MonthMark>[];
+    for (final sp in md.spans) {
+      double? avg(List<double?> vs) =>
+          _mean([for (var i = sp.from; i <= sp.to; i++) ?vs[i]]);
+      final a = avg(need), b = avg(got);
+      marks.add(
+        MonthMark(
+          from: sp.from,
+          to: sp.to,
+          label: monthShortName(_dateOf(md.days[sp.from]).month, l),
+          value: a,
+          text: a == null ? '' : trendFormat(m, a),
+          value2: b,
+          text2: b == null ? '' : trendFormat(m, b),
+          lineColor: C.optimal,
+          lineColor2: C.dialSleep,
+        ),
+      );
+    }
+    final top = [...need, ...got].fold<double>(0, (x, v) => math.max(x, v ?? 0));
+    final hiMin = math.max(720.0, (top / 180).ceil() * 180.0);
+    return ScrubMonths(
+      days: need,
+      days2: got,
+      color: C.optimal,
+      color2: C.dialSleep,
+      months: marks,
+      lo: 0,
+      hi: hiMin,
+      ticks: [for (var t = 0.0; t <= hiMin; t += 180) t],
+      tickText: (t) => '${(t / 60).round()}',
+      height: _chartHeight,
+      describe: (i) => _longDate(md.days[i], l),
+      onScrub: (i) => setState(() => _selected = i),
+    );
+  }
+
   Widget _monthsChart(TrendMetric m, AppLocalizations? l) {
     final daily = _daily ?? const <String, double>{};
     final end = shiftDay(_today, -_back * _win);
     final md = _monthBars(m, daily, end);
     final floating = m.kind == TrendKind.floating;
     final nights = _spans ?? const <String, ({double bed, double wake})>{};
+    if (m.kind == TrendKind.dual && _layers != null && _layers!.length == 2) {
+      return _dualMonths(m, md, l);
+    }
 
     // The newest month with a figure wears the change on the one before it.
     int? last, before;
@@ -3645,7 +3928,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     final axis = _axisFor(m, [
       for (final v in dayVals) ?v,
       for (final v in md.avgs) ?v,
-    ], line: true);
+    ], line: m.line);
     return ScrubMonths(
       days: dayVals,
       months: marks,
@@ -3654,7 +3937,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       ticks: axis.ticks,
       tickText: (t) => _tickText(m, t),
       color: color,
-      height: S.x16 * 4 + S.x8,
+      height: _chartHeight,
       describe: describe,
       onScrub: (i) => setState(() => _selected = i),
     );
@@ -3776,7 +4059,10 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     'hrv' => 'HRV',
     'resting_hr' => 'resting heart rate',
     'resp_rate' => 'respiratory rate',
-    _ => m.title,
+    'steps' => 'steps',
+    'avg_hr' => 'heart rate',
+    'vo2max' => 'VO₂ max',
+    _ => m.title.toLowerCase(),
   };
 
   /// What the figure is, in a clause: "your total time in HR zones 1-3".
@@ -3785,6 +4071,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     'zones_45' => 'time in HR zones 4-5',
     'zones_all' => 'time in HR zones',
     'strength_time' => 'strength activity time',
+    'volume_load' => 'volume load',
     _ => m.title.toLowerCase(),
   };
 
@@ -3884,6 +4171,16 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       return 'During this 7-day period, your average ${_short(m)} ($shown) was '
           '${rel(avg, prev)} your average at the time (${trendFormat(m, prev)}).';
     }
+    if (_range == TrendRange.month && prev != null) {
+      final vs = rel(avg, prev);
+      if (m.weekly) {
+        return 'This month\'s weekly average ${_total(m)} is $shown. This is '
+            '$vs your weekly average over the previous four weeks '
+            '(${trendFormat(m, prev)}).';
+      }
+      return 'Your average ${_short(m)} this month ($shown) was $vs your '
+          'previous 30-day average of ${trendFormat(m, prev)}.';
+    }
     if (m.weekly) {
       return _range == TrendRange.week
           ? 'Your total ${_total(m)} this week is $shown. Keep wearing your '
@@ -3908,8 +4205,8 @@ final List<double> _niceSteps = [
     for (final f in const [1.0, 2.0, 2.5, 5.0]) f * mag,
 ];
 
-/// The same, in minutes, for a duration: half-hours, hours, then multiples.
-const List<double> _minuteSteps = [30, 60, 120, 180, 240, 360, 480, 720, 1440];
+/// The same, in minutes, for a duration: quarter-hours, hours, then multiples.
+const List<double> _minuteSteps = [15, 30, 45, 60, 120, 180, 240, 360, 480, 720, 1440];
 
 /// The axis, from the data: bounds that follow the values instead of a fixed
 /// range, on the finest round step that needs no more than a handful of lines.
@@ -3937,7 +4234,8 @@ const List<double> _minuteSteps = [30, 60, 120, 180, 240, 360, 480, 720, 1440];
     hi = mx + room;
     if (lo < 0 && !m.signed) lo = 0;
   }
-  final maxIntervals = line ? 7 : 6;
+  // The reference's axes read in four or five spans, never more.
+  final maxIntervals = line ? 7 : 5;
   final steps = m.fmt == TrendFmt.hmm ? _minuteSteps : _niceSteps;
   var step = steps.last;
   for (final c in steps) {
@@ -4179,7 +4477,6 @@ class _ZoneBreakdown extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: colours[k],
-                          borderRadius: BorderRadius.circular(R.sm / 3),
                         ),
                       ),
                     ),
@@ -4188,26 +4485,19 @@ class _ZoneBreakdown extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: S.x4),
+          const SizedBox(height: S.x3),
           for (var k = 0; k < minutes.length; k++)
             Padding(
-              padding: const EdgeInsets.only(bottom: S.x3),
+              padding: const EdgeInsets.only(bottom: S.x2),
               child: Row(
                 children: [
-                  Container(
-                    width: S.x3,
-                    height: S.x3,
-                    decoration: BoxDecoration(
-                      color: colours[k],
-                      borderRadius: R.rSm,
-                    ),
-                  ),
+                  Container(width: S.x2, height: S.x2, color: colours[k]),
                   const SizedBox(width: S.x3),
                   SizedBox(
-                    width: S.x16 + S.x4,
+                    width: S.x10,
                     child: Text(
                       hMm(minutes[k].round()),
-                      style: F.n24.copyWith(
+                      style: F.n17.copyWith(
                         color: p.ink,
                         fontWeight: FontWeight.w700,
                       ),
@@ -4216,7 +4506,7 @@ class _ZoneBreakdown extends StatelessWidget {
                   Expanded(
                     child: Text(
                       names[k],
-                      style: F.body.copyWith(color: p.ink2),
+                      style: F.head.copyWith(color: p.ink2, height: 1.1),
                     ),
                   ),
                 ],
@@ -4250,7 +4540,7 @@ class _MetricPill extends StatelessWidget {
       onTap: onTap,
       semanticLabel: 'Metric: ${compare ? 'Compare metrics' : m.title}. Change',
       child: Container(
-        height: S.x16,
+        height: S.x12 + S.x2,
         padding: const EdgeInsets.symmetric(horizontal: S.x5),
         decoration: BoxDecoration(
           color: p.card2,
@@ -4401,12 +4691,17 @@ class _DeltaChip extends StatelessWidget {
   /// Overrides the metric's own idea of which way is good, for a figure that
   /// is one of two on a screen (sleep need rises, and it is shown in green).
   final bool? higherBetter;
+
+  /// Says what it is against ("12% vs. prior week"), as under the figure; off
+  /// where the pager beside it already names the window.
+  final bool window;
   const _DeltaChip({
     required this.m,
     required this.avg,
     required this.prev,
     required this.range,
     this.higherBetter,
+    this.window = false,
   });
 
   @override
@@ -4462,9 +4757,7 @@ class _DeltaChip extends StatelessWidget {
             ),
             const SizedBox(width: S.x1),
           ],
-          // The figure alone: "vs. prior week" made the chip wider than the
-          // figure and shrank the row. The window is the pager's.
-          Text(text, maxLines: 1, style: ink),
+          Text(window ? '$text vs. $past' : text, maxLines: 1, style: ink),
         ],
       ),
     ),
@@ -4623,6 +4916,13 @@ class _MonthBars {
   final List<({int from, int to})> spans;
   final List<double?> avgs;
   const _MonthBars(this.days, this.spans, this.avgs);
+
+  ({int from, int to})? spanOf(int i) {
+    for (final sp in spans) {
+      if (i >= sp.from && i <= sp.to) return sp;
+    }
+    return null;
+  }
 
   /// The month holding day [i], as a bar over its days.
   TrendBar? barAt(int i) {
@@ -4813,6 +5113,211 @@ class _AboutCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Your cardio fitness level": the five bands of the age-and-sex table as one
+/// bar, a marker with the figure over it, the band's name and range, and the
+/// share of people of the same age and sex it beats. With no age, sex or
+/// figure there is no band: it says what is missing instead.
+class _CardioLevel extends StatelessWidget {
+  final TrendLoader loader;
+  final Object refresh;
+  const _CardioLevel({required this.loader, required this.refresh});
+
+  static const _info =
+      'Your cardio fitness level places your VO₂ max among people of your age '
+      'and sex. The scale is split in five bands, each a fifth of them: Poor, '
+      'Fair, Good, Excellent and Superior. '
+      'The reference is the FRIEND registry (Kaminsky et al., 2022), treadmill '
+      'tests of about 20,000 adults. '
+      'The percentile is read between its published points, so treat it as '
+      'approximate. '
+      'It uses your age and sex from your profile; without both there is no band.';
+
+  static const _unit = 'mL/kg/min';
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return FutureBuilder<Vo2Level?>(
+      key: ValueKey(refresh),
+      future: loader.cardioLevel(),
+      builder: (c, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const SizedBox.shrink();
+        }
+        final lv = snap.data;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x5, S.x4),
+          decoration: BoxDecoration(color: p.card, borderRadius: R.rXl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The title's row is as tall as the title; the info button's
+              // touch area spills out of it.
+              SizedBox(
+                height: S.x4,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'YOUR CARDIO FITNESS LEVEL',
+                        style: F.caps.copyWith(
+                            color: p.ink, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    SizedBox(
+                      width: S.x5,
+                      child: OverflowBox(
+                        maxWidth: S.tap,
+                        maxHeight: S.tap,
+                        child: Pressable(
+                          onTap: () =>
+                              showInfoSheet(c, 'Cardio fitness level', _info),
+                          semanticLabel: 'About the cardio fitness level',
+                          child:
+                              Icon(LucideIcons.info, size: I.md, color: p.ink2),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: S.x3),
+              if (lv == null)
+                Text(
+                  'Add your age and sex in your profile, and a VO₂ max, to see '
+                  'where you stand among people like you.',
+                  style: F.cap.copyWith(color: p.ink2, height: 1.4),
+                )
+              else ...[
+                _bar(p, lv),
+                const SizedBox(height: S.x3),
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                      text: vo2BandName(lv.band),
+                      style: F.trendBand.copyWith(
+                          color: p.ink, fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text: ' (${_range(lv)} $_unit)',
+                      style: F.trendBand.copyWith(
+                          color: p.ink, fontWeight: FontWeight.w500),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: S.x1),
+                Text(
+                  'Your latest VO₂ max is higher than about ${lv.percentile}% '
+                  'of people your age and sex.',
+                  style: F.trendBandNote.copyWith(
+                      color: p.ink2, height: 1.4, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// "28-31", "Under 28" or "47+" for the band the figure is in.
+  static String _range(Vo2Level lv) {
+    final lo = lv.lo?.round(), hi = lv.hi?.round();
+    if (lo == null) return 'Under $hi';
+    if (hi == null) return '$lo+';
+    return '$lo-${hi - 1}';
+  }
+
+  Widget _bar(P p, Vo2Level lv) {
+    final e = lv.edges;
+    final span = e.last - e.first;
+    double at(double v) => ((v - e.first) / span).clamp(0.0, 1.0).toDouble();
+    return LayoutBuilder(
+      builder: (_, box) {
+        final w = box.maxWidth;
+        final x = at(lv.vo2) * w;
+        const tri = S.x3;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: S.x6,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: (x - S.x8).clamp(0.0, math.max(0.0, w - S.x16)),
+                    width: S.x16,
+                    top: 0,
+                    child: Center(
+                      child: Text(
+                        lv.vo2.round().toString(),
+                        style: F.head.copyWith(
+                            color: p.ink, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: tri,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: x - tri / 2 - (x > w ? x - w : 0),
+                    child: CustomPaint(
+                      size: const Size(tri, tri * .7),
+                      painter: _TrianglePainter(color: p.ink, up: false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: S.x5 + S.half,
+              child: Row(
+                children: [
+                  for (var k = 0; k < 5; k++)
+                    Expanded(
+                      flex: ((e[k + 1] - e[k]) * 100).round().clamp(1, 100000),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: C.fitBands[k].withValues(alpha: .22),
+                          border: Border(
+                            top: BorderSide(color: C.fitBands[k], width: 3),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: S.x2),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              k == 4
+                                  ? '${e[4].round()}+'
+                                  : '${e[k].round()}',
+                              maxLines: 1,
+                              style: F.over.copyWith(
+                                color: C.fitBands[k],
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

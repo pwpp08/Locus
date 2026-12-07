@@ -19,7 +19,7 @@ import 'home_energy.dart' show paintSleepMoon, sleepZoneFill;
 /// learned and there is no reading yet, the grid stays, empty, with NO DATA
 /// over it, and its strip says how many more days. Once calibrated, an empty
 /// grid is only that: NO DATA there read as a fault.
-class HomeStressCard extends StatelessWidget {
+class HomeStressCard extends StatefulWidget {
   final StressMonitorData? data;
 
   /// The stress monitor's milestone while it is still calibrating.
@@ -42,18 +42,36 @@ class HomeStressCard extends StatelessWidget {
   });
 
   @override
+  State<HomeStressCard> createState() => _HomeStressCardState();
+}
+
+class _HomeStressCardState extends State<HomeStressCard> {
+  /// The minute a finger is on, or null at rest (the latest reading).
+  int? _scrub;
+
+  @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    final data = widget.data;
+    final calibrating = widget.calibrating;
+    final past = widget.past;
+    final onOpen = widget.onOpen;
     final d = data;
     final last = d?.last;
-    final at = now ?? DateTime.now();
+    final at = widget.now ?? DateTime.now();
     final has = d != null && last != null;
     final end = has ? last : (past ? 1439 : at.hour * 60 + at.minute);
     final values = has
         ? d.scores.sublist(0, end + 1)
         : List<double?>.filled(end + 1, null);
-    final score = has ? d.scores[end] : null;
     String clock(int m) => formatClockMinute(m);
+    // A finger on the line reads that minute; lifting returns to the latest.
+    final held = _scrub != null && _scrub! >= 0 && _scrub! <= end
+        ? _scrub
+        : null;
+    final shown = held ?? end;
+    final score = has ? d.scores[shown] : null;
+    final latest = has ? d.scores[end] : null;
     final labels = [
       for (var i = 0; i <= end; i++)
         i == end
@@ -67,7 +85,7 @@ class HomeStressCard extends StatelessWidget {
       semanticLabel: score == null
           ? 'Stress monitor. No reading yet'
           : 'Stress monitor. ${stressLevel(score).name} '
-              '${score.toStringAsFixed(1)} at ${clock(end)}',
+              '${score.toStringAsFixed(1)} at ${clock(shown)}',
       pad: const EdgeInsets.fromLTRB(S.x5, S.x5, S.x5, S.x5),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -84,7 +102,9 @@ class HomeStressCard extends StatelessWidget {
             children: [
           Expanded(
             child: Text(
-                !past
+                held != null
+                    ? clock(held)
+                    : !past
                     ? 'Last updated ${clock(end)}'
                     : has
                         ? 'Recorded to ${clock(end)}'
@@ -115,11 +135,11 @@ class HomeStressCard extends StatelessWidget {
             markers: false,
             slots: false,
             gap: 12,
-            highlight: has ? end : null,
+            highlight: has && held == null ? end : null,
             height: S.x16 * 3 + S.x6,
             gutter: S.x10,
             label: 'Stress through the day',
-            onScrub: (_) {},
+            onScrub: (i) => setState(() => _scrub = i),
             paintUnder: (canvas, plot, xOf, yOf) {
               // Sleep: a soft block with a bar along its top.
               for (final (a, b) in d?.sleep ?? const <(int, int)>[]) {
@@ -144,7 +164,7 @@ class HomeStressCard extends StatelessWidget {
                 canvas.drawLine(Offset(x, y),
                     Offset(x, math.min(y + S.x1, plot.bottom)), dash);
               }
-              canvas.drawCircle(Offset(x, score == null ? plot.bottom : yOf(score)),
+              canvas.drawCircle(Offset(x, latest == null ? plot.bottom : yOf(latest)),
                   S.x1 - S.hair, Paint()..color = p.ink);
             },
           ),

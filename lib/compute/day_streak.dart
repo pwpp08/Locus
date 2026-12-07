@@ -1,6 +1,8 @@
 // The day streak: how many days in a row the band was worn enough for the day
 // to be scored.
 //
+// A missed day does not end the streak: it freezes it (see [dayStreakFrom]).
+//
 // A day counts when its `worn_min` reaches [kStreakWornMinutes]: half a day on
 // the wrist is what it takes for sleep, strain and recovery to have something
 // to stand on. Today counts as soon as it has that much; until then the streak
@@ -16,7 +18,11 @@ import '../data/local_repository.dart';
 /// Minutes of wear that make a day count: half a day.
 const kStreakWornMinutes = 720.0;
 
-/// The days a milestone is awarded at, then every hundred after the last.
+/// Worn days in a row after a miss that restore a frozen streak.
+const kStreakRestoreDays = 7;
+
+/// The days a milestone is awarded at, then every hundred up to a thousand
+/// and every thousand after that.
 const kStreakMilestones = [5, 10, 25, 50, 100, 150, 200, 250, 365];
 
 /// One day of the week row.
@@ -35,7 +41,7 @@ enum StreakDay {
 }
 
 /// Where the streak is in its life; picks the message under the figures.
-enum StreakStage { none, started, fewDays, week, habit, fifty, hundred }
+enum StreakStage { none, started, fewDays, week, habit, fifty, hundred, thousand }
 
 /// A streak's title and body line.
 typedef StreakMessage = ({String title, String body});
@@ -47,7 +53,8 @@ StreakStage streakStageOf(int days) {
   if (days < 25) return StreakStage.week;
   if (days < 50) return StreakStage.habit;
   if (days < 100) return StreakStage.fifty;
-  return StreakStage.hundred;
+  if (days < 1000) return StreakStage.hundred;
+  return StreakStage.thousand;
 }
 
 /// The words for a stage, in this app's own voice.
@@ -87,6 +94,11 @@ StreakMessage streakMessageOf(StreakStage s) => switch (s) {
     body: 'Over a hundred days of wear. Your own history is now the best '
         'guide to what changes your body.',
   ),
+  StreakStage.thousand => (
+    title: 'Years of data',
+    body: 'A thousand days and more of unbroken wear. Very few records of a '
+        'body run this deep, and every new day makes it more your own.',
+  ),
 };
 
 /// The last milestone at or below [days]; 0 before the first.
@@ -103,12 +115,16 @@ int milestoneAfter(int days) {
   for (final k in _milestonesTo(days + 101)) {
     if (k > days) return k;
   }
-  return days + 100;
+  return (days ~/ 1000 + 1) * 1000;
 }
 
 Iterable<int> _milestonesTo(int limit) sync* {
   yield* kStreakMilestones;
-  for (var k = 400; k <= limit + 100; k += 100) {
+  // Every hundred up to a thousand, every thousand after it.
+  for (var k = 400; k <= 1000 && k <= limit + 100; k += 100) {
+    yield k;
+  }
+  for (var k = 2000; k <= limit + 1000; k += 1000) {
     yield k;
   }
 }
@@ -119,6 +135,9 @@ class DayStreak {
     required this.max,
     required this.started,
     required this.week,
+    this.frozen = false,
+    this.restoreDays = 0,
+    this.totalWorn = 0,
   });
 
   /// No wear on record at all.
@@ -138,16 +157,28 @@ class DayStreak {
   );
 
   /// Days in the run that ends today, or yesterday while today is still open.
+  /// While [frozen] it is the count the freeze is holding.
   final int current;
 
   /// The longest run there has been, this one included.
   final int max;
 
-  /// The first day of the current run; null when there is none.
+  /// The first day of the current (or frozen) run; null when there is none.
   final DateTime? started;
 
   /// Monday to Sunday of the week that holds today.
   final List<StreakDay> week;
+
+  /// A day was missed and the count is held until the band has been worn
+  /// [kStreakRestoreDays] days in a row. Missing a day again ends it.
+  final bool frozen;
+
+  /// While [frozen]: worn days in a row since the miss, 0 to
+  /// [kStreakRestoreDays] - 1.
+  final int restoreDays;
+
+  /// Days with enough wear since the first day on record.
+  final int totalWorn;
 
   /// The milestone last reached (0 before the first) and the one after.
   int get milestone => milestoneReached(current);
@@ -178,6 +209,15 @@ DateTime _dayOf(int ordinal) {
 }
 
 /// The streak from worn minutes by day label ('YYYY-MM-DD'), as of [today].
+///
+/// Days are walked from the first one on record. A worn day extends a run. A
+/// missed day freezes it: the count is held, and the band has to be worn
+/// [kStreakRestoreDays] days in a row after it to restore the run (the held
+/// count plus those days). A miss during that stretch ends the run for good
+/// and the count is 0. A day gone by with no entry is a missed day. Today
+/// counts as soon as it is worn enough; until then it is open and changes
+/// nothing, so a morning before the band has logged anything never freezes or
+/// breaks a streak.
 DayStreak dayStreakFrom(
   Map<String, double> wornByDay,
   DateTime today, {
@@ -189,22 +229,41 @@ DayStreak dayStreakFrom(
     if (o != null && e.value >= minWorn) worn.add(o);
   }
   final t = _ordinal(today);
-  // Longest run.
-  final sorted = worn.toList()..sort();
-  var max = 0, run = 0;
-  int? prev;
-  for (final o in sorted) {
-    run = prev != null && o == prev + 1 ? run + 1 : 1;
-    if (run > max) max = run;
-    prev = o;
+  var run = 0; // the active run, or the count a freeze holds
+  var frozen = false;
+  var restore = 0; // worn days in a row since the freeze
+  var best = 0;
+  int? runStart;
+  if (worn.isNotEmpty) {
+    final first = worn.reduce((a, b) => a < b ? a : b);
+    for (var d = first; d <= t; d++) {
+      final isWorn = worn.contains(d);
+      if (!isWorn && d == t) break; // today is still open
+      if (isWorn) {
+        if (frozen) {
+          restore++;
+          if (restore >= kStreakRestoreDays) {
+            run += restore;
+            frozen = false;
+            restore = 0;
+          }
+        } else {
+          if (run == 0) runStart = d;
+          run++;
+        }
+      } else if (frozen) {
+        // Missed again while restoring: gone.
+        run = 0;
+        frozen = false;
+        restore = 0;
+        runStart = null;
+      } else if (run > 0) {
+        frozen = true;
+        restore = 0;
+      }
+      if (run > best) best = run;
+    }
   }
-  // The run that ends today, or yesterday while today is still open.
-  var end = worn.contains(t) ? t : t - 1;
-  var current = 0;
-  while (worn.contains(end - current)) {
-    current++;
-  }
-  final started = current == 0 ? null : _dayOf(end - current + 1);
   // Monday of this week.
   final monday = t - (_dayOf(t).weekday - DateTime.monday);
   final week = <StreakDay>[
@@ -218,10 +277,13 @@ DayStreak dayStreakFrom(
                   : StreakDay.missed,
   ];
   return DayStreak(
-    current: current,
-    max: max < current ? current : max,
-    started: started,
+    current: run,
+    max: best,
+    started: run == 0 || runStart == null ? null : _dayOf(runStart),
     week: week,
+    frozen: frozen,
+    restoreDays: frozen ? restore : 0,
+    totalWorn: worn.length,
   );
 }
 

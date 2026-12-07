@@ -272,7 +272,7 @@ class _PreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final tier = FlameTier.of(streak.current);
+    final tier = FlameTier.of(streak.current, frozen: streak.frozen);
     final h = SK.shareFlameH;
     return Container(
       width: SK.sheetCardW,

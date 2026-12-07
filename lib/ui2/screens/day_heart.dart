@@ -224,7 +224,6 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
     final p = P.of(c);
     final strain = widget.strain;
     return Scaffold(
-      backgroundColor: p.bg,
       // Edge to edge: the top strip used to stop short of the screen's side
       // inset and looked cut off. Only the content keeps clear of a notch.
       body: CoachHere(

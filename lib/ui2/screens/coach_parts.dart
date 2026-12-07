@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
+import '../../coach/coach_files.dart' show CoachFileChip;
+import 'coach_ask.dart' show CoachFileChipView;
+import '../../coach/coach_model_router.dart' show ModelPair, modelLabel;
 import '../../coach/coach_prompt.dart'
     show kChartLinkIds, withoutChartLinks;
 import '../../coach/coach_sections.dart';
@@ -73,10 +76,12 @@ class CoachTag extends StatelessWidget {
       );
 }
 
-/// The person's turn: a translucent bubble on the right.
+/// The person's turn: a translucent bubble on the right, with a chip under
+/// it for each document that went with the question.
 class CoachUserBubble extends StatelessWidget {
   final String text;
-  const CoachUserBubble(this.text, {super.key});
+  final List<CoachFileChip> files;
+  const CoachUserBubble(this.text, {super.key, this.files = const []});
 
   @override
   Widget build(BuildContext c) => Align(
@@ -89,11 +94,21 @@ class CoachUserBubble extends StatelessWidget {
             color: C.white.withValues(alpha: .11),
             borderRadius: R.rXxl,
           ),
-          child: Text(text,
-              style: F.body.copyWith(
-                  color: C.white,
-                  fontWeight: FontWeight.w400,
-                  height: 1.4)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(text,
+                  style: F.body.copyWith(
+                      color: C.white,
+                      fontWeight: FontWeight.w400,
+                      height: 1.4)),
+              for (final f in files) ...[
+                const SizedBox(height: S.x2),
+                CoachFileChipView(file: f),
+              ],
+            ],
+          ),
         ),
       );
 }
@@ -109,8 +124,12 @@ class CoachAnswer extends StatelessWidget {
   /// Ask again for a new answer; null hides the button.
   final VoidCallback? onRegenerate;
 
+  /// Which model answered ("Flash"), a small grey line under the reply; set
+  /// only while Auto model choice is on.
+  final String? model;
+
   const CoachAnswer(this.text,
-      {super.key, this.actions = true, this.onRegenerate});
+      {super.key, this.actions = true, this.onRegenerate, this.model});
 
   @override
   Widget build(BuildContext c) => Padding(
@@ -127,6 +146,12 @@ class CoachAnswer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _answerBody(c),
+            if (actions && model != null)
+              Padding(
+                padding: const EdgeInsets.only(top: S.x2),
+                child: Text(model!,
+                    style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
+              ),
             if (actions)
               // The glyphs sit on the text's left edge; their tap areas
               // reach out past it.
@@ -773,4 +798,59 @@ class CoachScrollDown extends StatelessWidget {
           child: const Icon(LucideIcons.arrowDown, size: I.md, color: C.char),
         ),
       );
+}
+
+/// The first row of the coach's model list: Auto, which picks between the
+/// provider's everyday and stronger model by itself (coach_model_router.dart).
+class AutoModelRow extends StatelessWidget {
+  final ModelPair pair;
+  final bool selected;
+  final VoidCallback onTap;
+  const AutoModelRow(
+      {super.key,
+      required this.pair,
+      required this.selected,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Semantics(
+      selected: selected,
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: 'Auto',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: S.tap),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x2),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Auto',
+                        style: F.cap.copyWith(
+                            color: selected ? p.ink : p.ink2,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: S.half),
+                    Text(
+                        '${modelLabel(pair.strong)} for files and harder '
+                        'questions, ${modelLabel(pair.lite)} for the rest',
+                        style: F.over.copyWith(color: p.ink3, height: 1.4)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: S.x3),
+              Icon(
+                selected ? LucideIcons.circleCheck : LucideIcons.circle,
+                size: I.sm,
+                color: selected ? p.on(C.dialStrain) : p.ink3,
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

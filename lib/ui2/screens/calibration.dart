@@ -379,7 +379,6 @@ class MilestonesScreen extends StatelessWidget {
     final glow = Color.alphaBlend(
         C.calibrate.withValues(alpha: .22), p.bg);
     return Scaffold(
-      backgroundColor: p.bg,
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

@@ -562,7 +562,6 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
     final date = DateTime.parse(_day);
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: CoachHere(
         topic: () => null,
         screen: 'Stress',

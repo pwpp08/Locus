@@ -134,7 +134,6 @@ class _IdentifyActivityScreenState extends State<IdentifyActivityScreen> {
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     return Scaffold(
-      backgroundColor: P.of(c).bg,
       body: SafeArea(
         child: _s != null
             ? ActivityChooser(
@@ -278,7 +277,6 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final l = AppLocalizations.of(c);
     final items = _items;
     return Scaffold(
-      backgroundColor: P.of(c).bg,
       body: SafeArea(
         child: Column(
           children: [

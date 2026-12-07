@@ -138,6 +138,8 @@ class CoachConfig extends ChangeNotifier {
   static const _kModel = 'coach_model';
   static const _kFoodModel = 'coach_food_model';
   static const _kFoodModelOrigin = 'coach_food_model_origin';
+  static const _kAutoOrigin = 'coach_auto_origin';
+  static const _kAutoStrong = 'coach_auto_strong';
   static const _kApi = 'coach_api';
   static const _kKey = 'coach_api_key'; // secure storage
   static const _kTimeoutSeconds = 'coach_timeout_seconds';
@@ -195,6 +197,12 @@ class CoachConfig extends ChangeNotifier {
   CoachApi _api = CoachApi.defaultFor(defaultBaseUrl);
   String _model = '';
   String _foodModel = '';
+
+  /// Auto model choice (opt-in): [_model] is the everyday model and
+  /// [_autoStrong] the stronger one the router (coach_model_router.dart) uses
+  /// for harder turns. Both belong to the endpoint [_autoOrigin].
+  String _autoStrong = '';
+  String _autoOrigin = '';
 
   /// The endpoint origin [_foodModel] was picked for. A model id belongs to
   /// one provider, so it is ignored once the endpoint moves elsewhere.
@@ -272,8 +280,20 @@ class CoachConfig extends ChangeNotifier {
   String get foodModel =>
       _foodModelOrigin == coachEndpointOrigin(_baseUrl) ? _foodModel : '';
 
-  /// The model a food estimate actually uses.
-  String get foodModelOrCoach => foodModel.isEmpty ? _model : foodModel;
+  /// True when the coach picks between [model] (daily questions) and
+  /// [autoStrong] (harder ones) itself. Off after the provider changes.
+  bool get autoModel =>
+      _autoStrong.isNotEmpty &&
+      _autoStrong != _model &&
+      _autoOrigin == coachEndpointOrigin(_baseUrl);
+
+  /// The stronger model of the Auto pair; empty when Auto is off.
+  String get autoStrong => autoModel ? _autoStrong : '';
+
+  /// The model a food estimate actually uses: its own, else the coach's, and
+  /// under Auto the stronger one (a plate or a label is a harder read).
+  String get foodModelOrCoach =>
+      foodModel.isNotEmpty ? foodModel : (autoModel ? _autoStrong : _model);
   /// The saved, user-configurable timeout — meaningful only for a local
   /// endpoint (see [requestTimeout]), but kept intact and readable regardless
   /// of the endpoint currently configured so a UI can show/restore it as the
@@ -332,6 +352,8 @@ class CoachConfig extends ChangeNotifier {
     _model = prefs.getString(_kModel) ?? '';
     _foodModel = prefs.getString(_kFoodModel) ?? '';
     _foodModelOrigin = prefs.getString(_kFoodModelOrigin) ?? '';
+    _autoStrong = prefs.getString(_kAutoStrong) ?? '';
+    _autoOrigin = prefs.getString(_kAutoOrigin) ?? '';
     _timeoutSeconds = prefs.getInt(_kTimeoutSeconds) ?? defaultTimeoutSeconds;
     final marker = prefs.getBool(_kKeyPresent); // null = undetermined
     final generation = _generation;
@@ -432,6 +454,10 @@ class CoachConfig extends ChangeNotifier {
     CoachApi? api,
     String? model,
     String? foodModel,
+
+    /// The stronger model of an Auto pair ([model] is the everyday one);
+    /// empty turns Auto off. Any other change of [model] turns it off too.
+    String? autoStrong,
     String? apiKey,
     int? timeoutSeconds,
   }) async {
@@ -451,6 +477,13 @@ class CoachConfig extends ChangeNotifier {
     if (model != null) {
       _model = model.trim();
       await prefs.setString(_kModel, _model);
+      if (autoStrong == null && _autoStrong.isNotEmpty) autoStrong = '';
+    }
+    if (autoStrong != null) {
+      _autoStrong = autoStrong.trim();
+      _autoOrigin = coachEndpointOrigin(_baseUrl);
+      await prefs.setString(_kAutoStrong, _autoStrong);
+      await prefs.setString(_kAutoOrigin, _autoOrigin);
     }
     if (foodModel != null) {
       _foodModel = foodModel.trim();

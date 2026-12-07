@@ -486,9 +486,7 @@ Widget settingsPage(BuildContext c, String title, List<Widget> children) =>
 
 /// The settings pages' ground: [ST.ground], under a safe area.
 Widget settingsGround(BuildContext c, Widget child) {
-  final p = P.of(c);
   return Scaffold(
-    backgroundColor: p.bg,
     body: DecoratedBox(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -679,11 +677,9 @@ class NotificationSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
     void set(NotificationPrefs next) => onChanged?.call(next);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -1107,7 +1103,6 @@ class _AutomationSettingsState extends State<AutomationSettings> {
     final android = defaultTargetPlatform == TargetPlatform.android;
     final token = _token;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

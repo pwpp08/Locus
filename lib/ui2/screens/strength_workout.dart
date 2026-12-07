@@ -406,7 +406,6 @@ class _StrengthWorkoutScreenState extends State<StrengthWorkoutScreen> {
     final p = P.of(c);
     final bottom = MediaQuery.paddingOf(c).bottom;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         bottom: false,
         child: Column(children: [

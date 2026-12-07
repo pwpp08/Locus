@@ -14,7 +14,12 @@ const _user = {
   'city': 'Mosonmagyarovar', 'country': 'HU',
 };
 
-Widget _page({double scale = 1, Map<String, dynamic> user = _user}) =>
+Widget _page({
+  double scale = 1,
+  Map<String, dynamic> user = _user,
+  WhoopAgeResult age = const WhoopAgeResult(why: 'no_data'),
+  DayStreak streak = DayStreak.empty,
+}) =>
     MediaQuery(
       data: MediaQueryData(
           size: const Size(412, 892),
@@ -28,8 +33,8 @@ Widget _page({double scale = 1, Map<String, dynamic> user = _user}) =>
           mine: MyProfileHeader(
             user: user,
             recoveries: 43,
-            age: const WhoopAgeResult(why: 'no_data'),
-            streak: DayStreak.empty,
+            age: age,
+            streak: streak,
             since: DateTime(2025, 4, 1),
           ),
         ),
@@ -48,7 +53,7 @@ void main() {
     expect(find.text('Vince Papp'), findsOneWidget);
     expect(find.textContaining('@PappVince'), findsOneWidget);
     expect(find.textContaining('Mosonmagyarovar, HU'), findsOneWidget);
-    expect(find.text('EDIT'), findsOneWidget);
+    expect(find.text('EDIT'), findsNothing);
     expect(find.textContaining('April 2025'), findsOneWidget);
     expect(find.text('LEVEL 7'), findsOneWidget);
     expect(find.text('43 Recoveries'), findsOneWidget);
@@ -58,6 +63,31 @@ void main() {
     expect(find.text('0 Days'), findsOneWidget);
     expect(find.text('MY MEMORY'), findsOneWidget);
     expect(find.text('Data Highlights'), findsOneWidget);
+  });
+
+  testWidgets('Locus Age: the figure in the blob, the gap under the title',
+      (t) async {
+    t.view.physicalSize = const Size(412, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+        _page(age: const WhoopAgeResult(whoopAge: 30.1, age: 31.5, pace: 1)));
+    await t.pump();
+    expect(find.text('30.1'), findsOneWidget);
+    expect(find.text('1.4 years younger'), findsOneWidget);
+    expect(find.text('LOCUS AGE'), findsOneWidget);
+  });
+
+  testWidgets('Locus Age under the floor reads <18.0 in the blob',
+      (t) async {
+    t.view.physicalSize = const Size(412, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+        _page(age: const WhoopAgeResult(whoopAge: 17.2, age: 19, pace: 1)));
+    await t.pump();
+    expect(find.text('<18.0'), findsOneWidget);
+    expect(find.text('younger than 18'), findsOneWidget);
   });
 
   testWidgets('no name: initials fall back and missing parts are skipped',
@@ -86,5 +116,24 @@ void main() {
     expect(profileLine(const {'username': 'a', 'age': 30}, DateTime(2026)),
         '@a • 30');
     expect(profileLine(const {}, DateTime(2026)), '');
+  });
+
+  testWidgets('a frozen streak shows its held count on the profile card',
+      (t) async {
+    t.view.physicalSize = const Size(412, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_page(
+      streak: const DayStreak(
+        current: 122,
+        max: 122,
+        started: null,
+        week: [],
+        frozen: true,
+      ),
+    ));
+    await t.pump();
+    expect(find.text('122 Days'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

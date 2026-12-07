@@ -222,7 +222,6 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
 
     final at = _at != null && _at! < pts.length ? pts[_at!] : null;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16),

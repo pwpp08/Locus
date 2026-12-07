@@ -473,7 +473,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
     final t = _target(dayLabelOf(d.day ?? DateTime.now()));
     return LayoutBuilder(builder: (c, box) {
       final side = math.min(box.maxWidth * .84, S.x16 * 5.4);
-      final stroke = side * .061;
+      final stroke = side * .067;
       return Center(
         child: SizedBox(
           width: side,
@@ -486,13 +486,13 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
               painter: Ring(
                 s == null ? 0 : s / 21,
                 C.dialStrain,
-                p.track,
+                C.homeRingTrack,
                 stroke: stroke,
                 solid: true,
-                flatStart: true,
+                softEnds: true,
                 band: t == null ? null : (t.lo / 21, t.hi / 21),
                 bandColor: Color.alphaBlend(
-                    p.ink.withValues(alpha: .24), p.track),
+                    p.ink.withValues(alpha: .24), C.homeRingTrack),
                 tick: t == null ? null : t.optimal / 21,
                 tickColor: p.ink,
                 tickWidth: .26,

@@ -432,7 +432,7 @@ class _CaloriesCardState extends State<_CaloriesCard> {
             gutter: S.x8 + S.x1,
             marks: [
               if (target != null && target >= axis.min && target <= axis.max)
-                (from: 0, to: days.length - 1, v: target, text: _k(target)),
+                (from: 0, to: days.length - 1, v: target, text: _k(target), note: null, tone: null),
             ],
             onScrub: (i) => setState(() => _at = i),
             label: 'Calories eaten per day',

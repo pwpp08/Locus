@@ -1868,7 +1868,6 @@ Widget detailScaffold(BuildContext c, String title, List<Widget> body,
     Widget? trailing,
     ReviewTopic? Function()? review,
     bool autoReview = false}) {
-  final p = P.of(c);
   final page = SafeArea(
       child: Column(children: [
         Padding(
@@ -1887,7 +1886,6 @@ Widget detailScaffold(BuildContext c, String title, List<Widget> body,
       ]),
     );
   return Scaffold(
-    backgroundColor: p.bg,
     // Every detail page carries the coach button: the ones with a review of
     // their own ask for it, the rest open the coach on the page's name.
     body: CoachHere(

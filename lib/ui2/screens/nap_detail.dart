@@ -486,7 +486,6 @@ class _NapDetailScreenState extends State<NapDetailScreen> {
     final p = P.of(c);
     final d = _d ?? NapDetailData.bare(_nap, day: widget.day);
     return Scaffold(
-      backgroundColor: p.bg,
       body: CoachHere(
         // A nap still waiting for Save is not reviewed: nothing is kept yet.
         auto: widget.pending == null,

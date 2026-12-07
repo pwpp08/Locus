@@ -214,46 +214,36 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     return PopScope<Object?>(
       canPop: _history.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
       child: Scaffold(
-        backgroundColor: p.bg,
+        // The ground is the route's own (`PageBackdrop`, laid under every
+        // page by the theme's page transition), fixed to the screen.
         // The tabs run behind the bar; each one clears it with S.navClear.
         body: Stack(
           children: [
             Positioned.fill(
-              child: DecoratedBox(
-                // The page darkens downward, lighter slate at the top.
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.center,
-                    colors: [p.bgTop, p.bg],
-                  ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  // The Health tab paints up behind the status bar.
-                  top: _current != ShellDomain.health,
-                  child: IndexedStack(
-                    index: _current.index,
-                    children: [
-                      // An unvisited tab is an empty box, not a built screen.
-                      for (final d in ShellDomain.values)
-                        if (_built.contains(d))
-                          // A tab kept alive off screen stops its animations.
-                          TickerMode(
-                            enabled: d == _current,
-                            child: widget.builder(c, d),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                    ],
-                  ),
+              child: SafeArea(
+                bottom: false,
+                // The Health tab paints up behind the status bar.
+                top: _current != ShellDomain.health,
+                child: IndexedStack(
+                  index: _current.index,
+                  children: [
+                    // An unvisited tab is an empty box, not a built screen.
+                    for (final d in ShellDomain.values)
+                      if (_built.contains(d))
+                        // A tab kept alive off screen stops its animations.
+                        TickerMode(
+                          enabled: d == _current,
+                          child: widget.builder(c, d),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                  ],
                 ),
               ),
             ),

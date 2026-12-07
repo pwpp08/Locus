@@ -43,8 +43,7 @@ void main() {
         addTearDown(t.view.reset);
         await t.pumpWidget(_app(DayStreakScreen(streak: _streak(n)), scale));
         await t.pump();
-        expect(find.text('DAY STREAK'), findsOneWidget);
-        expect(find.text('Day Streak'), findsOneWidget);
+        expect(find.text('DAY STREAK'), findsNWidgets(2));
         expect(find.text('$n'), findsWidgets);
         expect(t.takeException(), isNull);
         await t.scrollUntilVisible(find.text('LEARN MORE'), 400,
@@ -73,7 +72,11 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(_app(DayStreakScreen(streak: _streak(1)), scale));
       await t.pump();
-      await t.tap(find.bySemanticsLabel('Share day streak').first);
+      await t.scrollUntilVisible(find.text('SHARE DAY STREAK'), 400,
+          scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(find.text('SHARE DAY STREAK'));
+      await t.pump();
+      await t.tap(find.text('SHARE DAY STREAK'));
       await t.pumpAndSettle();
       expect(find.text('Share your streak'), findsOneWidget);
       expect(find.text('Remove background from image'), findsOneWidget);
@@ -94,5 +97,49 @@ void main() {
     expect(find.text('25'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('THIS WEEK'), findsOneWidget);
+    expect(find.text('Total days worn'), findsOneWidget);
   });
+
+  testWidgets('the tiers: orange, blue from 1000, gold from 3000', (t) async {
+    expect(FlameTier.of(3), FlameTier.small);
+    expect(FlameTier.of(30), FlameTier.large);
+    expect(FlameTier.of(999), FlameTier.large);
+    expect(FlameTier.of(1000), FlameTier.blue);
+    expect(FlameTier.of(2999), FlameTier.blue);
+    expect(FlameTier.of(3000), FlameTier.gold);
+    expect(FlameTier.of(3000, frozen: true), FlameTier.ice);
+    for (final n in [1000, 3000]) {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(_app(DayStreakScreen(key: ValueKey(n), streak: _streak(n)), 1));
+      await t.pump();
+      expect(find.text('$n'), findsWidgets);
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  for (final scale in [1.0, 3.1]) {
+    testWidgets('frozen page at ${scale}x', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final today = DateTime(2026, 7, 24, 12);
+      final s = dayStreakFrom({
+        for (var i = 2; i < 124; i++) _l(today.subtract(Duration(days: i))): 900.0,
+        _l(today): 900.0,
+      }, today);
+      expect(s.frozen, isTrue);
+      await t.pumpWidget(_app(DayStreakScreen(streak: s), scale));
+      await t.pump();
+      expect(find.text('Restore your ${s.current} day streak'), findsOneWidget);
+      expect(find.textContaining('Wear your band for 7 days'), findsOneWidget);
+      expect(find.text('Total days worn'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.tap(find.byIcon(LucideIcons.info).first);
+      await t.pumpAndSettle();
+      expect(find.text('A frozen streak'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

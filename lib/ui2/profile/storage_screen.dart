@@ -135,7 +135,6 @@ class _StorageScreenState extends State<StorageScreen> {
     final p = P.of(c);
     final lines = _lines;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
           children: [

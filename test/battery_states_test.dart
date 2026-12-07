@@ -78,6 +78,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('You’re all set.'), findsOneWidget);
     await _shoot(t, 'batt_all_set');
+    await t.pump(Motion.tick + Motion.base);
+    await t.pumpAndSettle();
+    expect(find.text('You’re all set.'), findsNothing);
   });
 
   Widget tonight({required bool low}) => Padding(

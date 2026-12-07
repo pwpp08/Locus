@@ -24,7 +24,10 @@ import '../data/local_repository.dart';
 import '../models/payloads.dart' show todayHeadlineOf;
 import 'coach_a2ui.dart';
 import 'coach_actions.dart';
+import 'coach_files.dart';
 import 'coach_health.dart';
+import 'coach_intraday.dart';
+import 'coach_model_router.dart';
 import 'workout_plan.dart';
 import 'coach_chat_completions.dart';
 import 'coach_sent.dart';
@@ -123,6 +126,23 @@ class ActionRequest {
   ActionRequest({required this.tool, required this.title, required this.summary, required this.args});
 }
 
+/// A question the coach put to the person as a card, with its choices.
+class AskRequest {
+  final String id;
+  final String question;
+  final List<String> options;
+  final bool multi;
+  const AskRequest(this.id, this.question, this.options, this.multi);
+}
+
+/// What the person answered: the options they picked, or their own words
+/// ([other]) instead.
+class AskAnswer {
+  final List<String> picks;
+  final String? other;
+  const AskAnswer(this.picks, {this.other});
+}
+
 /// One rendered chat item.
 enum CoachItemKind { user, assistant, chart, render, error }
 
@@ -135,15 +155,24 @@ class CoachItem {
 
   /// An answer's suggested replies: what the person might say next.
   final List<String> replies;
-  CoachItem.user(this.text) : kind = CoachItemKind.user, chart = null, render = null, replies = const [];
-  CoachItem.assistant(this.text, {this.replies = const []}) : kind = CoachItemKind.assistant, chart = null, render = null;
-  CoachItem.error(this.text) : kind = CoachItemKind.error, chart = null, render = null, replies = const [];
-  CoachItem.chart(this.chart) : kind = CoachItemKind.chart, text = null, render = null, replies = const [];
-  CoachItem.render(this.render) : kind = CoachItemKind.render, text = null, chart = null, replies = const [];
+
+  /// A sent message's attached documents, as chips ([CoachFile.toChip]).
+  final List<Map<String, Object?>> files;
+
+  /// Which model answered, as a short label ("Flash"); set only while Auto
+  /// model choice is on.
+  final String? model;
+  CoachItem.user(this.text, {this.files = const []}) : kind = CoachItemKind.user, chart = null, render = null, replies = const [], model = null;
+  CoachItem.assistant(this.text, {this.replies = const [], this.model}) : kind = CoachItemKind.assistant, chart = null, render = null, files = const [];
+  CoachItem.error(this.text) : kind = CoachItemKind.error, chart = null, render = null, replies = const [], files = const [], model = null;
+  CoachItem.chart(this.chart) : kind = CoachItemKind.chart, text = null, render = null, replies = const [], files = const [], model = null;
+  CoachItem.render(this.render) : kind = CoachItemKind.render, text = null, chart = null, replies = const [], files = const [], model = null;
 
   Map<String, dynamic> toJson() => {
         'kind': kind.name, 'text': text, 'chart': chart?.toJson(), 'render': render,
         if (replies.isNotEmpty) 'replies': replies,
+        if (files.isNotEmpty) 'files': files,
+        if (model != null) 'model': model,
       };
 
   static CoachItem fromJson(Map<String, dynamic> j) {
@@ -156,7 +185,12 @@ class CoachItem {
       return CoachItem.render((j['render'] as Map).cast<String, dynamic>());
     }
     final t = j['text']?.toString();
-    if (k == 'user') return CoachItem.user(t);
+    if (k == 'user') {
+      return CoachItem.user(t, files: [
+        for (final f in (j['files'] as List?) ?? const [])
+          if (f is Map) f.cast<String, Object?>(),
+      ]);
+    }
     if (k == 'error') return CoachItem.error(t);
     final saved = [
       for (final r in (j['replies'] as List?) ?? const []) r.toString(),
@@ -165,9 +199,9 @@ class CoachItem {
     // off `replies:`) still carries it as text: take it off now.
     if (saved.isEmpty && t != null) {
       final (body, replies) = splitReplies(t);
-      if (replies.isNotEmpty) return CoachItem.assistant(body, replies: replies);
+      if (replies.isNotEmpty) return CoachItem.assistant(body, replies: replies, model: j['model'] as String?);
     }
-    return CoachItem.assistant(t, replies: saved);
+    return CoachItem.assistant(t, replies: saved, model: j['model'] as String?);
   }
 }
 
@@ -630,6 +664,12 @@ class CoachEngine {
   // ~05:30 for a UTC+5:30 user).
   static String _today() => todayLabel();
 
+  /// The local day label before [day].
+  static String _dayBefore(String day) {
+    final d = DateTime.parse(day);
+    return dayLabelOf(DateTime(d.year, d.month, d.day - 1, 12));
+  }
+
   /// Run one user turn. Emits items via [onItem]; reports the current tool via
   /// [onStatus]; asks the user to confirm writes via [confirm] (returns true to
   /// proceed). Returns when the model produces its final answer (or hits the cap).
@@ -649,6 +689,8 @@ class CoachEngine {
     required Future<bool> Function(ActionRequest) confirm,
     void Function(String delta)? onDelta,
     List<CoachImage> images = const [],
+    List<CoachFile> files = const [],
+    Future<AskAnswer?> Function(AskRequest)? ask,
     String? shown,
     List<Map<String, dynamic>> figures = const [],
   }) async {
@@ -660,6 +702,8 @@ class CoachEngine {
           confirm: confirm,
           onDelta: onDelta,
           images: images,
+          files: files,
+          ask: ask,
           shown: shown,
           figures: figures);
     } finally {
@@ -676,10 +720,24 @@ class CoachEngine {
     required Future<bool> Function(ActionRequest) confirm,
     void Function(String delta)? onDelta,
     List<CoachImage> images = const [],
+    List<CoachFile> files = const [],
+    Future<AskAnswer?> Function(AskRequest)? ask,
     String? shown,
     List<Map<String, dynamic>> figures = const [],
   }) async {
     void emit(CoachItem it) { transcript.add(it); onItem(it); }
+    // A PDF goes as itself where the provider reads PDFs (OpenAI's Responses
+    // API); everywhere else, and for every other kind, its extracted text.
+    final native = config.api == CoachApi.responses
+        ? [for (final f in files) if (f.pdfBytes != null) f]
+        : const <CoachFile>[];
+    final fileText = [
+      for (final f in files)
+        if (native.contains(f)) '--- ${f.name} (attached as a PDF) ---'
+        else f.toModelText(),
+    ];
+    final asked = userText;
+    if (fileText.isNotEmpty) userText = [userText, ...fileText].join('\n\n');
     for (final image in images) {
       if (image.bytes.length > CoachImage.maxBytes) {
         throw CoachException(
@@ -689,14 +747,15 @@ class CoachEngine {
         );
       }
     }
-    emit(CoachItem.user(shown ?? userText));
+    emit(CoachItem.user(shown ?? asked,
+        files: [for (final f in files) f.toChip()]));
     for (final f in figures) {
       emit(CoachItem.render(f));
     }
     if (figures.isNotEmpty) _figures.note(userText);
     _history.add({
       'role': 'user',
-      'content': images.isEmpty
+      'content': images.isEmpty && native.isEmpty
           ? userText
           : [
               {'type': 'text', 'text': userText},
@@ -705,12 +764,34 @@ class CoachEngine {
                   'type': 'image_url',
                   'image_url': {'url': image.dataUrl},
                 },
+              for (final f in native)
+                {
+                  'type': 'file',
+                  'file': {
+                    'filename': f.name,
+                    'file_data':
+                        'data:application/pdf;base64,${base64Encode(f.pdfBytes!)}',
+                  },
+                },
             ],
     });
 
     // Read before this message is kept, so it is not echoed back as news.
     final recent = CoachRecent.promptSection(await CoachRecent.lines(repo: api));
-    await CoachRecent.said(shown ?? userText);
+    await CoachRecent.said(shown ?? asked);
+
+    // Auto model choice (opt-in): the model for this turn, from the message.
+    final pair = config.autoModel
+        ? ModelPair(config.model, config.autoStrong)
+        : null;
+    var current = pair == null
+        ? config.model
+        : routeModel(pair,
+                text: asked,
+                hasAttachment:
+                    images.isNotEmpty || files.isNotEmpty || figures.isNotEmpty)
+            .model;
+    var afterAsk = false;
 
     const maxIters = 10;
     for (var i = 0; i < maxIters; i++) {
@@ -728,19 +809,43 @@ class CoachEngine {
             kChartLinkRule,
             if (memory.isNotEmpty) memory,
             if (recent.isNotEmpty) recent,
-            'Today is ${_today()} (device-local date; all day-keyed data uses '
-                'these local dates).',
+            'Today is ${_today()}, yesterday was '
+                '${_dayBefore(_today())} (device-local dates; all day-keyed '
+                'data uses these local dates). "Today" and "yesterday" in '
+                'their words mean these.',
           ].join('\n\n'),
         },
         ..._history,
       ];
 
-      final reply = await _chat(
-        messages,
-        onDelta: onDelta,
-        onRetry: (_, wait) => onStatus(
-            'The AI provider is busy. Trying again in ${wait.inSeconds} s…'),
-      );
+      // Auto model choice: after an answered question the real ask is
+      // known, so a turn that began on the everyday model moves up.
+      if (pair != null && afterAsk && current == pair.lite) {
+        current = pair.strong;
+      }
+      Map<String, dynamic> reply;
+      try {
+        reply = await _chat(
+          messages,
+          model: current,
+          onDelta: onDelta,
+          onRetry: (_, wait) => onStatus(
+              'The AI provider is busy. Trying again in ${wait.inSeconds} s…'),
+        );
+      } on Exception {
+        // The stronger model errored or is rate-limited: once more on the
+        // everyday one, and stay there for the rest of the turn.
+        if (pair == null || current != pair.strong) rethrow;
+        current = pair.lite;
+        reply = await _chat(
+          messages,
+          model: current,
+          onDelta: onDelta,
+          onRetry: (_, wait) => onStatus(
+              'The AI provider is busy. Trying again in ${wait.inSeconds} s…'),
+        );
+      }
+      final label = pair == null ? null : modelLabel(current);
       final toolCalls = (reply['tool_calls'] as List?) ?? const [];
       final content = (reply['content'] as String?)?.trim();
       final responseState = <String, dynamic>{
@@ -759,16 +864,17 @@ class CoachEngine {
       };
 
       if (toolCalls.isEmpty) {
-        if (content != null && content.isNotEmpty) _emitAssistantText(content, emit);
+        if (content != null && content.isNotEmpty) _emitAssistantText(content, emit, model: label);
         _history.add({'role': 'assistant', 'content': content ?? '', ...responseState});
         onStatus(null);
         return;
       }
 
       // Assistant turn that requested tools (echo any interim text).
-      if (content != null && content.isNotEmpty) _emitAssistantText(content, emit);
+      if (content != null && content.isNotEmpty) _emitAssistantText(content, emit, model: label);
       _history.add({'role': 'assistant', 'content': content ?? '', 'tool_calls': toolCalls, ...responseState});
 
+      var asks = 0;
       for (final tcRaw in toolCalls) {
         final tc = tcRaw as Map;
         final id = tc['id']?.toString() ?? '';
@@ -785,7 +891,14 @@ class CoachEngine {
         } catch (_) {}
 
         onStatus(_statusFor(name, args));
-        final result = await _runTool(name, args, onItem: emit, confirm: confirm);
+        final result = name == 'ask_user' && asks++ > 0
+            ? 'One question at a time: this one was not asked. Wait for the '
+                'answer to the first.'
+            : await _runTool(name, args,
+                onItem: emit, confirm: confirm, ask: ask);
+        if (name == 'ask_user' && result.startsWith('The person ')) {
+          afterAsk = true;
+        }
         _history.add({
           'role': 'tool',
           'tool_call_id': id,
@@ -804,7 +917,8 @@ class CoachEngine {
   // code-field styling), not a chart. Detect a chart/render JSON payload inside
   // any fence and draw it as a real figure instead; leave real code fences (rare,
   // the coach is told never to write code) or non-figure JSON untouched.
-  static void _emitAssistantText(String raw, void Function(CoachItem) emit) {
+  static void _emitAssistantText(String raw, void Function(CoachItem) emit,
+      {String? model}) {
     final (content, replies) = splitReplies(raw);
     final fence = RegExp(r'```[a-zA-Z0-9_-]*\n([\s\S]*?)```');
     final figures = <CoachItem>[];
@@ -829,7 +943,7 @@ class CoachEngine {
       }
       return m.group(0) ?? '';
     }).trim();
-    if (cleaned.isNotEmpty) emit(CoachItem.assistant(cleaned, replies: replies));
+    if (cleaned.isNotEmpty) emit(CoachItem.assistant(cleaned, replies: replies, model: model));
     for (final f in figures) {
       emit(f);
     }
@@ -838,11 +952,12 @@ class CoachEngine {
   // ── provider call ────────────────────────────────────────────────────────────
   Future<Map<String, dynamic>> _chat(
     List<Map<String, dynamic>> messages, {
+    String? model,
     void Function(String delta)? onDelta,
     void Function(int attempt, Duration wait)? onRetry,
   }) =>
       postChat(config, {
-        'model': config.model,
+        'model': model ?? config.model,
         'messages': messages,
         'tools': _toolDefs,
         'tool_choice': 'auto',
@@ -1145,6 +1260,9 @@ class CoachEngine {
       final image = part is Map ? part['image_url'] : null;
       final url = image is Map ? image['url'] : null;
       if (url is String && url.startsWith('data:')) n += url.length;
+      final file = part is Map ? part['file'] : null;
+      final data = file is Map ? file['file_data'] : null;
+      if (data is String && data.startsWith('data:')) n += data.length;
     }
     return n;
   }
@@ -1256,6 +1374,7 @@ class CoachEngine {
     Map<String, dynamic> args, {
     required void Function(CoachItem) onItem,
     required Future<bool> Function(ActionRequest) confirm,
+    Future<AskAnswer?> Function(AskRequest)? ask,
   }) async {
     try {
       switch (name) {
@@ -1273,6 +1392,16 @@ class CoachEngine {
           return _figures.note(jsonEncode(todayHeadlineOf(await api.getToday())));
         case 'get_health':
           return _figures.note(jsonEncode(await coachHealth(api)));
+        // data — the Stress Monitor's minute scores (or heart rate), one or
+        // two days, in the same code the screen uses. Rows stay for `render`.
+        case 'get_intraday':
+          final got = await coachIntraday(api, args);
+          return _figures.noteQuery(got.text, got.rows,
+              axis: got.axis, unit: got.unit);
+
+        // the person is asked, in the chat, and the answer comes back here
+        case 'ask_user':
+          return await _askUser(args, onItem: onItem, ask: ask);
         case 'get_nutrition':
           return _figures.note(await CoachActions.nutritionDay(
               await LocalDb.instance, args['date']));
@@ -1435,6 +1564,52 @@ class CoachEngine {
     }
   }
 
+  int _askSeq = 0;
+
+  Future<String> _askUser(
+    Map<String, dynamic> args, {
+    required void Function(CoachItem) onItem,
+    Future<AskAnswer?> Function(AskRequest)? ask,
+  }) async {
+    final q = '${args['question'] ?? ''}'.trim();
+    final opts = ChartSpec._asList(args['options'])
+        .map((o) => '$o'.trim())
+        .where((o) => o.isNotEmpty && o.length <= 80)
+        .toSet()
+        .take(4)
+        .toList();
+    if (q.isEmpty || opts.length < 2) {
+      return 'ask_user needs a question and two to four short options. '
+          'Ask it in plain text instead.';
+    }
+    if (ask == null) {
+      return 'Choices cannot be shown here. Ask the question in plain text.';
+    }
+    final multi = args['multi'] == true;
+    final spec = <String, dynamic>{
+      'type': 'ask',
+      'id': '${DateTime.now().microsecondsSinceEpoch}-${_askSeq++}',
+      'question': q,
+      'options': opts,
+      'multi': multi,
+    };
+    onItem(CoachItem.render(spec));
+    final a = await ask(AskRequest('${spec['id']}', q, opts, multi));
+    if (a == null || (a.picks.isEmpty && (a.other ?? '').isEmpty)) {
+      spec['answer'] = <String>[];
+      return 'The person closed the question without answering. Carry on '
+          'with the most likely reading and say which you took, or ask in '
+          'plain text.';
+    }
+    spec['answer'] = [...a.picks, if ((a.other ?? '').isNotEmpty) a.other!];
+    if (spec['answer'] is List) spec['other'] = a.other;
+    final other = (a.other ?? '').isEmpty ? '' : ' Their own words: "${a.other}".';
+    return a.picks.isEmpty
+        ? 'The person answered in their own words, not from the options: '
+            '"${a.other}".'
+        : 'The person chose: ${a.picks.map((p) => '"$p"').join(', ')}.$other';
+  }
+
   /// Prices a planned workout's zone minutes with this person's own zone
   /// bands, resting heart rate and ceiling; null where one is missing.
   Future<StrainPrice Function(List<double>, String)> _strainPricer() async {
@@ -1499,6 +1674,8 @@ class CoachEngine {
       case 'run_sql': return 'Querying your data…';
       case 'get_today': return 'Reading today…';
       case 'get_health': return 'Reading your health…';
+      case 'get_intraday': return 'Reading the day minute by minute…';
+      case 'ask_user': return 'Waiting for your answer…';
       case 'get_nutrition': return 'Reading your food log…';
       case 'get_medications': return 'Reading your medications…';
       case 'get_app_state': return 'Reading your settings…';
@@ -1552,6 +1729,11 @@ class CoachEngine {
         // hole. A column that can never have data is a lie to the model.
         'active_calories,total_calories,skin_temp_z,lf_hf,hrv_cv,dip_pct,'
         'worn_min,hrr_bpm,brv_cv,irregular_flag); '
+        'IMPORTANT: the `stress` column / key is NOT the Stress Monitor. It is '
+        'one overnight index of resting autonomic tension, 0-100, from the '
+        'resting beat-to-beat timing; the app never shows it as a score. When '
+        'the person says "stress" they mean the Stress Monitor (0-3 per '
+        'minute): use get_intraday or get_health for that, never this column. '
         'v_series(date,series,t,v) — series ∈ hr_curve,strain_curve,hrv_timeline,'
         'hrv_day,resp_day,skin_temp_day,zone_timeline,activity_curve; ALWAYS filter '
         'WHERE date=\'YYYY-MM-DD\' AND series=\'…\'; '
@@ -1612,6 +1794,47 @@ class CoachEngine {
         'minutes low/medium/high, a typical day). Not in run_sql — use this '
         'for any question about age, aging, fitness, VO2 max, vitals or '
         'stress.', {}),
+    _fn('get_intraday',
+        'One or two days of the STRESS MONITOR (its 0-3 score per minute, '
+        'the one on the Stress screen) or of heart rate, minute by minute, '
+        'bucketed (default 5 minutes). Returns minutes at low/medium/high, '
+        'the average, the peak and hourly means, and a query_id: draw it with '
+        'render (multi_series, x "time", y the date columns). Use it for '
+        'every "why was my stress high", "stress today", "compare today and '
+        'yesterday" or "minute by minute" question. A day with no data comes '
+        'back as no_data or calibrating: say so, never fill it in.',
+        {
+          'metric': {'type': 'string', 'enum': ['stress', 'heart_rate']},
+          'dates': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'One or two local days, YYYY-MM-DD. Today and '
+                'yesterday are in the context line.',
+          },
+          'step_minutes': {
+            'type': 'integer',
+            'description': '1, 5, 10, 15, 30 or 60. Default 5.',
+          },
+        }, ['metric', 'dates']),
+    _fn('ask_user',
+        'Ask the person ONE multiple-choice question as a card in the chat, '
+        'when their request is genuinely ambiguous and a wrong guess would '
+        'give them the wrong answer. Two to four short options; the card '
+        'always adds "Other" for their own words. Their pick comes back as '
+        'the result. Never more than one question at a time, never for '
+        'something you can read from their data or the dates in the context.',
+        {
+          'question': {'type': 'string'},
+          'options': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'Two to four options, each a few words.',
+          },
+          'multi': {
+            'type': 'boolean',
+            'description': 'True when more than one option may be picked.',
+          },
+        }, ['question', 'options']),
     _fn('get_medications',
         'Read the medication/supplement schedule and today\'s doses '
         '(taken/skipped/missed/upcoming). Not in run_sql — use this.', {}),

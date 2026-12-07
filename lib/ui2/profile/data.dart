@@ -318,7 +318,6 @@ class _DataScreenState extends State<DataScreen> {
     final o = _outcome;
     final rebuilt = dbRebuiltCard(app.dbRebuild);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

@@ -118,7 +118,7 @@ void main() {
     await tab(t, 'M');
     // Four weeks, each named by its dates.
     expect(t.widget<ScrubColumns>(find.byType(ScrubColumns)).xLabels,
-        ['Jul 20 – 26', 'Jul 27 – Aug 2', 'Aug 3 – 9', 'Aug 10 – 16']);
+        ['Jul 20 - 26', 'Jul 27 - Aug 2', 'Aug 3 - 9', 'Aug 10 - 16']);
     final box = t.getRect(find.byType(ScrubColumns));
     final g = await t.startGesture(Offset(box.right - 20, box.center.dy));
     await t.pump();

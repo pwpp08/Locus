@@ -68,14 +68,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final p = P.of(c);
     if (_svc.ready && _loadedOnce && !_svc.signedIn) {
       return Scaffold(
-        backgroundColor: p.bg,
         body: _CommunityIntro(onDone: _reload, tab: widget.tab),
       );
     }
     // The first open: a username, and a picture if they like.
     if (_svc.signedIn && _svc.profile != null && _svc.profile!.username == null) {
       return Scaffold(
-        backgroundColor: p.bg,
         body: _ProfileStart(onDone: _reload, tab: widget.tab),
       );
     }
@@ -85,7 +83,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
         padding: const EdgeInsets.symmetric(horizontal: CM.doorInset),
         child: w);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         bottom: false,
         child: !_loadedOnce
@@ -840,7 +837,6 @@ class _ExploreTeamsScreenState extends State<_ExploreTeamsScreen> {
     final p = P.of(c);
     final teams = _teams;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           const Padding(

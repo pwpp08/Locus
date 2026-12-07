@@ -607,7 +607,6 @@ class _AlarmScreenViewState extends State<AlarmScreenView> {
     final ahead = at != null && at.isAfter(now) ? at : null;
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: Container(
         decoration: BoxDecoration(
           // The page gradient every tab draws (DESIGN.md §2.1).

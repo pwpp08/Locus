@@ -285,14 +285,12 @@ class _LogWorkoutState extends State<LogWorkout> {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final l = AppLocalizations.of(c);
     final bad = _invalid;
     final mins = _end.difference(_start).inMinutes;
     final retime = widget.sessionId != null;
     final title = widget.title ?? (l?.logWorkoutDefaultTitle ?? 'Log a past workout');
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

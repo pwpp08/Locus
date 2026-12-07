@@ -132,7 +132,6 @@ class _TeamScreenState extends State<TeamScreen> {
     final p = P.of(c);
     final tabs = _tabs;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
           bottom: false,
           child: Column(children: [
@@ -503,7 +502,6 @@ class _ManageTeamScreenState extends State<_ManageTeamScreen> {
     final p = P.of(c);
     final top = MediaQuery.sizeOf(c).height * .4;
     return Scaffold(
-      backgroundColor: p.bg,
       body: Stack(children: [
         _Backdrop(
             _bannerImage != null

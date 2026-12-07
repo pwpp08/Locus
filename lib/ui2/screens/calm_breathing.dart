@@ -529,7 +529,6 @@ class _CalmBreathingState extends State<CalmBreathing>
         if (mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        backgroundColor: p.bg,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x5),

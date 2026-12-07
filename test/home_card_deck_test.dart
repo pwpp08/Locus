@@ -147,6 +147,11 @@ void main() {
       expect(find.text('Step goal reached'), findsNothing);
       expect(find.text('You’re all set.'), findsOneWidget,
           reason: 'the last card goes: the all-set mark stands in its place');
+      await t.pump(Motion.tick + Motion.base);
+      await t.pumpAndSettle();
+      expect(find.text('You’re all set.'), findsNothing,
+          reason: 'about a second later it fades out and its space folds');
+      expect(t.getTopLeft(find.byKey(const ValueKey('below'))).dy, S.x4);
     },
   );
 
@@ -161,12 +166,12 @@ void main() {
     );
   });
 
-  testWidgets('cards all put away earlier today: all set on arrival', (t) async {
+  testWidgets('cards all put away earlier today: nothing on arrival', (t) async {
     Prefs.setString(Prefs.dailyCardsDismissed,
         '${todayLabel()}|${[for (final c in _cards) c.kind.name].join(',')}');
     await t.pumpWidget(_app());
     await t.pumpAndSettle();
-    expect(find.text('You’re all set.'), findsOneWidget);
+    expect(find.text('You’re all set.'), findsNothing);
   });
 
   testWidgets('the badge fills pink with the swipe and drains on release', (

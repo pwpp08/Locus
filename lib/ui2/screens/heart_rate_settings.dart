@@ -165,7 +165,6 @@ class _HeartRateSettingsScreenState extends State<HeartRateSettingsScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
           children: [

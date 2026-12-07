@@ -177,7 +177,6 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           // ── the header ──

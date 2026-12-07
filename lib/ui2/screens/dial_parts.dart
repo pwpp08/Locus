@@ -236,7 +236,8 @@ class _BackPaint extends CustomPainter {
   bool shouldRepaint(_BackPaint old) => false;
 }
 
-/// The hero ring and what sits inside it. 75 % of the page across, 6 % stroke.
+/// The hero ring and what sits inside it. 75 % of the page across, 6.7 %
+/// stroke, with the ends and the track of the Home dials.
 class DialRing extends StatelessWidget {
   final double? fraction;
   final Color color;
@@ -258,11 +259,10 @@ class DialRing extends StatelessWidget {
           child: Stack(alignment: Alignment.center, children: [
             CustomPaint(
               size: Size.square(side),
-              painter: Ring((fraction ?? 0).clamp(0.0, 1.0), color, DC.track,
-                  stroke: side * .06,
+              painter: Ring((fraction ?? 0).clamp(0.0, 1.0), color, C.homeRingTrack,
+                  stroke: side * .067,
                   solid: true,
-                  flatStart: true,
-                  softStart: true,
+                  softEnds: true,
                   t: animate(c, 1)),
             ),
             FittedBox(fit: BoxFit.scaleDown, child: child),

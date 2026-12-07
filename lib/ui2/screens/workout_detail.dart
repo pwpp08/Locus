@@ -516,7 +516,6 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     final start = d?.start ?? (s['start_ts'] as num?)?.toInt() ?? 0;
     final end = d?.end ?? (s['end_ts'] as num?)?.toInt() ?? start;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Container(
           decoration: BoxDecoration(

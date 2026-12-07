@@ -77,7 +77,6 @@ class _HumansScreenState extends State<_HumansScreen> {
     final requests = _svc.requests;
     final list = _tab == 0 ? _following : _followers;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -311,7 +310,6 @@ class _SearchMembersScreenState extends State<_SearchMembersScreen> {
     final p = P.of(c);
     final me = _svc.myId;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           const Padding(
@@ -482,11 +480,9 @@ class _PrivacyScreenState extends State<_PrivacyScreen> {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final me = _svc.profile;
     if (me == null) {
       return Scaffold(
-        backgroundColor: p.bg,
         body: const SafeArea(
           child: Padding(
               padding: EdgeInsets.symmetric(horizontal: S.x4),
@@ -800,7 +796,6 @@ class _InviteMembersScreenState extends State<_InviteMembersScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           const Padding(

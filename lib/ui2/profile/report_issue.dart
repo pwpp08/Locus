@@ -230,7 +230,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final sent = _sent;
     final date = MaterialLocalizations.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

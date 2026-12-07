@@ -358,7 +358,6 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(

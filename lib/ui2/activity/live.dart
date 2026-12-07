@@ -879,7 +879,6 @@ class LiveShellState extends State<LiveShell> {
   Widget _shell(BuildContext c, P p, AppLocalizations? l, Activity a) {
     final blue = _blue;
     return Scaffold(
-      backgroundColor: p.bg,
       // The clock reaches the header and the bottom bar too: a strength
       // session draws its timer in the header and its set clock in the pill.
       body: _LiveClock(clock, child: SafeArea(

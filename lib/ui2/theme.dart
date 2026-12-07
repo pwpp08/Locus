@@ -178,6 +178,16 @@ class C {
   static const trendSws = Color(0xFFFA96F9);
   static const trendRem = Color(0xFFAC5AED);
   static const barGrey = Color(0xFF63676A);
+
+  /// The cardio fitness scale, lowest band first: grey, pale blue, blue,
+  /// lavender, purple, as the reference's bar draws them.
+  static const fitBands = [
+    Color(0xFF959796),
+    Color(0xFFAEC1CB),
+    Color(0xFF6BAEE2),
+    Color(0xFFA7A7DE),
+    Color(0xFFA564D7),
+  ];
   static const recGreen = Color(0xFF16EC06);
   static const recYellow = Color(0xFFFFDE00);
   static const recRed = Color(0xFFFF0026);
@@ -612,6 +622,23 @@ class F {
       height: 16 / 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 1.2); // 10% of 12, the guide's headline tracking
+
+  // Trend View's own sizes, measured off its reference screens.
+  /// The readout's small caption: a size down from [over], tracked wider.
+  static final trendCaption = over.copyWith(fontSize: 10, letterSpacing: 1.6);
+
+  /// The unit after the readout's figure.
+  static final trendUnit = head.copyWith(fontSize: 15);
+
+  /// The range switch's labels.
+  static final trendSwitch = caps.copyWith(fontSize: 10.5);
+
+  /// The small grey note under a chart.
+  static final trendNote = cap.copyWith(fontSize: 11);
+
+  /// The cardio fitness band's name, and the line under it.
+  static final trendBand = head.copyWith(fontSize: 16);
+  static final trendBandNote = cap.copyWith(fontSize: 12);
 
   /// The LOCUS wordmark, in Super Bubble: the one place the app's words are
   /// not Figtree. Only the word LOCUS is ever set in it, so no fallback.
@@ -2741,6 +2768,7 @@ class PF {
   static const sub = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 15, height: 1.2,
       fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final orbNum = F.n24.copyWith(fontSize: 19, fontWeight: FontWeight.w700);
   static const editBtn = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11.5, height: 1.2,
       fontWeight: FontWeight.w700, letterSpacing: 1.5);
@@ -2825,6 +2853,11 @@ class R {
   static const xl = 14.0;
   static const xxl = 18.0;
   static const pill = 999.0;
+
+  /// A `Surface` card's corner: 3 % of the screen's width, as the reference
+  /// draws every card (28 px on a 921 px screen, 32 on 1080), 12 on a phone.
+  static const card = 12.0;
+  static const rCard = BorderRadius.all(Radius.circular(card));
 
   /// Every sheet's top corners (the Set your gender reference).
   static const sheet = 30.0;
@@ -3005,9 +3038,61 @@ class _Gated extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext c,
       Animation<double> animation, Animation<double> secondary, Widget child) {
-    if (!Motion.enabled(c)) return child;
-    return inner.buildTransitions(route, c, animation, secondary, child);
+    // The backdrop travels with the page (inside the transition), so a push
+    // slides a whole page, ground and all, over the old one.
+    final page = _PageBackdrop(child: child);
+    if (!Motion.enabled(c)) return page;
+    return inner.buildTransitions(route, c, animation, secondary, page);
   }
+}
+
+/// ── THE PAGE BACKDROP ── measured off the recorded reference (1080 × 2344
+/// frames, every screen, scrolling and still): one vertical gradient that is
+/// fixed to the SCREEN, not to the content. A page scrolls over it and cards
+/// are a translucent white veil on top of it (`Surface`: 5 % white, a raised
+/// row 10 %), so the cards darken down the screen with the ground and no
+/// card is graded of its own. It is `#283238` at the top, falls quickly to
+/// `#14181D` by the middle (48 % of the height) and settles to `#0F1317` at
+/// the foot. There is no band or spot: what reads as one is this fall-off.
+class PageBackdrop {
+  PageBackdrop._();
+
+  static const gradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0xFF283238),
+      Color(0xFF212B31),
+      Color(0xFF1A2227),
+      Color(0xFF14181D),
+      Color(0xFF12161A),
+      Color(0xFF0F1317),
+    ],
+    stops: [0, .13, .29, .48, .70, 1],
+  );
+
+  /// The ground as a widget: drawn once in its own layer (so a scrolling page
+  /// above it never repaints it) behind [child].
+  static Widget under({Key? key, required Widget child}) =>
+      _PageBackdrop(key: key, child: child);
+}
+
+class _PageBackdrop extends StatelessWidget {
+  final Widget child;
+  const _PageBackdrop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext c) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(gradient: PageBackdrop.gradient),
+            ),
+          ),
+          child,
+        ],
+      );
 }
 
 /// The Material theme. ui2 components never read it — they spend `P` and `F`
@@ -3059,7 +3144,10 @@ ThemeData buildTheme() {
   const sheetTop = BorderRadius.vertical(top: Radius.circular(R.xxl));
   return ThemeData(
     brightness: Brightness.dark,
-    scaffoldBackgroundColor: p.bg,
+    // Clear: every page route stands on the screen-space backdrop
+    // (`PageBackdrop`, laid under it by `_Gated`), so a page's scaffold must
+    // not paint over it.
+    scaffoldBackgroundColor: const Color(0x00000000),
     colorScheme: scheme,
     fontFamily: F.family,
     fontFamilyFallback: const ['Manrope'],
@@ -3524,6 +3612,23 @@ class SK {
 
   // ── ground and cards ──
   static const ground = Color(0xFF0F1518);
+  /// Page glows per streak look, sampled off the references.
+  static const skyOrange = Color(0xFF283339);
+  static const skyOrangeLow = Color(0xFF0E1215);
+  static const skyIce = Color(0xFF466673);
+  static const skyIceLow = Color(0xFF101518);
+  static const groundBloom = Color(0xFF111518);
+  static const orangeGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [skyOrange, skyOrangeLow],
+    stops: [0, .6],
+  );
+  static const iceGradient = RadialGradient(
+    center: Alignment.topRight,
+    radius: 1.15,
+    colors: [skyIce, skyIceLow],
+  );
   static const card = Color(0xFF1F2628);
   static const raised = Color(0xFF292D30);
   static const shadow = Color(0x59000000);
@@ -3572,6 +3677,32 @@ class SK {
   static const spark = Color(0xFFE9A94E);
   static const sparkDim = Color(0xFF6B6F72);
 
+  // ── the blue and gold flames (1000 and 3000 days) and the ice one ──
+  static const blueTop = Color(0xFFA9D6FA);
+  static const blueMid = Color(0xFF5E9CF1);
+  static const blueLow = Color(0xFF5848D2);
+  static const blueInner = Color(0xFF7FD4F7);
+  static const blueCore = Color(0xFFD6F4FF);
+  static const blueEdge = Color(0xFF3E4FB5);
+  static const goldCream = Color(0xFFFBEDBF);
+  static const goldCore = Color(0xFFFFF8DE);
+  static const goldEdge = Color(0xFF9C7230);
+  static const iceNum = Color(0xFF3F9BCB);
+  static const iceRim = Color(0xFFEAF4F7);
+  static const iceTop = Color(0xFF9ED8F0);
+  static const iceMid = Color(0xFF6BB6E4);
+  static const iceLow = Color(0xFF7A93DD);
+  static const iceFacet = Color(0xFFF4FAFC);
+  static const iceSmoke = Color(0xFF8FA6A5);
+  static const icePeach = Color(0xFFFBC4A4);
+  static const iceCore = Color(0xFFBDE7F6);
+  static const iceGlow = Color(0xFF6EC8D8);
+  static const iceSeg = Color(0xFF3A4044);
+  static const iceSegOn = Color(0xFF6BB6E4);
+  static const badgeFill = Color(0xFF050505);
+  static const badgeRim = Color(0xFF8A5E2E);
+  static const badgeNum = Color(0xFFF08A3C);
+
   // ── the share sheet ──
   static const cardFlat = Color(0xFF1C2227);
   static const warmTop = Color(0xFFC98A4E);
@@ -3615,16 +3746,19 @@ class SK {
 
   static final title = _t(24, FontWeight.w500, h: 1.2, ls: -.4);
   static final tagline = _t(16, FontWeight.w400, h: 1.25);
-  static final statValue = _t(12, FontWeight.w700, h: 1.2);
+  static final statValue = _t(14, FontWeight.w700, h: 1.2);
   static final statLabel = _t(13, FontWeight.w400, h: 1.15);
-  static final heroNum = _t(86, FontWeight.w700, h: 1, num: true);
+  static final heroNum = _t(66, FontWeight.w700, h: 1, num: true);
+  static final badgeText = _t(13, FontWeight.w700, h: 1, num: true);
+  static final heroCap = _t(13, FontWeight.w700, h: 1.2, ls: 1.9);
+  static final restoreBody = _t(12.5, FontWeight.w400, h: 1.3);
   static final cardCap = _t(11.5, FontWeight.w800, h: 1.15, ls: 1.3);
   static final dayCap = _t(11, FontWeight.w700, h: 1.15, ls: 1.0);
-  static final medalNum = _t(34, FontWeight.w700, h: 1, num: true);
+  static final medalNum = _t(27, FontWeight.w700, h: 1, num: true);
   static final toGo = _t(12.5, FontWeight.w500, h: 1.2);
   static final toGoSub = _t(12.5, FontWeight.w400, h: 1.3);
-  static final msgTitle = _t(16.5, FontWeight.w500, h: 1.2);
-  static final msgBody = _t(14.7, FontWeight.w400, h: 1.38);
+  static final msgTitle = _t(15, FontWeight.w500, h: 1.2);
+  static final msgBody = _t(13.2, FontWeight.w400, h: 1.38);
   static final button = _t(11, FontWeight.w800, h: 1.15, ls: 1.4);
   static final cardTitle = _t(16, FontWeight.w500, h: 1.2);
   static final cardBody = _t(13.5, FontWeight.w400, h: 1.28);
@@ -3646,12 +3780,31 @@ class SK {
 
   // ── sizes (dp) ──
   static const barH = 52.0;
+  static const barTop = 0.0;
+  static const barBox = 44.0;
+  static const barSide = 16.0;
+  static const chevW = 12.3;
+  static const chevH = 22.6;
+  static const chevStroke = 2.4;
+  static const infoIcon = 34.0;
+  static const leadIce = 37.5;
+  static const leadBloom = 26.2;
+  static const leadFire = 108.5;
+  static const fireStage = 31.3;
+  static const afterCap = 23.0;
+  static const restoreStroke = 1.2;
+  static const restoreLeft = 32.8;
+  static const restoreRight = 39.1;
+  static const restoreGap = 34.0;
+  static const restoreTitleGap = 5.0;
+  static const restoreSegGap = 14.0;
+  static const textMinH = 120.7;
   static const stageH = 345.0;
   static const flameFoot = 42.0;
   static const smallW = 79.0;
   static const smallH = 140.0;
   static const midW = 100.0;
-  static const midH = 148.0;
+  static const midH = 152.5;
   static const bigW = 124.0;
   static const bigH = 177.0;
   static const heroNumTop = 272.0;
@@ -3659,7 +3812,10 @@ class SK {
   static const glowH = 150.0;
   static const titleGap = 23.0;
   static const taglineGap = 5.0;
-  static const statGap = 23.0;
+  static const statGap = 25.5;
+  static const statInner = 5.3;
+  static const medalBig = 61.5;
+  static const milestoneTop = 20.7;
   static const statDivH = 32.0;
   static const afterStats = 35.0;
   static const gap = 16.0;
@@ -3669,7 +3825,7 @@ class SK {
   static const dayFlame = 28.0;
   static const dashStroke = 1.8;
   static const missStroke = 1.8;
-  static const milestoneH = 128.0;
+  static const milestoneH = 120.3;
   static const medal = 59.0;
   static const medalStroke = 2.6;
   static const medalRow = 87.0;
@@ -3694,6 +3850,171 @@ class SK {
   static const tilesGap = 22.0;
   static const toastH = 40.0;
   static const grabW = 64.0;
+  static const bloomW = 118.0;
+  static const bloomH = 137.0;
+  static const iceW = 177.0;
+  static const iceH = 234.0;
+  static const numTop = 18.0;
+  static const restoreH = 122.0;
+  static const restoreInfo = 17.5;
+  static const weekTop = 16.2;
+  static const weekTitleGap = 16.2;
+  static const dayIce = 33.6;
+  static const segH = 3.5;
+  static const segGap = 4.7;
+  static const restoreFlame = 62.7;
+  static const badgeH = 36.0;
+  static const badgeLap = 12.0;
+}
+
+/// The streak page's type, in two sets: the orange, blue and gold pages as
+/// the older references draw them, and the frozen page as the newer one does
+/// (smaller, in the app's own face). Measured at 3 px to the pt.
+class SKType {
+  const SKType({
+    required this.navTitle,
+    required this.heroNum,
+    required this.heroCap,
+    required this.cardCap,
+    required this.dayCap,
+    required this.msgTitle,
+    required this.msgBody,
+    required this.restoreTitle,
+    required this.restoreBody,
+    required this.numTop,
+    required this.capGap,
+    required this.msgGap,
+  });
+
+  final TextStyle navTitle, heroNum, heroCap, cardCap, dayCap;
+  final TextStyle msgTitle, msgBody, restoreTitle, restoreBody;
+
+  /// Flame to count, count to caption, and a card's title to its body.
+  final double numTop, capGap, msgGap;
+
+  static final gold = SKType(
+    navTitle: SK._t(11.8, FontWeight.w700, h: 1.2, ls: 1.9),
+    heroNum: SK._t(69.6, FontWeight.w700, h: 1, ls: 2, num: true),
+    heroCap: SK._t(14, FontWeight.w700, h: 1.2, ls: 1.9),
+    cardCap: SK._t(11.5, FontWeight.w800, h: 1.15, ls: 1.3),
+    dayCap: SK._t(11, FontWeight.w700, h: 1.15, ls: 1.0),
+    msgTitle: SK._t(15.5, FontWeight.w500, h: 1.2),
+    msgBody: SK._t(13.6, FontWeight.w400, h: 1.38),
+    restoreTitle: SK._t(15, FontWeight.w500, h: 1.2),
+    restoreBody: SK._t(12.5, FontWeight.w400, h: 1.3),
+    numTop: 20.1,
+    capGap: 8.3,
+    msgGap: 1,
+  );
+
+  static final ice = SKType(
+    navTitle: SK._t(9.9, FontWeight.w700, h: 1.2, ls: 1.8),
+    heroNum: SK._t(61.5, FontWeight.w700, h: 1, ls: 5.5, num: true),
+    heroCap: SK._t(12.2, FontWeight.w700, h: 1.2, ls: 1.8),
+    cardCap: SK._t(9.1, FontWeight.w700, h: 1.15, ls: 1.5),
+    dayCap: SK._t(9.4, FontWeight.w700, h: 1.15, ls: 1.0),
+    msgTitle: SK._t(12.4, FontWeight.w500, h: 1.2),
+    msgBody: SK._t(12.5, FontWeight.w400, h: 1.34),
+    restoreTitle: SK._t(12.6, FontWeight.w500, h: 1.2),
+    restoreBody: SK._t(10.3, FontWeight.w400, h: 1.33),
+    numTop: 10.9,
+    capGap: 6.4,
+    msgGap: 2.3,
+  );
+}
+
+/// ── STREAK FLAMES ── the palettes of the layered gold and blue flames and of
+/// the ice crystal (lib/ui2/profile/streak_flame_art.dart), sampled off the
+/// reference art.
+class FlamePal {
+  const FlamePal({
+    required this.shellTop,
+    required this.shellMid,
+    required this.shellDeep,
+    required this.shellLow,
+    required this.hi,
+    required this.rim,
+    required this.rimDim,
+    required this.petal,
+    required this.dropTop,
+    required this.dropLow,
+    required this.core,
+    required this.edge,
+    required this.glow,
+  });
+
+  final Color shellTop, shellMid, shellDeep, shellLow, hi, rim, rimDim, petal;
+  final Color dropTop, dropLow, core, edge, glow;
+
+  static const gold = FlamePal(
+    shellTop: Color(0xFFD9BC7C),
+    shellMid: Color(0xFFC4A35F),
+    shellDeep: Color(0xFF93753F),
+    shellLow: Color(0xFFD0AC68),
+    hi: Color(0xFFEBD7A0),
+    rim: Color(0xFFF6E4A2),
+    rimDim: Color(0xFFB98F45),
+    petal: Color(0xFFD5B06A),
+    dropTop: Color(0xFFFAF0AE),
+    dropLow: Color(0xFFE8CF80),
+    core: Color(0xFFFFFFEA),
+    edge: Color(0xFF7A5A2A),
+    glow: Color(0xFFE2B552),
+  );
+
+  static const blue = FlamePal(
+    shellTop: Color(0xFF8ED3F2),
+    shellMid: Color(0xFF9AA6EA),
+    shellDeep: Color(0xFF6A64D6),
+    shellLow: Color(0xFF8FA6EE),
+    hi: Color(0xFFC4E8FA),
+    rim: Color(0xFFB4DCF8),
+    rimDim: Color(0xFF5E7FDF),
+    petal: Color(0xFFA9B4F0),
+    dropTop: Color(0xFF63C6EE),
+    dropLow: Color(0xFF55A8EA),
+    core: Color(0xFFEAF8FF),
+    edge: Color(0xFF3A3FA8),
+    glow: Color(0xFF5E9CF1),
+  );
+
+  static const grey = FlamePal(
+    shellTop: Color(0xFF6A6D70),
+    shellMid: Color(0xFF55595C),
+    shellDeep: Color(0xFF3C4043),
+    shellLow: Color(0xFF4A4E51),
+    hi: Color(0xFF8A8D90),
+    rim: Color(0xFF7A7D80),
+    rimDim: Color(0xFF3A3D40),
+    petal: Color(0xFF606467),
+    dropTop: Color(0xFF6E7275),
+    dropLow: Color(0xFF585C5F),
+    core: Color(0xFF8E9295),
+    edge: Color(0xFF2A2D2F),
+    glow: Color(0xFF55595C),
+  );
+
+  // The ice crystal.
+  static const iceRim = Color(0xFFE6F1F4);
+  static const iceBodyTop = Color(0xFF6CC0E4);
+  static const iceBodyLow = Color(0xFFA4D4EE);
+  static const iceWhite = Color(0xFFE9F4F6);
+  static const icePeach = Color(0xFFFCC8A8);
+  static const icePink = Color(0xFFEBBFD9);
+  static const iceSmokeTop = Color(0xFF889FA0);
+  static const iceSmokeLow = Color(0xFFA89A98);
+  static const iceSpike = Color(0xFF5CA3D8);
+  static const iceSpikeSmall = Color(0xFF7DC3E4);
+  static const iceTongue = Color(0xFF8A9BE4);
+  static const iceTongueDeep = Color(0xFF6C70D2);
+  static const iceDrop = Color(0xFFA8DAF2);
+  static const iceCore = Color(0xFFB4E0F6);
+  static const iceRimLow = Color(0xFFB7D4DA);
+  static const iceBowl = Color(0xFF9DAECA);
+  static const iceBowlLight = Color(0xFF9EC0E6);
+  static const iceTear = Color(0xFF6F7C86);
+  static const iceSeam = Color(0xFF5A62BE);
+  static const iceGlow = Color(0xFF6EC8D8);
 }
 
 /// The shared sheet: every popup in the app is built from these (see

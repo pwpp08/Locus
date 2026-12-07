@@ -43,11 +43,11 @@ All numbers are logical pixels (dp/pt). `S.x4` means the spacing token, with its
 
 `ink3` is hand-solved to clear 4.5:1 on `card2`, the worst surface it can land on, so it is legible on every surface.
 
-**Page gradient.** Under every tab: `LinearGradient(topCenter → center, [bgTop, bg])`. The slate is lighter at the top and settles into `bg` by the middle of the screen. Pushed screens use plain `p.bg`.
+**Page backdrop** (`PageBackdrop`, laid under every page route by the theme's page transition; scaffolds are transparent). Measured off the reference's recording: one vertical gradient fixed to the screen, not the content, so a page scrolls over it. `#283238` at the top, `#212B31` at 13 %, `#1A2227` at 29 %, `#14181D` at 48 %, `#12161A` at 70 %, `#0F1317` at the foot. No band or spot. A page with its own ground (dials, onboarding, the coach sheet) paints it over the backdrop.
 
 ### 2.2 Card ground (`panelDecoration`, `Surface`)
 
-Cards are graded diagonally (top-left → bottom-right) and have **no border and no shadow**:
+A card is a **flat translucent white veil** over the backdrop, so it darkens down the screen with the ground (measured: backdrop + 12 levels = 5 %; the My dashboard rows + 23 levels = 10 %), corner `R.card` = 12 (3 % of the screen width). `PanelTone.subtle` is the 5 % veil, `PanelTone.lift` the 10 % one (`PanelScope` sets it for the My dashboard grid). No border, no shadow, no halo. The graded recipe below is now only `PanelTone.rich`:
 
 | Tone | From | To | Where |
 |---|---|---|---|

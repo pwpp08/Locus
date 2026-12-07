@@ -33,6 +33,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../data/day_label.dart';
 import 'level_badge.dart';
+import '../../compute/day_streak.dart' show DayStreak;
 import 'streak_flame.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
@@ -50,6 +51,9 @@ import '../activity/live_map.dart';
 import '../screens/plus_menu.dart';
 import '../screens/travel_plan_screen.dart' show TravelLink;
 import '../screens/coach_a2ui_view.dart';
+import '../screens/coach_ask.dart';
+import '../../coach/coach_model_router.dart' show ModelPair;
+import '../../coach/coach_files.dart' show CoachFileChip, CoachFileKind;
 import '../screens/coach_history_sheet.dart';
 import '../screens/coach_parts.dart';
 import '../../coach/coach_sections.dart' show parseAiReply;
@@ -541,6 +545,43 @@ Map<String, Widget> _coachPartCases() => {
   ),
   'clap_picture': const ClapPicture(),
   'clipboard_picture': const ClipboardPicture(),
+  'auto_model_row': const Padding(
+    padding: EdgeInsets.all(S.x4),
+    child: AutoModelRow(
+        pair: ModelPair('gemini-3.5-flash-lite', 'gemini-3.5-flash'),
+        selected: true,
+        onTap: _noop),
+  ),
+  'coach_ask': CoachGround(
+    child: Padding(
+      padding: const EdgeInsets.all(S.x4),
+      child: CoachAskCard(
+        question: 'Which stress do you mean: the Stress Monitor score or '
+            'your overnight resting tension?',
+        options: const ['Stress Monitor, today', 'Stress Monitor, yesterday'],
+        onConfirm: (_) {},
+        onOther: () {},
+      ),
+    ),
+  ),
+  'coach_file_chips': CoachGround(
+    child: Padding(
+      padding: const EdgeInsets.all(S.x4),
+      child: Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+        CoachFileChipView(
+            file: const CoachFileChip(
+                'Blood panel December 2026 final.pdf', 2400000, CoachFileKind.pdf),
+            onRemove: () {}),
+        const CoachFileChipView(
+            file: CoachFileChip('training-log.xlsx', 14000, CoachFileKind.sheet)),
+        const CoachFileChipView(
+            file: CoachFileChip('notes.docx', 812, CoachFileKind.word)),
+        const CoachFileChipView(
+            file: CoachFileChip('scan.pdf', 90000, CoachFileKind.pdf,
+                'no text')),
+      ]),
+    ),
+  ),
   'coach_history': SizedBox(
     height: S.x16 * 7,
     child: CoachHistorySheet(
@@ -2108,7 +2149,23 @@ Map<String, Widget> _stateCases() => {
             StreakFlame(size: I.hero),
             SizedBox(width: S.x4),
             StreakFlame(size: I.hero, lit: false),
+            SizedBox(width: S.x4),
+            StreakFlame(size: I.hero, tier: FlameTier.blue),
+            SizedBox(width: S.x4),
+            StreakFlame(size: I.hero, tier: FlameTier.gold),
+            SizedBox(width: S.x4),
+            StreakFlame(size: I.hero, tier: FlameTier.ice),
           ],
+        ),
+      ),
+      'home_avatar_streak': Center(
+        child: HomeAvatar(
+          streak: DayStreak(
+            current: 7,
+            max: 7,
+            started: DateTime(2026, 7, 1),
+            week: DayStreak.empty.week,
+          ),
         ),
       ),
       'level_badge': const Center(
@@ -3407,7 +3464,6 @@ class _FlowScreen extends StatelessWidget {
           ShareSheet(r)),
     ];
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -3485,11 +3541,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final cases = galleryCases();
     final flows = _mode == 0;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -3843,3 +3897,5 @@ Map<String, Widget> _nutritionCases() {
     ]),
   };
 }
+
+void _noop() {}

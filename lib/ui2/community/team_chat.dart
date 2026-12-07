@@ -426,7 +426,6 @@ class _PicturePreview extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           SizedBox(
@@ -605,7 +604,6 @@ class _ShareDataScreenState extends State<_ShareDataScreen> {
 
     final week = n == null ? const <(DateTime, double?)>[] : n.weekRecovery;
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           SizedBox(

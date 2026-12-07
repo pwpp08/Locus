@@ -277,6 +277,12 @@ class ScrubReadout extends StatelessWidget {
   /// cards on the strain screen use the smaller one.
   final bool big;
 
+  /// Trend View's own measures, taken off its reference: the caption's style,
+  /// the air between caption and figure, and the unit's style.
+  final TextStyle? captionStyle;
+  final double gap;
+  final TextStyle? unitStyle;
+
   const ScrubReadout({
     super.key,
     required this.caption,
@@ -284,6 +290,9 @@ class ScrubReadout extends StatelessWidget {
     this.unit,
     this.under,
     this.big = true,
+    this.captionStyle,
+    this.gap = S.half,
+    this.unitStyle,
   });
 
   @override
@@ -294,8 +303,8 @@ class ScrubReadout extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(caption.toUpperCase(),
-            style: F.num(F.over).copyWith(color: p.ink2)),
-        const SizedBox(height: S.half),
+            style: (captionStyle ?? F.num(F.over)).copyWith(color: p.ink2)),
+        SizedBox(height: gap),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -310,7 +319,7 @@ class ScrubReadout extends StatelessWidget {
               if (unit != null) ...[
                 const SizedBox(width: S.x1),
                 Text(unit!,
-                    style: (big ? F.head : F.cap)
+                    style: (unitStyle ?? (big ? F.head : F.cap))
                         .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
               ],
             ],
@@ -324,7 +333,14 @@ class ScrubReadout extends StatelessWidget {
 
 /// A short white line across columns [from]..[to] (both included) at [v], with
 /// [text] over it: a month's average on a six-month chart.
-typedef ColumnMark = ({int from, int to, double v, String text});
+typedef ColumnMark = ({
+  int from,
+  int to,
+  double v,
+  String text,
+  String? note,
+  Color? tone,
+});
 
 /// One column chart, scrubbable: bars (or stacks of bars) over gridlines, a
 /// value above each bar, the day or month under it, and an optional dashed
@@ -394,6 +410,9 @@ class ScrubColumns extends StatelessWidget {
   /// shares reads as one band, its columns nearly touching).
   final double? barFill;
 
+  /// The columns are drawn faint behind their month marks (six months).
+  final bool ghost;
+
   const ScrubColumns({
     super.key,
     required this.values,
@@ -417,6 +436,7 @@ class ScrubColumns extends StatelessWidget {
     this.gutter = S.x10,
     this.barWidth,
     this.barFill,
+    this.ghost = false,
     this.label = 'Chart',
     this.describe,
   });
@@ -458,6 +478,7 @@ class ScrubColumns extends StatelessWidget {
           highlight: highlight,
           barWidth: barWidth,
           barFill: barFill,
+          ghost: ghost,
           at: at,
           inset: inset,
         ),
@@ -483,6 +504,7 @@ class _ColumnsPainter extends CustomPainter {
   final Color Function(int i, double v)? colorOf;
   final int? highlight, at;
   final double? barWidth, barFill;
+  final bool ghost;
   final EdgeInsets inset;
 
   _ColumnsPainter({
@@ -505,6 +527,7 @@ class _ColumnsPainter extends CustomPainter {
     required this.highlight,
     required this.barWidth,
     this.barFill,
+    this.ghost = false,
     required this.at,
     required this.inset,
   });
@@ -583,7 +606,9 @@ class _ColumnsPainter extends CustomPainter {
       if (v == null) continue;
       final x = r.left + i * slot + (slot - bw) / 2;
       final base = colorOf?.call(i, v) ?? color;
-      final dimmed = at != null && at != i;
+      // Under month marks (six months) the columns are a ghost: the month's
+      // line is the figure, and a touched column lights up.
+      final dimmed = ghost ? at != i : at != null && at != i;
       final stack = stacks?[i];
       if (stack != null && segmentColors != null) {
         // Bottom to top, each segment its own colour, rounded, with a sliver
@@ -644,14 +669,21 @@ class _ColumnsPainter extends CustomPainter {
       if (m.v < lo || m.v > hi) continue;
       final y = yOf(m.v);
       final x0 = r.left + m.from * slot + S.half, x1 = r.left + (m.to + 1) * slot - S.half;
+      final tone = m.tone ?? p.ink;
       canvas.drawLine(
           Offset(x0, y),
           Offset(x1, y),
           Paint()
-            ..color = p.ink
+            ..color = tone
             ..strokeWidth = 2.5
             ..strokeCap = StrokeCap.round);
       if (x1 - x0 < S.x10) continue;
+      final note = m.note;
+      if (note != null) {
+        final np = _text(note, F.num(F.cap).copyWith(
+            color: tone == C.optimal ? p.ink : tone, fontWeight: FontWeight.w700));
+        np.paint(canvas, Offset((x0 + x1) / 2 - np.width / 2, y + S.x1));
+      }
       final tp = _text(m.text, F.num(F.cap).copyWith(color: p.ink, fontWeight: FontWeight.w700));
       final c = (x0 + x1) / 2;
       canvas.drawRRect(
@@ -719,6 +751,10 @@ class ScrubLine extends StatelessWidget {
   /// A ring at every point. Off for a line of hundreds of points.
   final bool markers;
 
+  /// With [markers] off: a ring on the last point that has a value, this
+  /// figure above it in the line's colour (the reference's line views end so).
+  final String? lastLabel;
+
   /// Points sit in the middle of equal slots (a day each) rather than running
   /// edge to edge (a minute each).
   final bool slots;
@@ -770,6 +806,7 @@ class ScrubLine extends StatelessWidget {
     this.avg,
     this.band,
     this.markers = true,
+    this.lastLabel,
     this.slots = true,
     this.highlight,
     this.gap = 1 << 30,
@@ -824,6 +861,7 @@ class ScrubLine extends StatelessWidget {
           band: band,
           color: color,
           markers: markers,
+          lastLabel: lastLabel,
           slots: slots,
           highlight: highlight,
           gap: gap,
@@ -852,6 +890,7 @@ class _LinePainter extends CustomPainter {
   final ({double lo, double hi})? band;
   final Color color;
   final bool markers, slots;
+  final String? lastLabel;
   final int? highlight, at;
   final int gap;
   final Color Function(double v)? colorAt;
@@ -874,6 +913,7 @@ class _LinePainter extends CustomPainter {
     required this.band,
     required this.color,
     required this.markers,
+    required this.lastLabel,
     required this.slots,
     required this.highlight,
     required this.at,
@@ -1031,36 +1071,38 @@ class _LinePainter extends CustomPainter {
     }
 
     // Rings and the value over each, last so nothing draws across them.
+    var last = -1;
+    for (var i = 0; i < n; i++) {
+      if (values[i] != null) last = i;
+    }
     for (var i = 0; i < n; i++) {
       final v = values[i];
       if (v == null) continue;
       final x = xOf(i), y = yOf(v);
-      if (markers) {
-        canvas.drawCircle(Offset(x, y), S.x1 + S.half, Paint()..color = p.bg);
+      final end = !markers && lastLabel != null && i == last;
+      if (markers || end) {
+        // A small ring, as the reference draws it: a hollow dot on the line.
+        canvas.drawCircle(Offset(x, y), S.x1 + S.half / 2, Paint()..color = p.bg);
         canvas.drawCircle(
           Offset(x, y),
-          S.x1 + S.half - 1,
+          S.x1 + S.half / 2 - 1,
           Paint()
             ..color = color
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3,
+            ..strokeWidth = 2,
         );
       }
-      if (i < valueLabels.length && valueLabels[i].isNotEmpty) {
+      final label = i < valueLabels.length && valueLabels[i].isNotEmpty
+          ? valueLabels[i]
+          : (end ? lastLabel! : '');
+      if (label.isNotEmpty) {
         final tp = _text(
-          valueLabels[i],
+          label,
           F.num(F.cap).copyWith(color: at == i ? p.ink : color, fontWeight: FontWeight.w700),
           width: r.width / n * 2,
         );
-        final pill = RRect.fromRectAndRadius(
-          Rect.fromCenter(
-              center: Offset(x, y - S.x5 - tp.height / 2),
-              width: tp.width + S.x2,
-              height: tp.height + S.x1),
-          const Radius.circular(R.sm),
-        );
-        canvas.drawRRect(pill, Paint()..color = p.bg.withValues(alpha: .45));
-        tp.paint(canvas, Offset(x - tp.width / 2, pill.center.dy - tp.height / 2));
+        final lx = (x - tp.width / 2).clamp(0.0, math.max(0.0, size.width - tp.width)).toDouble();
+        tp.paint(canvas, Offset(lx, y - S.x5 - tp.height / 2 - tp.height / 2));
       }
     }
 
@@ -1363,6 +1405,10 @@ class ScrubPair extends StatelessWidget {
   final List<double> ticks;
   final String Function(double) tickText;
   final Color colorA, colorB;
+
+  /// A ring on every point and the lines at 60 % (a week); off, the lines are
+  /// thin and whole (a month).
+  final bool markers;
   final ValueChanged<int?> onScrub;
   final double height;
   final double gutter;
@@ -1383,6 +1429,7 @@ class ScrubPair extends StatelessWidget {
     required this.colorA,
     required this.colorB,
     required this.onScrub,
+    this.markers = true,
     this.height = 260,
     this.gutter = S.x10,
     this.label = 'Chart',
@@ -1468,13 +1515,14 @@ class _PairPainter extends CustomPainter {
           canvas.drawPath(
             path,
             Paint()
-              ..color = color.withValues(alpha: .6)
+              ..color = w.markers ? color.withValues(alpha: .6) : color
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.5
+              ..strokeWidth = w.markers ? 2.5 : 1.8
               ..strokeJoin = StrokeJoin.round,
           );
         }
       }
+      if (!w.markers) return;
       for (var i = 0; i < n; i++) {
         final v = vs[i];
         if (v == null) continue;
@@ -1549,6 +1597,9 @@ class MonthMark {
   final String? note;
   final Color? tone;
 
+  /// The colour of each line when the chart has two series (need, hours).
+  final Color? lineColor, lineColor2;
+
   const MonthMark({
     required this.from,
     required this.to,
@@ -1559,6 +1610,8 @@ class MonthMark {
     this.text2 = '',
     this.note,
     this.tone,
+    this.lineColor,
+    this.lineColor2,
   });
 }
 
@@ -1568,6 +1621,10 @@ class MonthMark {
 class ScrubMonths extends StatelessWidget {
   /// One value per day, oldest first; null leaves a gap. Drawn as a ghost.
   final List<double?> days;
+
+  /// A second series drawn the same way in [color2] (sleep need under hours).
+  final List<double?>? days2;
+  final Color? color2;
 
   /// Instead of [days]: a floating bar per day, drawn as a ghost.
   final List<({double from, double to})?>? spans;
@@ -1597,6 +1654,8 @@ class ScrubMonths extends StatelessWidget {
     required this.color,
     required this.onScrub,
     this.spans,
+    this.days2,
+    this.color2,
     this.down = false,
     this.height = 260,
     this.gutter = S.x10,
@@ -1637,6 +1696,8 @@ class ScrubMonths extends StatelessWidget {
         painter: _MonthsPainter(
             p: p,
             days: days,
+            days2: days2,
+            color2: color2,
             spans: spans,
             months: months,
             lo: lo,
@@ -1655,6 +1716,8 @@ class ScrubMonths extends StatelessWidget {
 class _MonthsPainter extends CustomPainter {
   final P p;
   final List<double?> days;
+  final List<double?>? days2;
+  final Color? color2;
   final List<({double from, double to})?>? spans;
   final List<MonthMark> months;
   final double lo, hi;
@@ -1668,6 +1731,8 @@ class _MonthsPainter extends CustomPainter {
   _MonthsPainter({
     required this.p,
     required this.days,
+    required this.days2,
+    required this.color2,
     required this.spans,
     required this.months,
     required this.lo,
@@ -1710,7 +1775,6 @@ class _MonthsPainter extends CustomPainter {
     }
 
     // The ghost: every day, faint.
-    final ghost = color.withValues(alpha: .22);
     final sp = spans;
     if (sp != null) {
       for (var i = 0; i < n; i++) {
@@ -1725,6 +1789,11 @@ class _MonthsPainter extends CustomPainter {
         );
       }
     } else {
+     for (final (days, color) in [
+       (this.days, this.color),
+       if (days2 != null) (days2!, color2 ?? this.color),
+     ]) {
+      final ghost = color.withValues(alpha: .22);
       Path? path;
       int? first, last;
       void close() {
@@ -1767,13 +1836,14 @@ class _MonthsPainter extends CustomPainter {
         last = i;
       }
       close();
+     }
     }
 
     // Each month's average, as a short line with its figure over it.
-    void segment(MonthMark m, double v, String text, bool lit) {
+    void segment(MonthMark m, double v, String text, bool lit, [Color? line]) {
       final y = yOf(v);
       final x0 = xOf(m.from) - dayW / 2 + S.half, x1 = xOf(m.to) + dayW / 2 - S.half;
-      final tone = m.tone ?? p.ink;
+      final tone = line ?? m.tone ?? p.ink;
       canvas.drawLine(
           Offset(x0, y),
           Offset(x1, y),
@@ -1784,7 +1854,7 @@ class _MonthsPainter extends CustomPainter {
       // A sliver of a month at either end has no room for its figure.
       if (x1 - x0 < S.x10) return;
       // The words never take the mint; the line keeps it.
-      final words = tone == C.optimal ? p.ink : tone;
+      final words = line != null || tone == C.optimal ? p.ink : tone;
       final tp = _text(text, F.num(F.cap).copyWith(color: words, fontWeight: FontWeight.w700));
       final cx = ((x0 + x1) / 2 - tp.width / 2)
           .clamp(0.0, math.max(0.0, size.width - tp.width))
@@ -1804,8 +1874,8 @@ class _MonthsPainter extends CustomPainter {
 
     for (final m in months) {
       final lit = at == null || (at! >= m.from && at! <= m.to);
-      if (m.value != null) segment(m, m.value!, m.text, lit);
-      if (m.value2 != null) segment(m, m.value2!, m.text2, lit);
+      if (m.value != null) segment(m, m.value!, m.text, lit, m.lineColor);
+      if (m.value2 != null) segment(m, m.value2!, m.text2, lit, m.lineColor2);
       // Its name under the chart, in the middle of its days.
       final mid = (xOf(m.from) + xOf(m.to)) / 2;
       if (xOf(m.to) - xOf(m.from) < S.x10) continue;

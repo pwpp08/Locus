@@ -98,6 +98,16 @@ const Map<String, dynamic> figureProperties = {
     'type': 'array',
     'items': {'type': 'string'},
   },
+  'axis': {
+    'type': 'object',
+    'description': 'Fixed y axis. Filled in by the app for stress; leave it '
+        'out.',
+    'properties': {
+      'min': {'type': 'number'},
+      'max': {'type': 'number'},
+      'ticks': {'type': 'integer'},
+    },
+  },
   'series': {
     'type': 'array',
     'items': {
@@ -172,6 +182,30 @@ const Map<String, dynamic> figureProperties = {
   },
 };
 
+/// An x column that is a time of day, as "HH:MM": epoch seconds (read in the
+/// phone's own zone) or minutes from midnight in a column named for minutes.
+/// Null when [values] are neither, so a date or a name is left as it came.
+List<String>? clockLabels(String column, List<Object?> values) {
+  final nums = [for (final v in values) _number(v)];
+  if (nums.isEmpty || nums.any((n) => n == null)) return null;
+  String hhmm(int m) =>
+      '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+  if (nums.every((n) => n! > 1e9)) {
+    return [
+      for (final n in nums)
+        () {
+          final t = DateTime.fromMillisecondsSinceEpoch((n! * 1000).round());
+          return hhmm(t.hour * 60 + t.minute);
+        }(),
+    ];
+  }
+  if (RegExp(r'min', caseSensitive: false).hasMatch(column) &&
+      nums.every((n) => n! >= 0 && n <= 1440 && n == n.roundToDouble())) {
+    return [for (final n in nums) hhmm(n!.toInt() % 1440)];
+  }
+  return null;
+}
+
 class _Reject implements Exception {
   final String why;
   const _Reject(this.why);
@@ -197,11 +231,13 @@ List<dynamic> _list(dynamic v) {
 class FigureBook {
   final _queries = <int, List<Map<String, Object?>>>{};
   final _seen = <double>{};
+  final _hints = <int, ({Map<String, num>? axis, String unit})>{};
   var _nextId = 1;
 
   void clear() {
     _queries.clear();
     _seen.clear();
+    _hints.clear();
   }
 
   /// Records a tool's output as something a figure may quote. Returns it as-is.
@@ -213,12 +249,32 @@ class FigureBook {
   }
 
   /// Keeps [rows] and adds their `query_id` to the JSON object [out].
-  String noteQuery(String out, List<Map<String, Object?>>? rows) {
+  ///
+  /// [axis] and [unit] are a query's own scale (the Stress Monitor is 0–3),
+  /// applied to any figure drawn from it.
+  String noteQuery(
+    String out,
+    List<Map<String, Object?>>? rows, {
+    ({double min, double max, int ticks})? axis,
+    String unit = '',
+  }) {
     note(out);
     if (rows == null || !out.startsWith('{')) return out;
     final id = _nextId++;
     _queries[id] = rows;
-    if (_queries.length > _maxQueries) _queries.remove(_queries.keys.first);
+    if (axis != null || unit.isNotEmpty) {
+      _hints[id] = (
+        axis: axis == null
+            ? null
+            : {'min': axis.min, 'max': axis.max, 'ticks': axis.ticks},
+        unit: unit,
+      );
+    }
+    if (_queries.length > _maxQueries) {
+      final old = _queries.keys.first;
+      _queries.remove(old);
+      _hints.remove(old);
+    }
     return '{"query_id":$id,${out.substring(1)}';
   }
 
@@ -331,7 +387,16 @@ class FigureBook {
         ..sort((a, b) => '${a[x]}'.compareTo('${b[x]}'));
     }
     final names = [for (final e in _list(data['names'])) '$e'];
-    spec['x_labels'] = [for (final r in rows) '${r[x] ?? ''}'];
+    spec['x_labels'] = clockLabels(
+        x, [for (final r in rows) r[x]]) ??
+        [for (final r in rows) '${r[x] ?? ''}'];
+    final hint = _hints[_number(data['query'])?.toInt()];
+    if (hint != null) {
+      if (hint.axis != null) spec['axis'] = hint.axis;
+      if (hint.unit.isNotEmpty && '${spec['unit'] ?? ''}'.isEmpty) {
+        spec['unit'] = hint.unit;
+      }
+    }
     spec['series'] = [
       for (var i = 0; i < ys.length; i++)
         {

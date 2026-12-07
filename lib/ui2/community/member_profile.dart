@@ -113,7 +113,6 @@ class _MemberProfileState extends State<MemberProfile> {
     final p = P.of(c);
     if (_loading || _error != null) {
       return Scaffold(
-        backgroundColor: p.bg,
         body: SafeArea(
           child: Column(children: [
             Padding(

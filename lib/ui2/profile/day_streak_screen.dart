@@ -62,92 +62,131 @@ class _DayStreakScreenState extends State<DayStreakScreen> {
     final s = _streak ?? dayStreakFrom(const {}, DateTime.now());
     final top = MediaQuery.paddingOf(c).top;
     final bottom = MediaQuery.paddingOf(c).bottom;
-    final tier = FlameTier.of(s.current);
-    final msg = streakMessageOf(s.stage);
+    final tier = FlameTier.of(s.current, frozen: s.frozen);
+    final ty = s.frozen ? SKType.ice : SKType.gold;
+    // A frozen streak's worn days keep the fire they earned; only today's
+    // open day shows the ice.
+    final dayTier = FlameTier.of(s.current);
+    final msg = s.frozen
+        ? (title: 'Pick it back up', body: 'Put your band back on and keep it '
+            'there. Seven days in a row and your streak thaws, with every '
+            'day you add on top.')
+        : streakMessageOf(s.stage);
+    void how() => Navigator.of(c).push(
+      MaterialPageRoute<void>(builder: (_) => const DayStreakHowScreen()),
+    );
+    final sky = switch (tier) {
+      FlameTier.ice => SK.iceGradient,
+      FlameTier.blue || FlameTier.gold => null,
+      _ => SK.orangeGradient,
+    };
     return Scaffold(
-      backgroundColor: SK.ground,
+      backgroundColor: sky == null ? SK.groundBloom : SK.skyOrangeLow,
       body: Stack(
         children: [
+          if (sky != null)
+            Positioned.fill(
+              child: DecoratedBox(decoration: BoxDecoration(gradient: sky)),
+            ),
           ListView(
             padding: EdgeInsets.fromLTRB(
               S.x4,
-              top + SK.barH,
+              top,
               S.x4,
               bottom + S.x8,
             ),
             children: [
-              _Hero(streak: s, tier: tier),
-              const SizedBox(height: SK.afterStats),
-              _WeekCard(week: s.week, tier: tier),
+              _Hero(streak: s, tier: tier, ty: ty),
+              if (s.frozen) ...[
+                const SizedBox(height: SK.afterCap),
+                _RestoreCard(
+                  streak: s,
+                  tier: dayTier,
+                  ty: ty,
+                  onInfo: () => _restoreInfo(c),
+                ),
+                const SizedBox(height: SK.gap),
+                _WeekCard(week: s.week, tier: dayTier, ty: ty, frozen: true),
+              ] else ...[
+                const SizedBox(height: SK.afterStats),
+                _WeekCard(week: s.week, tier: dayTier, ty: ty),
+                const SizedBox(height: SK.gap),
+                _MilestoneCard(streak: s, tier: tier),
+              ],
               const SizedBox(height: SK.gap),
-              _MilestoneCard(streak: s, tier: tier),
-              const SizedBox(height: SK.gap),
-              _TextCard(title: msg.title, body: msg.body),
+              _TextCard(title: msg.title, body: msg.body, ty: ty),
               const SizedBox(height: SK.gap),
               _ShareButton(onTap: () => showDayStreakShare(c, s)),
               const SizedBox(height: SK.gap),
-              _LearnCard(
-                onTap: () => Navigator.of(c).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DayStreakHowScreen(),
-                  ),
-                ),
-              ),
+              _LearnCard(onTap: how),
             ],
           ),
           Positioned(
             left: 0,
             right: 0,
             top: 0,
-            child: _Bar(
-              top: top,
-              onShare: () => showDayStreakShare(c, s),
-            ),
+            child: _Bar(top: top, ty: ty, onInfo: how),
           ),
         ],
       ),
     );
   }
+
+  void _restoreInfo(BuildContext c) {
+    AppSheet.open<void>(
+      c,
+      bare: true,
+      builder: (c) => SheetFrame(children: [
+        const SheetHeading(
+          'A frozen streak',
+          body: 'A day without enough wear freezes your streak instead of '
+              'ending it. Wear your band for $kStreakRestoreDays days in a '
+              'row and the count comes back, plus those days. Miss a day '
+              'while you are restoring and it starts again from 0.',
+        ),
+        const SizedBox(height: SH.toButtons),
+        SheetButton('Got it', onTap: () => Navigator.of(c).pop()),
+      ]),
+    );
+  }
 }
 
-/// Back, DAY STREAK, share; over a fade so the page slides under it.
+/// Back, DAY STREAK, info; over a fade so the page slides under it.
 class _Bar extends StatelessWidget {
-  const _Bar({required this.top, this.onShare, this.share = true});
+  const _Bar({required this.top, required this.ty, this.onInfo, this.info = true});
 
   final double top;
-  final VoidCallback? onShare;
-  final bool share;
+  final SKType ty;
+  final VoidCallback? onInfo;
+  final bool info;
 
   @override
-  Widget build(BuildContext c) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [SK.ground, SK.ground, SK.ground.withValues(alpha: 0)],
-        stops: const [0, .72, 1],
-      ),
-    ),
-    child: Padding(
-      padding: EdgeInsets.only(top: top + S.x1, bottom: S.x3 - S.x1),
-      child: SizedBox(
-        height: SK.barH - S.x3,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              left: S.x2,
-              child: Pressable(
-                onTap: () => Navigator.of(c).maybePop(),
-                semanticLabel: 'Back',
-                child: const SizedBox(
-                  width: S.x12,
-                  height: S.x12,
-                  child: Icon(LucideIcons.chevronLeft, size: I.xl, color: SK.ink),
+  Widget build(BuildContext c) => Padding(
+    padding: EdgeInsets.only(top: top + SK.barTop),
+    child: SizedBox(
+      height: SK.barBox,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            left: SK.barSide,
+            child: Pressable(
+              onTap: () => Navigator.of(c).maybePop(),
+              semanticLabel: 'Back',
+              child: const SizedBox(
+                width: SK.barBox,
+                height: SK.barBox,
+                child: Center(
+                  child: CustomPaint(
+                    size: Size(SK.chevW, SK.chevH),
+                    painter: _Chevron(),
+                  ),
                 ),
               ),
             ),
-            Padding(
+          ),
+          IgnorePointer(
+            child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: S.x16),
               child: Semantics(
                 header: true,
@@ -155,124 +194,137 @@ class _Bar extends StatelessWidget {
                   'DAY STREAK',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: F.dNav.copyWith(color: SK.ink),
+                  style: ty.navTitle.copyWith(color: SK.ink),
                 ),
               ),
             ),
-            if (share)
-              Positioned(
-                right: S.x2,
-                child: Pressable(
-                  onTap: onShare,
-                  semanticLabel: 'Share day streak',
-                  child: const SizedBox(
-                    width: S.x12,
-                    height: S.x12,
-                    child: Icon(LucideIcons.share, size: I.lg, color: SK.sub),
-                  ),
+          ),
+          if (info)
+            Positioned(
+              right: SK.barSide,
+              child: Pressable(
+                onTap: onInfo,
+                semanticLabel: 'How streaks work',
+                child: const SizedBox(
+                  width: SK.barBox,
+                  height: SK.barBox,
+                  child: Icon(LucideIcons.info, size: SK.infoIcon, color: SK.sub),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     ),
   );
 }
 
-/// The big flame with the count over its foot, the words and the two figures.
+/// The back arrow: a bold open chevron.
+class _Chevron extends CustomPainter {
+  const _Chevron();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = SK.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = SK.chevStroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final i = SK.chevStroke / 2;
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width - i, i)
+        ..lineTo(i, size.height / 2)
+        ..lineTo(size.width - i, size.height - i),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Chevron old) => false;
+}
+
+/// The flame, the count under it, and the three figures.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.streak, required this.tier});
+  const _Hero({required this.streak, required this.tier, required this.ty});
 
   final DayStreak streak;
   final FlameTier tier;
+  final SKType ty;
 
   @override
   Widget build(BuildContext c) {
-    final (w, h) = switch (tier) {
-      FlameTier.small => (SK.smallW, SK.smallH),
-      FlameTier.medium => (SK.midW, SK.midH),
-      FlameTier.large => (SK.bigW, SK.bigH),
+    final h = switch (tier) {
+      FlameTier.ice => SK.iceH,
+      FlameTier.blue || FlameTier.gold => SK.bloomH,
+      _ => SK.midH,
+    };
+    final lead = switch (tier) {
+      FlameTier.ice => SK.leadIce,
+      FlameTier.blue || FlameTier.gold => SK.leadBloom,
+      _ => SK.leadFire,
     };
     final lit = streak.current > 0;
+    final frozen = streak.frozen;
+    final num = frozen ? SK.iceNum : SK.ink;
     return Semantics(
-      label: '${streak.current} day streak',
+      label: frozen
+          ? '${streak.current} day streak, frozen'
+          : '${streak.current} day streak',
       child: Column(
         children: [
-          SizedBox(
-            height: SK.stageH,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(painter: _SparkPainter(tier, lit)),
-                ),
-                Positioned(
-                  bottom: SK.flameFoot,
-                  child: CustomPaint(
-                    size: Size(w, h),
-                    painter: FlamePainter(tier: tier, lit: lit, foot: true, glow: true),
-                  ),
-                ),
-                Positioned(
-                  top: SK.heroNumTop - S.x8,
-                  child: IgnorePointer(
-                    child: const CustomPaint(
-                      size: Size(SK.glowW, SK.glowH),
-                      painter: _GlowPainter(),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: SK.heroNumTop - S.x4,
-                  child: MediaQuery(
-                    data: MediaQuery.of(c).copyWith(
-                      textScaler: TextScaler.noScaling,
-                    ),
-                    child: Text(
-                      '${streak.current}',
-                      style: SK.heroNum.copyWith(
-                        color: SK.ink,
-                        shadows: const [
-                          Shadow(color: SK.shadow, blurRadius: S.x4),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          SizedBox(height: lead),
+          ExcludeSemantics(
+            child: CustomPaint(
+              size: Size(h * tier.aspect, h),
+              painter: FlamePainter(tier: tier, lit: lit, glow: true),
             ),
           ),
-          const SizedBox(height: SK.titleGap),
-          Text('Day Streak', style: SK.title.copyWith(color: SK.ink)),
-          const SizedBox(height: SK.taglineGap),
-          Text(
-            'Wear your band daily',
-            textAlign: TextAlign.center,
-            style: SK.tagline.copyWith(color: SK.sub),
+          SizedBox(height: ty.numTop + (tier.bloom || frozen ? 0 : SK.fireStage)),
+          MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: TextScaler.noScaling),
+            child: Text('${streak.current}',
+                style: ty.heroNum.copyWith(color: num)),
           ),
-          const SizedBox(height: SK.statGap),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _Stat(
-                    value: streak.started == null
-                        ? '-'
-                        : streakDateLabel(streak.started!),
-                    label: 'Streak started',
+          SizedBox(height: ty.capGap),
+          Text('DAY STREAK',
+              style: ty.heroCap.copyWith(color: frozen ? SK.iceNum : SK.ink)),
+          if (!frozen) ...[
+            const SizedBox(height: SK.statGap),
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Stat(
+                      value: streak.started == null
+                          ? '-'
+                          : streakDateLabel(streak.started!),
+                      label: 'Streak started',
+                    ),
                   ),
-                ),
-                const VerticalDivider(
-                  width: S.hair,
-                  thickness: S.hair,
-                  color: SK.hairline,
-                ),
-                Expanded(
-                  child: _Stat(value: '${streak.max}', label: 'Max streak'),
-                ),
-              ],
+                  const VerticalDivider(
+                    width: S.hair,
+                    thickness: S.hair,
+                    color: SK.hairline,
+                  ),
+                  Expanded(
+                    child: _Stat(
+                      value: '${streak.totalWorn}',
+                      label: 'Total days worn',
+                    ),
+                  ),
+                  const VerticalDivider(
+                    width: S.hair,
+                    thickness: S.hair,
+                    color: SK.hairline,
+                  ),
+                  Expanded(
+                    child: _Stat(value: '${streak.max}', label: 'Max streak'),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -295,7 +347,7 @@ class _Stat extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(value, style: SK.statValue.copyWith(color: SK.ink)),
         ),
-        const SizedBox(height: S.x1 - S.hair),
+        const SizedBox(height: SK.statInner),
         Text(
           label,
           textAlign: TextAlign.center,
@@ -304,74 +356,6 @@ class _Stat extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// The dark pool the count sits in, an ellipse that fades to nothing.
-class _GlowPainter extends CustomPainter {
-  const _GlowPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(1, size.height / size.width);
-    canvas.drawCircle(
-      Offset.zero,
-      size.width / 2,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            SK.ground,
-            SK.ground.withValues(alpha: .7),
-            SK.ground.withValues(alpha: 0),
-          ],
-          stops: const [0, .5, 1],
-        ).createShader(
-          Rect.fromCircle(center: Offset.zero, radius: size.width / 2),
-        ),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_GlowPainter old) => false;
-}
-
-/// A few small points of light over the flame.
-class _SparkPainter extends CustomPainter {
-  const _SparkPainter(this.tier, this.lit);
-
-  final FlameTier tier;
-  final bool lit;
-
-  // dx from the centre, y from the stage top, radius.
-  static const _small = [
-    (-5.0, 129.0, 1.1, false),
-    (21.0, 140.0, 1.0, false),
-    (-37.0, 205.0, 1.1, true),
-    (36.0, 193.0, 1.3, true),
-  ];
-  static const _big = [
-    (-31.0, 88.0, 1.2, false),
-    (-17.0, 87.0, 1.5, true),
-    (5.0, 85.0, 1.6, true),
-    (22.0, 137.0, 1.3, true),
-    (-31.0, 166.0, 1.2, true),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final (dx, y, r, warm) in tier == FlameTier.small ? _small : _big) {
-      canvas.drawCircle(
-        Offset(size.width / 2 + dx, y),
-        r,
-        Paint()..color = lit && warm ? SK.spark : SK.sparkDim,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SparkPainter old) => old.tier != tier || old.lit != lit;
 }
 
 BoxDecoration _cardLook([Gradient? g]) => BoxDecoration(
@@ -393,10 +377,16 @@ class _WeekCard extends StatelessWidget {
     this.tier = FlameTier.small,
     this.compact = false,
     this.today,
+    this.frozen = false,
+    this.ty,
   });
 
   final List<StreakDay> week;
   final FlameTier tier;
+  final SKType? ty;
+
+  /// The streak is frozen: today, still open, shows the ice.
+  final bool frozen;
   final bool compact;
   final int? today;
 
@@ -416,7 +406,7 @@ class _WeekCard extends StatelessWidget {
       decoration: _cardLook(),
       padding: EdgeInsets.fromLTRB(
         S.x2,
-        compact ? S.x4 - S.x1 : S.x4,
+        compact ? S.x4 - S.x1 : SK.weekTop,
         S.x2,
         compact ? S.x4 - S.x1 : S.x4,
       ),
@@ -427,10 +417,11 @@ class _WeekCard extends StatelessWidget {
             padding: const EdgeInsets.only(left: S.x2),
             child: Text(
               'THIS WEEK',
-              style: (compact ? SK.miniCap : SK.cardCap).copyWith(color: SK.ink),
+              style: (compact ? SK.miniCap : (ty ?? SKType.gold).cardCap)
+                  .copyWith(color: SK.ink),
             ),
           ),
-          SizedBox(height: compact ? S.x3 : S.x4 - S.hair),
+          SizedBox(height: compact ? S.x3 : SK.weekTitleGap),
           Row(
               children: [
                 for (var i = 0; i < 7; i++)
@@ -441,7 +432,7 @@ class _WeekCard extends StatelessWidget {
                           fit: BoxFit.scaleDown,
                           child: Text(
                             _days[i],
-                            style: (compact ? SK.miniDay : SK.dayCap).copyWith(
+                            style: (compact ? SK.miniDay : (ty ?? SKType.gold).dayCap).copyWith(
                               color: i == t ? SK.ink : SK.label,
                             ),
                           ),
@@ -452,6 +443,7 @@ class _WeekCard extends StatelessWidget {
                           tier: tier,
                           cell: cell,
                           compact: compact,
+                          ice: frozen && i == t,
                         ),
                       ],
                     ),
@@ -470,8 +462,10 @@ class _DayDot extends StatelessWidget {
     required this.tier,
     required this.cell,
     required this.compact,
+    this.ice = false,
   });
 
+  final bool ice;
   final StreakDay state;
   final FlameTier tier;
   final double cell;
@@ -482,7 +476,7 @@ class _DayDot extends StatelessWidget {
     final label = switch (state) {
       StreakDay.worn => 'worn',
       StreakDay.missed => 'missed',
-      StreakDay.pending => 'today, not yet',
+      StreakDay.pending => ice ? 'today, frozen' : 'today, not yet',
       StreakDay.future => 'to come',
     };
     return Semantics(
@@ -495,6 +489,14 @@ class _DayDot extends StatelessWidget {
             child: StreakFlame(
               size: compact ? SK.dayFlame - S.x1 : SK.dayFlame,
               tier: tier,
+            ),
+          ),
+          _ when ice => OverflowBox(
+            maxWidth: SK.dayIce,
+            maxHeight: SK.dayIce,
+            child: StreakFlame(
+              size: compact ? SK.dayFlame - S.x1 : SK.dayIce,
+              tier: FlameTier.ice,
             ),
           ),
           StreakDay.missed => DecoratedBox(
@@ -568,14 +570,14 @@ class _MilestoneCard extends StatelessWidget {
   Widget build(BuildContext c) {
     final d = switch (tier) {
       FlameTier.small => SK.medal,
-      FlameTier.medium => SK.medal + S.x2 - S.half,
-      FlameTier.large => SK.medal + S.x4 - S.half,
+      FlameTier.medium => SK.medal + S.half,
+      _ => SK.medalBig,
     };
     final n = streak.daysToNext;
     return Container(
       decoration: _cardLook(),
       constraints: const BoxConstraints(minHeight: SK.milestoneH),
-      padding: const EdgeInsets.fromLTRB(S.x6, S.x6, S.x6, S.x4),
+      padding: const EdgeInsets.fromLTRB(S.x6, SK.milestoneTop, S.x6, S.x4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -660,7 +662,7 @@ class _Medal extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final fh = diameter * (tier == FlameTier.small ? .44 : .52);
+    final fh = diameter * (tier == FlameTier.small ? .44 : tier.bloom ? .5 : .52);
     return Semantics(
       label: lit ? 'Reached $number' : 'Next milestone $number',
       child: SizedBox(
@@ -793,23 +795,124 @@ class _MedalPainter extends CustomPainter {
   bool shouldRepaint(_MedalPainter old) => old.lit != lit;
 }
 
+/// A frozen streak: the held count, what it takes, and how far along it is.
+class _RestoreCard extends StatelessWidget {
+  const _RestoreCard({
+    required this.streak,
+    required this.tier,
+    required this.ty,
+    required this.onInfo,
+  });
+
+  final DayStreak streak;
+  final FlameTier tier;
+  final SKType ty;
+  final VoidCallback onInfo;
+
+  @override
+  Widget build(BuildContext c) => Container(
+    constraints: const BoxConstraints(minHeight: SK.restoreH),
+    decoration: BoxDecoration(
+      borderRadius: SK.rCard,
+      border: Border.all(color: SK.missRing, width: SK.restoreStroke),
+    ),
+    child: Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: SK.restoreLeft,
+            right: SK.restoreRight,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: SK.restoreH - SK.restoreStroke * 2),
+            child: Row(
+              children: [
+                StreakFlame(size: SK.restoreFlame, tier: tier),
+                const SizedBox(width: SK.restoreGap),
+                Expanded(child: _body()),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          right: -(S.x1 - S.hair),
+          top: -S.half,
+          child: Pressable(
+            onTap: onInfo,
+            semanticLabel: 'About a frozen streak',
+            child: const SizedBox(
+              width: S.tap,
+              height: S.tap,
+              child: Icon(LucideIcons.info, size: SK.restoreInfo, color: SK.sub),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _body() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: S.x2),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Restore your ${streak.current} day streak',
+          style: ty.restoreTitle.copyWith(color: SK.ink),
+        ),
+        const SizedBox(height: SK.restoreTitleGap),
+        Text(
+          'Wear your band for $kStreakRestoreDays days to restore '
+          'your streak',
+          style: ty.restoreBody.copyWith(color: SK.sub),
+        ),
+        const SizedBox(height: SK.restoreSegGap),
+        Semantics(
+          label: '${streak.restoreDays} of $kStreakRestoreDays days',
+          child: Row(
+            children: [
+              for (var i = 0; i < kStreakRestoreDays; i++) ...[
+                if (i > 0) const SizedBox(width: SK.segGap),
+                Expanded(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: R.rPill,
+                      color: i < streak.restoreDays ? SK.iceSegOn : SK.iceSeg,
+                    ),
+                    child: const SizedBox(height: SK.segH),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _TextCard extends StatelessWidget {
-  const _TextCard({required this.title, required this.body});
+  const _TextCard({required this.title, required this.body, required this.ty});
 
   final String title;
   final String body;
+  final SKType ty;
 
   @override
   Widget build(BuildContext c) => Container(
     width: double.infinity,
+    constraints: const BoxConstraints(minHeight: SK.textMinH),
     decoration: _cardLook(),
-    padding: const EdgeInsets.fromLTRB(S.x5, S.x4 + S.half, S.x5, S.x4 + S.half),
+    alignment: Alignment.centerLeft,
+    padding: const EdgeInsets.fromLTRB(S.x5, S.x4, S.x5, S.x4),
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: SK.msgTitle.copyWith(color: SK.ink)),
-        const SizedBox(height: S.hair),
-        Text(body, style: SK.msgBody.copyWith(color: SK.body)),
+        Text(title, style: ty.msgTitle.copyWith(color: SK.ink)),
+        SizedBox(height: ty.msgGap),
+        Text(body, style: ty.msgBody.copyWith(color: SK.body)),
       ],
     ),
   );
@@ -1025,7 +1128,9 @@ class DayStreakHowScreen extends StatelessWidget {
               p('A streak starts the first day you wear your band for most of '
                   'the day.'),
               p('To keep it going, put the band on again each day.'),
-              p('Take it off for a whole day and the count starts over at 0.'),
+              p('Miss a day and the streak freezes instead of ending. Wear the band '
+                  '7 days in a row to restore it, plus those days. Miss again '
+                  'while restoring and the count starts over at 0.'),
               rule,
               Text('Wear it daily, see more of your health',
                   style: SK.howH2.copyWith(color: SK.ink)),
@@ -1045,7 +1150,7 @@ class DayStreakHowScreen extends StatelessWidget {
             left: 0,
             right: 0,
             top: 0,
-            child: _Bar(top: top, share: false),
+            child: _Bar(top: top, ty: SKType.gold, info: false),
           ),
         ],
       ),

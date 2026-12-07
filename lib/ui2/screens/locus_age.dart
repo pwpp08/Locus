@@ -6,6 +6,7 @@
 // has no row, and until the age unlocks no years are shown against any of them.
 
 import '../../state/duration_format.dart';
+import '../../state/prefs.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -60,6 +61,18 @@ LocusValue _percent(double v) => (value: '${v.round()}%', unit: '');
 /// "<18.0" (the reference's own text). The pace and the weekly history keep
 /// the real value.
 const int kLocusAgeFloor = 18;
+
+/// When the "Locus Age is calibrating" note was last shown (epoch seconds).
+/// It comes back no more than once in [kCalibNoteEvery] seconds; the figures
+/// under the blob (recoveries so far, "not enough data yet") say the same
+/// thing on every open.
+const String kCalibNotePref = 'locus_age.calibrating_note_at';
+const int kCalibNoteEvery = 7 * 24 * 3600;
+
+int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+bool _calibNoteDue() =>
+    _nowSeconds() - Prefs.getInt(kCalibNotePref, 0) >= kCalibNoteEvery;
 
 /// The Locus Age figure as shown: one decimal, or "<18.0" under the floor.
 String locusAgeText(double age) =>
@@ -316,6 +329,10 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
   List<_Week> _weeks = const [];
   int _at = 0;
   bool _loaded = false, _bannerGone = false;
+
+  /// The "calibrating" note shows at most once a week: this open is the one,
+  /// or it is not (the time it was last shown is kept in [kCalibNotePref]).
+  final bool _noteDue = _calibNoteDue();
   final _open = <String>{};
 
   String get _today => widget.today ?? todayLabel();
@@ -379,6 +396,9 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
     setState(() {
       _latest = latest;
       _loaded = true;
+      if (_noteDue && weeks.length < 6) {
+        Prefs.setInt(kCalibNotePref, _nowSeconds());
+      }
       if (weeks.isEmpty && latest.whoopAge != null) {
         weeks.add(_Week(_today, 'THIS WEEK', latest));
       }
@@ -773,7 +793,7 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
     final unlocked = r.whoopAge != null;
     final before = _at > 0 ? _weeks[_at - 1].r : null;
     final insight = unlocked ? paceInsight(r, before) : null;
-    final showBanner = !_bannerGone && _loaded && _weeks.length < 6;
+    final showBanner = _noteDue && !_bannerGone && _loaded && _weeks.length < 6;
     final have = RegExp(r'have=(\d+)').firstMatch(_latest?.why ?? '')?.group(1);
     return ListView(
       controller: _scroll,

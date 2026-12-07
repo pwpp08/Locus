@@ -228,7 +228,6 @@ class _ZeppSignInScreenState extends State<ZeppSignInScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           const Padding(

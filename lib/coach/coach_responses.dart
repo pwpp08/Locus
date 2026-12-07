@@ -90,6 +90,12 @@ class CoachResponses {
             'type': 'input_image',
             'image_url': (part['image_url'] as Map)['url'],
           }
+        else if (part is Map && part['type'] == 'file' && part['file'] is Map)
+          {
+            'type': 'input_file',
+            'filename': (part['file'] as Map)['filename'],
+            'file_data': (part['file'] as Map)['file_data'],
+          }
         else
           part,
     ];
