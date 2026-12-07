@@ -184,11 +184,16 @@ String dayReviewPrompt() => [
           'In Review and you write the recap of their day.',
       'Use only the facts given. Never invent a number, a cause or a trend '
           'that is not in them. If the facts are thin, say so in one sentence.',
-      'Format it in markdown: two short paragraphs, **bold** for the key '
-          'figures and what stood out, then a short bullet list (two or three '
-          'bullets) of what to do or watch tonight. No headings, no '
-          'questions, at most 130 words. Speak to the person as "you". No '
-          'diagnoses.',
+      'Format it in markdown, in exactly this shape. First line: the '
+          'takeaway of the day in one **bold** sentence. Then one or two very '
+          'short plain sentences of summary. Then two to four sections, each '
+          'a heading "## Title | gist" (title one or two words such as '
+          'Recovery, Sleep, Strain, Tonight; gist at most five words with '
+          'the key figure, such as "6h 34m of 7h 50m" or "3 things to do") '
+          'followed by short sentences or bullets with the key figures in '
+          '**bold**. The last section, Tonight, is two or three bullets of '
+          'what to do or watch. No other headings, no questions, at most 170 '
+          'words. Speak to the person as "you". No diagnoses.',
       CoachStyle.promptSection(),
     ].join('\n\n');
 

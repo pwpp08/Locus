@@ -50,6 +50,7 @@ import '../screens/travel_plan_screen.dart' show TravelLink;
 import '../screens/coach_a2ui_view.dart';
 import '../screens/coach_history_sheet.dart';
 import '../screens/coach_parts.dart';
+import '../../coach/coach_sections.dart' show parseAiReply;
 import '../screens/coach_workout.dart';
 import '../../coach/coach_engine.dart' show CoachSessionMeta;
 import '../../coach/workout_plan.dart';
@@ -546,6 +547,26 @@ Map<String, Widget> _coachPartCases() => {
         const SizedBox(height: S.x3),
         Center(child: CoachScrollDown(onTap: () {})),
       ]),
+    ),
+  ),
+  'coach_folds': CoachGround(
+    child: Padding(
+      padding: const EdgeInsets.all(S.x4),
+      child: CoachFolds(
+        parseAiReply(
+        '**Recovery is middling and sleep ran short, so keep today easy.**\n'
+        'You slept **6h 34m** against a need of **7h 50m**. Strain is '
+        'below your usual.\n\n'
+        '## Recovery | 66%, HRV 48 ms\n'
+        'HRV is **48 ms** against your usual **52 ms**.\n\n'
+        '## Sleep | 6h 34m of 7h 50m\n'
+        '**6h 34m** against a need of **7h 50m**, efficiency **91%**.\n\n'
+        '## Tonight | 3 things to do\n'
+        '- In bed by **22:45**\n- No caffeine after **14:00**\n'
+        '- A light stretch before bed',
+        ),
+        style: F.body.copyWith(color: C.white.withValues(alpha: .74), height: 1.6),
+      ),
     ),
   ),
   'coach_outlook': CoachGround(

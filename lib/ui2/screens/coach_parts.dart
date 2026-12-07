@@ -11,6 +11,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../../coach/coach_prompt.dart'
     show kChartLinkIds, withoutChartLinks;
+import '../../coach/coach_sections.dart';
 import '../../coach/coach_style.dart' show CoachMarkColor, CoachStyle;
 import '../ui2.dart';
 import 'trend_view.dart' show TrendViewScreen;
@@ -125,15 +126,7 @@ class CoachAnswer extends StatelessWidget {
             child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            aiMarkdown(
-              c,
-              text,
-              // The prose sits a step back so the bold figures lead the eye.
-              F.body.copyWith(
-                  color: C.white.withValues(alpha: .74),
-                  fontWeight: FontWeight.w400,
-                  height: 1.6),
-            ),
+            _answerBody(c),
             if (actions)
               // The glyphs sit on the text's left edge; their tap areas
               // reach out past it.
@@ -158,6 +151,19 @@ class CoachAnswer extends StatelessWidget {
           ),
         ]),
       );
+
+  /// The words: folded sections for a long, multi-topic reply, else markdown.
+  Widget _answerBody(BuildContext c) {
+    // The prose sits a step back so the bold figures lead the eye.
+    final style = F.body.copyWith(
+        color: C.white.withValues(alpha: .74),
+        fontWeight: FontWeight.w400,
+        height: 1.6);
+    final reply = parseAiReply(text, streaming: !actions);
+    return reply.folded
+        ? CoachFolds(reply, style: style)
+        : aiMarkdown(c, text, style);
+  }
 }
 
 /// A model's words, as every screen shows them: aired out, bold leading the
@@ -459,6 +465,155 @@ String spacedParagraphs(String md) {
     out.write(line);
   }
   return out.toString();
+}
+
+/// The dot a section wears: its metric's colour, or a neutral grey.
+Color foldColor(String title) {
+  final t = title.toLowerCase();
+  bool has(List<String> w) => w.any(t.contains);
+  if (has(['sleep', 'nap', 'bed'])) return C.dialSleep;
+  if (has(['strain', 'workout', 'activity', 'training', 'exercise', 'run']) &&
+      !has(['tonight', 'plan'])) {
+    return C.dialStrain;
+  }
+  if (has(['stress'])) return C.stressWarm;
+  if (has(['recovery', 'hrv', 'heart', 'readiness'])) return C.recYellow;
+  return C.white.withValues(alpha: .6);
+}
+
+/// A long answer laid out to be read in a glance: a bold takeaway, a short
+/// summary under it, then one closed row per section (dot, title, gist,
+/// chevron) that opens to the section's words.
+class CoachFolds extends StatelessWidget {
+  final AiReply reply;
+
+  /// The body style of the summary and of each opened section.
+  final TextStyle style;
+  const CoachFolds(this.reply, {super.key, required this.style});
+
+  @override
+  Widget build(BuildContext c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (reply.takeaway.isNotEmpty)
+            Text(reply.takeaway,
+                style: F.head.copyWith(
+                    color: C.white, fontWeight: FontWeight.w700, height: 1.35)),
+          if (reply.summary.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: S.x2),
+              child: aiMarkdown(c, reply.summary, style),
+            ),
+          const SizedBox(height: S.x3),
+          for (var i = 0; i < reply.sections.length; i++)
+            _FoldRow(key: ValueKey(i), section: reply.sections[i], style: style),
+        ],
+      );
+}
+
+class _FoldRow extends StatefulWidget {
+  final AiSection section;
+  final TextStyle style;
+  const _FoldRow({super.key, required this.section, required this.style});
+
+  @override
+  State<_FoldRow> createState() => _FoldRowState();
+}
+
+class _FoldRowState extends State<_FoldRow> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext c) {
+    final s = widget.section;
+    final soft = C.white.withValues(alpha: .6);
+    final title = Text(s.title,
+        maxLines: bigText(c) ? null : 1,
+        overflow: bigText(c) ? null : TextOverflow.ellipsis,
+        style: F.body.copyWith(color: C.white, fontWeight: FontWeight.w600));
+    final gist = Text(s.gist,
+        maxLines: bigText(c) ? null : 1,
+        overflow: bigText(c) ? null : TextOverflow.ellipsis,
+        textAlign: bigText(c) ? TextAlign.start : TextAlign.end,
+        style: F.cap.copyWith(color: soft, fontWeight: FontWeight.w400));
+    final dot = Container(
+      width: S.x2,
+      height: S.x2,
+      decoration:
+          BoxDecoration(color: foldColor(s.title), shape: BoxShape.circle),
+    );
+    final chevron = AnimatedRotation(
+      turns: _open ? .5 : 0,
+      duration: motion(c, Motion.base),
+      curve: Ease.standard,
+      child: Icon(LucideIcons.chevronDown, size: I.sm, color: soft),
+    );
+    final showGist = !_open && s.gist.isNotEmpty;
+    final Widget head = bigText(c)
+        // Large text: the gist goes under the title, both free to wrap.
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+                padding: const EdgeInsets.only(top: S.x2), child: dot),
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [title, if (showGist) gist]),
+            ),
+            const SizedBox(width: S.x2),
+            chevron,
+          ])
+        : LayoutBuilder(
+            builder: (c, box) => Row(children: [
+              dot,
+              const SizedBox(width: S.x3),
+              ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .5),
+                  child: title),
+              const SizedBox(width: S.x3),
+              Expanded(child: showGist ? gist : const SizedBox.shrink()),
+              const SizedBox(width: S.x2),
+              chevron,
+            ]),
+          );
+    return Semantics(
+      expanded: _open,
+      child: DecoratedBox(
+        decoration:
+            const BoxDecoration(border: Border(top: BorderSide(color: DC.line))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Pressable(
+            onTap: () => setState(() => _open = !_open),
+            semanticLabel: s.gist.isEmpty ? s.title : '${s.title}, ${s.gist}',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x3),
+              child: head,
+            ),
+          ),
+          AnimatedSize(
+            duration: motion(c, Motion.base),
+            curve: Ease.standard,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: 1),
+                    duration: motion(c, Motion.base),
+                    curve: Ease.standard,
+                    builder: (_, v, child) => Opacity(opacity: v, child: child),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                          left: S.x5, bottom: S.x3),
+                      child: SizedBox(
+                          width: double.infinity,
+                          child: aiMarkdown(c, s.body, widget.style)),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class _CopyButton extends StatefulWidget {
