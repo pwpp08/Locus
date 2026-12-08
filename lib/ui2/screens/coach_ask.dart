@@ -1,7 +1,7 @@
 // The coach's multiple-choice question, drawn in the chat, and the chip an
 // attached document wears in the composer and in the sent message.
 //
-// The question is a card in the popup style (the sheet ground, `SheetTile`
+// The question is a card on the AI surface (the review bar's, with `SheetTile`
 // options, the chosen one white, a Confirm) with an "Other…" tile that hands
 // the person to the message box. Once answered it stays in the chat, read-only,
 // showing what was chosen.
@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../coach/coach_files.dart';
 import '../ui2.dart';
+import 'coach_parts.dart' show aiSurface;
 
 /// One question with two to four options.
 ///
@@ -82,14 +83,7 @@ class _CoachAskCardState extends State<CoachAskCard> {
     Widget gap() => const SizedBox(height: S.x2);
     return Container(
       padding: const EdgeInsets.all(S.x4),
-      decoration: const BoxDecoration(
-        borderRadius: R.rXl,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [DC.sheetTop, DC.sheetFoot],
-        ),
-      ),
+      decoration: aiSurface(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

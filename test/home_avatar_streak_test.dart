@@ -50,7 +50,9 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('^Day streak, 7 days')), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.tap(find.text('7'));
-      await t.pumpAndSettle();
+      // The hero flame idles forever, so settle by time, not by quiet.
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
       expect(find.byType(DayStreakScreen), findsOneWidget);
       sem.dispose();
     });

@@ -332,6 +332,11 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // The streak milestone popup: a whole page; streak_milestone_test draws it
+  'StreakMilestoneScreen',
+  // The hero flame's clock: it idles forever, so a gallery that settles on
+  // quiet cannot hold it; day_streak_screen_test draws it
+  'FlameLife',
   // Draws nothing of its own: asks whether the band lasts the night and
   // hands the answer to a builder (battery_states_test draws both users)
   'BatteryWatch',

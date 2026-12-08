@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/day_streak.dart' show DayStreak, loadDayStreak;
+import '../profile/streak_milestone.dart' show celebrateStreak;
 import '../../compute/findings.dart' show isRecentFindingDate;
 import '../../compute/profile.dart' show Profile;
 import '../../compute/whoop_age.dart' show whoopVo2Target;
@@ -832,6 +833,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     try {
       final s = await loadDayStreak(repo);
       if (mounted) setState(() => _streak = s);
+      if (mounted) celebrateStreak(context, s);
     } catch (_) {
       // No streak figure: the plain avatar.
     }

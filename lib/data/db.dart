@@ -7555,6 +7555,20 @@ class LocalDb {
     }, bestEffort: true);
   }
 
+  /// When the strap's own alarm fired in [loSec, hiSec): its STRAP_DRIVEN_ALARM
+  /// _EXECUTED events (id 57). They arrive with the next sync even when the app
+  /// was closed at the time, so a ring is never lost for want of a live link.
+  static Future<List<int>> bandAlarmRings(int loSec, int hiSec) async {
+    final db = await instance;
+    final rows = await db.query(
+      'band_events',
+      columns: ['ts'],
+      where: 'event_id = 57 AND ts >= ? AND ts < ?',
+      whereArgs: [loSec, hiSec],
+    );
+    return [for (final r in rows) (r['ts'] as num).toInt()];
+  }
+
   /// The `band_battery` row an incoming band event carries, or null when it
   /// carries none.
   ///

@@ -678,6 +678,22 @@ Map<String, Widget> _coachPartCases() => {
       ),
     ),
   ),
+  'coach_message_box': CoachGround(
+    child: Padding(
+      padding: const EdgeInsets.all(S.x4),
+      child: CoachMessageBox(
+        child: Row(children: [
+          Expanded(
+              child: Text('Ask Locus anything',
+                  style: F.body.copyWith(color: C.aiWordDim))),
+          const SizedBox.square(
+            dimension: S.tap,
+            child: Icon(LucideIcons.arrowUp, size: I.md, color: C.white),
+          ),
+        ]),
+      ),
+    ),
+  ),
 };
 
 const _galleryPlans = [

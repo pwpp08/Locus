@@ -2,6 +2,9 @@
 // fire, then a big three-tongued one), blue from 1000 days, gold from 3000, an
 // ice crystal while the streak is frozen, and grey for a milestone still locked.
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -86,10 +89,15 @@ class FlamePainter extends CustomPainter {
     this.lit = true,
     this.foot = false,
     this.glow = false,
-  });
+    this.phase,
+  }) : super(repaint: phase);
 
   final FlameTier tier;
   final bool lit;
+
+  /// Seconds of idle life. Null draws the flame still. A live value makes it
+  /// sway, breathe and (gold, ice) glint; see [FlameLife].
+  final ValueListenable<double>? phase;
 
   /// Fade the lower fifth into the page, where the number sits.
   final bool foot;
@@ -163,9 +171,12 @@ class FlamePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (tier.bloom) {
       return paintBloomFlame(canvas, size,
-          gold: tier == FlameTier.gold, lit: lit, glow: glow);
+          gold: tier == FlameTier.gold, lit: lit, glow: glow, t: phase?.value);
     }
-    if (tier == FlameTier.ice) return paintIceFlame(canvas, size, glow: glow);
+    if (tier == FlameTier.ice) {
+      return paintIceFlame(canvas, size, glow: glow, t: phase?.value);
+    }
+    final t = phase?.value;
     final (body, h) = switch (tier) {
       FlameTier.small => (_path(_smallBody), 177.0),
       FlameTier.medium => (_path(_mediumBody), 150.0),
@@ -173,6 +184,8 @@ class FlamePainter extends CustomPainter {
     };
     canvas.save();
     canvas.scale(size.width / 100, size.height / h);
+    if (t != null && lit) flameSway(canvas, h, t, amp: .04);
+    final pulse = t == null ? 0.0 : math.sin(t * 2.6);
     final box = Rect.fromLTWH(0, 0, 100, h);
 
     // The bloom: the body again, blurred, in the fire's own colour.
@@ -180,7 +193,7 @@ class FlamePainter extends CustomPainter {
       canvas.drawPath(
         body,
         Paint()
-          ..color = SK.fireHi.withValues(alpha: .2)
+          ..color = SK.fireHi.withValues(alpha: .2 + .07 * pulse)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
       );
     }
@@ -272,7 +285,7 @@ class FlamePainter extends CustomPainter {
         t.transform(
           (Matrix4.identity()
                 ..translateByDouble(b.center.dx, b.bottom, 0, 1)
-                ..scaleByDouble(.52, .56, 1, 1)
+                ..scaleByDouble(.52 + .05 * pulse, .56 + .07 * pulse, 1, 1)
                 ..translateByDouble(-b.center.dx, -b.bottom, 0, 1))
               .storage,
         ),
@@ -321,5 +334,6 @@ class FlamePainter extends CustomPainter {
       old.tier != tier ||
       old.lit != lit ||
       old.foot != foot ||
-      old.glow != glow;
+      old.glow != glow ||
+      old.phase != phase;
 }

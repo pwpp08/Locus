@@ -211,15 +211,19 @@ class DayPager extends StatelessWidget {
       this.maxWidth,
       this.loading = false});
 
-  /// Measured off the reference (36 pt avatar to scale): a 36 pt track,
-  /// 40 pt for each arrow (44 here, the least a tap may be), the label in 12 pt tracked caps with 18 pt either
-  /// side inside its lighter pill. The pill hugs the label, so TODAY is
-  /// narrower than SAT, NOV 21.
-  static const _h = S.x8 - S.half;
-  // 44 pt, not the reference's 40: the least a tap target may be.
-  static const _arrow = S.x10 + S.x1;
-  static const _pad = S.x4;
-  static final _r = BorderRadius.circular(S.x3);
+  /// Measured off the reference (946 px wide = 393 pt, 2.407 px per pt): one
+  /// 29 pt track with the lighter pill filling its whole height, 28.75 pt of
+  /// arrow room either side, the label in 10 pt tracked caps with 21.5 pt each
+  /// side inside the pill, and 12 pt chevrons. The pill hugs the label, so
+  /// TODAY is narrower than SAT, NOV 21.
+  static const height = 29.0;
+  static const _arrow = 28.75;
+  // The arrows take taps across 44 pt, the least a tap may be, which runs
+  // over the pill's ends; the chevrons are drawn in the first 28.5 pt.
+  static const _hit = S.tap;
+  static const _pad = 21.5;
+  static const _chevron = S.x3;
+  static final _r = BorderRadius.circular(S.x3 + S.half);
 
   /// The width the pager takes round [label], unshrunk.
   static double _natural(BuildContext c, String label) {
@@ -272,13 +276,21 @@ class DayPager extends StatelessWidget {
           child: Pressable(
             onTap: to == null ? null : () => onDay(to),
             child: SizedBox(
-              width: _arrow,
+              width: _hit,
               height: S.tap,
-              child: Center(
-                child: _PagerChevron(
-                    left: left,
-                    height: S.x3 + S.half,
-                    color: to == null ? p.ink.withValues(alpha: .3) : p.ink),
+              child: Align(
+                alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+                child: SizedBox(
+                  width: _arrow,
+                  child: Center(
+                    child: _PagerChevron(
+                        left: left,
+                        height: _chevron,
+                        color: to == null
+                            ? p.ink.withValues(alpha: .37)
+                            : p.ink),
+                  ),
+                ),
               ),
             ),
           ),
@@ -309,7 +321,7 @@ class DayPager extends StatelessWidget {
         child: Stack(alignment: Alignment.center, children: [
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: (S.tap - _h) / 2),
+              padding: const EdgeInsets.symmetric(vertical: (S.tap - height) / 2),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: C.homeDateTrack,
@@ -319,7 +331,7 @@ class DayPager extends StatelessWidget {
             ),
           ),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            arrow(true, older, 'Previous day'),
+            const SizedBox(width: _arrow),
             Flexible(
               child: Semantics(
                 label: 'Open the calendar',
@@ -330,12 +342,12 @@ class DayPager extends StatelessWidget {
                   // Taps land across the full 44 pt, not only the 36 pt pill.
                   child: Align(
                    widthFactor: 1,
-                   heightFactor: S.tap / _h,
+                   heightFactor: S.tap / height,
                    child: AnimatedSize(
                     duration: motion(c, Motion.base),
                     curve: Curves.easeOutCubic,
                     child: Container(
-                      height: _h,
+                      height: height,
                       padding: const EdgeInsets.symmetric(horizontal: _pad),
                       decoration: BoxDecoration(
                         color: C.homeDatePill,
@@ -359,8 +371,12 @@ class DayPager extends StatelessWidget {
                 ),
               ),
             ),
-            arrow(false, newer, 'Next day'),
+            const SizedBox(width: _arrow),
           ]),
+          Positioned(
+              left: 0, top: 0, bottom: 0, child: arrow(true, older, 'Previous day')),
+          Positioned(
+              right: 0, top: 0, bottom: 0, child: arrow(false, newer, 'Next day')),
         ]),
       ),
     );
@@ -775,7 +791,7 @@ class HomeAvatar extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     widthFactor: 1,
                     child: Container(
-                  height: S.x8 - S.half,
+                  height: DayPager.height,
                   padding: const EdgeInsets.only(left: _padL, right: _padR),
                   decoration: BoxDecoration(
                     color: C.homeDateTrack,

@@ -77,7 +77,9 @@ void main() {
       await t.ensureVisible(find.text('SHARE DAY STREAK'));
       await t.pump();
       await t.tap(find.text('SHARE DAY STREAK'));
-      await t.pumpAndSettle();
+      // The hero flame idles forever, so settle by time, not by quiet.
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
       expect(find.text('Share your streak'), findsOneWidget);
       expect(find.text('Remove background from image'), findsOneWidget);
       for (final w in ['Copy', 'Download', 'Message', 'More']) {
@@ -137,7 +139,9 @@ void main() {
       expect(find.text('Total days worn'), findsNothing);
       expect(t.takeException(), isNull);
       await t.tap(find.byIcon(LucideIcons.info).first);
-      await t.pumpAndSettle();
+      // The hero flame idles forever, so settle by time, not by quiet.
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
       expect(find.text('A frozen streak'), findsOneWidget);
       expect(t.takeException(), isNull);
     });

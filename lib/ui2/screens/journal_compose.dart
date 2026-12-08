@@ -21,8 +21,11 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/journal_fields.dart';
+import '../../data/journal_filled.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../notify/alarm_headsup.dart' show kAlarmSoundAnswered;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
 import '../../state/alarm_wake_answer.dart';
@@ -45,8 +48,9 @@ const kJournalAskedPref = 'journal.asked';
 /// How far back the day strip reaches.
 const kJournalStripDays = 30;
 
-/// Which of [days] (oldest first) hold anything in the journal: a tag, a note
-/// or an answered question. The journal's dots and Home's MY JOURNAL week both
+/// Which of [days] (oldest first) the person filled in: a tag, a note or an
+/// answered question — not a weight logged elsewhere, a moment bookmark or an
+/// answer the app filled in itself (see `journalDayFilled`). The journal's dots and Home's MY JOURNAL week both
 /// read it, so a day is "logged" by one definition. Only the last
 /// [kJournalStripDays] days are asked for answers, so an old day opened from a
 /// notification does not cost a query per day in between. [rows] is a
@@ -60,8 +64,10 @@ Future<Set<String>> journalLoggedDays(
   rows ??= await repo.getJournal(range: _journalRangeFor(days.first));
   final logged = <String>{
     for (final r in rows)
-      if (((r['tags'] as List?) ?? const []).isNotEmpty ||
-          ((r['note'] as String?) ?? '').trim().isNotEmpty)
+      if (journalDayFilled(
+        tags: ((r['tags'] as List?) ?? const []).map((t) => '$t'),
+        note: (r['note'] as String?) ?? '',
+      ))
         '${r['date']}',
   };
   final recent = days.length > kJournalStripDays
@@ -69,7 +75,10 @@ Future<Set<String>> journalLoggedDays(
       : days;
   for (final d in recent) {
     if (logged.contains(d)) continue;
-    if ((await repo.getJournalMetrics(d)).isNotEmpty) logged.add(d);
+    final m = await repo.getJournalMetrics(d);
+    if (journalDayFilled(metricKeys: m.keys, autoKeys: journalAutoKeys(d))) {
+      logged.add(d);
+    }
   }
   return logged;
 }
@@ -221,6 +230,28 @@ class _JournalComposeState extends State<JournalCompose> {
   /// A question answered from the band, with the sentence that says why.
   final Map<String, String> _autoWhy = {};
 
+  /// Answers the app filled in (and the value it gave), so they are stored but
+  /// do not tick the day. Dropped from here the moment the person changes one.
+  final Map<String, JournalMetricValue> _autoVals = {};
+
+  /// Every ring of the strap's alarm that morning: the live log plus the
+  /// strap's own events from sync, which cover a ring the app never saw.
+  Future<Set<int>> _ringsFor(int dayStart) async {
+    final out = <int>{...await loadAlarmFired()};
+    // The phone's own alarm sound: the ring the wearer last answered, stored as
+    // its set time (older ones are in the log, recorded when answered).
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.reload();
+      final ms = sp.getInt(kAlarmSoundAnswered);
+      if (ms != null) out.add(ms ~/ 1000);
+    } catch (_) {/* none */}
+    try {
+      out.addAll(await LocalDb.bandAlarmRings(dayStart, dayStart + 24 * 3600));
+    } catch (_) {/* no database: the log alone */}
+    return out;
+  }
+
   Future<void> _openDay(String day) async {
     final repo = context.read<AppState>().repo;
     if (repo == null) return;
@@ -228,15 +259,20 @@ class _JournalComposeState extends State<JournalCompose> {
     // "Woke up to an alarm?": answered from the ring and the wake time, when
     // the person has not answered it. Shown as an answer they can change.
     String? why;
-    if (!values.containsKey('bhv_alarm') && _selected.contains('bhv_alarm')) {
+    if (!values.containsKey('bhv_alarm')) {
       try {
         final start = localDayStartSec(day);
-        final night = await repo.getDaySleepV2(day);
+        // The wake time is a bonus: a night not derived yet leaves the ring
+        // alone to answer (yes).
+        Map<String, dynamic> night = const {};
+        try {
+          night = await repo.getDaySleepV2(day);
+        } catch (_) {/* no night read */}
         final a = start == null
             ? null
             : alarmWakeAnswer(
                 dayStart: start,
-                firedSec: await loadAlarmFired(),
+                firedSec: await _ringsFor(start),
                 wakeTs: (night['wake_ts'] as num?)?.toInt());
         if (a != null) {
           values['bhv_alarm'] = JournalMetricValue(a.woke ? 1.0 : 0.0);
@@ -244,6 +280,11 @@ class _JournalComposeState extends State<JournalCompose> {
         }
       } catch (_) {/* nothing to fill in */}
     }
+    final autoVals = <String, JournalMetricValue>{
+      for (final k in journalAutoKeys(day))
+        if (values[k] != null) k: values[k]!,
+      if (why != null) 'bhv_alarm': values['bhv_alarm']!,
+    };
     Map<String, dynamic>? row;
     for (final e in await repo.getJournal(range: _rangeFor(day))) {
       if (e['date'] == day) row = e;
@@ -253,6 +294,9 @@ class _JournalComposeState extends State<JournalCompose> {
       _autoWhy
         ..clear()
         ..addAll({'bhv_alarm': ?why});
+      _autoVals
+        ..clear()
+        ..addAll(autoVals);
       _date = day;
       _values = {...values};
       // What was filled in is not what was stored, so saving writes it.
@@ -444,8 +488,20 @@ class _JournalComposeState extends State<JournalCompose> {
       ..removeAll(_loadedTags.difference(_tags))
       ..addAll(_tags);
     await repo.postJournal(_date, tags.toList(), _note.text.trim());
-    final logged =
-        metrics.isNotEmpty || tags.isNotEmpty || _note.text.trim().isNotEmpty;
+    // An app-filled answer stays marked only while it is still what the app
+    // gave; one the person changed is theirs.
+    final auto = {
+      for (final e in _autoVals.entries)
+        if (metrics[e.key] == e.value) e.key,
+    };
+    _autoVals.removeWhere((k, _) => !auto.contains(k));
+    setJournalAutoKeys(_date, auto);
+    final logged = journalDayFilled(
+      tags: tags,
+      note: _note.text,
+      metricKeys: metrics.keys,
+      autoKeys: auto,
+    );
     _loadedValues = {..._values};
     _loadedTags = {..._tags};
     _loadedNote = _note.text;

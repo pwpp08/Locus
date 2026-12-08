@@ -3,9 +3,21 @@
 // translucent shapes with soft gradients, a bright core and a faint glow, as
 // the reference art is. FlamePainter (streak_flame.dart) calls these.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+
+/// Leans the flame a few degrees at its tip, hinged at its foot (y = [h]):
+/// two slow sines, so the sway never settles into a visible loop.
+void flameSway(Canvas canvas, double h, double t, {double amp = .03}) {
+  final s = amp * (math.sin(t * 1.7) * .6 + math.sin(t * 2.9 + 1.3) * .4);
+  canvas.transform((Matrix4.identity()
+        ..setEntry(0, 1, -s)
+        ..setEntry(0, 3, s * h))
+      .storage);
+}
 
 /// Height of the bloom's box when it is 100 wide.
 const kBloomBoxH = 123.0;
@@ -77,10 +89,12 @@ final Path _crown = _cubics(const [
 
 /// The gold (3000 days) or blue (1000) flame. [lit] false draws it in grey.
 void paintBloomFlame(Canvas canvas, Size size,
-    {required bool gold, required bool lit, required bool glow}) {
+    {required bool gold, required bool lit, required bool glow, double? t}) {
   final pal = !lit ? FlamePal.grey : gold ? FlamePal.gold : FlamePal.blue;
   canvas.save();
   canvas.scale(size.width / 100, size.height / kBloomBoxH);
+  if (t != null && lit) flameSway(canvas, kBloomBoxH, t, amp: .028);
+  final pulse = t == null ? 0.0 : math.sin(t * 2.4);
   final box = const Rect.fromLTWH(0, 0, 100, kBloomBoxH);
   canvas.saveLayer(box.inflate(40), Paint());
 
@@ -88,7 +102,7 @@ void paintBloomFlame(Canvas canvas, Size size,
     canvas.drawPath(
       _shell,
       Paint()
-        ..color = pal.glow.withValues(alpha: .34)
+        ..color = pal.glow.withValues(alpha: .34 + .1 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
     );
   }
@@ -245,12 +259,18 @@ void paintBloomFlame(Canvas canvas, Size size,
         colors: [pal.dropTop, pal.dropLow],
       ).createShader(mid.getBounds()),
   );
-  final core = gold ? _drop(50, 91, 121.5, 21) : _drop(50, 88, 121.5, 25);
+  final core0 = gold ? _drop(50, 91, 121.5, 21) : _drop(50, 88, 121.5, 25);
+  final k = 1 + .06 * pulse;
+  final core = core0.transform((Matrix4.identity()
+        ..translateByDouble(50, 121.5, 0, 1)
+        ..scaleByDouble(k, 1 + .1 * pulse, 1, 1)
+        ..translateByDouble(-50, -121.5, 0, 1))
+      .storage);
   if (lit) {
     canvas.drawPath(
       core,
       Paint()
-        ..color = pal.core.withValues(alpha: .7)
+        ..color = pal.core.withValues(alpha: .7 + .2 * pulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5),
     );
   }
@@ -266,8 +286,11 @@ void paintBloomFlame(Canvas canvas, Size size,
   canvas.restore();
 
   if (gold && lit) {
-    canvas.drawPath(_star(44.5, 21, 4.6), Paint()..color = FlamePal.iceWhite.withValues(alpha: .8));
-    canvas.drawPath(_star(39.5, 37, 3.0), Paint()..color = pal.rim);
+    // Each sparkle twinkles on its own beat.
+    final a = t == null ? 1.0 : .55 + .45 * math.sin(t * 3.1).abs();
+    final b = t == null ? 1.0 : .55 + .45 * math.sin(t * 2.3 + 1.7).abs();
+    canvas.drawPath(_star(44.5, 21, 4.6 * a), Paint()..color = FlamePal.iceWhite.withValues(alpha: .8 * a));
+    canvas.drawPath(_star(39.5, 37, 3.0 * b), Paint()..color = pal.rim.withValues(alpha: b));
   }
   canvas.restore();
   canvas.restore();
@@ -288,7 +311,7 @@ Path _crystal(List<List<num>> px) {
 /// The frozen streak: a faceted block of ice with a fire caught inside it.
 /// Every edge is straight, as the reference's are; the coordinates are the
 /// reference crop's pixels (795 wide).
-void paintIceFlame(Canvas canvas, Size size, {required bool glow}) {
+void paintIceFlame(Canvas canvas, Size size, {required bool glow, double? t}) {
   canvas.save();
   canvas.scale(size.width / 100, size.height / kIceBoxH);
   // The reference's crystal sits a touch right of its frame's centre.
@@ -307,7 +330,7 @@ void paintIceFlame(Canvas canvas, Size size, {required bool glow}) {
     canvas.drawPath(
       sil,
       Paint()
-        ..color = FlamePal.iceGlow.withValues(alpha: .3)
+        ..color = FlamePal.iceGlow.withValues(alpha: .3 + (t == null ? 0 : .08 * math.sin(t * 1.5)))
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
     );
   }
@@ -398,6 +421,24 @@ void paintIceFlame(Canvas canvas, Size size, {required bool glow}) {
   fill(const [[646, 458], [664, 464], [656, 508]], FlamePal.iceTear, a: .7);
   fill(const [[150, 485], [163, 491], [151, 548], [147, 520]],
       FlamePal.iceTear, a: .7);
+  if (t != null) {
+    // A slow band of light drifting across the facets, then a pause.
+    final u = (t / 4.5) % 1.0;
+    final x = -40 + 180 * u;
+    canvas.drawRect(
+      box,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            FlamePal.iceWhite.withValues(alpha: 0),
+            FlamePal.iceWhite.withValues(alpha: .22),
+            FlamePal.iceWhite.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTWH(x - 25, 0, 50, kIceBoxH)),
+    );
+  }
   canvas.restore();
   canvas.restore();
 }

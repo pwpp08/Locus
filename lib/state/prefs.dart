@@ -206,4 +206,8 @@ class Prefs {
   /// Whether values we estimate where the wearable gives nothing are shown.
   /// On by default; each carries an "Estimated" label either way.
   static const String wearableShowEstimates = 'ui.wearable_show_estimates';
+
+  /// The last day-streak milestone celebrated with the full-screen popup; -1
+  /// before the first run has seeded it.
+  static const String streakCelebrated = 'streak.celebrated';
 }

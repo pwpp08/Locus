@@ -14,6 +14,7 @@ import '../ui2.dart';
 import '../screens/home_screen.dart' show repoOf;
 import 'day_streak_share.dart';
 import 'streak_flame.dart';
+import 'streak_flame_life.dart';
 
 export 'streak_flame.dart';
 
@@ -274,12 +275,7 @@ class _Hero extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(height: lead),
-          ExcludeSemantics(
-            child: CustomPaint(
-              size: Size(h * tier.aspect, h),
-              painter: FlamePainter(tier: tier, lit: lit, glow: true),
-            ),
-          ),
+          FlameLife(tier: tier, height: h, lit: lit),
           SizedBox(height: ty.numTop + (tier.bloom || frozen ? 0 : SK.fireStage)),
           MediaQuery(
             data: MediaQuery.of(c).copyWith(textScaler: TextScaler.noScaling),

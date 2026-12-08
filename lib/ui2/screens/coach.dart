@@ -1075,24 +1075,7 @@ class _CoachScreenState extends State<CoachScreen> {
           ),
           const SizedBox(width: S.x3),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(S.hair + S.half / 4),
-              decoration: BoxDecoration(
-                borderRadius: R.rXl,
-                // Lit at the left, fading into the ground at the right.
-                gradient: LinearGradient(colors: [
-                  C.coachGoA,
-                  C.coachGoB.withValues(alpha: .35),
-                ]),
-              ),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: S.tap),
-                padding: const EdgeInsets.only(left: S.x4),
-                decoration: const BoxDecoration(
-                  color: C.coachField,
-                  borderRadius:
-                      BorderRadius.all(Radius.circular(R.xl - S.hair)),
-                ),
+            child: CoachMessageBox(
                 child: Row(children: [
                   Expanded(
                     child: Semantics(
@@ -1122,7 +1105,6 @@ class _CoachScreenState extends State<CoachScreen> {
                     ),
                   ),
                 ]),
-              ),
             ),
           ),
         ]),

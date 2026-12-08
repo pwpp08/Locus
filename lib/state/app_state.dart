@@ -4963,6 +4963,9 @@ class AppState extends ChangeNotifier {
       }
       final sp = await SharedPreferences.getInstance();
       await sp.setInt(kAlarmSoundAnswered, ring.at.millisecondsSinceEpoch);
+      // Answering the ring is the ring, for the journal's alarm question.
+      unawaited(recordAlarmFired(ring.at.millisecondsSinceEpoch ~/ 1000)
+          .catchError((Object _) {}));
       await armAlarmNotifications(svc, sp.getString(AlarmManager.kAlarmsList));
     } catch (e) {
       _log('[alarm] answering the phone sound failed: $e');

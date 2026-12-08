@@ -19,6 +19,30 @@ import '../../coach/coach_style.dart' show CoachMarkColor, CoachStyle;
 import '../ui2.dart';
 import 'trend_view.dart' show TrendViewScreen;
 
+/// The AI surface, as the review bar on a feature page paints it
+/// (`CoachPill`, coach_here.dart): violet-navy running left to right into
+/// slate under a hairline edge. Every card the coach speaks in uses it, so a
+/// chat answer and a page's review are one family. [pill] is the deeper
+/// ground of the analyzing pill, for small controls.
+BoxDecoration aiSurface({double radius = R.xxl, bool pill = false}) =>
+    BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: pill ? const [C.aiPillA, C.aiPillB] : const [C.aiBarA, C.aiBarB],
+        stops: pill ? const [0, 1] : const [0, .45],
+      ),
+      border: Border.all(color: C.aiEdge),
+    );
+
+/// The review bar's words: white, semibold, 1.35 lines, at the bar's 13.
+/// [long] is long prose: `F.body` (15), a step lighter, 1.5 lines.
+TextStyle aiTextStyle({bool long = false}) => (long ? F.body : F.cap).copyWith(
+    color: C.white,
+    fontWeight: long ? FontWeight.w500 : FontWeight.w600,
+    height: long ? 1.5 : 1.35);
+
 /// The coach's ground: warm taupe under the header, through slate and navy,
 /// into the near-black floor. The fall is a fixed [C.coachDusk] deep, so a
 /// short sheet and a tall one start the same way. Always dark (the app is).
@@ -59,10 +83,7 @@ class CoachTag extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Container(
         padding: const EdgeInsets.fromLTRB(S.x1, S.x1, S.x3, S.x1),
-        decoration: BoxDecoration(
-          color: C.white.withValues(alpha: .10),
-          borderRadius: R.rPill,
-        ),
+        decoration: aiSurface(radius: R.pill, pill: true),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const AiOrb(size: S.x6),
           const SizedBox(width: S.x2),
@@ -73,6 +94,34 @@ class CoachTag extends StatelessWidget {
                 style: F.body.copyWith(color: C.white)),
           ),
         ]),
+      );
+}
+
+/// The message box: a dark field in a violet-to-blue edge, lit at the left
+/// and fading into the ground at the right. [child] is the row inside it.
+class CoachMessageBox extends StatelessWidget {
+  final Widget child;
+  const CoachMessageBox({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext c) => Container(
+        padding: const EdgeInsets.all(S.hair + S.half / 4),
+        decoration: BoxDecoration(
+          borderRadius: R.rXl,
+          gradient: LinearGradient(colors: [
+            C.coachGoA,
+            C.coachGoB.withValues(alpha: .35),
+          ]),
+        ),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: S.tap),
+          padding: const EdgeInsets.only(left: S.x4),
+          decoration: const BoxDecoration(
+            color: C.coachField,
+            borderRadius: BorderRadius.all(Radius.circular(R.xl - S.hair)),
+          ),
+          child: child,
+        ),
       );
 }
 
@@ -113,8 +162,9 @@ class CoachUserBubble extends StatelessWidget {
       );
 }
 
-/// The coach's turn: plain text on the ground, bold where it matters, and
-/// under a finished answer, copy and (on the latest one) answer again.
+/// The coach's turn: the review bar's card (AI surface, the orb at its left,
+/// white words), bold where it matters, and under a finished answer, copy
+/// and (on the latest one) answer again.
 class CoachAnswer extends StatelessWidget {
   final String text;
 
@@ -134,56 +184,65 @@ class CoachAnswer extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Padding(
         padding: EdgeInsets.only(bottom: actions ? S.x3 : S.x5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // The coach's mark beside its words, level with the first line.
-          const Padding(
-            padding: EdgeInsets.only(top: S.half),
-            child: AiOrb(size: kCoachAvatar),
-          ),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _answerBody(c),
-            if (actions && model != null)
-              Padding(
-                padding: const EdgeInsets.only(top: S.x2),
-                child: Text(model!,
-                    style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
+        child: DecoratedBox(
+          decoration: aiSurface(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                S.x3, S.x3, S.x4, S.x3),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // The coach's mark at the bar's left, level with the first line,
+              // as the review bar carries it.
+              const Padding(
+                padding: EdgeInsets.only(top: S.half),
+                child: AiOrb(size: kCoachAvatar),
               ),
-            if (actions)
-              // The glyphs sit on the text's left edge; their tap areas
-              // reach out past it.
-              Transform.translate(
-                offset: const Offset(-(S.tap - I.sm) / 2, 0),
-                child: Row(children: [
-                _CopyButton(text),
-                if (onRegenerate != null)
-                  Pressable(
-                    onTap: onRegenerate,
-                    semanticLabel: 'Answer again',
-                    child: SizedBox.square(
-                      dimension: S.tap,
-                      child: Icon(LucideIcons.refreshCw,
-                          size: I.sm, color: C.white.withValues(alpha: .6)),
-                    ),
-                  ),
-              ]),
+              const SizedBox(width: S.x3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _answerBody(c),
+                    if (actions)
+                      // The glyphs sit on the text's left edge; their tap
+                      // areas reach out past it. The model's name closes
+                      // the row.
+                      Transform.translate(
+                        offset: const Offset(-(S.tap - I.sm) / 2, 0),
+                        child: Row(children: [
+                          _CopyButton(text),
+                          if (onRegenerate != null)
+                            Pressable(
+                              onTap: onRegenerate,
+                              semanticLabel: 'Answer again',
+                              child: const SizedBox.square(
+                                dimension: S.tap,
+                                child: Icon(LucideIcons.refreshCw,
+                                    size: I.sm, color: C.aiWordDim),
+                              ),
+                            ),
+                          const Spacer(),
+                          if (model != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                  right: (S.tap - I.sm) / 2),
+                              child: Text(model!,
+                                  style:
+                                      F.over.copyWith(color: C.aiWordDim)),
+                            ),
+                        ]),
+                      ),
+                  ],
+                ),
               ),
-          ],
-            ),
+            ]),
           ),
-        ]),
+        ),
       );
 
   /// The words: folded sections for a long, multi-topic reply, else markdown.
   Widget _answerBody(BuildContext c) {
     // The prose sits a step back so the bold figures lead the eye.
-    final style = F.body.copyWith(
-        color: C.white.withValues(alpha: .74),
-        fontWeight: FontWeight.w400,
-        height: 1.6);
+    final style = aiTextStyle(long: true);
     final reply = parseAiReply(text, streaming: !actions);
     return reply.folded
         ? CoachFolds(reply, style: style)
@@ -432,7 +491,7 @@ class _MarkChipState extends State<MarkChip> {
 }
 
 /// The coach's mark beside each answer.
-const double kCoachAvatar = 20;
+const double kCoachAvatar = S.x6 + S.half;
 
 final _listLine = RegExp(r'^\s*([-*+]|\d+[.)])\s');
 final _boldRoundLink =
@@ -675,13 +734,12 @@ class _CopyButtonState extends State<_CopyButton> {
         child: SizedBox.square(
           dimension: S.tap,
           child: Icon(_done ? LucideIcons.check : LucideIcons.copy,
-              size: I.sm, color: C.white.withValues(alpha: .6)),
+              size: I.sm, color: C.aiWordDim),
         ),
       );
 }
 
-/// The frame the coach's figures and workouts sit in: a violet-to-teal edge
-/// round a dark card.
+/// The frame the coach's figures and workouts sit in: the AI surface.
 class CoachCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -693,23 +751,9 @@ class CoachCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) => Container(
-        padding: const EdgeInsets.all(S.hair + S.half / 4),
-        decoration: const BoxDecoration(
-          borderRadius: R.rXxl,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [C.coachGoA, C.coachGoB],
-          ),
-        ),
-        child: Container(
-          padding: padding,
-          decoration: const BoxDecoration(
-            color: C.coachField,
-            borderRadius: BorderRadius.all(Radius.circular(R.xxl - S.hair)),
-          ),
-          child: child,
-        ),
+        padding: padding,
+        decoration: aiSurface(),
+        child: child,
       );
 }
 

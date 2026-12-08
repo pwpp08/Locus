@@ -62,6 +62,10 @@ class DailyCardDeck extends StatefulWidget {
 
   const DailyCardDeck({super.key, required this.cards, this.day});
 
+  /// Forget which days have had their all-set mark. For tests.
+  @visibleForTesting
+  static void resetAllSet() => _DailyCardDeckState._marked.clear();
+
   @override
   State<DailyCardDeck> createState() => _DailyCardDeckState();
 }
@@ -82,6 +86,19 @@ class _DailyCardDeckState extends State<DailyCardDeck>
   bool _allSet = false;
   Timer? _hold;
 
+  /// The days whose mark has been shown (or cut short) in this session. It
+  /// lives outside the state, which a rebuilt Home, a scroll away and back or
+  /// a day switch can drop: once a day's mark has had its moment it never
+  /// comes back, however the deck is mounted again.
+  static final Set<String> _marked = {};
+
+  /// The mark's window is over, or was cut short: hide it, for good.
+  void _endAllSet() {
+    _hold?.cancel();
+    _hold = null;
+    _allSet = false;
+  }
+
   List<DailyCard> get _live => [
     for (final card in widget.cards)
       if (!_gone.contains(card.kind.name)) card,
@@ -92,11 +109,19 @@ class _DailyCardDeckState extends State<DailyCardDeck>
     super.didUpdateWidget(old);
     if (widget.day != old.day) {
       _gone = widget.day == null ? {} : dismissedCardsOn(widget.day!);
+      // The mark belongs to the day whose last card was put away.
+      if (_allSet) {
+        final done = old.day;
+        if (done != null) _marked.add(done);
+        _endAllSet();
+      }
     }
   }
 
   @override
   void dispose() {
+    final day = widget.day;
+    if (_allSet && day != null) _marked.add(day);
     _hold?.cancel();
     _x.dispose();
     super.dispose();
@@ -154,11 +179,17 @@ class _DailyCardDeckState extends State<DailyCardDeck>
             _gone = {..._gone, top.kind.name};
             _leaving = null;
             _x.value = 0;
-            if (_live.isEmpty) {
+            final day = widget.day;
+            if (_live.isEmpty && (day == null || !_marked.contains(day))) {
               _allSet = true;
               _hold?.cancel();
               _hold = Timer(Motion.tick, () {
-                if (mounted) setState(() => _allSet = false);
+                if (day != null) _marked.add(day);
+                if (mounted) {
+                  setState(_endAllSet);
+                } else {
+                  _endAllSet();
+                }
               });
             }
           });

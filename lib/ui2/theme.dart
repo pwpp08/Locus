@@ -144,8 +144,8 @@ class C {
 
   // Home's reference measures: the date pager's slate track and its lighter
   // centre pill, and the dials' track.
-  static const homeDateTrack = Color(0xFF313A3F);
-  static const homeDatePill = Color(0xFF454E53);
+  static const homeDateTrack = Color(0xFF313840);
+  static const homeDatePill = Color(0xFF454C54);
   static const homeRingTrack = Color(0xFF363E41);
 
   // The strain screen's own set, read off its reference: the three strain
@@ -558,7 +558,7 @@ class F {
   static const homeDate = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
-      fontSize: 10.5,
+      fontSize: 10,
       height: 1,
       fontWeight: FontWeight.w800,
       letterSpacing: 1.1);
@@ -2071,7 +2071,7 @@ class HJ {
   static const tickSize = 13.0;
   static const labelGap = 12.0;
   static final label =
-      F.caps.copyWith(fontSize: 10.5, height: 1.2, letterSpacing: 1.4);
+      F.caps.copyWith(fontSize: 10, height: 1.2, letterSpacing: 1.4);
 }
 
 /// ── WEEKLY PLANS ── Select a Weekly Plan, Plan Details, Behavior Goal, Plan
@@ -2275,7 +2275,7 @@ class PL {
 
   /// The impact chip's words.
   static const chip = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10.5, height: 1.2,
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1.2,
       fontWeight: FontWeight.w700, letterSpacing: 0);
 
   /// 11% in "11% ACCOMPLISHED".
@@ -2322,7 +2322,7 @@ class PL {
 
   /// The weekday names over a chart (Mon…) and over the dots (MON…).
   static const weekday = TextStyle(
-      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10.5, height: 1.2,
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1.2,
       fontWeight: FontWeight.w500, letterSpacing: 0);
   static const weekdayCaps = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10, height: 1.2,
@@ -3334,7 +3334,7 @@ class OV {
       color: sub);
   static const label = TextStyle(
       fontFamily: _f,
-      fontSize: 10.5,
+      fontSize: 10,
       fontWeight: FontWeight.w800,
       letterSpacing: 1.6,
       color: Color(0xFFD5D8DB));
@@ -3345,7 +3345,7 @@ class OV {
       color: Color(0xFFFFFFFF));
   static const hint = TextStyle(
       fontFamily: _f,
-      fontSize: 10.5,
+      fontSize: 10,
       fontWeight: FontWeight.w800,
       letterSpacing: 1.6,
       color: quiet);

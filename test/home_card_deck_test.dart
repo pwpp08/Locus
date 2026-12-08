@@ -72,6 +72,7 @@ void main() {
     await Prefs.ensureLoaded();
     // Prefs keeps its first instance across tests; start each one clean.
     Prefs.setString(Prefs.dailyCardsDismissed, '');
+    DailyCardDeck.resetAllSet();
   });
 
   testWidgets('a throw puts the top card away for the rest of the day', (
@@ -154,6 +155,106 @@ void main() {
       expect(t.getTopLeft(find.byKey(const ValueKey('below'))).dy, S.x4);
     },
   );
+
+  group('the all-set mark', () {
+    const last = [
+      DailyCard(DailyCardKind.stepGoal, 'Step goal reached',
+          'You walked 11,240 steps yesterday, past your goal of 10,000.'),
+    ];
+    const mark = 'You’re all set.';
+
+    Future<double> below(WidgetTester t) async =>
+        t.getTopLeft(find.byKey(const ValueKey('below'))).dy;
+
+    Future<void> putLastAway(WidgetTester t) async {
+      t.view.physicalSize = const Size(393 * 3, 852 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(_app(cards: last));
+      await t.tap(find.byIcon(LucideIcons.check).hitTestable());
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('swiping the last card shows it, a second later it is gone',
+        (t) async {
+      await putLastAway(t);
+      expect(find.text(mark), findsOneWidget);
+      final open = await below(t);
+      expect(open, greaterThan(S.x16), reason: 'the mark takes its room');
+
+      await t.pump(Motion.tick - const Duration(milliseconds: 100));
+      expect(find.text(mark), findsOneWidget, reason: 'still held');
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pump(Motion.slow + const Duration(milliseconds: 50));
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+      expect(await below(t), S.x4, reason: 'the space folds');
+    });
+
+    testWidgets('a deck mounted with every card already away shows nothing',
+        (t) async {
+      Prefs.setString(Prefs.dailyCardsDismissed,
+          '${todayLabel()}|stepGoal');
+      await t.pumpWidget(_app(cards: last));
+      expect(find.text(mark), findsNothing);
+      await t.pump(Motion.tick + Motion.slow);
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+      expect(await below(t), S.x4);
+    });
+
+    testWidgets('a rebuild in the window still ends hidden', (t) async {
+      await putLastAway(t);
+      expect(find.text(mark), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 300));
+      // A sync rebuilds Home with a new list of the same cards.
+      await t.pumpWidget(_app(cards: [...last]));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpWidget(_app(cards: [...last]));
+      expect(find.text(mark), findsOneWidget, reason: 'the window is not reset');
+      await t.pump(Motion.tick);
+      await t.pump(Motion.slow + const Duration(milliseconds: 50));
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+      expect(await below(t), S.x4);
+    });
+
+    testWidgets('a remount, in the window or after it, never brings it back',
+        (t) async {
+      await putLastAway(t);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(_app(cards: last));
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing, reason: 'mounted into the window');
+      await t.pump(Motion.tick + Motion.slow);
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(_app(cards: last));
+      await t.pump(Motion.tick + Motion.slow);
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing, reason: 'scrolled away and back');
+      expect(await below(t), S.x4);
+    });
+
+    testWidgets('switching the day drops it and it does not return',
+        (t) async {
+      await putLastAway(t);
+      expect(find.text(mark), findsOneWidget);
+      await t.pumpWidget(_app(cards: const [], day: '2099-01-01'));
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+
+      // Another day's list clears today's put-away cards, so the card is
+      // back; whatever the deck shows, it is not the mark.
+      await t.pumpWidget(_app(cards: last));
+      await t.pump(Motion.tick + Motion.slow);
+      await t.pumpAndSettle();
+      expect(find.text(mark), findsNothing);
+    });
+  });
 
   testWidgets('no cards today: no deck, no all-set mark', (t) async {
     await t.pumpWidget(_app(cards: const []));
