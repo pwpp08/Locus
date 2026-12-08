@@ -134,61 +134,65 @@ class _BoardTabState extends State<_BoardTab> {
     final me = _svc.myId;
     final myIndex = rows.indexWhere((r) => r.userId == me);
     return Column(children: [
-      // The team's picture as a band, the controls on its foot (refs 1.7, 3.1).
-      SizedBox(
-        height: S.x16 * 1.8,
-        child: Stack(children: [
-          Positioned.fill(
-              child: _Backdrop(TeamBanner(widget.team.banner),
-                  height: S.x16 * 1.8, strength: .8)),
-          Positioned(
-            left: S.gutter,
-            right: S.gutter,
-            bottom: S.x2,
-            child: Row(children: [
-              _RingButton(LucideIcons.sliders, 'Filter', _filter),
-              const SizedBox(width: S.x3),
-              Expanded(
-                child: _isToday
-                    ? RangeSegments(
-                        [for (final x in BoardPeriod.values) x.label],
-                        _period.index,
-                        (i) {
-                          setState(() => _period = BoardPeriod.values[i]);
-                          _load();
-                        },
-                        width: null,
-                      )
-                    : BigButton('Back to today', compact: true, fill: true, soft: true,
-                        onTap: () {
-                        setState(() => _anchor = DateTime.now());
-                        _load();
-                      }),
-              ),
-            ]),
+      // The filter, and DAILY / MON - SUN / MONTHLY or BACK TO TODAY.
+      Padding(
+        padding: const EdgeInsets.fromLTRB(S.gutter, S.x8, S.gutter, 0),
+        child: Row(children: [
+          _RingButton(LucideIcons.listFilter, 'Filter', _filter),
+          const SizedBox(width: S.x2),
+          Expanded(
+            child: _isToday
+                ? _OutlineSegments(
+                    [for (final x in BoardPeriod.values) x.label],
+                    _period.index,
+                    (i) {
+                      setState(() => _period = BoardPeriod.values[i]);
+                      _load();
+                    },
+                  )
+                : Pressable(
+                    onTap: () {
+                      setState(() => _anchor = DateTime.now());
+                      _load();
+                    },
+                    semanticLabel: 'Back to today',
+                    child: SizedBox(
+                      height: S.tap,
+                      child: Center(
+                        child: Container(
+                          height: CM.back,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: R.rPill,
+                            border: Border.all(color: p.ink, width: S.hair),
+                          ),
+                          child: Text('BACK TO TODAY',
+                              style: CM.caps.copyWith(color: p.ink)),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ]),
       ),
-      const SizedBox(height: S.x3),
+      const SizedBox(height: S.x2),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.gutter),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_metricName.toUpperCase(),
-                  style: F.caps.copyWith(
-                      color: p.on(_ink), fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+                  style: CM.caps.copyWith(color: p.on(_ink))),
               if (avg != null)
                 Text('${boardValue(widget.metric, avg)} avg',
-                    style: F.cap.copyWith(color: p.on(_ink).withValues(alpha: .8))),
+                    style: CM.line.copyWith(color: p.on(_ink).withValues(alpha: .8))),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_windowText,
-                style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+            Text(_windowText, style: CM.caps.copyWith(color: p.ink)),
             if (updated != null)
               Text('Last Updated: ${_clock(updated)}',
-                  style: F.cap.copyWith(color: p.ink3)),
+                  style: CM.line.copyWith(color: p.ink3)),
           ]),
         ]),
       ),
@@ -328,19 +332,19 @@ class _BoardRowView extends StatelessWidget {
         padding: EdgeInsets.symmetric(vertical: compact ? S.x1 : S.x3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           CommunityAvatar(name, person?.hue ?? 0,
-              size: S.x16, photo: person?.avatarPath, ring: ink, fill: fill),
-          const SizedBox(width: S.x4),
+              size: CM.board, photo: person?.avatarPath, ring: ink, fill: fill),
+          const SizedBox(width: S.x3),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: S.x1),
+              const SizedBox(height: S.half),
               Text.rich(
                 TextSpan(children: [
                   TextSpan(
                       text: '$rank. $name  ',
-                      style: F.head.copyWith(color: p.ink)),
+                      style: CM.boardName.copyWith(color: p.ink)),
                   TextSpan(
                       text: boardValue(metric, row.headline),
-                      style: F.head.copyWith(color: p.on(ink))),
+                      style: CM.boardName.copyWith(color: p.on(ink))),
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -349,7 +353,7 @@ class _BoardRowView extends StatelessWidget {
                 Text(l,
                     maxLines: compact ? 1 : 3,
                     overflow: TextOverflow.ellipsis,
-                    style: F.body.copyWith(color: p.ink3, fontWeight: FontWeight.w500)),
+                    style: CM.boardLine.copyWith(color: p.ink3)),
             ]),
           ),
         ]),
@@ -513,4 +517,55 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   static const _monthNames = _BoardTabState._months;
+}
+
+/// The board's DAILY / MON - SUN / MONTHLY: a hairline pill with the chosen
+/// one drawn in white, as on the reference.
+class _OutlineSegments extends StatelessWidget {
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  const _OutlineSegments(this.labels, this.index, this.onChanged);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return SizedBox(
+      height: S.tap,
+      child: Stack(children: [
+        Center(
+          child: Container(
+            height: CM.back,
+            decoration: BoxDecoration(
+              borderRadius: R.rPill,
+              border: Border.all(color: _rim(c), width: S.hair),
+            ),
+          ),
+        ),
+        Row(children: [
+          for (final (i, l) in labels.indexed)
+            Expanded(
+              child: Pressable(
+                onTap: () => onChanged(i),
+                semanticLabel: l,
+                child: Center(
+                  child: Container(
+                    height: CM.back,
+                    alignment: Alignment.center,
+                    decoration: i == index
+                        ? BoxDecoration(
+                            borderRadius: R.rPill,
+                            border: Border.all(color: p.ink, width: S.hair))
+                        : null,
+                    child: Text(l,
+                        maxLines: 1,
+                        style: CM.caps.copyWith(color: i == index ? p.ink : p.ink3)),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
 }

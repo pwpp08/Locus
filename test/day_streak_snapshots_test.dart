@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/day_streak.dart';
 import 'package:openstrap_edge/ui2/profile/day_streak_screen.dart';
+import 'package:openstrap_edge/ui2/profile/day_streak_share.dart';
 import 'package:openstrap_edge/ui2/screens/home/home_header.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -103,9 +104,9 @@ void main() {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final tier in [FlameTier.gold, FlameTier.blue, FlameTier.ice]) ...[
+              for (final tier in FlameTier.values) ...[
                 CustomPaint(
-                  size: Size(260 * tier.aspect, 260),
+                  size: Size(150 * tier.aspect, 150),
                   painter: FlamePainter(tier: tier, glow: true),
                 ),
                 const SizedBox(width: 20),
@@ -114,10 +115,55 @@ void main() {
           ),
         ),
       ),
-      const Size(1000, 330),
+      const Size(1000, 200),
     );
     expect(t.takeException(), isNull);
   });
+
+  for (final (name, s) in [('share42', _run(42)), ('share3000', _run(3000))]) {
+    testWidgets('snapshot $name', skip: out == null, (t) async {
+      const size = Size(390, 844);
+      t.view.devicePixelRatio = 3;
+      t.view.physicalSize = size * 3;
+      addTearDown(t.view.reset);
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+        key: key,
+        child: MediaQuery(
+          data: const MediaQueryData(
+              size: size, padding: EdgeInsets.only(top: 47, bottom: 34)),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(),
+            home: Builder(
+              builder: (c) => Scaffold(
+                backgroundColor: SK.ground,
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => showDayStreakShare(c, s),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('open'));
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(seconds: 1));
+      final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final png = await t.runAsync(() async {
+        final img = await b.toImage(pixelRatio: 3);
+        final d = await img.toByteData(format: ui.ImageByteFormat.png);
+        return d!.buffer.asUint8List();
+      });
+      File('$out/$name.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(png!);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('snapshot home badge', skip: out == null, (t) async {
     await shot(

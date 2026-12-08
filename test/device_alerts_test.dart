@@ -123,11 +123,11 @@ int tsAged(int ageSec) =>
 void main() {
   test('the low line uses the measured rate, never a fixed one', () {
     expect(DeviceAlerts.lowBatteryBody(30, 0.8),
-        '~38h left on your band (30%) - recharge tonight.');
+        'Your band has about 38 hours left (30%). Time to charge.');
     expect(DeviceAlerts.lowBatteryBody(30, null),
-        'Your band is at 30%. Charge it before bed.');
+        'Your band is at 30%. Charge it soon to keep tracking.');
     expect(DeviceAlerts.lowBatteryBody(2, 4),
-        'Your band is at 2% and runs out within the hour. Charge it now.');
+        'Your band is at 2% and may run out within the hour. Charge it now.');
   });
 
 
@@ -278,7 +278,7 @@ void main() {
       a.onDeviceState(batteryPct: 42, charging: true, chargingTs: tsAged(2));
       await a.settled;
       expect(sink.countOf(NotificationService.idCharging), 3);
-      expect(sink.events.last.body, 'Your band is at 42%.');
+      expect(sink.events.last.body, 'Your band is at 42% and charging.');
       // Swiped away: it is not put back.
       sink.showing = false;
       a.onDeviceState(batteryPct: 43, charging: true, chargingTs: tsAged(2));
@@ -682,7 +682,7 @@ void main() {
       a.onDeviceState(batteryPct: 100, charging: true, chargingTs: tsAged(2));
       await a.settled;
       expect(full(), 1, reason: 'one card for one charge, however many updates');
-      expect(sink.events.last.title, 'Fully charged');
+      expect(sink.events.last.title, 'Fully Charged');
     });
 
     test('not when the band is at 100% but not on the charger', () async {

@@ -278,7 +278,7 @@ void main() {
     });
   });
 
-  group('profile setup walks its four pages', () {
+  group('profile setup walks its pages', () {
     Future<void> next(WidgetTester tester) async {
       await tester.tap(find.bySemanticsLabel('Next'));
       await tester.pumpAndSettle();
@@ -316,7 +316,15 @@ void main() {
       await tester.pump();
       await next(tester);
 
+      // Where you live is asked last, and skipping it ends setup.
+      expect(find.text('Where Do You Live?'), findsOneWidget);
+      expect(saved, isNull);
+      await tester.tap(find.text('SKIP'));
+      await tester.pumpAndSettle();
+
       expect(saved, isNotNull);
+      expect(saved!.containsKey('country'), isFalse);
+      expect(saved!.containsKey('city'), isFalse);
       expect(saved!['sex'], 'f');
       expect(saved!['first_name'], 'Max');
       expect(saved!.containsKey('username'), isFalse);

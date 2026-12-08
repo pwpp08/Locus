@@ -129,6 +129,9 @@ class LucideIcons {
   static const IconData highlighter = base.LucideIcons.highlighter300;
   static const IconData eye = base.LucideIcons.eye300;
   static const IconData file = base.LucideIcons.file300;
+  static const IconData fileSearch = base.LucideIcons.fileSearch300;
+  static const IconData compass = base.LucideIcons.compass300;
+  static const IconData listFilter = base.LucideIcons.listFilter300;
   static const IconData fileType = base.LucideIcons.fileType300;
   static const IconData fileSpreadsheet = base.LucideIcons.fileSpreadsheet300;
   static const IconData fileText = base.LucideIcons.fileText300;

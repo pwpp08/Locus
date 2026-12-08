@@ -362,18 +362,18 @@ class BatteryForecaster {
     final pct = f.currentPct;
     final empty = f.predictedEmptyAt;
     if (rate == null || pct == null || empty == null) return '';
-    final head = 'At ${rate.toStringAsFixed(1)}%/h it runs out around '
-        '${formatClockOf(empty)}';
+    final r = rate.toStringAsFixed(1);
     if (empty.isBefore(wakeAt)) {
-      return '$head — before you wake. Charge it now to keep tonight\'s sleep.';
+      return 'At $r%/h your band runs out around ${formatClockOf(empty)}, '
+          'before you wake. Charge it now.';
     }
     final atWake = f.predictedPctAtWake;
     if (atWake != null && atWake <= reservePct) {
-      return '$head, just after your usual wake time — about '
-          '${atWake.round()}% left when you get up. Charge it now to keep '
-          'tonight\'s sleep.';
+      return 'At $r%/h your band will have about ${atWake.round()}% left '
+          'when you get up. Charge it now.';
     }
-    return '$head, after your usual wake time.';
+    return 'At $r%/h your band runs out around ${formatClockOf(empty)}, '
+        'after you wake.';
   }
 
   /// Whole hours remaining at the current rate, for compact UI. Null when the
@@ -404,6 +404,6 @@ class BatteryForecaster {
     final hoursToDie = drainPerHour > 0 ? (currentPct / drainPerHour).round() : 4;
     final hoursToBed = math.max(1, bedtime.difference(now).inHours);
     final rateStr = drainPerHour.toStringAsFixed(1);
-    return 'At ~$rateStr% per hour your strap is going to die in $hoursToDie hours, and your bedtime is in $hoursToBed. Charge before bed.';
+    return 'At about $rateStr% an hour your band runs out in $hoursToDie hours, and bedtime is in $hoursToBed. Charge it before bed.';
   }
 }

@@ -92,7 +92,7 @@ void main() {
     await seed(glassBox: 70, readiness: 20);
     await DerivationEngine().runNotificationsForTest();
     expect(shown, hasLength(1));
-    expect(shown.single.title, contains('recovery'));
+    expect(shown.single.title, contains('Recovery'));
   });
 
   test('a low ring off the first block of a night still going waits',

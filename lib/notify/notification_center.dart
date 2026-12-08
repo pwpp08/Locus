@@ -397,8 +397,8 @@ class NotificationCenter {
     await svc.scheduleOnce(
       id: NotificationService.idAlarmNightCheck,
       category: NotifCategory.reminders,
-      title: 'No alarm set for tonight',
-      body: 'You have no wake alarm armed for tonight.',
+      title: 'No Alarm Set',
+      body: 'You have no wake alarm for tonight. Set one to wake on time.',
       at: svc.nextDailyInstant(minuteOfDay ~/ 60, minuteOfDay % 60),
       route: kRouteAlarm,
     );
@@ -430,10 +430,10 @@ class NotificationCenter {
         // sensitive fact in the app. The checklist behind the tap says which —
         // one unlock away, which is where that belongs. It is also why the
         // body is not a dose or a count.
-        title: 'Medication',
+        title: 'Medication Due',
         // Not an adherence score, not a streak, and nothing about a dose that
         // was missed: this is the reminder, not the report.
-        body: 'A dose is due.',
+        body: 'A dose is due. Log it in your checklist.',
         at: at,
         route: kRouteMeds,
       );
@@ -456,7 +456,7 @@ class NotificationCenter {
       id: NotificationService.idCheckInLater,
       category: NotifCategory.reminders,
       title: kJournalNudgeTitle,
-      body: 'You asked to be reminded. A minute of it.',
+      body: 'You asked for a reminder. Take a minute to log your day.',
       at: at,
       route: kRouteJournalCompose,
     );
@@ -510,8 +510,8 @@ class NotificationCenter {
       await svc.scheduleDaily(
         id: NotificationService.idWaterBase + i,
         category: NotifCategory.reminders,
-        title: 'Water',
-        body: 'Tap to log a glass.',
+        title: 'Water Reminder',
+        body: 'Time for a glass of water. Log it once you have had it.',
         hour: slots[i] ~/ 60,
         minute: slots[i] % 60,
         route: kRouteWater,
@@ -535,7 +535,7 @@ class NotificationCenter {
     await svc.scheduleDaily(
       id: NotificationService.idWindDown,
       category: NotifCategory.reminders,
-      title: 'Wind down',
+      title: 'Wind Down',
       body: windDownBody(bedtimeMinOfDay),
       hour: minuteOfDay ~/ 60,
       minute: minuteOfDay % 60,
@@ -626,7 +626,7 @@ class NotificationCenter {
     if (anomaly > 0) parts.add('unusual physiology ×$anomaly');
     if (temp > 0) parts.add('elevated skin temperature ×$temp');
     if (parts.isNotEmpty) {
-      return 'This week flagged: ${parts.join(', ')}. Details live on Health.';
+      return 'This week flagged: ${parts.join(', ')}. See Health for details.';
     }
 
     // Resting-HR drift across the week: mean of the last three nights vs the
@@ -659,7 +659,7 @@ class NotificationCenter {
     await svc.scheduleOnce(
       id: NotificationService.idWeeklyRecap,
       category: NotifCategory.reminders,
-      title: 'Your week in review',
+      title: 'Weekly Review',
       body: finding,
       at: svc.nextWeeklyInstant(recapWeekday, recapHour, recapMinute),
       // A week of sleep, strain and recovery lives on Health.

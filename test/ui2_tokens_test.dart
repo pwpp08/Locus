@@ -381,7 +381,7 @@ const _notComponents = {
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'OnboardingPage',
-  'ProfileSetupScreen', 'ProfileSetupView',
+  'ProfileSetupScreen', 'ProfileSetupView', 'CountryPage', 'CityPage',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'AboutSettings', 'AboutView',
   // Notices and licences: Scaffold routes; the licence list reads Flutter's
@@ -422,7 +422,8 @@ const _notComponents = {
   // The profile's own top, its avatar, sheets and saved screen: routes and
   // sheets over the profile map, drawn by profile_header_test, edit_profile_test
   // and profile_photo_flow_test.
-  'PfAvatar', 'ProfileGround', 'MyProfileHeader', 'GenderSheet',
+  'PfAvatar', 'ProfileGround', 'MyProfileHeader', 'ProfileHeaderView',
+  'ProfileAction', 'GenderSheet',
   'CountrySheet', 'SetPhotoSheet', 'PhotoSavedScreen',
   // The two comparison cards need a TrendLoader (database reads) or a whole
   // WorkoutDetail; a gallery case would be a photograph of a fixture.

@@ -865,16 +865,72 @@ class F {
 class CM {
   static const title = TextStyle(
       fontFamily: F.family,
-      fontSize: 25,
+      fontSize: 21,
       height: 1.2,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -.4);
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.3);
   static const section = TextStyle(
       fontFamily: F.family,
-      fontSize: 20,
+      fontSize: 19,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.2);
+
+  /// A team row's name, caps (WOMEN 30-40) and its rank beside it.
+  static const rowName = TextStyle(
+      fontFamily: F.family,
+      fontSize: 12.5,
+      height: 1.3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.1);
+  static const rank = TextStyle(
+      fontFamily: F.family,
+      fontSize: 14,
+      height: 1.3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -.1);
+
+  /// A board row: "1. Josh Atkins 20.6", then its lines.
+  static const boardName = TextStyle(
+      fontFamily: F.family,
+      fontSize: 14.5,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -.2);
+  static const boardLine = TextStyle(
+      fontFamily: F.family,
+      fontSize: 13,
+      height: 1.35,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1);
+
+  /// A team page's tabs (INFO, CHAT, STRAIN) and its heading.
+  static const tab = TextStyle(
+      fontFamily: F.family,
+      fontSize: 10,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.4);
+  static const head = TextStyle(
+      fontFamily: F.family,
+      fontSize: 13,
+      height: 1.3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 2.2);
+
+  /// A team page's words (about, data sharing) and its name.
+  static const info = TextStyle(
+      fontFamily: F.family,
+      fontSize: 13.5,
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -.1);
+  static const teamName = TextStyle(
+      fontFamily: F.family,
+      fontSize: 19,
       height: 1.2,
       fontWeight: FontWeight.w800,
-      letterSpacing: -.3);
+      letterSpacing: 2);
 
   /// A door's caps title (CREATE A TEAM).
   static const doorCaps = TextStyle(
@@ -917,6 +973,11 @@ class CM {
   static const privacy = 60.0;
   static const avatar = 36.0;
   static const dots = 38.0;
+  static const back = 36.0; // the round back and more buttons
+  static const board = 54.0; // a board row's avatar
+  static const teamRow = 54.0; // a my-teams row
+  static const card = 176.0; // a recommended team's card, tall
+  static const cardWide = 158.0; // and wide
   static const search = 44.0;
 }
 

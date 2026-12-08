@@ -4,7 +4,7 @@
 // 2026-12-04). No guilt, no count, no reference to a day that was missed.
 
 /// The journal notification's title, on every one of them.
-const String kJournalNudgeTitle = 'Your journal';
+const String kJournalNudgeTitle = 'Daily Journal';
 
 /// The lines under it, one per day in turn.
 const List<String> kJournalNudges = [

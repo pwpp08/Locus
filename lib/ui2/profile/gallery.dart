@@ -544,6 +544,14 @@ Map<String, Widget> _coachPartCases() => {
     ],
   ),
   'clap_picture': const ClapPicture(),
+  'globe_picture': const GlobePicture(),
+  'magnifier_picture': const MagnifierPicture(),
+  'setup_search': SetupSearch(TextEditingController(), hint: 'Search countries'),
+  'setup_list': SizedBox(
+    height: S.x16 * 3,
+    child: SetupList(const [('🇭🇺', 'Hungary'), ('🇦🇹', 'Austria')],
+        chosen: 1, onChoose: (_) {}),
+  ),
   'clipboard_picture': const ClipboardPicture(),
   'auto_model_row': const Padding(
     padding: EdgeInsets.all(S.x4),

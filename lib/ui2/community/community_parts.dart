@@ -37,7 +37,7 @@ Future<T?> _busy<T>(BuildContext c, String label, Future<T> Function() job) asyn
   unawaited(showGeneralDialog<void>(
     context: c,
     barrierDismissible: false,
-    barrierColor: C.char.withValues(alpha: .72),
+    barrierColor: C.char.withValues(alpha: .88),
     transitionDuration: Motion.base,
     pageBuilder: (_, _, _) => PopScope(canPop: false, child: _BusyRing(label)),
   ).whenComplete(() => open = false));
@@ -58,24 +58,29 @@ class _BusyRing extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    const d = S.x16 * 3;
-    return Center(
-      child: SizedBox.square(
-        dimension: d,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox.square(
-            dimension: d,
-            child: CircularProgressIndicator(
-              strokeWidth: S.x3,
-              color: C.dialStrain,
-              backgroundColor: p.card,
-              semanticsLabel: label,
+    // The reference's ring: wide, thick, the page nearly black behind it.
+    const d = S.x16 * 3.7;
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: SizedBox.square(
+          dimension: d,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.square(
+              dimension: d,
+              child: CircularProgressIndicator(
+                strokeWidth: S.x4 - S.half,
+                strokeCap: StrokeCap.butt,
+                color: C.dialStrain,
+                backgroundColor: C.dialStrain.withValues(alpha: .3),
+                semanticsLabel: label,
+              ),
             ),
-          ),
-          Text(label.toUpperCase(),
-              style: F.head.copyWith(
-                  color: p.ink, letterSpacing: 2.4, fontWeight: FontWeight.w800)),
-        ]),
+            Text(label.toUpperCase(),
+                style: F.head.copyWith(
+                    color: p.ink, letterSpacing: 2.4, fontWeight: FontWeight.w800)),
+          ]),
+        ),
       ),
     );
   }
@@ -303,8 +308,8 @@ class _RingButton extends StatelessWidget {
         dimension: S.tap,
         child: Center(
           child: Container(
-            width: S.x10,
-            height: S.x10,
+            width: CM.back,
+            height: CM.back,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -325,14 +330,12 @@ Text _label(BuildContext c, String text, {Color? color}) => Text(
           color: color ?? P.of(c).ink, fontWeight: FontWeight.w800, letterSpacing: 1.4),
     );
 
-/// A grey caption line under a label.
-Text _grey(BuildContext c, String text) =>
-    Text(text, style: F.body.copyWith(color: P.of(c).ink3));
-
 /// One of the bundled community photos (assets/images/community), covering
 /// its box; the card colour where it fails to load.
-Widget _photo(String name) => Image.asset('assets/images/community/$name.jpg',
+Widget _photo(String name, {Alignment alignment = Alignment.center}) =>
+    Image.asset('assets/images/community/$name.jpg',
     fit: BoxFit.cover,
+    alignment: alignment,
     errorBuilder: (c, _, _) => ColoredBox(color: P.of(c).card2));
 
 /// The plain rounded card row of the community pages.

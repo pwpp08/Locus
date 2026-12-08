@@ -107,14 +107,13 @@ void main() {
       Finding(FindingKind.illness, '2024-01-30'),
       Finding(FindingKind.anomaly, '2024-01-30'),
     ]);
-    expect(n.title, '2 things to look at');
-    expect('• '.allMatches(n.body), hasLength(2));
-    expect(n.body.split('\n'), hasLength(2));
+    expect(n.title, '2 Health Alerts');
+    expect(n.body, 'Raised Heart Rate, Unusual Night. Open Health for details.');
 
     const one = Finding(FindingKind.anomaly, '2024-01-30');
     final single = ExceptionNotice('2024-01-30', const [one]);
-    expect(single.title, one.title);
-    expect(single.body, one.detail);
+    expect(single.title, 'Unusual Night');
+    expect(single.body, one.notifBody);
   });
 
   test('exceptionAnchor needs a dated newest row', () {

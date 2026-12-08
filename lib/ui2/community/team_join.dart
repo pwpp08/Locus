@@ -58,10 +58,7 @@ class _JoinByCodeScreenState extends State<_JoinByCodeScreen> {
                   Expanded(
                     child: Text('JOIN TEAM',
                         textAlign: TextAlign.center,
-                        style: F.head.copyWith(
-                            color: p.ink,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2.4)),
+                        style: CM.head.copyWith(color: p.ink)),
                   ),
                   const SizedBox(width: S.tap),
                 ]),
@@ -69,12 +66,14 @@ class _JoinByCodeScreenState extends State<_JoinByCodeScreen> {
               const SizedBox(height: S.x16 + S.x6),
               Text('ENTER AN INVITATION CODE',
                   textAlign: TextAlign.center,
-                  style: F.head.copyWith(
-                      color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 2)),
+                  style: CM.head.copyWith(color: p.ink)),
               const SizedBox(height: S.x2),
-              Text('Have a team code? Enter it below to find your team.',
-                  textAlign: TextAlign.center,
-                  style: F.body.copyWith(color: p.ink2)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: S.x10 + S.x2),
+                child: Text('Have a team code? Enter it below to find your team.',
+                    textAlign: TextAlign.center,
+                    style: CM.info.copyWith(color: p.ink2)),
+              ),
               const SizedBox(height: S.x5),
               _CodeField(
                 controller: _code,
@@ -124,7 +123,7 @@ class _CodeField extends StatelessWidget {
           textInputAction: TextInputAction.go,
           autocorrect: false,
           hint: 'INVITATION CODE',
-          textStyle: F.head.copyWith(letterSpacing: 2),
+          textStyle: CM.head.copyWith(letterSpacing: 1.2),
         ),
       ),
     );
@@ -227,40 +226,37 @@ class _TeamDetailsScreenState extends State<_TeamDetailsScreen> {
                     ),
                     const SizedBox(height: S.x16 + S.x10),
                     Row(children: [
-                      TeamLogo(t.logo, size: S.x16 + S.x2),
+                      TeamLogo(t.logo, size: S.x12 + S.x4),
                       const SizedBox(width: S.x5),
                       Expanded(
                         child: Text(t.name.toUpperCase(),
-                            style: F.t2.copyWith(
-                                color: p.ink,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2)),
+                            style: CM.teamName.copyWith(color: p.ink)),
                       ),
                     ]),
                     const SizedBox(height: S.x8),
                     if (t.description.isNotEmpty) ...[
                       _label(c, 'About'),
                       const SizedBox(height: S.x2),
-                      Text(t.description, style: F.body.copyWith(color: p.ink2)),
+                      Text(t.description, style: CM.info.copyWith(color: p.ink2)),
                       const SizedBox(height: S.x6),
                     ],
                     _label(c, 'Data sharing'),
                     const SizedBox(height: S.x2),
-                    _grey(c, t.boards.words),
+                    Text(t.boards.words, style: CM.info.copyWith(color: p.ink3)),
                     const SizedBox(height: S.x1),
                     Text(
                       'Joining shows your ${t.boards.words.toLowerCase()} to its '
                       'members, with the numbers behind them'
                       '${t.boards.strain ? ' and your workouts' : ''}. Leave and '
                       'they stop seeing them.',
-                      style: F.cap.copyWith(color: p.ink3),
+                      style: CM.line.copyWith(color: p.ink3),
                     ),
                     const SizedBox(height: S.x6),
                     _label(c, t.members == 1 ? '1 member' : '${groupThousands(t.members)} members',
                         color: p.ink3),
                     if (t.chatEnabled) ...[
                       const SizedBox(height: S.x2),
-                      Text('Has a team chat', style: F.cap.copyWith(color: p.ink3)),
+                      Text('Has a team chat', style: CM.line.copyWith(color: p.ink3)),
                     ],
                     const SizedBox(height: S.x10),
                     BigButton(t.joined ? 'Open team' : 'Join team', onTap: _join),

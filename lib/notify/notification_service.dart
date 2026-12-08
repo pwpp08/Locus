@@ -781,8 +781,8 @@ class NotificationService {
       if (!await ensurePermission(allowPrompt: false)) return;
       await _plugin.show(
         idSleeping,
-        'Sleeping',
-        'since $since',
+        'Sleep Tracking',
+        'Sleeping since $since.',
         const NotificationDetails(
           android: AndroidNotificationDetails(
             'sleep_status',

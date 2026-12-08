@@ -582,9 +582,9 @@ Future<void> checkSyncStaleness({bool allowPermissionPrompt = false}) async {
         // morning. The 48-hour cooldown below is therefore only spent when the
         // event was actually presented.
         priority: NotifPriority.normal,
-        title: "Your band hasn't synced in a while",
-        body: 'No new data for about $hoursStale hours. Open Locus to '
-            'reconnect — background sync may have stalled.',
+        title: 'Band Not Syncing',
+        body: 'No new data for about $hoursStale hours. '
+            'Open Locus to reconnect.',
         date: dayLabelOf(now),
         // Home: its day card carries the synced-through line and the sync
         // button this body points at. Profile shows neither.

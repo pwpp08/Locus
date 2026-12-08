@@ -112,29 +112,21 @@ class _ShareSheetState extends State<_ShareSheet> {
     final bottom = MediaQuery.paddingOf(c).bottom;
     final room = MediaQuery.sizeOf(c).height - widget.top - S.x10;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, bottom + S.x8),
+      padding: EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, bottom + S.x5),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: room - S.x4 - S.x8 - bottom),
+        constraints: BoxConstraints(minHeight: room - S.x5 - bottom),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: const SheetHandle(),
-          ),
-          const SizedBox(height: S.x8),
-          Semantics(
-            header: true,
-            child: Text('Share your streak',
-                style: SK.sheetTitle.copyWith(color: SK.ink)),
-          ),
-          const SizedBox(height: S.x4 + S.x2),
+          const SheetHeading('Share your streak'),
+          const SizedBox(height: S.x5),
           Center(
             child: RepaintBoundary(
               key: _card,
               child: _PreviewCard(streak: widget.streak, plain: _plain),
             ),
           ),
-          const SizedBox(height: S.x2),
+          const SizedBox(height: S.x4),
           Stack(
             alignment: Alignment.center,
             children: [
@@ -180,27 +172,27 @@ class _ShareSheetState extends State<_ShareSheet> {
             ],
           ),
           const SizedBox(height: S.x5),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: S.x12),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              runSpacing: S.x4,
-              children: [
-                _Way(LucideIcons.copy, 'Copy', onTap: _copy),
-                _Way(LucideIcons.download, 'Download', onTap: _download),
-                _Way(
+          Row(
+            children: [
+              Expanded(child: _Way(LucideIcons.copy, 'Copy', onTap: _copy)),
+              Expanded(
+                child: _Way(LucideIcons.download, 'Download', onTap: _download),
+              ),
+              Expanded(
+                child: _Way(
                   LucideIcons.send,
                   'Message',
                   onTap: () => _send(null, withText: true),
                 ),
-                _Way(
+              ),
+              Expanded(
+                child: _Way(
                   LucideIcons.share,
                   'More',
-                  dark: true,
                   onTap: () => _send(null, withText: false),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -229,12 +221,11 @@ class _Toast extends StatelessWidget {
 }
 
 class _Way extends StatelessWidget {
-  const _Way(this.icon, this.label, {required this.onTap, this.dark = false});
+  const _Way(this.icon, this.label, {required this.onTap});
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool dark;
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -247,17 +238,20 @@ class _Way extends StatelessWidget {
           width: SK.tileSide,
           height: SK.tileSide,
           decoration: BoxDecoration(
-            color: dark ? SK.tileDark : SK.tile,
+            color: SK.tileDark,
             borderRadius: BorderRadius.circular(SK.tileR),
           ),
-          child: Icon(
-            icon,
-            size: I.md,
-            color: dark ? SK.tileDarkInk : SK.tileInk,
-          ),
+          child: Icon(icon, size: I.md, color: SK.tileDarkInk),
         ),
         const SizedBox(height: S.x3),
-        Text(label, style: SK.tileLabel.copyWith(color: SK.ink)),
+        Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: SK.tileLabel.copyWith(color: SK.ink),
+        ),
       ],
     ),
   );

@@ -139,7 +139,7 @@ class _SlidePage extends StatelessWidget {
     final p = P.of(c);
     return Stack(fit: StackFit.expand, children: [
       if (s.photo != null) ...[
-        _photo(s.photo!),
+        _photo(s.photo!, alignment: const Alignment(0, .6)),
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -163,7 +163,7 @@ class _SlidePage extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s.title, style: F.t2.copyWith(color: p.ink)),
           const SizedBox(height: S.x3),
-          Text(s.body, style: F.body.copyWith(color: p.ink2, height: 1.5)),
+          Text(s.body, style: CM.info.copyWith(color: p.ink2, height: 1.5)),
         ]),
       ),
     ]);

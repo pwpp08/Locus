@@ -72,6 +72,17 @@ class Highlights {
   final double? bestSleep, peakRecovery, maxStrain;
   final int? sleepStreak, recoveryStreak, strainStreak;
   final List<NotableStat> notable;
+
+  /// Whether there is a figure of any kind.
+  bool get any =>
+      bestSleep != null ||
+      peakRecovery != null ||
+      maxStrain != null ||
+      sleepStreak != null ||
+      recoveryStreak != null ||
+      strainStreak != null ||
+      notable.isNotEmpty;
+
   const Highlights({
     this.bestSleep,
     this.peakRecovery,
@@ -230,9 +241,19 @@ class DataHighlightsScreen extends StatefulWidget {
   final Map<String, Map<String, double>>? series;
   final List<Map<String, dynamic>>? sessions;
 
-  /// What sits above Data Highlights: a teammate's or a followed person's
-  /// card (the community's member profile), nothing for your own.
+  /// What sits above Data Highlights: another person's profile top (the
+  /// community's member page, a [ProfileHeaderView]), nothing for your own.
   final List<Widget> header;
+
+  /// What sits behind another person's page: their picture's wash. Null
+  /// keeps the flat band.
+  final Widget? backdrop;
+
+  /// Another person's figures: a ring, streak or section they do not share is
+  /// left out instead of drawn empty, and [emptyNote] stands in when none of
+  /// it is shared.
+  final bool onlyShared;
+  final String emptyNote;
 
   /// Whose figures these are, for the empty lines: "your" by default.
   final String title;
@@ -245,6 +266,9 @@ class DataHighlightsScreen extends StatefulWidget {
     this.series,
     this.sessions,
     this.header = const [],
+    this.backdrop,
+    this.onlyShared = false,
+    this.emptyNote = '',
     this.title = 'Profile',
     this.mine,
   });
@@ -306,34 +330,54 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
       nameOf: (a) => a.displayName(c),
     );
     // Your own profile (no header handed in) has the picture wash and the
-    // settings gear; a teammate's keeps the flat band and its own header.
+    // settings gear; another person's has the wash of their picture (when
+    // handed in) and no gear.
     final own = widget.header.isEmpty;
+    final ground = own ? const ProfileGround() : widget.backdrop;
+    final present = widget.onlyShared ? highlightsOf(_series, null) : h;
+    final nothing = widget.onlyShared && !present.any && _sessions.isEmpty;
     return DialScaffold(
       title: widget.title,
       barHeight: PH.barHeight,
-      band: !own,
-      backdrop: own ? const ProfileGround() : null,
+      band: ground == null,
+      backdrop: ground,
       trailing: own ? const _EditGear() : null,
       children: [
         if (own) widget.mine ?? const MyProfileHeader() else ...widget.header,
-        SizedBox(height: own ? PF.toHeading : PH.toHeading),
-        dialHeading('Data Highlights'),
-        const SizedBox(height: PH.headingGap),
-        _HighlightsCard(
-          h: h,
-          period: _top,
-          onPeriod: (p) => setState(() => _top = p),
-        ),
-        const SizedBox(height: PH.cardGap),
-        dialHeading('Activity Summary'),
-        const SizedBox(height: PH.headingGap),
-        _ActivityCard(
-          rows: rows,
-          period: _activity,
-          onPeriod: (p) => setState(() => _activity = p),
-          expanded: _expanded,
-          onExpand: () => setState(() => _expanded = !_expanded),
-        ),
+        if (nothing) ...[
+          const SizedBox(height: PF.toHeading),
+          Text(widget.emptyNote,
+              textAlign: TextAlign.center,
+              style: F.dText.copyWith(color: DC.body)),
+        ] else ...[
+          if (!widget.onlyShared || present.any) ...[
+            SizedBox(height: ground != null ? PF.toHeading : PH.toHeading),
+            dialHeading('Data Highlights'),
+            const SizedBox(height: PH.headingGap),
+            _HighlightsCard(
+              h: h,
+              present: present,
+              period: _top,
+              onPeriod: (p) => setState(() => _top = p),
+              onlyShared: widget.onlyShared,
+            ),
+          ],
+          if (!widget.onlyShared || _sessions.isNotEmpty) ...[
+            SizedBox(
+                height: widget.onlyShared && !present.any
+                    ? PF.toHeading
+                    : PH.cardGap),
+            dialHeading('Activity Summary'),
+            const SizedBox(height: PH.headingGap),
+            _ActivityCard(
+              rows: rows,
+              period: _activity,
+              onPeriod: (p) => setState(() => _activity = p),
+              expanded: _expanded,
+              onExpand: () => setState(() => _expanded = !_expanded),
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -450,10 +494,17 @@ class _HighlightsCard extends StatelessWidget {
   final Highlights h;
   final HighlightPeriod period;
   final ValueChanged<HighlightPeriod> onPeriod;
+  final bool onlyShared;
+
+  /// What the person has in all time: a ring or streak they never share is
+  /// left out, while one that is only empty for this period stays.
+  final Highlights present;
   const _HighlightsCard({
     required this.h,
+    required this.present,
     required this.period,
     required this.onPeriod,
+    this.onlyShared = false,
   });
 
   @override
@@ -474,60 +525,71 @@ class _HighlightsCard extends StatelessWidget {
           const SizedBox(height: PH.toRings),
           Row(
             children: [
-              _BestRing(
-                value: h.bestSleep,
-                max: 100,
-                color: C.dialSleep,
-                text: h.bestSleep?.round().toString(),
-                pct: true,
-                label: 'Best Sleep',
-              ),
-              _BestRing(
-                value: h.peakRecovery,
-                max: 100,
-                color: h.peakRecovery == null
-                    ? C.recGreen
-                    : recoveryColor(h.peakRecovery!),
-                text: h.peakRecovery?.round().toString(),
-                pct: true,
-                label: 'Peak Recovery',
-              ),
-              _BestRing(
-                value: strain,
-                max: 21,
-                color: C.dialStrain,
-                text: strain?.toStringAsFixed(1),
-                label: 'Max Strain',
-              ),
+              if (!onlyShared || present.bestSleep != null)
+                _BestRing(
+                  value: h.bestSleep,
+                  max: 100,
+                  color: C.dialSleep,
+                  text: h.bestSleep?.round().toString(),
+                  pct: true,
+                  label: 'Best Sleep',
+                ),
+              if (!onlyShared || present.peakRecovery != null)
+                _BestRing(
+                  value: h.peakRecovery,
+                  max: 100,
+                  color: h.peakRecovery == null
+                      ? C.recGreen
+                      : recoveryColor(h.peakRecovery!),
+                  text: h.peakRecovery?.round().toString(),
+                  pct: true,
+                  label: 'Peak Recovery',
+                ),
+              if (!onlyShared || present.maxStrain != null)
+                _BestRing(
+                  value: strain,
+                  max: 21,
+                  color: C.dialStrain,
+                  text: strain?.toStringAsFixed(1),
+                  label: 'Max Strain',
+                ),
             ],
           ),
-          const SizedBox(height: PH.toStreaks),
-          _kicker('STREAKS'),
-          const SizedBox(height: PH.toBadges),
-          Row(
-            children: [
-              _Streak(
-                nudge: -PH.streakNudge,
-                mark: StatMark.sleepPerf,
-                color: C.dialSleep,
-                days: h.sleepStreak,
-                what: '70%+ Sleep',
-              ),
-              _Streak(
-                mark: StatMark.lotus,
-                color: C.recGreen,
-                days: h.recoveryStreak,
-                what: 'Green Recovery',
-              ),
-              _Streak(
-                nudge: PH.streakNudge,
-                mark: StatMark.lifter,
-                color: C.dialStrain,
-                days: h.strainStreak,
-                what: '10+ Strain',
-              ),
-            ],
-          ),
+          if (!onlyShared ||
+              present.sleepStreak != null ||
+              present.recoveryStreak != null ||
+              h.strainStreak != null) ...[
+            const SizedBox(height: PH.toStreaks),
+            _kicker('STREAKS'),
+            const SizedBox(height: PH.toBadges),
+            Row(
+              children: [
+                if (!onlyShared || present.sleepStreak != null)
+                  _Streak(
+                    nudge: -PH.streakNudge,
+                    mark: StatMark.sleepPerf,
+                    color: C.dialSleep,
+                    days: h.sleepStreak,
+                    what: '70%+ Sleep',
+                  ),
+                if (!onlyShared || present.recoveryStreak != null)
+                  _Streak(
+                    mark: StatMark.lotus,
+                    color: C.recGreen,
+                    days: h.recoveryStreak,
+                    what: 'Green Recovery',
+                  ),
+                if (!onlyShared || present.strainStreak != null)
+                  _Streak(
+                    nudge: PH.streakNudge,
+                    mark: StatMark.lifter,
+                    color: C.dialStrain,
+                    days: h.strainStreak,
+                    what: '10+ Strain',
+                  ),
+              ],
+            ),
+          ],
           if (h.notable.isNotEmpty) ...[
             const SizedBox(height: PH.toNotable),
             _kicker('NOTABLE STATS'),

@@ -160,7 +160,6 @@ class _ChatTabState extends State<_ChatTab> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final people = {for (final m in widget.people) m.id: m};
-    final me = people[_svc.myId];
     final items = <Widget>[];
     DateTime? day;
     for (final m in _messages) {
@@ -249,10 +248,6 @@ class _ChatTabState extends State<_ChatTab> {
               border: Border.all(color: p.line),
             ),
             child: Row(children: [
-              if (me != null) ...[
-                CommunityAvatar(me.name, me.hue, size: S.x8, photo: me.avatarPath),
-                const SizedBox(width: S.x3),
-              ],
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: S.x3),
@@ -309,10 +304,6 @@ class _ComposerAction extends StatelessWidget {
                   dimension: I.md,
                   child: CircularProgressIndicator(strokeWidth: 2, color: ink))
               : Icon(icon, size: I.lg, color: ink),
-          const SizedBox(width: S.x2),
-          Text(label.toUpperCase(),
-              style: F.caps.copyWith(
-                  color: ink, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
         ]),
       ),
     );
@@ -337,8 +328,10 @@ class _DatePill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: S.x6, vertical: S.x1),
           decoration: BoxDecoration(color: p.card2, borderRadius: R.rPill),
-          child: Text('${day.day} ${_months[day.month - 1]} ${day.year}',
-              style: F.cap.copyWith(color: p.ink)),
+          child: Text(
+              '${_months[day.month - 1].substring(0, 3)} ${day.day}, ${day.year}'
+                  .toUpperCase(),
+              style: CM.caps.copyWith(color: p.ink)),
         ),
       ),
     );
@@ -386,10 +379,8 @@ class _MessageView extends StatelessWidget {
                   TextSpan(
                       text: '  @${person!.username}',
                       style: F.cap.copyWith(color: p.ink3)),
-                TextSpan(
-                    text: '  ${_timeOf(m.at)}',
-                    style: F.cap.copyWith(color: p.ink3)),
               ])),
+              Text(_timeOf(m.at), style: CM.line.copyWith(color: p.ink3)),
               if (m.imagePath != null) ...[
                 const SizedBox(height: S.x2),
                 Pressable(
@@ -1165,10 +1156,8 @@ class _RecapView extends StatelessWidget {
                         color: p.on(C.dialStrain),
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.2)),
-                TextSpan(
-                    text: '  ${_timeOf(m.at)}',
-                    style: F.cap.copyWith(color: p.ink3)),
               ])),
+              Text(_timeOf(m.at), style: CM.line.copyWith(color: p.ink3)),
               const SizedBox(height: S.x2),
               Container(
                 width: double.infinity,

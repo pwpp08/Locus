@@ -117,6 +117,33 @@ class Finding {
               'its recent usual.',
       };
 
+  /// The notification's own short title and line: the title never truncates and
+  /// the body is the fact then the action. [title]/[detail] stay for the log.
+  String get notifTitle => switch (kind) {
+        FindingKind.illness => 'Raised Heart Rate',
+        FindingKind.anomaly => 'Unusual Night',
+        FindingKind.tempElevated => 'High Skin Temp',
+        FindingKind.irregularRhythm => 'Irregular Rhythm',
+        FindingKind.lowReadiness => 'Low Recovery',
+        FindingKind.rhrShift => 'Heart Rate Trend',
+      };
+
+  String get notifBody => switch (kind) {
+        FindingKind.illness =>
+          'Your resting heart rate has been above your usual. Check how you feel.',
+        FindingKind.anomaly =>
+          'Your overnight signals were off your usual. Check how you feel.',
+        FindingKind.tempElevated =>
+          'Your skin temperature is above your usual. Rest up if you feel unwell.',
+        FindingKind.irregularRhythm =>
+          'Your heartbeat looked irregular today. See a clinician if you have symptoms.',
+        FindingKind.lowReadiness => score == null
+            ? 'Your recovery was in its lowest band. Take it easy today.'
+            : 'Your recovery was $score. Take it easy today.',
+        FindingKind.rhrShift =>
+          'Your resting heart rate has ${risen == false ? 'fallen' : 'risen'} noticeably. Keep an eye on it.',
+      };
+
   @override
   bool operator ==(Object other) =>
       other is Finding &&
@@ -272,12 +299,12 @@ class ExceptionNotice {
       medical ? '$date:exception:medical' : '$date:exception';
 
   String get title => findings.length == 1
-      ? findings.first.title
-      : '${findings.length} things to look at';
+      ? findings.first.notifTitle
+      : '${findings.length} Health Alerts';
 
   String get body => findings.length == 1
-      ? findings.first.detail
-      : findings.map((f) => '• ${f.title} — ${f.detail}').join('\n');
+      ? findings.first.notifBody
+      : '${findings.map((f) => f.notifTitle).join(', ')}. Open Health for details.';
 }
 
 /// Group the due findings by the day they are about, newest day first; drop

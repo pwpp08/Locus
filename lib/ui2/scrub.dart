@@ -765,6 +765,11 @@ class ScrubLine extends StatelessWidget {
   /// A gap wider than this many slots breaks the line instead of bridging it.
   final int gap;
 
+  /// A sparse series (a weight logged on some days only): every value gets a
+  /// small dot, the line bridges the empty days, and the last reading keeps
+  /// its ring and figure.
+  final bool sparse;
+
   /// A colour per value, so the line itself can say how high it is. When set,
   /// each stretch is drawn in the colour of its mean and [color] is unused.
   final Color Function(double v)? colorAt;
@@ -810,6 +815,7 @@ class ScrubLine extends StatelessWidget {
     this.slots = true,
     this.highlight,
     this.gap = 1 << 30,
+    this.sparse = false,
     this.colorAt,
     this.fill = true,
     this.smooth = false,
@@ -864,7 +870,8 @@ class ScrubLine extends StatelessWidget {
           lastLabel: lastLabel,
           slots: slots,
           highlight: highlight,
-          gap: gap,
+          gap: sparse ? 1 << 30 : gap,
+          sparse: sparse,
           colorAt: colorAt,
           fill: fill,
           smooth: smooth,
@@ -893,6 +900,7 @@ class _LinePainter extends CustomPainter {
   final String? lastLabel;
   final int? highlight, at;
   final int gap;
+  final bool sparse;
   final Color Function(double v)? colorAt;
   final bool fill;
   final bool smooth;
@@ -918,6 +926,7 @@ class _LinePainter extends CustomPainter {
     required this.highlight,
     required this.at,
     required this.gap,
+    required this.sparse,
     required this.colorAt,
     required this.fill,
     required this.smooth,
@@ -1080,6 +1089,10 @@ class _LinePainter extends CustomPainter {
       if (v == null) continue;
       final x = xOf(i), y = yOf(v);
       final end = !markers && lastLabel != null && i == last;
+      if (sparse && !markers && !end) {
+        // A reading among many: a small solid dot on the line.
+        canvas.drawCircle(Offset(x, y), S.x1 * .75, Paint()..color = color);
+      }
       if (markers || end) {
         // A small ring, as the reference draws it: a hollow dot on the line.
         canvas.drawCircle(Offset(x, y), S.x1 + S.half / 2, Paint()..color = p.bg);
@@ -1099,9 +1112,15 @@ class _LinePainter extends CustomPainter {
         final tp = _text(
           label,
           F.num(F.cap).copyWith(color: at == i ? p.ink : color, fontWeight: FontWeight.w700),
-          width: r.width / n * 2,
+          width: r.width,
         );
-        final lx = (x - tp.width / 2).clamp(0.0, math.max(0.0, size.width - tp.width)).toDouble();
+        // Over its ring; near an edge the figure is aligned to the ring's edge
+        // rather than slid off it.
+        const ring = S.x1 + S.half / 2;
+        var lx = x - tp.width / 2;
+        if (lx > size.width - tp.width) lx = x + ring - tp.width;
+        if (lx < 0) lx = x - ring;
+        lx = lx.clamp(0.0, math.max(0.0, size.width - tp.width)).toDouble();
         tp.paint(canvas, Offset(lx, y - S.x5 - tp.height / 2 - tp.height / 2));
       }
     }
@@ -1636,6 +1655,10 @@ class ScrubMonths extends StatelessWidget {
 
   /// Time runs down the axis (a clock from evening to morning).
   final bool down;
+
+  /// Days are logged now and then (a weight): the faint line bridges the empty
+  /// days and every reading is a dot.
+  final bool sparse;
   final Color color;
   final ValueChanged<int?> onScrub;
   final double height;
@@ -1657,6 +1680,7 @@ class ScrubMonths extends StatelessWidget {
     this.days2,
     this.color2,
     this.down = false,
+    this.sparse = false,
     this.height = 260,
     this.gutter = S.x10,
     this.label = 'Chart',
@@ -1705,6 +1729,7 @@ class ScrubMonths extends StatelessWidget {
             ticks: ticks,
             tickText: tickText,
             down: down,
+            sparse: sparse,
             color: color,
             at: at,
             inset: inset),
@@ -1724,6 +1749,7 @@ class _MonthsPainter extends CustomPainter {
   final List<double> ticks;
   final String Function(double) tickText;
   final bool down;
+  final bool sparse;
   final Color color;
   final int? at;
   final EdgeInsets inset;
@@ -1740,6 +1766,7 @@ class _MonthsPainter extends CustomPainter {
     required this.ticks,
     required this.tickText,
     required this.down,
+    required this.sparse,
     required this.color,
     required this.at,
     required this.inset,
@@ -1798,6 +1825,14 @@ class _MonthsPainter extends CustomPainter {
       int? first, last;
       void close() {
         if (path == null || first == null || last == null) return;
+        if (first == last) {
+          // A lone day: a dot, never a zero-width column of fill.
+          canvas.drawCircle(Offset(xOf(first!), yOf(days[first!]!)), S.half,
+              Paint()..color = color.withValues(alpha: .6));
+          path = null;
+          first = last = null;
+          return;
+        }
         canvas.drawPath(
             path!,
             Paint()
@@ -1824,7 +1859,8 @@ class _MonthsPainter extends CustomPainter {
       for (var i = 0; i < n; i++) {
         final v = days[i];
         if (v == null) {
-          close();
+          // A sparse series is joined across its empty days.
+          if (!sparse) close();
           continue;
         }
         if (path == null) {
@@ -1839,7 +1875,11 @@ class _MonthsPainter extends CustomPainter {
      }
     }
 
-    // Each month's average, as a short line with its figure over it.
+    // Each month's average, as a short line with its figure over it. What is
+    // already written is kept, so a narrow month's figure moves under its
+    // dash rather than over a neighbour's.
+    final taken = <Rect>[];
+    bool free(Rect q) => !taken.any((t) => t.overlaps(q));
     void segment(MonthMark m, double v, String text, bool lit, [Color? line]) {
       final y = yOf(v);
       final x0 = xOf(m.from) - dayW / 2 + S.half, x1 = xOf(m.to) + dayW / 2 - S.half;
@@ -1851,24 +1891,36 @@ class _MonthsPainter extends CustomPainter {
             ..color = tone.withValues(alpha: lit ? 1 : .6)
             ..strokeWidth = 2.5
             ..strokeCap = StrokeCap.round);
-      // A sliver of a month at either end has no room for its figure.
-      if (x1 - x0 < S.x10) return;
+      final dash = Rect.fromLTRB(x0, y - S.half, x1, y + S.half);
+      // A sliver of a month at either end has little room for its figure:
+      // only the newest month, or a sparse series, writes it anyway.
+      if (x1 - x0 < S.x10 && !(sparse || m.to == n - 1)) {
+        taken.add(dash);
+        return;
+      }
       // The words never take the mint; the line keeps it.
       final words = line != null || tone == C.optimal ? p.ink : tone;
       final tp = _text(text, F.num(F.cap).copyWith(color: words, fontWeight: FontWeight.w700));
-      final cx = ((x0 + x1) / 2 - tp.width / 2)
-          .clamp(0.0, math.max(0.0, size.width - tp.width))
-          .toDouble();
-      tp.paint(canvas, Offset(cx, y - tp.height - S.x1));
+      double inside(double x, double w) =>
+          x.clamp(inset.left, math.max(inset.left, r.right + inset.right - w)).toDouble();
+      final cx = inside((x0 + x1) / 2 - tp.width / 2, tp.width);
+      var top = y - tp.height - S.x1;
+      var above = true;
+      if (!free(Rect.fromLTWH(cx, top, tp.width, tp.height))) {
+        top = y + S.x1;
+        above = false;
+      }
+      tp.paint(canvas, Offset(cx, top));
+      taken
+        ..add(dash)
+        ..add(Rect.fromLTWH(cx, top, tp.width, tp.height));
       final note = m.note;
       if (note != null) {
         final np = _text(note, F.num(F.cap).copyWith(color: words, fontWeight: FontWeight.w700));
-        np.paint(
-            canvas,
-            Offset(((x0 + x1) / 2 - np.width / 2)
-                .clamp(0.0, math.max(0.0, size.width - np.width))
-                .toDouble(),
-                y + S.x1));
+        final nx = inside((x0 + x1) / 2 - np.width / 2, np.width);
+        final ny = above ? y + S.x1 : top + tp.height;
+        np.paint(canvas, Offset(nx, ny));
+        taken.add(Rect.fromLTWH(nx, ny, np.width, np.height));
       }
     }
 

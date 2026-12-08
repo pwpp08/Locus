@@ -16,6 +16,7 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   Map<String, ({int? rank, int of})> _ranks = const {};
+  List<TeamPreview> _recommended = const [];
   bool _loadedOnce = false;
 
   @override
@@ -59,6 +60,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
       });
     } catch (e) {
       debugPrint('community home: $e');
+    }
+    try {
+      final mine = {for (final t in _svc.teams) t.id};
+      final open = await _svc.publicTeams(limit: 8);
+      if (mounted) {
+        setState(() => _recommended = [
+              for (final t in open)
+                if (!mine.contains(t.id)) t,
+            ]);
+      }
+    } catch (e) {
+      debugPrint('community recommended: $e');
     }
     if (mounted) setState(() => _loadedOnce = true);
   }
@@ -116,15 +129,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       Expanded(
                           child: Text('Teams',
                               style: CM.section.copyWith(color: p.ink))),
-                      _RoundButton(
-                        size: CM.dots,
-                        icon: LucideIcons.ellipsis,
-                        label: 'More teams',
-                        outline: true,
-                        onTap: () => go(c, const _ExploreTeamsScreen()),
-                      ),
+                      _Dots(onTap: () => _teamsMenu(c)),
                     ]),
                     ..._myTeams(c),
+                    const SizedBox(height: S.x6),
+                    ..._recommendedTeams(c),
                     const SizedBox(height: S.x5),
                     door(_GlowCard(
                       rim: true,
@@ -135,10 +144,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       badge: _svc.requests.length + _svc.invites.length,
                       onTap: () => go(c, const _HumansScreen()),
                     )),
-                    const SizedBox(height: S.x6),
-                    _OutlinePill('Discover more',
-                        label: 'Discover more teams',
-                        onTap: () => go(c, const _ExploreTeamsScreen())),
                     const SizedBox(height: S.x4 + S.half),
                     _outlineRow(
                       c,
@@ -187,7 +192,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       size: I.xl, color: p.ink))),
         ),
       Expanded(
-        child: Text('Community',
+        child: Text('Build your community',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: CM.title.copyWith(color: p.ink)),
@@ -209,6 +214,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final p = P.of(c);
     final teams = _svc.teams;
     return [
+      const SizedBox(height: S.x4),
       Row(children: [
         Expanded(
             child: Text('MY TEAMS', style: CM.caps.copyWith(color: p.ink3))),
@@ -216,16 +222,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
           Pressable(
             onTap: () => _rankSheet(c),
             semanticLabel: 'Choose how ranks show',
-            child: Container(
-              height: CM.pill,
-              padding: const EdgeInsets.symmetric(horizontal: S.x3),
-              decoration: BoxDecoration(
-                borderRadius: R.rPill,
-                border: Border.all(color: _rim(c), width: S.hair),
-              ),
+            child: SizedBox(
+              height: S.tap - S.x2,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(_rankTitle.toUpperCase(),
-                    style: CM.caps.copyWith(color: p.ink, letterSpacing: .6)),
+                    style: CM.caps.copyWith(color: p.ink)),
                 const SizedBox(width: S.x2),
                 Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink),
               ]),
@@ -239,9 +240,85 @@ class _CommunityScreenState extends State<CommunityScreen> {
       else
         for (final t in teams) ...[
           _TeamRow(t, rank: _ranks[t.id], onTap: () => _open(c, t)),
-          if (t != teams.last) const SizedBox(height: CM.gap),
+          if (t != teams.last) const SizedBox(height: S.x2),
         ],
     ];
+  }
+
+  /// RECOMMENDED TEAMS, VIEW ALL, and a row of public teams ending in a
+  /// DISCOVER MORE card.
+  List<Widget> _recommendedTeams(BuildContext c) {
+    final p = P.of(c);
+    return [
+      Row(children: [
+        Expanded(
+            child: Text('RECOMMENDED TEAMS',
+                style: CM.caps.copyWith(color: p.ink3))),
+        Pressable(
+          onTap: () => go(c, const _ExploreTeamsScreen()),
+          semanticLabel: 'View all teams',
+          child: SizedBox(
+            height: S.tap - S.x2,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('VIEW ALL', style: CM.caps.copyWith(color: p.ink)),
+              const SizedBox(width: S.x2),
+              Icon(LucideIcons.arrowRight, size: I.sm, color: p.ink),
+            ]),
+          ),
+        ),
+      ]),
+      const SizedBox(height: S.x2),
+      SizedBox(
+        height: CM.card,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          children: [
+            for (final t in _recommended.take(6)) ...[
+              _TeamCard(t,
+                  width: CM.cardWide,
+                  onTap: () => go(c, _TeamDetailsScreen(teamId: t.id))),
+              const SizedBox(width: S.x2),
+            ],
+            _DiscoverCard(
+                onTap: () => go(c, const _ExploreTeamsScreen())),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// The ⋯ beside Teams: create, enter a code, explore.
+  Future<void> _teamsMenu(BuildContext c) async {
+    final pick = await AppSheet.open<String>(
+      c,
+      builder: (s) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(S.gutter, 0, S.gutter, S.x4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _actionRow(s, LucideIcons.circlePlus, 'Create team',
+                () => Navigator.of(s).pop('create')),
+            const SizedBox(height: S.x2),
+            _actionRow(s, LucideIcons.keyRound, 'Enter invite code',
+                () => Navigator.of(s).pop('code')),
+            const SizedBox(height: S.x2),
+            _actionRow(s, LucideIcons.compass, 'Explore teams',
+                () => Navigator.of(s).pop('explore')),
+            const SizedBox(height: S.x3),
+            TextAction('Cancel', () => Navigator.of(s).pop()),
+          ]),
+        ),
+      ),
+    );
+    if (!c.mounted) return;
+    switch (pick) {
+      case 'create':
+        go(c, const _CreateTeamFlow());
+      case 'code':
+        go(c, const _JoinByCodeScreen());
+      case 'explore':
+        go(c, const _ExploreTeamsScreen());
+    }
   }
 
   String get _rankTitle {
@@ -300,19 +377,17 @@ Widget _actionRow(BuildContext c, Object icon, String text, VoidCallback onTap) 
 /// reference's is.
 Color _rim(BuildContext c) => P.of(c).line.withValues(alpha: .6);
 
-/// A round icon button: filled (search) or in a hairline (more teams).
+/// A round icon button: filled (search).
 class _RoundButton extends StatelessWidget {
   final double size;
   final IconData icon;
   final String label;
-  final bool outline;
   final VoidCallback onTap;
   const _RoundButton(
       {required this.size,
       required this.icon,
       required this.label,
-      required this.onTap,
-      this.outline = false});
+      required this.onTap});
 
   @override
   Widget build(BuildContext c) {
@@ -328,9 +403,8 @@ class _RoundButton extends StatelessWidget {
             height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: outline ? null : p.card,
+              color: p.card,
               shape: BoxShape.circle,
-              border: outline ? Border.all(color: _rim(c), width: S.hair) : null,
             ),
             child: Icon(icon, size: I.md, color: p.ink),
           ),
@@ -404,32 +478,6 @@ class _GlowCard extends StatelessWidget {
                 child: body,
               )
             : body,
-      ),
-    );
-  }
-}
-
-/// A whole-width pill drawn in a hairline (DISCOVER MORE).
-class _OutlinePill extends StatelessWidget {
-  final String text, label;
-  final VoidCallback onTap;
-  const _OutlinePill(this.text, {required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: label,
-      child: Container(
-        height: CM.button,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: R.rButton,
-          border: Border.all(color: _rim(c), width: S.hair),
-        ),
-        child: Text(text.toUpperCase(),
-            style: CM.doorCaps.copyWith(color: p.ink, letterSpacing: 1.6)),
       ),
     );
   }
@@ -585,7 +633,7 @@ class _Sparks extends CustomPainter {
   bool shouldRepaint(_Sparks o) => o.color != color;
 }
 
-/// One of my teams: logo, name and size, and my rank in it.
+/// One of my teams: its logo and name in caps, and my rank in it.
 class _TeamRow extends StatelessWidget {
   final CommunityTeam team;
   final ({int? rank, int of})? rank;
@@ -597,49 +645,75 @@ class _TeamRow extends StatelessWidget {
     final p = P.of(c);
     final r = rank;
     final ranked = r?.rank != null;
-    final members = team.members ?? 0;
-    return _outlineRow(
-      c,
+    return Pressable(
       onTap: onTap,
-      label: team.name,
-      child: Row(children: [
-        TeamLogo(team.logo, size: CM.avatar),
-        const SizedBox(width: S.x3 + S.half),
-        Expanded(
-          child: Column(
+      semanticLabel: team.name,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: CM.teamRow),
+        padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
+        child: Row(children: [
+          TeamLogo(team.logo, size: CM.avatar),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Text(team.name.toUpperCase(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: CM.rowName.copyWith(color: p.ink)),
+          ),
+          if (team.unread > 0) ...[
+            Pill('${team.unread > 99 ? '99+' : team.unread} new', C.dialStrain),
+            const SizedBox(width: S.x2),
+          ],
+          Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(team.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CM.name.copyWith(color: p.ink)),
-                const SizedBox(height: S.half),
+                Text(ranked ? ordinal(r!.rank!) : '—',
+                    style: CM.rank.copyWith(color: p.ink)),
                 Text(
-                    '${groupThousands(members, compact: true)} '
-                    '${members == 1 ? 'member' : 'members'}',
+                    ranked
+                        ? 'of ${groupThousands(r!.of, compact: true)}'
+                        : 'Not ranked',
                     style: CM.line.copyWith(color: p.ink3)),
               ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The three hollow dots beside Teams.
+class _Dots extends StatelessWidget {
+  final VoidCallback onTap;
+  const _Dots({required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: 'More teams',
+      child: SizedBox(
+        width: S.tap + S.x2,
+        height: S.tap,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: S.x1),
+              Container(
+                width: S.x2,
+                height: S.x2,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: p.ink, width: S.hair),
+                ),
+              ),
+            ],
+          ]),
         ),
-        if (team.unread > 0) ...[
-          Pill('${team.unread > 99 ? '99+' : team.unread} new', C.dialStrain),
-          const SizedBox(width: S.x2),
-        ],
-        Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(ranked ? ordinal(r!.rank!) : '\u2014',
-                  style: CM.name.copyWith(
-                      color: p.ink, fontWeight: FontWeight.w800)),
-              const SizedBox(height: S.half),
-              Text(
-                  ranked
-                      ? 'of ${groupThousands(r!.of, compact: true)}'
-                      : 'Not ranked',
-                  style: CM.line.copyWith(color: p.ink3)),
-            ]),
-      ]),
+      ),
     );
   }
 }
@@ -662,32 +736,58 @@ class _TeamCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
         child: Stack(fit: StackFit.expand, children: [
-          Opacity(opacity: .55, child: TeamBanner(team.banner)),
+          Opacity(opacity: .7, child: TeamBanner(team.banner)),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [p.bg.withValues(alpha: 0), p.bg.withValues(alpha: .7)],
+                colors: [p.bg.withValues(alpha: 0), p.bg.withValues(alpha: .75)],
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(S.x3),
+            padding: const EdgeInsets.all(S.x2),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              TeamLogo(team.logo, size: S.x16),
-              const SizedBox(height: S.x3),
+              TeamLogo(team.logo, size: S.x12 + S.x2),
+              const SizedBox(height: S.x2),
               Text(team.name.toUpperCase(),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: F.head.copyWith(
-                      color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+                  style: CM.head.copyWith(color: p.ink, letterSpacing: 1.6)),
               const SizedBox(height: S.x1),
-              Text('${groupThousands(team.members)} members'.toUpperCase(),
-                  style: F.over.copyWith(color: p.ink2, letterSpacing: 1)),
+              Text('${team.members} members'.toUpperCase(),
+                  style: CM.tab.copyWith(color: p.ink2, letterSpacing: .8)),
             ]),
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The last card of the recommended row: a way to every public team.
+class _DiscoverCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _DiscoverCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: 'Discover more teams',
+      child: Container(
+        width: CM.cardWide,
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(LucideIcons.fileSearch, size: I.xl, color: p.ink3),
+          const SizedBox(height: S.x3),
+          Text('DISCOVER\nMORE',
+              textAlign: TextAlign.center,
+              style: CM.head.copyWith(color: p.ink, letterSpacing: 1.6)),
         ]),
       ),
     );

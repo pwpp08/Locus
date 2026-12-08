@@ -30,12 +30,15 @@ import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/catalogue.dart' show activityByName;
+import '../../compute/day_streak.dart' show DayStreak, StreakDay;
+import '../../compute/whoop_age.dart' show WhoopAgeResult;
 import '../profile/data_highlights.dart'
     show DataHighlightsScreen;
+import '../profile/my_profile.dart'
+    show PfAvatar, ProfileAction, ProfileGround, ProfileHeaderView;
 import '../profile/privacy_parts.dart';
 import '../screens/dial_parts.dart' show dialSeries;
 import '../screens/home_screen.dart' show go, repoOf;
-import '../screens/locus_age.dart' show locusAgeText;
 import '../ui2.dart';
 
 part 'community_parts.dart';

@@ -223,7 +223,7 @@ class DayPager extends StatelessWidget {
   static const _hit = S.tap;
   static const _pad = 21.5;
   static const _chevron = S.x3;
-  static final _r = BorderRadius.circular(S.x3 + S.half);
+  static final _r = BorderRadius.circular(S.x2);
 
   /// The width the pager takes round [label], unshrunk.
   static double _natural(BuildContext c, String label) {
@@ -795,7 +795,7 @@ class HomeAvatar extends StatelessWidget {
                   padding: const EdgeInsets.only(left: _padL, right: _padR),
                   decoration: BoxDecoration(
                     color: C.homeDateTrack,
-                    borderRadius: BorderRadius.circular(S.x4),
+                    borderRadius: BorderRadius.circular(S.x2),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

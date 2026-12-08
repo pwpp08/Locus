@@ -19,6 +19,7 @@ import '../../compute/day_streak.dart';
 import '../../compute/levels.dart';
 import '../../compute/profile.dart' show birthDateOf, wholeYearsOn;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
+import '../../data/countries.dart' show countryName;
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../state/ai_master.dart';
@@ -63,7 +64,10 @@ String profileLine(Map<String, dynamic> user, DateTime today) {
       : (user['age'] as num?)?.round();
   final city = (user['city'] as String?)?.trim() ?? '';
   final country = (user['country'] as String?)?.trim() ?? '';
-  final where = [city, country].where((e) => e.isNotEmpty).join(', ');
+  // "City, HU"; the country's name alone when there is no city.
+  final where = city.isEmpty
+      ? (countryName(country) ?? country)
+      : [city, country].where((e) => e.isNotEmpty).join(', ');
   return [
     if (n.user.isNotEmpty) '@${n.user}',
     if (age != null && age > 0) '$age',
@@ -78,15 +82,29 @@ class PfAvatar extends StatelessWidget {
   final double size;
   final Map<String, dynamic> user;
   final VoidCallback? onTap;
+
+  /// Someone else's picture, when this is not your own avatar: shown in the
+  /// circle instead of yours; null shows their initials.
+  final Widget? photo;
+
+  /// False for another person: your own picture is never read.
+  final bool mine;
   const PfAvatar(
-      {super.key, required this.size, this.user = const {}, this.onTap});
+      {super.key,
+      required this.size,
+      this.user = const {},
+      this.onTap,
+      this.photo,
+      this.mine = true});
 
   @override
   Widget build(BuildContext c) {
     final initials = initialsOf(user);
     final circle = ValueListenableBuilder<String?>(
-      valueListenable: ProfilePhoto.path,
-      builder: (c, path, _) => path != null
+      valueListenable: mine ? ProfilePhoto.path : _noPath,
+      builder: (c, path, _) => photo != null
+          ? SizedBox.square(dimension: size, child: ClipOval(child: photo))
+          : path != null
           ? Container(
               width: size,
               height: size,
@@ -123,11 +141,16 @@ class PfAvatar extends StatelessWidget {
   }
 }
 
+final ValueNotifier<String?> _noPath = ValueNotifier<String?>(null);
+
 /// What sits behind the whole page and its top bar: the page colour, and a
 /// soft wash of the profile picture fading into it (neutral slate when there
-/// is no picture).
+/// is no picture). [photo] is another person's picture, for their profile;
+/// without [mine] and without a photo it is the neutral slate.
 class ProfileGround extends StatelessWidget {
-  const ProfileGround({super.key});
+  final Widget? photo;
+  final bool mine;
+  const ProfileGround({super.key, this.photo, this.mine = true});
 
   @override
   Widget build(BuildContext c) => Positioned.fill(
@@ -139,9 +162,16 @@ class ProfileGround extends StatelessWidget {
               height: PF.washHeight,
               width: double.infinity,
               child: ValueListenableBuilder<String?>(
-                valueListenable: ProfilePhoto.path,
-                builder: (c, path, _) =>
-                    path == null ? const _Slate() : _Wash(path),
+                valueListenable: mine ? ProfilePhoto.path : _noPath,
+                builder: (c, path, _) => !mine
+                    ? (photo == null ? const _Slate() : _Wash(photo!))
+                    : path == null
+                        ? const _Slate()
+                        : _Wash(Image.file(File(path),
+                            fit: BoxFit.cover,
+                            cacheWidth: 160,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, _, _) => const _Slate())),
               ),
             ),
           ),
@@ -166,8 +196,8 @@ class _Slate extends StatelessWidget {
 }
 
 class _Wash extends StatelessWidget {
-  final String path;
-  const _Wash(this.path);
+  final Widget picture;
+  const _Wash(this.picture);
 
   @override
   Widget build(BuildContext c) => Stack(fit: StackFit.expand, children: [
@@ -177,11 +207,7 @@ class _Wash extends StatelessWidget {
                 sigmaX: PF.washBlur,
                 sigmaY: PF.washBlur,
                 tileMode: TileMode.mirror),
-            child: Image.file(File(path),
-                fit: BoxFit.cover,
-                cacheWidth: 160,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const _Slate()),
+            child: picture,
           ),
         ),
         const DecoratedBox(
@@ -313,134 +339,213 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
     final whole = (user['name'] as String?)?.trim().isNotEmpty == true
         ? (user['name'] as String).trim()
         : [n.first, n.last].where((e) => e.isNotEmpty).join(' ');
-    final line = profileLine(user, DateTime.now());
     final stand = LevelStanding(_recoveries ?? 0);
-    final r = _age ?? const WhoopAgeResult(why: 'no_data');
-    final days = _streak?.current ?? 0;
-    final joined = _joined;
+    return ProfileHeaderView(
+      avatar: PfAvatar(
+        size: PF.photo,
+        user: user,
+        onTap: () => changeProfilePhoto(c),
+      ),
+      name: whole,
+      line: profileLine(user, DateTime.now()),
+      joined: _joined,
+      recoveries: stand.recoveries,
+      age: _age ?? const WhoopAgeResult(why: 'no_data'),
+      streak: _streak ?? DayStreak.empty,
+      onLevel: () => goto(c, LevelsScreen(recoveries: stand.recoveries)),
+      onAge: () => goto(c, const LocusAgeScreen(page: true)),
+      onStreak: () => goto(c, DayStreakScreen(streak: _streak)),
+      onMemory: AiMaster.on ? () => _memory(c) : null,
+    );
+  }
+}
+
+/// The top of a profile, drawn from plain figures: your own (read by
+/// [MyProfileHeader]) or another person's (the community's member page). A
+/// block whose figure is null is not drawn at all, and a card with no
+/// callback is not a button.
+class ProfileHeaderView extends StatelessWidget {
+  /// The picture, [PF.photo] wide.
+  final Widget avatar;
+  final String name, line;
+
+  /// Under the name line, e.g. their follower counts.
+  final Widget? extra;
+
+  /// At the right of the name: your own page has none (its gear is in the
+  /// bar); another person's has Follow.
+  final Widget? action;
+  final DateTime? joined;
+
+  /// Null hides the Level card; [age] the Locus Age card; [streak] the row.
+  final int? recoveries;
+  final WhoopAgeResult? age;
+  final DayStreak? streak;
+  final VoidCallback? onLevel, onAge, onStreak, onMemory;
+
+  /// The line under LOCUS AGE when it should not be the gap to the real age
+  /// (another person's birthday may not be shared).
+  final String? ageSub;
+  const ProfileHeaderView({
+    super.key,
+    required this.avatar,
+    required this.name,
+    this.line = '',
+    this.extra,
+    this.action,
+    this.joined,
+    this.recoveries,
+    this.age,
+    this.streak,
+    this.onLevel,
+    this.onAge,
+    this.onStreak,
+    this.onMemory,
+    this.ageSub,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final stand = recoveries == null ? null : LevelStanding(recoveries!);
+    final r = age;
+    final st = streak;
+    final days = st?.current ?? 0;
+    final levelCard = stand == null
+        ? null
+        : _SquareCard(
+            title: 'LEVEL ${stand.level}',
+            sub: '${stand.recoveries} '
+                '${stand.recoveries == 1 ? 'Recovery' : 'Recoveries'}',
+            semantic: 'Level ${stand.level}, ${stand.recoveries} recoveries',
+            onTap: onLevel,
+            art: SizedBox(
+              height: PF.badge * 1.54,
+              child: OverflowBox(
+                maxHeight: PF.badge * LV.box,
+                child: LevelBadge(
+                  level: stand.level,
+                  unlocked: true,
+                  current: true,
+                  size: PF.badge,
+                ),
+              ),
+            ),
+          );
+    final ageCard = r == null
+        ? null
+        : _SquareCard(
+            title: 'LOCUS AGE',
+            sub: ageSub != null && r.whoopAge != null
+                ? ageSub!
+                : r.whoopAge != null
+                ? _gapWords(r.whoopAge!, r.age)
+                : switch (r.why) {
+                    'under_18' => 'under 18',
+                    'needs_age' => 'add your birthday',
+                    _ => 'no data',
+                  },
+            semantic: r.whoopAge == null
+                ? 'Locus Age, no data'
+                : 'Locus Age ${locusAgeText(r.whoopAge!)}',
+            onTap: onAge,
+            art: SizedBox(
+              height: PF.badge * 1.54,
+              child: Center(
+                child: _Orb(
+                  result: r,
+                  figure:
+                      r.whoopAge == null ? null : locusAgeText(r.whoopAge!),
+                ),
+              ),
+            ),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: PF.toPhoto),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: PfAvatar(
-            size: PF.photo,
-            user: user,
-            onTap: () => changeProfilePhoto(c),
-          ),
-        ),
+        Align(alignment: Alignment.centerLeft, child: avatar),
         const SizedBox(height: PF.photoToName),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (whole.isNotEmpty)
-              Text(whole,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: PF.name.copyWith(color: DC.pure)),
-            if (line.isNotEmpty) ...[
-              const SizedBox(height: PF.nameToSub),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(line,
-                    maxLines: 1, style: PF.sub.copyWith(color: PF.soft)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (name.isNotEmpty)
+                    Text(name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: PF.name.copyWith(color: DC.pure)),
+                  if (line.isNotEmpty) ...[
+                    const SizedBox(height: PF.nameToSub),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(line,
+                          maxLines: 1,
+                          style: PF.sub.copyWith(color: PF.soft)),
+                    ),
+                  ],
+                  ?extra,
+                ],
               ),
+            ),
+            if (action != null) ...[
+              const SizedBox(width: PF.editGap),
+              action!,
             ],
           ],
         ),
         if (joined != null) ...[
           const SizedBox(height: PF.toSince),
-          _Since(joined),
+          _Since(joined!),
         ],
-        const SizedBox(height: PF.toCards),
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(
-              child: _SquareCard(
-                title: 'LEVEL ${stand.level}',
-                sub: '${stand.recoveries} '
-                    '${stand.recoveries == 1 ? 'Recovery' : 'Recoveries'}',
-                semantic:
-                    'Level ${stand.level}, ${stand.recoveries} recoveries',
-                onTap: () =>
-                    goto(c, LevelsScreen(recoveries: stand.recoveries)),
-                art: SizedBox(
-                  height: PF.badge * 1.54,
-                  child: OverflowBox(
-                    maxHeight: PF.badge * LV.box,
-                    child: LevelBadge(
-                      level: stand.level,
-                      unlocked: true,
-                      current: true,
-                      size: PF.badge,
-                    ),
-                  ),
+        if (levelCard != null || ageCard != null) ...[
+          const SizedBox(height: PF.toCards),
+          IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (levelCard != null) Expanded(child: levelCard),
+              if (levelCard != null && ageCard != null)
+                const SizedBox(width: PF.cardGap),
+              if (ageCard != null) Expanded(child: ageCard),
+            ]),
+          ),
+        ],
+        if (st != null) ...[
+          const SizedBox(height: PF.cardGap),
+          _RowCard(
+            semantic: 'Day streak, $days ${days == 1 ? 'day' : 'days'}',
+            onTap: onStreak,
+            children: [
+              Expanded(
+                child: Text('DAY STREAK',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PF.cardTitle.copyWith(color: DC.pure)),
+              ),
+              StreakFlame(
+                  size: PF.flame,
+                  lit: days > 0,
+                  tier: FlameTier.of(days, frozen: st.frozen)),
+              const SizedBox(width: S.x2),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: S.x16 + S.x10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$days ${days == 1 ? 'Day' : 'Days'}',
+                      style: PF.streakValue.copyWith(color: DC.pure)),
                 ),
               ),
-            ),
-            const SizedBox(width: PF.cardGap),
-            Expanded(
-              child: _SquareCard(
-                title: 'LOCUS AGE',
-                sub: r.whoopAge != null
-                    ? _gapWords(r.whoopAge!, r.age)
-                    : switch (r.why) {
-                        'under_18' => 'under 18',
-                        'needs_age' => 'add your birthday',
-                        _ => 'no data',
-                      },
-                semantic: r.whoopAge == null
-                    ? 'Locus Age, no data'
-                    : 'Locus Age ${locusAgeText(r.whoopAge!)}',
-                onTap: () => goto(c, const LocusAgeScreen(page: true)),
-                art: SizedBox(
-                  height: PF.badge * 1.54,
-                  child: Center(
-                    child: _Orb(
-                      result: r,
-                      figure: r.whoopAge == null
-                          ? null
-                          : locusAgeText(r.whoopAge!),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ]),
-        ),
-        const SizedBox(height: PF.cardGap),
-        _RowCard(
-          semantic: 'Day streak, $days ${days == 1 ? 'day' : 'days'}',
-          onTap: () => goto(c, DayStreakScreen(streak: _streak)),
-          children: [
-            Expanded(
-              child: Text('DAY STREAK',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: PF.cardTitle.copyWith(color: DC.pure)),
-            ),
-            StreakFlame(
-                size: PF.flame,
-                lit: days > 0,
-                tier: FlameTier.of(days, frozen: _streak?.frozen ?? false)),
-            const SizedBox(width: S.x2),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: S.x16 + S.x10),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('$days ${days == 1 ? 'Day' : 'Days'}',
-                    style: PF.streakValue.copyWith(color: DC.pure)),
-              ),
-            ),
-          ],
-        ),
-        if (AiMaster.on) ...[
+            ],
+          ),
+        ],
+        if (onMemory != null) ...[
           const SizedBox(height: PF.cardGap),
           _RowCard(
             semantic: 'My memory',
-            onTap: () => _memory(c),
+            onTap: onMemory,
             gradient: const LinearGradient(
               colors: [PF.memoryA, PF.memoryB, PF.memoryC],
             ),
@@ -467,6 +572,44 @@ class _MyProfileHeaderState extends State<MyProfileHeader> {
       ],
     );
   }
+}
+
+/// The one button beside another person's name: Follow, Requested,
+/// Following. A soft pill like the reference's Edit; [busy] ignores taps.
+class ProfileAction extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool busy;
+  final VoidCallback? onTap;
+  const ProfileAction(
+      {super.key,
+      required this.label,
+      required this.icon,
+      this.busy = false,
+      this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: busy ? null : onTap,
+        semanticLabel: label,
+        child: Container(
+          constraints: const BoxConstraints(
+              minWidth: PF.editW, minHeight: PF.editH),
+          padding: const EdgeInsets.symmetric(horizontal: S.x3),
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+              color: PF.edit,
+              borderRadius: BorderRadius.all(Radius.circular(PF.editRadius))),
+          child: ExcludeSemantics(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: I.md, color: DC.pure),
+              const SizedBox(width: S.x2),
+              Text(label.toUpperCase(),
+                  maxLines: 1, style: PF.cardTitle.copyWith(color: DC.pure)),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// "Member since April 2025", the mark in a ring at the left.
@@ -533,7 +676,7 @@ const _chevron = Icon(LucideIcons.chevronRight, size: I.lg, color: PF.chevron);
 class _SquareCard extends StatelessWidget {
   final Widget art;
   final String title, sub, semantic;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   const _SquareCard({
     required this.art,
     required this.title,
@@ -550,8 +693,9 @@ class _SquareCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: PF.cardH),
           decoration: _cardGround(),
           child: Stack(children: [
-            const Positioned(
-                top: PF.chevronTop, right: PF.chevronRight, child: _chevron),
+            if (onTap != null)
+              const Positioned(
+                  top: PF.chevronTop, right: PF.chevronRight, child: _chevron),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   S.x2, PF.artTop, S.x2, S.x5 - S.half),
@@ -585,7 +729,7 @@ class _SquareCard extends StatelessWidget {
 class _RowCard extends StatelessWidget {
   final List<Widget> children;
   final String semantic;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Gradient? gradient;
   const _RowCard({
     required this.children,
@@ -604,7 +748,10 @@ class _RowCard extends StatelessWidget {
               PF.cardPadX, S.x2, S.x4, S.x2),
           decoration: _cardGround(gradient),
           child: ExcludeSemantics(
-            child: Row(children: [...children, const SizedBox(width: S.x2), _chevron]),
+            child: Row(children: [
+              ...children,
+              if (onTap != null) ...[const SizedBox(width: S.x2), _chevron],
+            ]),
           ),
         ),
       );

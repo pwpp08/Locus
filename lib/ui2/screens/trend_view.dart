@@ -130,6 +130,10 @@ class TrendMetric {
   /// stress: hours of high stress over columns of low, medium and high).
   final bool stackPercent;
 
+  /// Logged on some days only (a weight): every reading is a point, and the
+  /// line is drawn across the days between.
+  final bool sparse;
+
   const TrendMetric(
     this.id,
     this.title,
@@ -148,6 +152,7 @@ class TrendMetric {
     this.cumulative = false,
     this.absent,
     this.stackPercent = false,
+    this.sparse = false,
   });
 }
 
@@ -455,6 +460,7 @@ const kWeightTrend = TrendMetric(
   TrendFmt.decimal1,
   unit: 'kg',
   line: true,
+  sparse: true,
 );
 const kWeightTrendLb = TrendMetric(
   'weight',
@@ -464,6 +470,7 @@ const kWeightTrendLb = TrendMetric(
   TrendFmt.decimal1,
   unit: 'lb',
   line: true,
+  sparse: true,
 );
 
 TrendMetric? trendMetricOf(String id) {
@@ -3456,6 +3463,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         band: band,
         color: color,
         markers: week,
+        sparse: m.sparse,
         // Every line view ends on a ring and its figure, the latest day.
         lastLabel: () {
           final real = [for (final b in bars) ?b.v];
@@ -3932,6 +3940,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     return ScrubMonths(
       days: dayVals,
       months: marks,
+      sparse: m.sparse,
       lo: axis.lo,
       hi: axis.hi,
       ticks: axis.ticks,

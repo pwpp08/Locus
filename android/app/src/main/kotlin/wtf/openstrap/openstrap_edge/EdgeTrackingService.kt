@@ -199,8 +199,8 @@ class EdgeTrackingService : Service() {
  *  notifier can put it back when a session ends. */
 fun EdgeTrackingService.Companion.baseNotification(ctx: Context): Notification =
         NotificationCompat.Builder(ctx, "edge_tracking")
-            .setContentTitle("Edge Tracking")
-            .setContentText("Keeping your strap in sync")
+            .setContentTitle("Band Sync")
+            .setContentText("Keeping your band connected.")
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setOngoing(true)
             .setSilent(true)

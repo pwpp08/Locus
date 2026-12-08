@@ -44,6 +44,15 @@ class SetupFrame extends StatelessWidget {
   /// The room between the picture and the headline.
   final double titleGap;
 
+  /// A quiet SKIP at the top right, for a question that may go unanswered.
+  final VoidCallback? onSkip;
+
+  /// A search box and the list under it, for a page that picks from many
+  /// rows. The list fills what is left above NEXT and scrolls itself; with
+  /// the keyboard up the picture and the headline give way to it.
+  final Widget? search;
+  final Widget? list;
+
   const SetupFrame({
     super.key,
     required this.title,
@@ -57,6 +66,9 @@ class SetupFrame extends StatelessWidget {
     this.finish = false,
     this.pictureTop = S.x16 + S.x8 + S.x1 - S.half,
     this.titleGap = S.x8,
+    this.onSkip,
+    this.search,
+    this.list,
   });
 
   /// The screen height the reference gaps were drawn for. A shorter one gives
@@ -86,7 +98,30 @@ class SetupFrame extends StatelessWidget {
                 children: [
                   SizedBox(
                     height: S.x12 + S.x2,
-                    child: Align(
+                    child: Stack(fit: StackFit.expand, children: [
+                      if (onSkip case final skip?)
+                        PositionedDirectional(
+                          end: 0,
+                          top: 0,
+                          bottom: 0,
+                          child: Pressable(
+                            semanticLabel: 'Skip',
+                            onTap: skip,
+                            child: SizedBox(
+                              height: S.tap,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                    start: S.x3, end: S.x3),
+                                child: Center(
+                                  child: Text('SKIP',
+                                      style: OB.caps
+                                          .copyWith(color: OB.label)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: onBack == null
                           ? null
@@ -106,11 +141,58 @@ class SetupFrame extends StatelessWidget {
                                 ),
                               ),
                             ),
-                    ),
+                      ),
+                    ]),
                   ),
                   // With the keyboard up the page keeps its size and
                   // scrolls; otherwise it shrinks as one piece to fit. The
                   // same widgets either way, so a field keeps its focus.
+                  if (list case final rows?)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (!typing)
+                            Flexible(
+                              flex: 0,
+                              child: SingleChildScrollView(
+                                physics: const NeverScrollableScrollPhysics(),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (picture case final pic?) ...[
+                                      SizedBox(height: top),
+                                      Align(
+                                          alignment: AlignmentDirectional
+                                              .centerStart,
+                                          child: pic),
+                                      const SizedBox(height: S.x6),
+                                    ],
+                                    Semantics(
+                                      header: true,
+                                      child: Text(title,
+                                          style: OB.title
+                                              .copyWith(color: DC.pure)),
+                                    ),
+                                    if (body case final b?) ...[
+                                      const SizedBox(height: S.x2),
+                                      Text(b,
+                                          style: OB.body
+                                              .copyWith(color: OB.sub)),
+                                    ],
+                                    const SizedBox(height: S.x6),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ?search,
+                          const SizedBox(height: S.x3),
+                          Expanded(child: rows),
+                        ],
+                      ),
+                    )
+                  else
                   Expanded(
                     child: LayoutBuilder(
                       builder: (c, room) => SingleChildScrollView(
@@ -753,4 +835,219 @@ class _ClipboardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ClipboardPainter old) => false;
+}
+
+/// A search box: a magnifier, then the typed words, on the setup field's well.
+class SetupSearch extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String>? onChanged;
+
+  const SetupSearch(this.controller,
+      {super.key, required this.hint, this.onChanged});
+
+  @override
+  Widget build(BuildContext c) => Container(
+        height: S.x10 + S.half + S.hair,
+        padding: const EdgeInsets.symmetric(horizontal: S.x4),
+        decoration: BoxDecoration(
+          color: OB.field,
+          borderRadius: R.rLg,
+          border: Border.all(color: OB.fieldEdge, width: S.hair),
+        ),
+        child: Row(children: [
+          const Icon(LucideIcons.search, size: I.md, color: OB.label),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: AppField(
+              controller: controller,
+              bare: true,
+              hint: hint,
+              semanticLabel: hint,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.search,
+              autocorrect: false,
+              onChanged: onChanged,
+              textStyle: OB.input.copyWith(color: DC.pure),
+            ),
+          ),
+        ]),
+      );
+}
+
+/// Rows to pick one from, each a dark tile with an optional lead (a flag) and
+/// the name in tracked capitals; the chosen one turns white.
+class SetupList extends StatelessWidget {
+  /// (lead, label) pairs; an empty lead shows none.
+  final List<(String, String)> rows;
+  final int? chosen;
+  final ValueChanged<int> onChoose;
+
+  const SetupList(this.rows,
+      {super.key, required this.chosen, required this.onChoose});
+
+  @override
+  Widget build(BuildContext c) => ListView.separated(
+        padding: const EdgeInsets.only(bottom: S.x2),
+        itemCount: rows.length,
+        separatorBuilder: (_, _) => const SizedBox(height: S.x3 - S.hair),
+        itemBuilder: (c, i) {
+          final on = i == chosen;
+          final (lead, label) = rows[i];
+          return Semantics(
+            selected: on,
+            button: true,
+            child: Pressable(
+              onTap: () => onChoose(i),
+              semanticLabel: label,
+              child: AnimatedContainer(
+                duration: motion(c, Motion.fast),
+                height: S.x12 + S.x2 - S.hair,
+                padding: const EdgeInsets.symmetric(horizontal: S.x4),
+                alignment: AlignmentDirectional.centerStart,
+                decoration: BoxDecoration(
+                  color: on ? OB.chosen : OB.choice,
+                  borderRadius: R.rLg,
+                ),
+                child: Row(children: [
+                  if (lead.isNotEmpty) ...[
+                    ExcludeSemantics(
+                        child: Text(lead, style: OB.button)),
+                    const SizedBox(width: S.x3),
+                  ],
+                  Expanded(
+                    child: Text(label.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: OB.caps.copyWith(
+                            color: on ? OB.chosenInk : DC.pure,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
+}
+
+/// A globe in the pictures' metal, a blue pin on its shoulder: where you
+/// live. Decorative.
+class GlobePicture extends StatelessWidget {
+  const GlobePicture({super.key});
+
+  @override
+  Widget build(BuildContext c) => const ExcludeSemantics(
+        child: CustomPaint(
+            size: Size(S.x16 + S.x3, S.x16 + S.x3),
+            painter: _GlobePainter()),
+      );
+}
+
+class _GlobePainter extends CustomPainter {
+  const _GlobePainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width;
+    final c = Offset(w * .54, w * .56);
+    final r = w * .40;
+    final ball = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-.4, -.5),
+            colors: [OB.metalLit, OB.metal, OB.metalDark],
+            stops: [0, .55, 1],
+          ).createShader(ball));
+    // Meridians and parallels, faint.
+    final grid = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .012
+      ..color = OB.metalDeep.withValues(alpha: .6);
+    canvas.save();
+    canvas.clipPath(Path()..addOval(ball));
+    for (final k in [.38, .72]) {
+      canvas.drawOval(
+          Rect.fromCenter(center: c, width: r * 2 * k, height: r * 2), grid);
+    }
+    canvas.drawLine(Offset(c.dx, c.dy - r), Offset(c.dx, c.dy + r), grid);
+    for (final dy in [-.5, 0.0, .5]) {
+      canvas.drawLine(Offset(c.dx - r, c.dy + r * dy),
+          Offset(c.dx + r, c.dy + r * dy), grid);
+    }
+    canvas.restore();
+    // The pin on the upper left.
+    final pin = Offset(w * .20, w * .20);
+    canvas.drawCircle(pin, w * .09, Paint()..color = OB.lit);
+    canvas.drawCircle(pin.translate(-w * .02, -w * .025), w * .025,
+        Paint()..color = DC.pure.withValues(alpha: .6));
+  }
+
+  @override
+  bool shouldRepaint(_GlobePainter old) => false;
+}
+
+/// A magnifier over a place, a blue dot in the glass: which city. Decorative.
+class MagnifierPicture extends StatelessWidget {
+  const MagnifierPicture({super.key});
+
+  @override
+  Widget build(BuildContext c) => const ExcludeSemantics(
+        child: CustomPaint(
+            size: Size(S.x16 + S.x3, S.x16 + S.x3),
+            painter: _MagnifierPainter()),
+      );
+}
+
+class _MagnifierPainter extends CustomPainter {
+  const _MagnifierPainter();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width;
+    final c = Offset(w * .42, w * .42);
+    final r = w * .32;
+    // The handle.
+    canvas.drawLine(
+        c.translate(r * .72, r * .72),
+        Offset(w * .90, w * .90),
+        Paint()
+          ..color = OB.metalDark
+          ..strokeWidth = w * .12
+          ..strokeCap = StrokeCap.round);
+    // The glass, a rim round a dark lens.
+    canvas.drawCircle(c, r, Paint()..color = OB.metalDeep);
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * .07
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [OB.metalLit, OB.metalDark],
+          ).createShader(Rect.fromCircle(center: c, radius: r)));
+    // A street or two in the lens, and the blue dot.
+    final road = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .02
+      ..strokeCap = StrokeCap.round
+      ..color = OB.metal;
+    canvas.drawPath(
+        Path()
+          ..moveTo(c.dx - r * .6, c.dy + r * .3)
+          ..quadraticBezierTo(c.dx, c.dy - r * .1, c.dx + r * .5, c.dy - r * .5),
+        road);
+    canvas.drawLine(Offset(c.dx - r * .1, c.dy - r * .55),
+        Offset(c.dx + r * .1, c.dy + r * .6), road);
+    canvas.drawCircle(c.translate(-r * .05, r * .02), w * .06,
+        Paint()..color = OB.lit);
+  }
+
+  @override
+  bool shouldRepaint(_MagnifierPainter old) => false;
 }

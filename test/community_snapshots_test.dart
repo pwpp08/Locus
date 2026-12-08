@@ -9,6 +9,7 @@
 @Tags(['snapshots'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -64,6 +65,26 @@ class _FakeCommunity extends CommunityService {
 
   final bool signedInNow;
   bool withTeams = true;
+  bool noMessages = false;
+
+  /// While set, joining, creating and leaving wait on it: the busy ring holds.
+  Completer<void>? gate;
+  @override
+  Future<String> joinByCode(String code) async {
+    await gate?.future;
+    return 't1';
+  }
+
+  @override
+  Future<String> createTeam(NewTeam t) async {
+    await gate?.future;
+    return 't1';
+  }
+
+  @override
+  Future<void> leaveTeam(String teamId) async {
+    await gate?.future;
+  }
 
   static final _crew = CommunityTeam('t1', 'Morning Crew', 'MRN42X',
       role: 'owner',
@@ -105,7 +126,8 @@ class _FakeCommunity extends CommunityService {
               hrv: 40 + ((seed * 3 + i) % 50).toDouble(),
               rhr: 48 + ((seed + i) % 14).toDouble(),
               calories: 1900 + ((seed * 97 + i * 31) % 1400).toDouble(),
-              hrMax: 150 + ((seed + i * 3) % 40).toDouble()),
+              hrMax: 150 + ((seed + i * 3) % 40).toDouble(),
+              updatedAt: DateTime(2026, 12, 8, 17, 2)),
       ];
 
   @override
@@ -202,7 +224,10 @@ class _FakeCommunity extends CommunityService {
         _h('u9', 'Danny Ng', 'dng', 10, followsMe: true),
       ];
   @override
-  Future<List<ChatMessage>> messages(String teamId, {int limit = 80}) async => [
+  Future<List<ChatMessage>> messages(String teamId, {int limit = 80}) async =>
+      noMessages ? const [] : _messageList(teamId);
+
+  List<ChatMessage> _messageList(String teamId) => [
         ChatMessage(1, teamId, 'u1', 'Who is in for the 6am loop tomorrow?',
             _day(1).add(const Duration(hours: 21, minutes: 4))),
         ChatMessage(2, teamId, 'u3', 'Me. Recovery is green for once.',
@@ -347,6 +372,7 @@ void main() {
 
   Finder? find1(String s) {
     for (final f in [
+      find.byWidgetPredicate((w) => w is Pressable && w.semanticLabel == s),
       find.bySemanticsLabel(s),
       find.text(s),
       find.text(s.toUpperCase()),
@@ -433,6 +459,13 @@ void main() {
       await tap(t, 'Submit code');
       await settle(t, 10);
       await shot(t, '12_team_details');
+      final svc = CommunityService.instance as _FakeCommunity;
+      svc.gate = Completer<void>();
+      await tap(t, 'Join team');
+      await shot(t, '13_joining_ring');
+      svc.gate!.complete();
+      await settle(t, 10);
+      await shot(t, '14_joined_board');
     });
 
     await run(t, 'create', _FakeCommunity(), () async {
@@ -449,12 +482,20 @@ void main() {
       await shot(t, '23_create_logo');
       await tap(t, 'NEXT');
       await shot(t, '24_create_boards');
+      final svc = CommunityService.instance as _FakeCommunity;
+      svc.gate = Completer<void>();
+      await tap(t, 'Create team');
+      await shot(t, '25_creating_ring');
+      svc.gate!.complete();
+      await settle(t, 10);
+      await shot(t, '26_created');
     });
 
     await run(t, 'team', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
       await tap(t, 'Morning Crew');
+      await tap(t, 'strain');
       await shot(t, '30_team_board_strain');
       await tap(t, 'info');
       await shot(t, '31_team_info');
@@ -468,6 +509,17 @@ void main() {
       await shot(t, '34_team_board_sleep');
       await tap(t, 'Filter');
       await shot(t, '35_board_filter');
+    });
+
+    await run(t, 'chat empty', _FakeCommunity()..noMessages = true, () async {
+      await t.pumpWidget(_app(const CommunityScreen(tab: true)));
+      await settle(t);
+      await tap(t, 'Morning Crew');
+      await tap(t, 'chat');
+      await shot(t, '32_chat_empty');
+      await t.enterText(find.byType(EditableText).first, 'Testing');
+      await settle(t, 2);
+      await shot(t, '32_chat_typed');
     });
 
     await run(t, 'team menu', _FakeCommunity(), () async {
@@ -493,6 +545,22 @@ void main() {
       await shot(t, '37_manage_team');
     });
 
+    await run(t, 'leave', _FakeCommunity(), () async {
+      await t.pumpWidget(_app(const CommunityScreen(tab: true)));
+      await settle(t);
+      await tap(t, 'Budapest Runners');
+      await tap(t, 'strain');
+      await tap(t, 'Team options');
+      await tap(t, 'Leave team');
+      await shot(t, '46_leave_confirm');
+      final svc = CommunityService.instance as _FakeCommunity;
+      svc.gate = Completer<void>();
+      await tap(t, 'Yes');
+      await shot(t, '47_leaving_ring');
+      svc.gate!.complete();
+      await settle(t, 6);
+    });
+
     await run(t, 'share data', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
@@ -509,7 +577,7 @@ void main() {
       await shot(t, '40_humans_following');
       await tap(t, 'Lake Swimmers');
       await shot(t, '45_invited_team');
-      await tap(t, 'Back');
+      await t.tap(find.byIcon(LucideIcons.chevronLeft).last, warnIfMissed: false);
       await settle(t);
       await tap(t, 'Followers (');
       await shot(t, '41_humans_followers');
@@ -544,7 +612,7 @@ void main() {
     await run(t, 'explore', _FakeCommunity(), () async {
       await t.pumpWidget(_app(const CommunityScreen(tab: true)));
       await settle(t);
-      await tap(t, 'Discover more');
+      await tap(t, 'View all teams');
       await shot(t, '60_explore_teams');
     });
   });

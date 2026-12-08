@@ -65,13 +65,6 @@ class _TeamScreenState extends State<TeamScreen> {
     }
   }
 
-  Color _tabInk(_Tab t, P p) => switch (t) {
-        _Tab.strain => C.dialStrain,
-        _Tab.recovery => C.recGreen,
-        _Tab.sleep => C.dialSleep,
-        _ => p.ink,
-      };
-
   Future<void> _menu() async {
     final c = context;
     final pick = await AppSheet.open<String>(
@@ -131,130 +124,151 @@ class _TeamScreenState extends State<TeamScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final tabs = _tabs;
+    // The banner sits behind the header and the tabs, as on the reference;
+    // INFO lets it run on down the page under the logo.
+    final top = MediaQuery.paddingOf(c).top;
+    const headH = S.x12 + S.x2;
+    const tabsH = S.x10;
+    final chrome = top + headH + tabsH;
+    final info = _tab == _Tab.info;
     return Scaffold(
-      body: SafeArea(
-          bottom: false,
+      body: Stack(children: [
+        if (!info)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _Backdrop(TeamBanner(_team.banner),
+                height: chrome + S.x4, strength: .45),
+          ),
+        Positioned.fill(
+          child: info
+              ? _InfoTab(
+                  team: _team,
+                  people: _people,
+                  topInset: chrome,
+                  onChanged: _loadPeople)
+              : Padding(
+                  padding: EdgeInsets.only(top: chrome),
+                  child: switch (_tab) {
+                    _Tab.chat => _ChatTab(team: _team, people: _people),
+                    _Tab.strain => _BoardTab(
+                        key: const ValueKey('strain'),
+                        team: _team,
+                        people: _people,
+                        metric: BoardMetric.strain),
+                    _Tab.recovery => _BoardTab(
+                        key: const ValueKey('recovery'),
+                        team: _team,
+                        people: _people,
+                        metric: BoardMetric.recovery),
+                    _ => _BoardTab(
+                        key: const ValueKey('sleep'),
+                        team: _team,
+                        people: _people,
+                        metric: BoardMetric.sleep),
+                  },
+                ),
+        ),
+        Positioned(
+          top: top,
+          left: 0,
+          right: 0,
           child: Column(children: [
-            // Solid, so the name and the tabs read the same over every
-            // banner: the picture lives inside the tabs, not behind them.
             SizedBox(
-              height: S.x16,
+              height: headH,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: S.x3),
+                padding: const EdgeInsets.symmetric(horizontal: S.x2),
                 child: Row(children: [
                   _RingButton(LucideIcons.chevronLeft, 'Back',
                       () => Navigator.maybePop(c)),
                   Expanded(
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          TeamLogo(_team.logo, size: S.x8),
-                          const SizedBox(width: S.x3),
-                          Flexible(
-                            child: Text(_team.name.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: F.caps.copyWith(
-                                    color: p.ink,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 2)),
-                          ),
-                        ]),
+                    child: Text(_team.name.toUpperCase(),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: CM.head.copyWith(color: p.ink)),
                   ),
                   _RingButton(LucideIcons.ellipsis, 'Team options', _menu),
                 ]),
               ),
             ),
             SizedBox(
-              height: S.x12,
+              height: tabsH,
               child: Row(children: [
                 for (final t in tabs)
                   Expanded(
                     child: Pressable(
                       onTap: () => setState(() => _tab = t),
                       semanticLabel: t.name,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Spacer(),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(t.name.toUpperCase(),
-                                style: F.over.copyWith(
-                                    color: t == _tab ? p.ink : p.ink3,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.4)),
+                      child: Center(
+                        child: IntrinsicWidth(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(t.name.toUpperCase(),
+                                  style: CM.tab.copyWith(
+                                      color: t == _tab ? p.ink : p.ink3)),
+                              const SizedBox(height: S.x1),
+                              Container(
+                                  height: S.half,
+                                  color: t == _tab ? p.ink : null),
+                            ],
                           ),
-                          const Spacer(),
-                          AnimatedContainer(
-                            duration: Motion.fast,
-                            height: S.x1,
-                            color: t == _tab ? _tabInk(t, p) : null,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
               ]),
             ),
-            Divider(color: p.line, height: S.hair),
-            Expanded(
-              child: switch (_tab) {
-                _Tab.info => _InfoTab(
-                    team: _team, people: _people, onChanged: _loadPeople),
-                _Tab.chat => _ChatTab(team: _team, people: _people),
-                _Tab.strain => _BoardTab(
-                    key: const ValueKey('strain'),
-                    team: _team,
-                    people: _people,
-                    metric: BoardMetric.strain),
-                _Tab.recovery => _BoardTab(
-                    key: const ValueKey('recovery'),
-                    team: _team,
-                    people: _people,
-                    metric: BoardMetric.recovery),
-                _Tab.sleep => _BoardTab(
-                    key: const ValueKey('sleep'),
-                    team: _team,
-                    people: _people,
-                    metric: BoardMetric.sleep),
-              },
-            ),
           ]),
         ),
+      ]),
     );
   }
 }
 
-/// INFO: logo and name, about, what it shares, and its people (7.4, 1.10).
+/// INFO: the banner under the header, logo and name over its foot, about,
+/// what it shares, and its people (7.4, 1.10).
 class _InfoTab extends StatelessWidget {
   final CommunityTeam team;
   final List<TeamPerson> people;
+  final double topInset;
   final Future<void> Function() onChanged;
-  const _InfoTab({required this.team, required this.people, required this.onChanged});
+  const _InfoTab(
+      {required this.team,
+      required this.people,
+      required this.topInset,
+      required this.onChanged});
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final n = team.members ?? people.length;
-    const logo = S.x16 + S.x4;
     return ListView(
-      padding: const EdgeInsets.only(bottom: S.x10),
+      padding: EdgeInsets.only(bottom: S.x10 + MediaQuery.paddingOf(c).bottom),
       children: [
-        Stack(clipBehavior: Clip.none, children: [
-          _Backdrop(TeamBanner(team.banner), height: S.x16 * 2.6, strength: .95),
+        Stack(children: [
+          _Backdrop(TeamBanner(team.banner),
+              height: topInset + S.x16 * 3.4, strength: 1),
           Positioned(
             left: S.gutter,
-            bottom: -logo / 2,
-            child: Container(
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle, border: Border.all(color: p.bg, width: 4)),
-              child: TeamLogo(team.logo, size: logo),
-            ),
+            right: S.gutter,
+            bottom: S.x2,
+            child: Row(children: [
+              TeamLogo(team.logo, size: S.x12 + S.x4),
+              const SizedBox(width: S.x4),
+              Expanded(
+                child: Text(team.name.toUpperCase(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CM.teamName.copyWith(color: p.ink)),
+              ),
+            ]),
           ),
         ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(S.gutter, logo / 2 + S.x4, S.gutter, 0),
+          padding: const EdgeInsets.fromLTRB(S.gutter, S.x5, S.gutter, 0),
           child: _infoBody(c, p, team, n),
         ),
       ],
@@ -265,14 +279,10 @@ class _InfoTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(team.name.toUpperCase(),
-            style: F.t2.copyWith(
-                color: p.ink, fontWeight: FontWeight.w800, letterSpacing: 2)),
-        const SizedBox(height: S.x6),
         _label(c, 'About'),
         const SizedBox(height: S.x2),
         if (team.description.isNotEmpty)
-          Text(team.description, style: F.body.copyWith(color: p.ink2))
+          Text(team.description, style: CM.info.copyWith(color: p.ink2))
         else if (team.isAdmin)
           Align(
             alignment: Alignment.centerLeft,
@@ -287,11 +297,11 @@ class _InfoTab extends StatelessWidget {
                 }),
           )
         else
-          _grey(c, 'No description yet.'),
+          Text('No description yet.', style: CM.info.copyWith(color: p.ink3)),
         const SizedBox(height: S.x6),
         _label(c, 'Data sharing'),
         const SizedBox(height: S.x2),
-        _grey(c, team.boards.words),
+        Text(team.boards.words, style: CM.info.copyWith(color: p.ink3)),
         const SizedBox(height: S.x6),
         _label(c, n == 1 ? '1 member' : '${groupThousands(n)} members'),
         const SizedBox(height: S.x3),

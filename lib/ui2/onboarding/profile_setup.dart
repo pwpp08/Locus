@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/profile.dart' show birthDateOf, wholeYearsOn;
+import '../../data/countries.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
@@ -88,7 +89,7 @@ Map<String, dynamic> birthFields(DateTime b) => {
 
 /// How far through setup each page is, round the NEXT ring: they come after
 /// the device pages.
-const _progress = [.45, .55, .65, .75];
+const _progress = [.45, .55, .65, .75, .81, .87];
 
 class ProfileSetupView extends StatefulWidget {
   final Map<String, dynamic> initial;
@@ -119,12 +120,16 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
 
   void _next(Map<String, dynamic> f) {
     _fields.addAll(f);
-    if (_page < 3) {
+    if (_page < 5) {
       setState(() => _page++);
     } else {
       widget.onSave(Map.of(_fields));
     }
   }
+
+  /// Country skipped: the city question has no country to sit in, so setup
+  /// is done. Nothing is stored for either.
+  void _skipCountry() => widget.onSave(Map.of(_fields));
 
   void _back(BuildContext c) {
     if (_page > 0) {
@@ -150,8 +155,20 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
           progress: _progress[2],
           onBack: back,
           onDone: _next),
-      _ => SexPage(
+      3 => SexPage(
           initial: at, progress: _progress[3], onBack: back, onDone: _next),
+      4 => CountryPage(
+          initial: at,
+          progress: _progress[4],
+          onBack: back,
+          onDone: _next,
+          onSkip: _skipCountry),
+      _ => CityPage(
+          initial: at,
+          progress: _progress[5],
+          onBack: back,
+          onDone: _next,
+          onSkip: () => _next(const {})),
     };
     return AnimatedSwitcher(
       duration: motion(c, Motion.base),
@@ -571,6 +588,161 @@ class _SexPageState extends State<SexPage> {
           onChoose: (i) => setState(() => _sex = _keys[i]),
         ),
       ],
+    );
+  }
+}
+
+/// The flag for an ISO country code: its two letters as regional indicators.
+/// True when a word of [name] starts with [q] ("uni" finds United Kingdom,
+/// not Tunisia).
+bool _wordStarts(String name, String q) => name
+    .toLowerCase()
+    .split(RegExp(r'[\s\-(),.]+'))
+    .any((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q);
+
+String flagOf(String code) {
+  final k = code.toUpperCase();
+  if (k.length != 2) return '';
+  return String.fromCharCodes([for (final u in k.codeUnits) 0x1F1E6 + u - 65]);
+}
+
+/// "Where Do You Live?" — the country, from a searchable list. Skippable;
+/// stores the ISO code under 'country'.
+class CountryPage extends StatefulWidget {
+  final Map<String, dynamic> initial;
+  final ValueChanged<Map<String, dynamic>> onDone;
+  final VoidCallback onSkip;
+  final VoidCallback? onBack;
+  final double progress;
+  final String action;
+
+  /// Starts with this text typed in the search box, for a picture of one.
+  final String query;
+
+  const CountryPage({
+    super.key,
+    required this.onDone,
+    required this.onSkip,
+    this.initial = const {},
+    this.onBack,
+    this.progress = 0,
+    this.action = 'NEXT',
+    this.query = '',
+  });
+
+  @override
+  State<CountryPage> createState() => _CountryPageState();
+}
+
+class _CountryPageState extends State<CountryPage> {
+  late final _q = TextEditingController(text: widget.query);
+  late String? _code = () {
+    final k = (widget.initial['country'] as String?)?.toUpperCase();
+    return countryName(k) == null ? null : k;
+  }();
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final q = _q.text.trim().toLowerCase();
+    final shown = [
+      for (final k in kCountries)
+        if (q.isEmpty || _wordStarts(k.$2, q) || k.$1.toLowerCase() == q)
+          k,
+    ];
+    final at = shown.indexWhere((k) => k.$1 == _code);
+    return SetupFrame(
+      picture: const GlobePicture(),
+      pictureTop: S.x8 + S.x2,
+      title: 'Where Do You Live?',
+      body: 'It shows on your profile, under your name. You can skip this.',
+      progress: widget.progress,
+      action: widget.action,
+      onBack: widget.onBack,
+      onSkip: widget.onSkip,
+      onNext: _code == null ? null : () => widget.onDone({'country': _code}),
+      search: SetupSearch(_q,
+          hint: 'Search countries', onChanged: (_) => setState(() {})),
+      list: SetupList(
+        [for (final k in shown) (flagOf(k.$1), k.$2)],
+        chosen: at < 0 ? null : at,
+        onChoose: (i) => setState(() => _code = shown[i].$1),
+      ),
+    );
+  }
+}
+
+/// "Which City Do You Live In?" — free text, no list to ship: what is typed
+/// is itself the row to pick. Skippable; stores 'city'.
+class CityPage extends StatefulWidget {
+  final Map<String, dynamic> initial;
+  final ValueChanged<Map<String, dynamic>> onDone;
+  final VoidCallback onSkip;
+  final VoidCallback? onBack;
+  final double progress;
+  final String action;
+
+  /// Starts with this typed (and not yet picked), for a picture of one.
+  final String query;
+
+  const CityPage({
+    super.key,
+    required this.onDone,
+    required this.onSkip,
+    this.initial = const {},
+    this.onBack,
+    this.progress = 0,
+    this.action = 'NEXT',
+    this.query = '',
+  });
+
+  @override
+  State<CityPage> createState() => _CityPageState();
+}
+
+class _CityPageState extends State<CityPage> {
+  late final _q = TextEditingController(
+      text: widget.query.isNotEmpty
+          ? widget.query
+          : ((widget.initial['city'] as String?)?.trim() ?? ''));
+  late bool _picked =
+      widget.query.isEmpty && _q.text.trim().isNotEmpty;
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final city = _q.text.trim();
+    return SetupFrame(
+      picture: const MagnifierPicture(),
+      pictureTop: S.x8 + S.x2,
+      title: 'Which City Do You Live In?',
+      body: 'Type it as you write it. It shows on your profile, and you can '
+          'skip this.',
+      progress: widget.progress,
+      action: widget.action,
+      onBack: widget.onBack,
+      onSkip: widget.onSkip,
+      onNext: _picked && city.isNotEmpty
+          ? () => widget.onDone({'city': city})
+          : null,
+      search: SetupSearch(_q,
+          hint: 'Search cities',
+          onChanged: (_) => setState(() => _picked = false)),
+      list: SetupList(
+        [if (city.isNotEmpty) ('', city)],
+        chosen: _picked && city.isNotEmpty ? 0 : null,
+        onChoose: (_) => setState(() => _picked = true),
+      ),
     );
   }
 }

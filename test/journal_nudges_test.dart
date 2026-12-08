@@ -5,7 +5,7 @@ import 'package:openstrap_edge/notify/journal_nudges.dart';
 
 void main() {
   test('the title is constant and the line rotates through every variant', () {
-    expect(kJournalNudgeTitle, 'Your journal');
+    expect(kJournalNudgeTitle, 'Daily Journal');
     final seen = {
       for (var i = 0; i < kJournalNudges.length; i++)
         journalNudgeFor(DateTime(2026, 12, 1 + i)),

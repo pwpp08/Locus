@@ -123,10 +123,11 @@ Future<void> armAlarmHeadsUp(NotificationService svc, String? storedJson,
   final label = next.alarm.label.trim();
   await svc.scheduleAlarmHeadsUp(
     at: at,
-    title: 'Alarm in $kAlarmHeadsUpMin minutes',
+    title: 'Upcoming Alarm',
     body: label.isEmpty || label == 'Alarm'
-        ? formatClockOf(next.at)
-        : '${formatClockOf(next.at)} · $label',
+        ? 'Your ${formatClockOf(next.at)} alarm rings in $kAlarmHeadsUpMin minutes.'
+        : 'Your ${formatClockOf(next.at)} alarm ($label) rings in '
+            '$kAlarmHeadsUpMin minutes.',
     payload: alarmHeadsUpPayload(next.alarm.id),
   );
 }
@@ -136,7 +137,7 @@ Future<void> armAlarmHeadsUp(NotificationService svc, String? storedJson,
   final label = alarm.label.trim();
   return (
     title: label.isEmpty || label == 'Alarm' ? 'Alarm' : label,
-    body: formatClockOf(at),
+    body: 'Your ${formatClockOf(at)} alarm is ringing.',
   );
 }
 

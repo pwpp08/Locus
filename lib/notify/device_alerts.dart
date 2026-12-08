@@ -225,13 +225,13 @@ class DeviceAlerts {
   static String lowBatteryBody(double pct, double? drainPerHour) {
     final at = '${pct.round()}%';
     if (drainPerHour == null || drainPerHour <= 0) {
-      return 'Your band is at $at. Charge it before bed.';
+      return 'Your band is at $at. Charge it soon to keep tracking.';
     }
     final hours = pct / drainPerHour;
     final h = hours.round();
     return hours < 1
-        ? 'Your band is at $at and runs out within the hour. Charge it now.'
-        : '~${h}h left on your band ($at) - recharge tonight.';
+        ? 'Your band is at $at and may run out within the hour. Charge it now.'
+        : 'Your band has about $h hours left ($at). Time to charge.';
   }
 
   /// Completes when all queued alert work has settled. Tests only.
@@ -458,7 +458,7 @@ class DeviceAlerts {
               osId: NotificationService.idCharging,
               kind: 'band_charging_pct:${chargingTs ?? 0}:$pct',
               title: 'Charging',
-              body: 'Your band is at $pct%.',
+              body: 'Your band is at $pct% and charging.',
             )));
       }
     }
@@ -478,7 +478,7 @@ class DeviceAlerts {
             title: 'Charging',
             body: batteryPct == null
                 ? 'Your band is on the charger.'
-                : 'Your band is at ${batteryPct.round()}%.',
+                : 'Your band is at ${batteryPct.round()}% and charging.',
           )));
         if (dropped) {
           _chargeShownDay = shownBefore;
@@ -510,7 +510,7 @@ class DeviceAlerts {
             // needs the battery to climb past 25% or go on the charger, so the
             // percentage is a stable identity for THIS drain.
             kind: 'band_low:${batteryPct.round()}',
-            title: 'Low battery',
+            title: 'Low Battery',
             body: lowBatteryBody(batteryPct, drain),
           )));
       if (dropped) {
@@ -532,7 +532,7 @@ class DeviceAlerts {
             // One per charge: the latch above is the identity. The day prefix
             // in the dedupe key lets the retention sweep reach it.
             kind: 'band_full:${nowSec ~/ 3600}',
-            title: 'Fully charged',
+            title: 'Fully Charged',
             body: 'Your band is at 100%. You can take it off the charger.',
           )));
       if (dropped) {
