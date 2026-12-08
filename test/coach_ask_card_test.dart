@@ -14,8 +14,8 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 import 'support/fonts.dart';
 
-const _out = 'C:/Users/FELHAS~1/AppData/Local/Temp/claude/s/552226581074/'
-    'scratchpad/coach2';
+// Renders are written only when SHOTS_OUT names a folder (local review).
+final _out = Platform.environment['SHOTS_OUT'];
 
 Widget _host(Widget child, {GlobalKey? key}) => MaterialApp(
       theme: buildTheme(),
@@ -33,6 +33,7 @@ Widget _host(Widget child, {GlobalKey? key}) => MaterialApp(
     );
 
 Future<void> _png(WidgetTester t, GlobalKey key, String name) async {
+  if (_out == null) return;
   await t.runAsync(() async {
     final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final img = await b.toImage(pixelRatio: 2);

@@ -27,7 +27,8 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 import 'support/fonts.dart';
 
-const _out = 'C:/Users/FELHAS~1/AppData/Local/Temp/claude/s/552226581074/scratchpad';
+// Renders are written only when SHOTS_OUT names a folder (local review).
+final _out = Platform.environment['SHOTS_OUT'];
 final _shot = GlobalKey();
 
 Future<void> _settle(WidgetTester t, [int n = 12]) async {
@@ -66,6 +67,7 @@ Future<void> _scrollTo(WidgetTester t, Finder f) async {
 }
 
 Future<void> _snap(WidgetTester t, String name) async {
+  if (_out == null) return;
   await t.runAsync(() async {
     final b = _shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final im = await b.toImage(pixelRatio: 1);
