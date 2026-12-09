@@ -138,6 +138,7 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
   List<String> _steps = const [];
   bool _loaded = false;
   int? _at;
+  int _tab = 0;
 
   ExerciseDef? get _def => exerciseByKey(widget.exerciseKey);
 
@@ -221,41 +222,29 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
     }
 
     final at = _at != null && _at! < pts.length ? pts[_at!] : null;
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16),
+
+    Widget progress() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            NavBar(def?.label ?? widget.exerciseKey),
-            const SizedBox(height: S.x2),
-            LayoutBuilder(
-              builder: (_, box) => ExerciseImage(
-                def: def,
-                width: box.maxWidth,
-                height: box.maxWidth * 2 / 3 * .62,
-                radius: R.rXl,
-                animate: true,
-              ),
-            ),
-            const SizedBox(height: S.x5),
             if (!_loaded)
               const Center(child: CircularProgressIndicator())
             else if (r == null) ...[
               Text('No record yet',
-                  style: F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+                  style: F.stHead.copyWith(color: p.ink)),
               const SizedBox(height: S.x2),
               Text(
                   'Log a set of this lift and its record appears, or type one in.',
-                  style: F.body.copyWith(color: p.ink2, height: 1.4)),
+                  style: F.stBody.copyWith(color: p.ink2)),
               const SizedBox(height: S.x4),
               BigButton('Add a record', onTap: _edit),
             ] else ...[
               ScrubReadout(
-                caption: at == null
-                    ? 'PERSONAL RECORD'
-                    : date(at.ts),
+                caption: at == null ? 'PERSONAL RECORD' : date(at.ts),
+                captionStyle: F.stCaption,
+                gap: S.x2,
                 value: _fmt(at?.v ?? r.value),
                 unit: unit,
+                unitStyle: F.head,
                 under: Text(
                     at != null
                         ? 'Best of that session'
@@ -269,7 +258,10 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
               if (pts.length >= 2)
                 ScrubLine(
                   values: values,
-                  xLabels: [for (final e in pts) '${date(e.ts).split(' ').first}\n${date(e.ts).split(' ').last}'],
+                  xLabels: [
+                    for (final e in pts)
+                      '${date(e.ts).split(' ').first}\n${date(e.ts).split(' ').last}'
+                  ],
                   lo: lo,
                   hi: hi,
                   ticks: ticks,
@@ -286,7 +278,7 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
                 Text(
                     'Progress draws itself once this lift has been logged in '
                     'two sessions.',
-                    style: F.body.copyWith(color: p.ink3, height: 1.4)),
+                    style: F.stBody.copyWith(color: p.ink3)),
               const SizedBox(height: S.x5),
               BigButton('Change the record', onTap: _edit),
               if (r.typed) ...[
@@ -294,30 +286,215 @@ class _StrengthRecordScreenState extends State<StrengthRecordScreen> {
                 Center(child: TextAction('Remove the number I typed', _removePin)),
               ],
             ],
-            if (_steps.isNotEmpty) ...[
-              const SizedBox(height: S.x8),
-              Text('How it is done',
-                  style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-              const SizedBox(height: S.x3),
-              for (var i = 0; i < _steps.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: S.x3),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SizedBox(
-                      width: S.x6,
-                      child: Text('${i + 1}',
-                          style: F.num(F.body).copyWith(
-                              color: p.ink3, fontWeight: FontWeight.w700)),
-                    ),
-                    Expanded(
-                      child: Text(_steps[i],
-                          style: F.body.copyWith(color: p.ink2, height: 1.4)),
-                    ),
-                  ]),
-                ),
-            ],
           ],
-        ),
+        );
+
+    Widget history() => Column(children: [
+          if (pts.isEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Nothing logged for this lift yet.',
+                  style: F.stBody.copyWith(color: p.ink3)),
+            ),
+          for (final e in pts.reversed) ...[
+            Container(
+              height: S.x10 + S.x4,
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
+              child: Row(children: [
+                Text(_fmt(e.v),
+                    style: F.n24
+                        .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+                const SizedBox(width: S.x1),
+                Text(unit,
+                    style: F.cap.copyWith(
+                        color: p.ink2, fontWeight: FontWeight.w500)),
+                const Spacer(),
+                Text(
+                    DateTime.fromMillisecondsSinceEpoch(e.ts * 1000)
+                        .toIso8601String()
+                        .substring(0, 10),
+                    style: F.stNote.copyWith(color: p.ink3)),
+              ]),
+            ),
+            const SizedBox(height: S.x3),
+          ],
+        ]);
+
+    Widget how() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (def != null && def.equipment.isNotEmpty) ...[
+              Text('Equipment', style: F.stRow.copyWith(color: p.ink)),
+              const SizedBox(height: S.x1),
+              Text(def.equipment.join(', '),
+                  style: F.stBody.copyWith(color: p.ink2)),
+              const SizedBox(height: S.x4),
+            ],
+            if (def != null && def.primaryMuscles.isNotEmpty) ...[
+              Text('Muscle groups', style: F.stRow.copyWith(color: p.ink)),
+              const SizedBox(height: S.x1),
+              Text(def.primaryMuscles.join(', '),
+                  style: F.stBody.copyWith(color: p.ink2)),
+              const SizedBox(height: S.x4),
+            ],
+            if (_steps.isEmpty && (def == null || def.equipment.isEmpty))
+              Text('No instructions for this lift.',
+                  style: F.stBody.copyWith(color: p.ink3)),
+            for (var i = 0; i < _steps.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: S.x3),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                    width: S.x6,
+                    child: Text('${i + 1}',
+                        style: F.num(F.body).copyWith(
+                            color: p.ink3, fontWeight: FontWeight.w700)),
+                  ),
+                  Expanded(
+                    child: Text(_steps[i],
+                        style: F.stBody.copyWith(color: p.ink2)),
+                  ),
+                ]),
+              ),
+          ],
+        );
+
+    Widget pill(String label, int i) => Pressable(
+          onTap: () => setState(() => _tab = i),
+          semanticLabel: label,
+          child: Container(
+            height: S.x8 + S.half,
+            padding: const EdgeInsets.symmetric(horizontal: S.x3),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: i == _tab ? p.ink : p.card,
+              borderRadius: R.rPill,
+            ),
+            child: Text(label,
+                style: F.stBody.copyWith(
+                    color: i == _tab ? p.inkOn(p.ink) : p.ink, height: 1.2)),
+          ),
+        );
+
+    return Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: S.x16),
+        children: [
+          // The photo runs under the header and melts into the page.
+          SizedBox(
+            height: S.x16 * 3 + S.x12 + S.x3,
+            child: Stack(fit: StackFit.expand, children: [
+              LayoutBuilder(
+                builder: (_, box) => ExerciseImage(
+                  def: def,
+                  width: box.maxWidth,
+                  height: box.maxHeight,
+                  radius: BorderRadius.zero,
+                  animate: true,
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, .5, 1],
+                    colors: [
+                      C.char.withValues(alpha: .35),
+                      const Color(0x00000000),
+                      p.bg,
+                    ],
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: S.x3),
+                    child: SizedBox(
+                    height: S.x12,
+                    child: Row(children: [
+                      Pressable(
+                        onTap: () => Navigator.of(c).maybePop(),
+                        semanticLabel: 'Back',
+                        child: SizedBox(
+                          width: S.x12 + S.x4,
+                          height: S.x12,
+                          child: Center(
+                              child: BoldChevron(
+                                  left: true, color: p.ink, height: S.x5)),
+                        ),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Semantics(
+                            header: true,
+                            child: Text('EXERCISE DETAILS',
+                                style: F.stTitle.copyWith(color: p.ink)),
+                          ),
+                        ),
+                      ),
+                      Pressable(
+                        onTap: () => showInfoSheet(
+                            c,
+                            'Personal record',
+                            'Your record is the heaviest load you logged for '
+                                'this lift, or the most reps for one done '
+                                'with your body alone. You can type one in or '
+                                'change it; it stands until a logged set '
+                                'beats it.'),
+                        semanticLabel: 'About the record',
+                        child: SizedBox(
+                          width: S.x12 + S.x4,
+                          height: S.x12,
+                          child: Center(
+                            child: Container(
+                              width: S.x6 + S.x1,
+                              height: S.x6 + S.x1,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: p.ink, width: 1.5),
+                              ),
+                              child: Text('i',
+                                  style: F.head.copyWith(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  )),
+                ),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: S.gutter),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(def?.label ?? widget.exerciseKey,
+                  style: F.stHead.copyWith(color: p.ink)),
+              const SizedBox(height: S.x3),
+              Row(children: [
+                pill('Progress', 0),
+                const SizedBox(width: S.x2),
+                pill('History', 1),
+                const SizedBox(width: S.x2),
+                pill('Instructions', 2),
+              ]),
+              const SizedBox(height: S.x6),
+              switch (_tab) {
+                0 => progress(),
+                1 => history(),
+                _ => how(),
+              },
+            ]),
+          ),
+        ],
       ),
     );
   }

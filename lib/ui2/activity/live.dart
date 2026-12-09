@@ -39,18 +39,24 @@ import '../../live/live_activity.dart';
 import '../../state/prefs.dart';
 import '../../state/workout_alerts.dart';
 import '../../state/units_controller.dart';
+import 'package:provider/provider.dart' show ReadContext;
 import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../theme.dart';
+import '../sheet_parts.dart' show IconActionSheet, showCardDialog, CardDialog, CardButton;
 import 'catalogue.dart';
-import '../profile/profile.dart' show SetRow, settingsGroup;
-import 'exercise_image.dart';
 import 'exercise_picker.dart';
 import 'live_map.dart';
 import '../screens/workout_detail.dart' show WorkoutDetailScreen;
 import 'summary.dart';
+import 'live_strength_parts.dart';
+import '../screens/strength_detail.dart' show openExerciseDetail;
+import '../screens/strength_flow_parts.dart' show SwButton, SwCoachMark, SwDashed, SwHandle, SwTile;
+import '../../data/strength_store.dart' show PlannedExercise, PlannedSet;
+
+part 'live_strength.dart';
 
 /// What the band and the phone know right now. Read once per tick.
 ///
@@ -214,6 +220,11 @@ class ActivityHost {
   /// The stored row of a finished session, for the after-workout screen.
   final Future<Map<String, dynamic>?> Function(String id)? sessionRow;
 
+  /// Writes the sets, reps and loads the person ended a session with back to
+  /// the saved workout [id] it was started from.
+  final Future<void> Function(String id, List<PlannedExercise> plan)?
+      saveRoutine;
+
   const ActivityHost({
     this.feed,
     this.onStart,
@@ -225,6 +236,7 @@ class ActivityHost {
     this.endAt,
     this.discard,
     this.sessionRow,
+    this.saveRoutine,
   });
 
   /// No app behind the screens: they still render, nothing is persisted.
@@ -435,7 +447,8 @@ Widget liveFor(
         history: history,
         private: p,
         onFinish: onFinish,
-        onSets: host.onSets),
+        onSets: host.onSets,
+        onSaveRoutine: host.saveRoutine),
     Arch.laps => LiveSwim(a,
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     Arch.flow when !kMeasuredStillness.contains(a.typeKey) => LiveFlow(a,
@@ -543,6 +556,13 @@ class LiveShell extends StatefulWidget {
   /// the shell's own ListView).
   final bool scrollBody;
 
+  /// [bottom] draws its own padding and the safe area under it (a keypad that
+  /// reaches the screen's foot).
+  final bool bareBottom;
+
+  /// Shows the black SAVING… then SAVED pages while the session is written.
+  final bool savingPages;
+
   const LiveShell(
     this.a, {
     super.key,
@@ -559,6 +579,8 @@ class LiveShell extends StatefulWidget {
     this.leading,
     this.bottom,
     this.scrollBody = true,
+    this.bareBottom = false,
+    this.savingPages = false,
   });
 
   @override
@@ -650,6 +672,19 @@ class LiveShellState extends State<LiveShell> {
 
   bool _finishing = false;
 
+  /// Throws the session away: the app's open session is deleted, the draft is
+  /// cleared and every screen of the set-up goes with it.
+  Future<void> discard() async {
+    _t?.cancel();
+    final nav = Navigator.of(context);
+    final host = context.getInheritedWidgetOfExactType<_HostScope>()?.host;
+    try {
+      await host?.discard?.call();
+    } catch (_) {}
+    LiveDraft.clear();
+    nav.popUntil((r) => r.isFirst);
+  }
+
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
     // log twice; the second tap must do nothing at all.
@@ -685,13 +720,7 @@ class LiveShellState extends State<LiveShell> {
         return;
       }
       if (keep == DialogChoice.destructive) {
-        _t?.cancel();
-        final nav = Navigator.of(context);
-        try {
-          await host!.discard!();
-        } catch (_) {}
-        LiveDraft.clear();
-        nav.popUntil((r) => r.isFirst);
+        await discard();
         return;
       }
     }
@@ -707,11 +736,23 @@ class LiveShellState extends State<LiveShell> {
     // the retry instead of drawing a plausible summary of nothing.
     final onFinish = widget.onFinish;
     Future<ActivityResult> Function()? retrySave;
+    final saved = ValueNotifier<bool>(false);
+    if (widget.savingPages) {
+      unawaited(Navigator.of(context).push(PageRouteBuilder<void>(
+          opaque: true,
+          pageBuilder: (_, _, _) => SwSavingPage(saved: saved),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero)));
+    }
     try {
       result = await onFinish?.call(draft) ?? draft;
     } catch (_) {
       result = draft;
       retrySave = onFinish == null ? null : () => onFinish(draft);
+    }
+    if (widget.savingPages && retrySave == null) {
+      saved.value = true;
+      await Future<void>.delayed(Motion.roll);
     }
     // The session is over: no draft to reopen, and no resume bar.
     LiveDraft.clear();
@@ -883,6 +924,7 @@ class LiveShellState extends State<LiveShell> {
       // session draws its timer in the header and its set clock in the pill.
       body: _LiveClock(clock, child: SafeArea(
         top: !blue,
+        bottom: !widget.bareBottom,
         child: Column(children: [
           if (blue) _blueHeader(c, p, l, a),
           if (!blue)
@@ -950,10 +992,12 @@ class LiveShellState extends State<LiveShell> {
             ),
           ),
           if (widget.bottom != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(S.x5, S.x3, S.x5, S.x4),
-              child: widget.bottom!(c, finish),
-            ),
+            widget.bareBottom
+                ? widget.bottom!(c, finish)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(S.x5, S.x3, S.x5, S.x4),
+                    child: widget.bottom!(c, finish),
+                  ),
           if (widget.bottom == null && widget.footer != null)
             Padding(
               padding: EdgeInsets.fromLTRB(S.x5, 0, S.x5, blue ? S.x4 : 0),
@@ -1761,843 +1805,6 @@ class ZoneKnobBar extends StatelessWidget {
   }
 }
 
-// ══════════════ STRENGTH — everything here is typed ══════════════
-
-class LiveStrength extends StatefulWidget {
-  final Activity a;
-  final LiveFeedSource? feed;
-  final double? weightKg;
-  final bool private;
-  final Map<String, SetHistory> history;
-  final SessionFinish? onFinish;
-
-  /// Banks the log on every change. See [ActivityHost.onSets].
-  final void Function(List<LoggedSet>)? onSets;
-
-  const LiveStrength(this.a,
-      {super.key,
-      this.feed,
-      this.weightKg,
-      this.private = false,
-      this.history = const {},
-      this.onFinish,
-      this.onSets});
-
-  @override
-  State<LiveStrength> createState() => _LiveStrengthState();
-}
-
-class _LiveStrengthState extends State<LiveStrength> {
-  /// The exercises this session has touched, in the order they were added.
-  final plan = <String>[];
-  int index = 0;
-
-  int rpe = 7;
-
-  final logged = <LoggedSet>[];
-
-  @override
-  void initState() {
-    super.initState();
-    _restore();
-  }
-
-  /// Plan and sets written before this screen was rebuilt — the session was
-  /// minimised, or the process was killed and relaunched.
-  void _restore() {
-    final draft = LiveDraft.current;
-    if (draft == null) return;
-    final savedPlan = draft.data['exercise_plan'];
-    if (savedPlan is List) {
-      for (final value in savedPlan) {
-        if (value is String && value.isNotEmpty && !plan.contains(value)) {
-          plan.add(value);
-        }
-      }
-    }
-    final saved = draft.data['sets'];
-    if (saved is List) {
-      for (final e in saved) {
-        if (e is! Map) continue;
-        final k = e['k'];
-        if (k is! String) continue;
-        logged.add(LoggedSet(
-          k,
-          (e['reps'] as num?)?.toInt() ?? 0,
-          loadKg: (e['kg'] as num?)?.toDouble(),
-          rpe: (e['rpe'] as num?)?.toInt(),
-          restSec: (e['rest'] as num?)?.toInt(),
-          at: DateTime.fromMillisecondsSinceEpoch(
-              (e['at'] as num?)?.toInt() ?? 0),
-        ));
-        if (!plan.contains(k)) plan.add(k);
-      }
-    }
-    if (plan.isEmpty) return;
-    final savedIndex = (draft.data['exercise_index'] as num?)?.toInt();
-    if (savedIndex != null && savedIndex >= 0 && savedIndex < plan.length) {
-      index = savedIndex;
-    } else if (logged.isNotEmpty) {
-      index = plan.indexOf(logged.last.exerciseKey);
-    }
-  }
-
-  /// Write the log through — to the draft, so minimising cannot lose it, and
-  /// to the app, which banks it against the open session row. Called on every
-  /// change rather than at finish: `saveStrengthSets` replaces by sequence, so
-  /// re-sending the whole log is the same rows every time.
-  void _persist() {
-    LiveDraft.current?.put('sets', [
-      for (final s in logged)
-        {
-          'k': s.exerciseKey,
-          'reps': s.reps,
-          'kg': s.loadKg,
-          'rpe': s.rpe,
-          'rest': s.restSec,
-          'at': s.at.millisecondsSinceEpoch,
-        },
-    ]);
-    _persistPlan();
-    widget.onSets?.call(List.of(logged));
-  }
-
-  void _persistPlan() {
-    LiveDraft.current?.put('exercise_plan', List<String>.of(plan));
-    LiveDraft.current?.put('exercise_index', index);
-  }
-
-  String get key => plan[index];
-  ExerciseDef? get def => exerciseByKey(key);
-  List<LoggedSet> get setsHere =>
-      [for (final s in logged) if (s.exerciseKey == key) s];
-  StrengthLog get log => StrengthLog(logged);
-
-  void goExercise(int i) {
-    if (i < 0 || i >= plan.length) return;
-    setState(() => index = i);
-    _persistPlan();
-  }
-
-  Future<void> addExercise() async {
-    final picked = await showExercisePicker(
-      context,
-      mode: plan.isEmpty ? ExercisePickMode.choose : ExercisePickMode.add,
-      selectedKeys: plan.toSet(),
-      recentKeys: _recentKeys,
-    );
-    if (!mounted || picked == null) return;
-    setState(() {
-      if (!plan.contains(picked)) plan.add(picked);
-      index = plan.indexOf(picked);
-    });
-    _persistPlan();
-  }
-
-  /// Replace an empty slot; once it has sets, switch/add instead so logged
-  /// sets keep their exercise.
-  Future<void> changeExercise() async {
-    if (plan.isEmpty) return addExercise();
-    final oldIndex = index;
-    final mayReplace = setsHere.isEmpty;
-    final picked = await showExercisePicker(
-      context,
-      mode: ExercisePickMode.change,
-      selectedKeys: plan.toSet(),
-      recentKeys: _recentKeys,
-    );
-    if (!mounted || picked == null || picked == plan[oldIndex]) return;
-    setState(() {
-      final existing = plan.indexOf(picked);
-      if (mayReplace) {
-        if (existing < 0) {
-          plan[oldIndex] = picked;
-          index = oldIndex;
-        } else {
-          plan.removeAt(oldIndex);
-          index = plan.indexOf(picked);
-        }
-      } else {
-        if (existing < 0) plan.add(picked);
-        index = plan.indexOf(picked);
-      }
-    });
-    _persistPlan();
-  }
-
-  void skipExercise() {
-    if (setsHere.isEmpty && plan.length > 1) {
-      setState(() {
-        plan.removeAt(index);
-        if (index >= plan.length) index = plan.length - 1;
-      });
-      _persistPlan();
-      } else if (index < plan.length - 1) {
-      goExercise(index + 1);
-    }
-  }
-
-  List<String> get _recentKeys {
-    final entries = widget.history.entries.toList()
-      ..sort((a, b) {
-        final aa = a.value.previous?.at.millisecondsSinceEpoch ?? 0;
-        final bb = b.value.previous?.at.millisecondsSinceEpoch ?? 0;
-        return bb.compareTo(aa);
-      });
-    return [for (final entry in entries) entry.key];
-  }
-
-  // ── THE SESSION AS A LIST OF EXERCISE CARDS ──────────────────────────────
-  // Every exercise is a card with its own set table (reps, weight, ▶ per
-  // row); the row being lifted is outlined. START SET opens a set and starts
-  // its clock, FINISH SET logs it. Cards reorder by their handle mid-session,
-  // and a card's planned rows are edited in place. Sizes follow the compact
-  // reference: 36 pt inputs, 32 pt row controls, one 44 pt pill.
-
-  /// 0 the live session, 1 the exercise list.
-  int _tab = 0;
-
-  /// When the open set began; null between sets.
-  DateTime? _setStartedAt;
-
-  /// The planned rows per exercise, editable until logged.
-  final _rows = <String, List<_SetRow>>{};
-  final _ctrls = <String, TextEditingController>{};
-
-  @override
-  void dispose() {
-    for (final t in _ctrls.values) {
-      t.dispose();
-    }
-    super.dispose();
-  }
-
-  int _done(String k) => logged.where((s) => s.exerciseKey == k).length;
-
-  /// A built workout's plan, else last time's set three times, else 8 reps at
-  /// 40 kg (or bodyweight for a bodyweight lift) — the old stepper's start.
-  List<_SetRow> _rowsFor(String k) => _rows.putIfAbsent(k, () {
-        final all = LiveDraft.current?.data['planned'];
-        final list = all is Map ? all[k] : null;
-        if (list is List && list.isNotEmpty) {
-          return [
-            for (final e in list)
-              if (e is Map)
-                _SetRow((e['reps'] as num?)?.toInt() ?? 8,
-                    (e['kg'] as num?)?.toDouble()),
-          ];
-        }
-        final prev = widget.history[k]?.previous;
-        final bw = prev != null
-            ? prev.loadKg == null
-            : exerciseByKey(k)?.bodyweight ?? false;
-        final kg0 = bw ? null : (prev?.loadKg ?? 40.0);
-        return [for (var i = 0; i < 3; i++) _SetRow(prev?.reps ?? 8, kg0)];
-      });
-
-  int _rowCount(String k) => math.max(_rowsFor(k).length, _done(k));
-
-  void _persistRows() {
-    final all = LiveDraft.current?.data['planned'];
-    LiveDraft.current?.put('planned', {
-      if (all is Map) ...all,
-      for (final e in _rows.entries)
-        e.key: [for (final r in e.value) {'reps': r.reps, 'kg': r.kg}],
-    });
-  }
-
-  /// Start the set on the current exercise, or finish (log) the open one.
-  void _startOrFinish() {
-    if (plan.isEmpty) {
-      addExercise();
-      return;
-    }
-    if (_setStartedAt != null) {
-      _finishSet();
-      return;
-    }
-    // A finished exercise hands over to the next one with rows left.
-    if (_done(key) >= _rowCount(key)) {
-      final next = plan.indexWhere((k) => _done(k) < _rowCount(k));
-      if (next >= 0) {
-        index = next;
-      } else {
-        _rowsFor(key).add(_rowsFor(key).last.copy());
-        _persistRows();
-      }
-    }
-    HapticFeedback.selectionClick();
-    setState(() => _setStartedAt = DateTime.now());
-    _persistPlan();
-  }
-
-  void _finishSet() {
-    final k = key;
-    final i = _done(k);
-    final rows = _rowsFor(k);
-    if (i >= rows.length) rows.add(rows.last.copy());
-    final r = rows[i];
-    HapticFeedback.mediumImpact();
-    final now = DateTime.now();
-    // The rest ACTUALLY taken before this set, not a target.
-    final prior = logged.isEmpty ? null : logged.last.at;
-    setState(() {
-      logged.add(LoggedSet(k, r.reps,
-          loadKg: r.kg,
-          rpe: rpe,
-          restSec: prior == null ? null : now.difference(prior).inSeconds,
-          at: now));
-      _setStartedAt = null;
-      if (_done(k) >= _rowCount(k)) {
-        final next = plan.indexWhere((x) => _done(x) < _rowCount(x));
-        if (next >= 0) index = next;
-      }
-    });
-    _persistRows();
-    _persist();
-  }
-
-  /// A row's ▶: the open row finishes, another exercise's next row starts.
-  void _play(String k) {
-    if (_setStartedAt != null && k == key) return _finishSet();
-    if (_setStartedAt != null) _finishSet();
-    setState(() => index = plan.indexOf(k));
-    _startOrFinish();
-  }
-
-  void _reorder(int from, int to) {
-    if (to > from) to--;
-    if (from == to) return;
-    final current = key;
-    setState(() {
-      plan.insert(to, plan.removeAt(from));
-      index = plan.indexOf(current);
-    });
-    _persistPlan();
-  }
-
-  void _removeExercise(String k) {
-    if (_done(k) > 0 || plan.length < 2) return;
-    final current = key;
-    setState(() {
-      plan.remove(k);
-      _rows.remove(k);
-      index = math.max(0, plan.indexOf(current));
-    });
-    _persistPlan();
-    _persistRows();
-  }
-
-  void _addRow(String k) {
-    final rows = _rowsFor(k);
-    setState(() => rows.add(rows.isEmpty ? _SetRow(8, null) : rows.last.copy()));
-    _persistRows();
-  }
-
-  void _dropRow(String k) {
-    final rows = _rowsFor(k);
-    if (rows.length <= math.max(1, _done(k))) return;
-    setState(() => rows.removeLast());
-    _persistRows();
-  }
-
-  TextEditingController _ctrl(String id, String text) =>
-      _ctrls.putIfAbsent(id, () => TextEditingController(text: text));
-
-  @override
-  Widget build(BuildContext c) {
-    return LiveShell(
-      widget.a,
-      private: widget.private,
-      weightKg: widget.weightKg,
-      onFinish: widget.onFinish,
-      result: (elapsed) => _baseResult(widget.a,
-          widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
-          widget.private,
-          strength: log),
-      leading: _iconButton(c, LucideIcons.ellipsis, 'More', _more),
-      headerCenter: Builder(builder: _header),
-      trailing: _iconButton(c, LucideIcons.plus,
-          AppLocalizations.of(c)?.activityLiveAddExerciseTitle ?? 'Add exercise',
-          addExercise),
-      bodyFollowsClock: false,
-      scrollBody: false,
-      body: (ctx, _) => _body(ctx),
-      bottom: _bottom,
-    );
-  }
-
-  /// A bare 40 pt glyph button, as the reference's header draws them.
-  Widget _iconButton(BuildContext c, IconData i, String label, VoidCallback f) =>
-      Pressable(
-        semanticLabel: label,
-        onTap: f,
-        child: SizedBox.square(
-          dimension: S.x10,
-          child: Icon(i, size: I.lg, color: P.of(c).ink),
-        ),
-      );
-
-  Widget _header(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final name = LiveDraft.current?.data['workout_name'];
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(
-          (name is String && name.isNotEmpty ? name : widget.a.displayName(c))
-              .toUpperCase(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
-      LiveTick((tc, e) {
-        final hr = plan.isEmpty ? null : (widget.feed?.call() ?? LiveFeed.none).hr;
-        return Text.rich(TextSpan(children: [
-          TextSpan(
-              text: _hms(e),
-              style: F.body.copyWith(
-                  color: p.ink2,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
-          // Only while the band reads: no heart rate is an empty space.
-          if (hr != null) ...[
-            TextSpan(
-                text: '  $hr',
-                style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-            TextSpan(
-                text: ' ${l?.activityLiveBpmUnit.toUpperCase() ?? 'BPM'}',
-                style: F.over.copyWith(color: p.ink3)),
-          ],
-        ]));
-      }),
-    ]);
-  }
-
-  static String _hms(int sec) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(sec ~/ 3600)}:${two(sec % 3600 ~/ 60)}:${two(sec % 60)}';
-  }
-
-  Widget _bottom(BuildContext c, VoidCallback finish) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final open = _setStartedAt;
-    final label = plan.isEmpty
-        ? (l?.activityExercisePickerChooseTitle ?? 'Choose exercise')
-        : open == null
-            ? 'Start set'
-            : 'Finish set';
-    return Row(children: [
-      Expanded(
-        child: Pressable(
-          semanticLabel: label,
-          onTap: _startOrFinish,
-          child: Container(
-            height: S.x10 + S.x1,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: open == null ? null : C.optimal.withValues(alpha: .14),
-              border: Border.all(color: C.optimal, width: 1.5),
-              borderRadius: R.rButton,
-            ),
-            child: open == null
-                ? Text(label.toUpperCase(),
-                    style: F.caps.copyWith(
-                        color: C.white, fontWeight: FontWeight.w800))
-                : LiveTick((_, _) {
-                    final s = DateTime.now().difference(open).inSeconds;
-                    return Text(
-                        '${label.toUpperCase()} · ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
-                        style: F.caps.copyWith(
-                            color: C.white, fontWeight: FontWeight.w800));
-                  }),
-          ),
-        ),
-      ),
-      const SizedBox(width: S.x3),
-      Pressable(
-        semanticLabel: l?.activityLiveFinishSessionLabel ?? 'Finish session',
-        onTap: finish,
-        child: Container(
-          width: S.x10 + S.x1,
-          height: S.x10 + S.x1,
-          decoration: BoxDecoration(color: p.card2, shape: BoxShape.circle),
-          child: Icon(LucideIcons.square, size: I.sm, color: p.on(C.dialStrain)),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _body(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    Widget tab(String label, int i) => Expanded(
-          child: Pressable(
-            semanticLabel: label,
-            onTap: () => setState(() => _tab = i),
-            child: Container(
-              height: S.x10,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                      color: _tab == i ? C.optimal : p.line,
-                      width: _tab == i ? 2 : 1),
-                ),
-              ),
-              child: Text(label,
-                  style: F.caps.copyWith(
-                      color: _tab == i ? p.ink : p.ink3,
-                      fontWeight: FontWeight.w800)),
-            ),
-          ),
-        );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: S.x5),
-        child: Row(children: [tab('LIVE SESSION', 0), tab('EXERCISES', 1)]),
-      ),
-      Expanded(
-        child: plan.isEmpty
-            ? ListView(padding: const EdgeInsets.all(S.x5), children: [
-                StatusCard(
-                  l?.activityExercisePickerChooseTitle ?? 'Choose exercise',
-                  l?.activityLiveChooseExerciseBody ??
-                      'Pick the first exercise before logging a set.',
-                  icon: LucideIcons.dumbbell,
-                ),
-              ])
-            : ReorderableListView.builder(
-                buildDefaultDragHandles: false,
-                padding: const EdgeInsets.fromLTRB(S.x5, S.x3, S.x5, S.x4),
-                itemCount: plan.length,
-                onReorder: _reorder,
-                itemBuilder: (bc, i) => _tab == 0
-                    ? _card(bc, i, key: ValueKey('card-${plan[i]}'))
-                    : _listRow(bc, i, key: ValueKey('row-${plan[i]}')),
-              ),
-      ),
-    ]);
-  }
-
-  /// One exercise of the session: its picture, name and set count, the set
-  /// table, and the row controls under it.
-  Widget _card(BuildContext c, int i, {required Key key}) {
-    final p = P.of(c);
-    final u = unitsOf(c);
-    final k = plan[i];
-    final d = exerciseByKey(k);
-    final rows = _rowsFor(k);
-    final done = _done(k);
-    final count = _rowCount(k);
-    final current = i == index;
-    final unit = uiText(c, u?.weightUnit ?? 'kg').toUpperCase();
-    final dumbbell =
-        d?.equipment.any((e) => e.toLowerCase().contains('dumbbell')) ?? false;
-    return Container(
-      key: key,
-      margin: const EdgeInsets.only(bottom: S.x3),
-      padding: const EdgeInsets.all(S.x3),
-      decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          ExerciseImage(
-              def: d, width: S.x10 + S.x1, height: S.x10 + S.x1, radius: R.rMd),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(d?.labelFor(Localizations.localeOf(c).languageCode) ?? k,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-              Text('$count ${count == 1 ? 'Set' : 'Sets'}',
-                  style: F.cap.copyWith(color: p.ink3)),
-            ]),
-          ),
-          ReorderableDragStartListener(
-            index: i,
-            child: Semantics(
-              label: 'Reorder',
-              child: SizedBox.square(
-                dimension: S.x8,
-                child: Icon(LucideIcons.gripVertical, size: I.md, color: p.ink3),
-              ),
-            ),
-          ),
-        ]),
-        const SizedBox(height: S.x3),
-        Row(children: [
-          SizedBox(
-              width: S.x8,
-              child: Text('SET', style: F.over.copyWith(color: p.ink3))),
-          Expanded(
-              child: Text('REPS',
-                  textAlign: TextAlign.center,
-                  style: F.over.copyWith(color: p.ink3))),
-          const SizedBox(width: S.x2),
-          Expanded(
-              child: Text('WEIGHT ($unit)',
-                  textAlign: TextAlign.center,
-                  style: F.over.copyWith(color: p.ink3))),
-          const SizedBox(width: S.x8),
-        ]),
-        const SizedBox(height: S.x1),
-        for (var r = 0; r < count; r++)
-          _setRowView(c, k, r,
-              row: r < rows.length ? rows[r] : null,
-              set: r < done
-                  ? logged.where((s) => s.exerciseKey == k).elementAt(r)
-                  : null,
-              outlined: current && r == done),
-        const SizedBox(height: S.x2),
-        Row(children: [
-          _mini(c, LucideIcons.minus, 'Remove a set', () => _dropRow(k)),
-          const SizedBox(width: S.x2),
-          _mini(c, LucideIcons.plus, 'Add a set', () => _addRow(k)),
-          const Spacer(),
-          if (done == 0 && plan.length > 1)
-            _mini(c, LucideIcons.trash2, 'Remove exercise',
-                () => _removeExercise(k)),
-        ]),
-        if (dumbbell) ...[
-          const SizedBox(height: S.x2),
-          Text('If lifting two dumbbells, enter the combined weight of both.',
-              style: F.cap.copyWith(color: p.ink3)),
-        ],
-      ]),
-    );
-  }
-
-  /// SET · REPS · WEIGHT · ▶ — a logged row reads back what was lifted.
-  Widget _setRowView(BuildContext c, String k, int r,
-      {_SetRow? row, LoggedSet? set, required bool outlined}) {
-    final p = P.of(c);
-    final u = unitsOf(c);
-    String w(double? kg) => kg == null ? '' : _fmt(kg, u);
-    final running = outlined && _setStartedAt != null;
-    final next = set == null && r == _done(k);
-    Widget box(String id, String value, void Function(String) onChanged) =>
-        Container(
-          height: S.x8 + S.x1,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.card2, borderRadius: R.rSm),
-          child: set != null
-              ? Text(value,
-                  style: F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w700))
-              : AppField(
-                  bare: true,
-                  controller: _ctrl(id, value),
-                  onChanged: onChanged,
-                  textAlign: TextAlign.center,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  textStyle: F.body.copyWith(fontWeight: FontWeight.w700),
-                  hint: '--',
-                ),
-        );
-    return Container(
-      margin: const EdgeInsets.only(top: S.x1),
-      padding: const EdgeInsets.symmetric(vertical: S.x1),
-      decoration: BoxDecoration(
-        borderRadius: R.rMd,
-        border: Border.all(
-            color: outlined ? C.optimal : Colors.transparent, width: 1.5),
-      ),
-      child: Row(children: [
-        SizedBox(
-          width: S.x8,
-          child: Text('${r + 1}',
-              textAlign: TextAlign.center,
-              style: F.body.copyWith(
-                  color: set != null ? p.ink3 : p.ink,
-                  fontWeight: FontWeight.w700)),
-        ),
-        Expanded(
-          child: box('$k|$r|r', '${set?.reps ?? row?.reps ?? ''}', (t) {
-            final v = int.tryParse(t.trim());
-            if (v != null && v > 0 && row != null) row.reps = v;
-            _persistRows();
-          }),
-        ),
-        const SizedBox(width: S.x2),
-        Expanded(
-          child: box('$k|$r|w', set != null ? (set.loadKg == null ? 'BW' : w(set.loadKg)) : w(row?.kg), (t) {
-            if (row == null) return;
-            final txt = t.trim();
-            row.kg = txt.isEmpty
-                ? null
-                : (u?.weightToKg(txt) ?? double.tryParse(txt.replaceAll(',', '.')));
-            _persistRows();
-          }),
-        ),
-        SizedBox(
-          width: S.x8,
-          child: set != null
-              ? Icon(LucideIcons.check, size: I.md, color: C.optimal)
-              : Pressable(
-                  semanticLabel: running ? 'Finish set ${r + 1}' : 'Start set ${r + 1}',
-                  onTap: next ? () => _play(k) : null,
-                  child: Icon(running ? LucideIcons.square : LucideIcons.play,
-                      size: I.md, color: next ? C.optimal : p.ink3),
-                ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _mini(BuildContext c, IconData i, String label, VoidCallback f) {
-    final p = P.of(c);
-    return Pressable(
-      semanticLabel: label,
-      onTap: f,
-      child: Container(
-        width: S.x8,
-        height: S.x8,
-        decoration: BoxDecoration(color: p.card2, shape: BoxShape.circle),
-        child: Icon(i, size: I.sm, color: p.ink2),
-      ),
-    );
-  }
-
-  /// The EXERCISES tab: the order at a glance, reorderable, tap to go there.
-  Widget _listRow(BuildContext c, int i, {required Key key}) {
-    final p = P.of(c);
-    final k = plan[i];
-    final d = exerciseByKey(k);
-    final done = _done(k), count = _rowCount(k);
-    return Pressable(
-      key: key,
-      semanticLabel: d?.label ?? k,
-      onTap: () => setState(() {
-        index = i;
-        _tab = 0;
-        _persistPlan();
-      }),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: S.x2),
-        padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-        decoration: BoxDecoration(
-          color: p.card,
-          borderRadius: R.rLg,
-          border: i == index ? Border.all(color: C.optimal, width: 1.5) : null,
-        ),
-        child: Row(children: [
-          ExerciseImage(def: d, width: S.x8 + S.x1, height: S.x8 + S.x1, radius: R.rSm),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Text(d?.labelFor(Localizations.localeOf(c).languageCode) ?? k,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-          ),
-          Text('$done/$count', style: F.cap.copyWith(color: p.ink3)),
-          if (done >= count)
-            Padding(
-              padding: const EdgeInsets.only(left: S.x2),
-              child: Icon(LucideIcons.check, size: I.sm, color: C.optimal),
-            ),
-          ReorderableDragStartListener(
-            index: i,
-            child: SizedBox.square(
-              dimension: S.x8,
-              child: Icon(LucideIcons.gripVertical, size: I.md, color: p.ink3),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  /// Minimise first, then the exercise and set options.
-  void _more() {
-    final l = AppLocalizations.of(context);
-    final nav = Navigator.of(context);
-    AppSheet.show<void>(
-      context,
-      title: 'Workout',
-      child: StatefulBuilder(builder: (sheet, setSheet) {
-        final p = P.of(sheet);
-        void then(VoidCallback go) {
-          Navigator.of(sheet).pop();
-          go();
-        }
-
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          settingsGroup(sheet, 'Session', [
-            // The session lives on [LiveDraft], so leaving the screen puts it
-            // away; the bar above the tab bar brings it back.
-            SetRow(LucideIcons.chevronDown, C.dialStrain,
-                l?.activityLiveMinimiseLabel ?? 'Minimise',
-                onTap: () => then(() => nav.maybePop())),
-          ]),
-          if (plan.isNotEmpty)
-            settingsGroup(sheet, 'Exercise', [
-              SetRow(LucideIcons.repeat, C.dialStrain, 'Swap exercise',
-                  onTap: () => then(changeExercise)),
-              SetRow(LucideIcons.plus, C.dialStrain,
-                  l?.activityLiveAddExerciseTitle ?? 'Add exercise',
-                  onTap: () => then(addExercise)),
-              if (plan.length > 1)
-                SetRow(LucideIcons.skipForward, C.dialStrain, 'Skip exercise',
-                    onTap: () => then(skipExercise)),
-              SetRow(LucideIcons.scale, C.dialStrain, 'Log the rest as bodyweight',
-                  onTap: () => then(() {
-                        final rows = _rowsFor(key);
-                        setState(() {
-                          for (var r = _done(key); r < rows.length; r++) {
-                            rows[r].kg = null;
-                            _ctrls.remove('$key|$r|w')?.dispose();
-                          }
-                        });
-                        _persistRows();
-                      })),
-            ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, S.x2),
-            child: Text(l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
-                style: F.over.copyWith(color: p.ink3)),
-          ),
-          Row(children: [
-            for (var i = 0; i < 5; i++) ...[
-              if (i > 0) const SizedBox(width: S.x2),
-              Expanded(
-                child: Pressable(
-                  semanticLabel: 'RPE ${i + 6}',
-                  onTap: () {
-                    setState(() => rpe = i + 6);
-                    setSheet(() {});
-                  },
-                  child: Container(
-                    height: S.x8 + S.x1,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: rpe == i + 6
-                          ? p.ink
-                          : p.ink.withValues(alpha: .08),
-                      borderRadius: R.rSm,
-                    ),
-                    child: Text('${i + 6}',
-                        style: F.cap.copyWith(
-                            color: rpe == i + 6 ? p.bg : p.ink2,
-                            fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-          const SizedBox(height: S.x3),
-        ]);
-      }),
-    );
-  }
-
-  /// [d] is always in kg (storage unit); [u] converts + rounds for display
-  /// the same way its edit-field does. Null [u] (a golden, or no unit
-  /// context) shows metric untouched.
-  String _fmt(double d, [UnitsController? u]) =>
-      u?.weightField(d) ??
-      (d == d.roundToDouble() ? d.round().toString() : d.toStringAsFixed(1));
-}
-
 // ══════════════ SWIMMING — laps are counted, not measured ══════════════
 
 class LiveSwim extends StatefulWidget {
@@ -3346,12 +2553,4 @@ class _LiveIntervalState extends State<LiveInterval> {
       },
     );
   }
-}
-
-/// One planned row of a strength card: what the next set will be logged as.
-class _SetRow {
-  int reps;
-  double? kg;
-  _SetRow(this.reps, this.kg);
-  _SetRow copy() => _SetRow(reps, kg);
 }

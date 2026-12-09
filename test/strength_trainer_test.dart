@@ -7,10 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/strength_stats.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/strength_store.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/screens/plus_menu.dart';
+import 'package:openstrap_edge/ui2/screens/strength_info.dart';
+import 'package:openstrap_edge/ui2/screens/strength_intro.dart';
+import 'package:openstrap_edge/ui2/screens/strength_ai.dart';
+import 'package:openstrap_edge/ui2/screens/strength_library.dart';
+import 'package:openstrap_edge/ui2/screens/strength_start.dart';
 import 'package:openstrap_edge/ui2/screens/strength_record.dart';
 import 'package:openstrap_edge/ui2/screens/strength_trainer.dart';
-import 'package:openstrap_edge/ui2/screens/strength_workout.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,28 +88,30 @@ void main() {
     expect(find.text('STRENGTH TRAINER'), findsOneWidget);
     expect(find.text('PROGRESS'), findsOneWidget);
     expect(find.text('MY WORKOUTS'), findsOneWidget);
-    // No third tab.
-    expect(find.textContaining('WORKOUTS'), findsNWidgets(1));
-    expect(find.text('Total volume load'), findsOneWidget);
-    expect(find.text('AVG. VOLUME LOAD'), findsOneWidget);
-    expect(find.text('W'), findsOneWidget);
+    // The third tab is the library.
+    expect(find.text('LIBRARY'), findsOneWidget);
+    expect(find.text('Total Volume Load'), findsOneWidget);
+    expect(find.text('AVG VOLUME LOAD'), findsOneWidget);
+    // Month and six months; no week.
+    expect(find.text('W'), findsNothing);
     expect(find.text('M'), findsOneWidget);
     expect(find.text('6M'), findsOneWidget);
     // The month shows weeks; one has 1,640 kg, so the mean is over the ones
     // that have a figure: just that one.
     expect(find.text('1,640'), findsOneWidget);
-    await t.tap(find.text('W'));
-    await t.pump();
-    expect(find.text('1,640'), findsOneWidget,
-        reason: 'the week has one day with sets, 1,640 kg');
     await t.tap(find.text('6M'));
     await t.pump();
-    expect(find.text('AVG. VOLUME LOAD'), findsOneWidget);
+    expect(find.text('AVG VOLUME LOAD'), findsOneWidget);
+    // Two months have sets in the six: 1,640 and 450 kg, so the mean is the
+    // two of them.
+    expect(find.text('1,045'), findsOneWidget);
+    await t.tap(find.text('M'));
+    await t.pump();
 
     // Records, from the logged sets: a load, and reps for the bodyweight lift.
-    await t.scrollUntilVisible(find.text('Personal records'), 200,
+    await t.scrollUntilVisible(find.text('Personal Records'), 200,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Personal records'), findsOneWidget);
+    expect(find.text('Personal Records'), findsOneWidget);
     expect(find.text('100'), findsOneWidget);
     expect(find.text('kg'), findsWidgets);
     expect(find.text('6'), findsOneWidget);
@@ -122,54 +130,150 @@ void main() {
       data: (rows: const [], typed: const [], workouts: [w]),
     )));
     await t.pump();
-    expect(find.text('Start a Workout'), findsOneWidget);
     expect(find.text('QUICK START'), findsOneWidget);
-    expect(find.text('My Workouts'), findsOneWidget);
+    // The tab, and the label over the saved list.
+    expect(find.text('MY WORKOUTS'), findsNWidgets(2));
     expect(find.text('PUSH'), findsOneWidget);
-    // Building is one compact button, not a section of the page.
-    expect(find.text('GET STARTED'), findsNothing);
-    await t.tap(find.text('BUILD'));
+    expect(find.text('BUILD MANUALLY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
+    // The AI card opens the chat.
+    await t.tap(find.text('GET STARTED'));
     await t.pumpAndSettle();
-    expect(find.text('Build it yourself'), findsOneWidget);
-    expect(find.text('Generate with AI'), findsOneWidget);
+    expect(find.byType(StrengthAiScreen), findsOneWidget);
   });
 
-  testWidgets('the editor: open a card, add a set, edit a load', (t) async {
+  testWidgets('my workouts with none saved invites the first one', (t) async {
     t.view.physicalSize = const Size(411 * 2, 1800 * 2);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final w = StrengthWorkout.fresh('Push', const [
-      PlannedExercise('bench_press', [PlannedSet(8, 60), PlannedSet(8, 60)]),
-      PlannedExercise('incline_db_press', [PlannedSet(10, 20)]),
-    ]);
-    await t.pumpWidget(_app(StrengthWorkoutScreen(workout: w)));
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      tab: 1,
+      data: (rows: [], typed: [], workouts: []),
+    )));
     await t.pump();
-    expect(find.text('PUSH'), findsOneWidget);
-    expect(find.text('2 Sets'), findsOneWidget);
-    expect(find.text('1 Set'), findsOneWidget);
-    expect(find.text('ADD EXERCISE'), findsOneWidget);
-    expect(find.text('START WORKOUT'), findsOneWidget);
-    expect(find.text('REPS'), findsNothing);
+    expect(find.text('Create Your First Workout'), findsOneWidget);
+    expect(find.text('GENERATE WITH AI'), findsOneWidget);
+    expect(find.text('BUILD MANUALLY'), findsOneWidget);
+    expect(find.text('MY WORKOUTS'), findsOneWidget, reason: 'the tab only');
+  });
 
-    await t.tap(find.text('Bench press'));
+  testWidgets('progress with nothing logged shows the empty card and dashes',
+      (t) async {
+    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      data: (rows: [], typed: [], workouts: []),
+    )));
     await t.pump();
-    expect(find.text('REPS'), findsOneWidget);
-    expect(find.text('WEIGHT (kg)'), findsOneWidget);
-    expect(find.text('ADD SET'), findsOneWidget);
+    expect(find.text('Start Tracking Your Progress'), findsOneWidget);
+    expect(find.text('--'), findsNWidgets(4));
+    expect(find.text('Deadlift'), findsOneWidget);
+    expect(find.text('Total Volume Load'), findsNothing);
+  });
 
-    await t.tap(find.text('ADD SET'));
+  testWidgets('the library: six routines that open in the editor', (t) async {
+    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      tab: 2,
+      data: (rows: [], typed: [], workouts: []),
+    )));
     await t.pump();
-    expect(find.text('3 Sets'), findsOneWidget);
-    // A new set starts from the last one.
-    expect(find.text('60'), findsNWidgets(3));
+    for (final r in strengthLibrary) {
+      expect(find.text(r.name.toUpperCase()), findsOneWidget);
+    }
+    expect(find.text('60 min'), findsNWidgets(2));
+    expect(find.text('ADVANCED'), findsWidgets);
+    await t.tap(find.text('UPPER BODY PUSH'));
+    await t.pumpAndSettle();
+    expect(find.byType(WorkoutDetailsScreen), findsOneWidget);
+  });
 
-    await t.enterText(find.byType(TextFormField).at(1), '62.5');
-    await t.pump();
-    expect(find.text('62.5'), findsOneWidget);
+  test('every library routine is built from catalogue exercises', () {
+    for (final r in strengthLibrary) {
+      expect(r.exercises, isNotEmpty, reason: r.name);
+      for (final e in r.exercises) {
+        expect(exerciseByKey(e.key), isNotNull, reason: '${r.name}: ${e.key}');
+        expect(e.sets, isNotEmpty);
+      }
+    }
+  });
 
-    await t.tap(find.bySemanticsLabel('Remove set 3'));
+  testWidgets('the welcome shows on the first open and not again', (t) async {
+    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await Prefs.ensureLoaded();
+    Prefs.setBool('strength_intro_seen', false);
+    Prefs.setBool('strength_coach_mark_seen', true);
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      guides: true,
+      data: (rows: [], typed: [], workouts: []),
+    )));
+    await t.pumpAndSettle();
+    expect(find.text('Welcome to Strength Trainer'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Get started'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('training journey'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Next'));
+    await t.pumpAndSettle();
+    expect(find.text('Let\u2019s Start Lifting!'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Done'));
+    await t.pumpAndSettle();
+    expect(find.text('STRENGTH TRAINER'), findsOneWidget);
+    expect(strengthIntroSeen(), isTrue);
+
+    // Opened again: straight to the hub.
+    await t.pumpWidget(_app(const SizedBox()));
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      guides: true,
+      data: (rows: [], typed: [], workouts: []),
+    )));
+    await t.pumpAndSettle();
+    expect(find.text('Welcome to Strength Trainer'), findsNothing);
+  });
+
+  testWidgets('the coach mark shows once and GOT IT keeps it away', (t) async {
+    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await Prefs.ensureLoaded();
+    Prefs.setBool('strength_intro_seen', true);
+    Prefs.setBool('strength_coach_mark_seen', false);
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      guides: true,
+      data: (rows: [], typed: [], workouts: []),
+    )));
     await t.pump();
-    expect(find.text('2 Sets'), findsOneWidget);
+    expect(find.text('GOT IT'), findsOneWidget);
+    await t.tap(find.text('GOT IT'));
+    await t.pump();
+    expect(find.text('GOT IT'), findsNothing);
+    expect(Prefs.getBool('strength_coach_mark_seen', false), isTrue);
+    await t.pumpWidget(_app(const SizedBox()));
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      guides: true,
+      data: (rows: [], typed: [], workouts: []),
+    )));
+    await t.pump();
+    expect(find.text('GOT IT'), findsNothing);
+  });
+
+  testWidgets('the (i) opens the page about Strength Trainer', (t) async {
+    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app(const StrengthTrainerScreen(
+      data: (rows: [], typed: [], workouts: []),
+    )));
+    await t.pump();
+    await t.tap(find.text('i'));
+    await t.pumpAndSettle();
+    expect(find.byType(StrengthInfoScreen), findsOneWidget);
+    expect(find.text('What is Strength Trainer and how does it impact Strain?'),
+        findsOneWidget);
   });
 
   testWidgets('a record: the figure, its progress, and the way to change it',

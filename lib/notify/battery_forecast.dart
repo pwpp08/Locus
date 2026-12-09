@@ -25,7 +25,6 @@
 
 import 'dart:math' as math;
 
-import '../state/clock_format.dart' show formatClockOf;
 
 /// One battery observation from `band_battery`.
 class BatterySample {
@@ -362,18 +361,16 @@ class BatteryForecaster {
     final pct = f.currentPct;
     final empty = f.predictedEmptyAt;
     if (rate == null || pct == null || empty == null) return '';
-    final r = rate.toStringAsFixed(1);
+    // One short sentence and a verb, like every other band alert.
     if (empty.isBefore(wakeAt)) {
-      return 'At $r%/h your band runs out around ${formatClockOf(empty)}, '
-          'before you wake. Charge it now.';
+      return 'Your band will run out before you wake. Charge it before bed.';
     }
     final atWake = f.predictedPctAtWake;
     if (atWake != null && atWake <= reservePct) {
-      return 'At $r%/h your band will have about ${atWake.round()}% left '
-          'when you get up. Charge it now.';
+      return 'Your band will have about ${atWake.round()}% left when you '
+          'wake. Charge it before bed.';
     }
-    return 'At $r%/h your band runs out around ${formatClockOf(empty)}, '
-        'after you wake.';
+    return 'Your band should last until you wake.';
   }
 
   /// Whole hours remaining at the current rate, for compact UI. Null when the
@@ -389,8 +386,9 @@ class BatteryForecaster {
     required double currentPct,
     required double drainPerHour,
   }) {
-    final hours = drainPerHour > 0 ? (currentPct / drainPerHour).round() : 24;
-    return '~$hours' 'h left on your band - recharge tonight.';
+    final hours = drainPerHour > 0 ? (currentPct / drainPerHour).ceil() : 24;
+    return 'Your band has less than $hours hours of battery life left. '
+        'Time to charge.';
   }
 
   /// Generates contextual notification:
@@ -401,9 +399,14 @@ class BatteryForecaster {
     required DateTime bedtime,
     required DateTime now,
   }) {
-    final hoursToDie = drainPerHour > 0 ? (currentPct / drainPerHour).round() : 4;
-    final hoursToBed = math.max(1, bedtime.difference(now).inHours);
-    final rateStr = drainPerHour.toStringAsFixed(1);
-    return 'At about $rateStr% an hour your band runs out in $hoursToDie hours, and bedtime is in $hoursToBed. Charge it before bed.';
+    // bedtime/now stay in the signature for callers; the line itself is the
+    // reference's: how long is left, then the verb.
+    final hours = drainPerHour > 0 ? (currentPct / drainPerHour).ceil() : 4;
+    if (hours <= 1) {
+      return 'Your band has less than an hour of battery life left. '
+          'Charge it before bed.';
+    }
+    return 'Your band has less than $hours hours of battery life left. '
+        'Charge it before bed.';
   }
 }

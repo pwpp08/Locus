@@ -42,6 +42,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
 import 'package:provider/provider.dart';
+import '../screens/ecg/ecg_hub.dart' show HeartScreenerScreen;
+import '../screens/ecg/ecg_kit.dart' show ecgPush;
 
 import '../../ble/adapters/_registry.dart'
     show
@@ -2169,6 +2171,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
             },
       forecast: _forecast,
       onFind: app?.buzzBand,
+      onHeartScreener: (app != null && app.pairedIsMaverick)
+          ? () => ecgPush(c, const HeartScreenerScreen())
+          : null,
       onRename: (app != null && app.isConnected)
           ? () => renameBand(c, app, s.name)
           : null,
@@ -2536,6 +2541,9 @@ class DeviceDetailView extends StatelessWidget {
   final HealthSource s;
   final VoidCallback? onFind, onForget, onSync;
 
+  /// Opens the Heart Screener. Only an MG band passes it; null hides the row.
+  final VoidCallback? onHeartScreener;
+
   /// Rename the band. Null when there is nothing to rename (the phone) or no
   /// link to carry the write — the name lives on the strap, not on the phone,
   /// so an offline rename would be a lie the next connect quietly undoes.
@@ -2563,6 +2571,7 @@ class DeviceDetailView extends StatelessWidget {
       this.onFind,
       this.onForget,
       this.onSync,
+      this.onHeartScreener,
       this.onRename,
       this.status,
       this.wornOn,
@@ -2635,6 +2644,11 @@ class DeviceDetailView extends StatelessWidget {
                 'This band is decoded but nobody here has worn one. Its '
                     'numbers have not been checked against the hardware, only '
                     'against the protocol.'),
+      if (onHeartScreener != null)
+        SetRow(LucideIcons.heartPulse, C.dialStrain,
+            l?.ecgHeartScreener ?? 'Heart Screener',
+            sub: l?.ecgHubHeading ?? 'Electrocardiogram (ECG)',
+            onTap: onHeartScreener),
       if (onFind != null)
         SetRow(LucideIcons.bellRing, C.strainDown,
             l?.devicesBuzzTheBand ?? 'Buzz the band',

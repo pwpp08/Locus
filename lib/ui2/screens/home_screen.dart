@@ -11,7 +11,8 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../compute/day_streak.dart' show DayStreak, loadDayStreak;
+import '../../compute/day_streak.dart' show loadDayStreak;
+import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/streak_milestone.dart' show celebrateStreak;
 import '../../compute/findings.dart' show isRecentFindingDate;
 import '../../compute/profile.dart' show Profile;
@@ -827,15 +828,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   TrendLoader? _loader;
   String? _firstDay;
 
-  DayStreak? _streak;
-
+  // The streak is loaded only for its milestone popup; Home does not show it.
   Future<void> _loadStreak(LocalRepository repo) async {
     try {
       final s = await loadDayStreak(repo);
-      if (mounted) setState(() => _streak = s);
       if (mounted) celebrateStreak(context, s);
     } catch (_) {
-      // No streak figure: the plain avatar.
+      // No streak figure: no popup.
     }
   }
 
@@ -851,9 +850,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           // fits there and moves off centre only as far as it must.
           final room = box.maxWidth -
               S.x8 -
-              (HomeAvatar.shows(_streak)
-                  ? HomeAvatar.extraWidth('${_streak!.current}'.length)
-                  : 0) -
               HomeDeviceStatus.widestOf(c) -
               2 * S.x3;
           return SizedBox(
@@ -873,7 +869,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ),
               LayoutId(
                   id: #avatar,
-                  child: HomeAvatar(streak: _streak)),
+                  child: const ProfileAvatar(accent: C.dialStrain, size: S.x8)),
               LayoutId(id: #status, child: _DeviceStatus()),
             ]),
           );

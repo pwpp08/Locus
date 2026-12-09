@@ -105,6 +105,10 @@ alter table public.daily_scores add column if not exists rhr real;
 alter table public.daily_scores add column if not exists calories real;
 alter table public.daily_scores add column if not exists hr_max smallint;
 alter table public.daily_scores add column if not exists locus_age real;
+-- Years the Locus Age sits from the real age (negative: younger), and the
+-- pace of aging: what colours and shapes the blob without sharing the birthday.
+alter table public.daily_scores add column if not exists locus_gap real;
+alter table public.daily_scores add column if not exists locus_pace real;
 
 -- One row per finished workout: what, when, how hard.
 create table if not exists public.activities (
@@ -473,10 +477,12 @@ $$;
 
 -- One person's days, as the viewer may see them (a team in common, or as a
 -- follower under that person's settings). Without trends, only today.
+drop function if exists public.member_scores(uuid, date);
 create or replace function public.member_scores(other uuid, since date)
 returns table (day date, recovery smallint, strain real, sleep_min smallint,
                sleep_perf smallint, hrv real, rhr real, calories real,
-               hr_max smallint, locus_age real)
+               hr_max smallint, locus_age real, locus_gap real,
+               locus_pace real)
 language sql stable security definer set search_path = public as $$
   with v as (
     select public.can_see(other, 'recovery') rec, public.can_see(other, 'strain') str,
@@ -496,7 +502,9 @@ language sql stable security definer set search_path = public as $$
          case when v.rec and v.rec_d and (v.rec_t or s.day >= current_date - 1) then s.rhr end,
          case when v.str and v.str_d and (v.str_t or s.day >= current_date - 1) then s.calories end,
          case when v.str and v.str_d then s.hr_max end,
-         case when v.age then s.locus_age end
+         case when v.age then s.locus_age end,
+         case when v.age then s.locus_gap end,
+         case when v.age then s.locus_pace end
   from daily_scores s, v
   where s.user_id = other and s.day >= since
     and other not in (select blocked from blocks where blocker = auth.uid());

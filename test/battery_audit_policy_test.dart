@@ -1,6 +1,6 @@
 // Tests for the battery-audit PR's pure policy surfaces that shipped without
 // any: DeriveDebouncer's background tier (the biggest behaviour change in the
-// PR — one pass per 45-min maxWait instead of per 5-min fresh window),
+// PR — one pass per 16-min maxWait instead of per 5-min fresh window),
 // isLinkStale's no-stream bar (the keep-alive poll swap's correctness
 // condition), and the widget snapshot fingerprint (which already shipped one
 // silent-freeze bug inside this PR — a missing key — that a reviewer caught
@@ -17,28 +17,52 @@ DeriveDebouncer _deb() => const DeriveDebouncer();
 void main() {
   group('DeriveDebouncer.nextCheckDelay — background tier', () {
     test('background beats fresh/stale whenever isBackgrounded', () {
-      // Fresh data + backgrounded: the foreground human argument is gone and
-      // widget/HC freshness tolerates ~45 min, so this must be the SLOW tier,
-      // not fresh's 1-min quiet / 5-min max.
+      // Fresh data + backgrounded: the background tier (1 min quiet / 16 min
+      // max) wins over fresh's 1-min quiet / 5-min max.
       final d = _deb().nextCheckDelay(
         sinceLastRecord: const Duration(seconds: 5),
         sinceFirstPending: const Duration(seconds: 5),
         dataStaleness: const Duration(minutes: 1),
         isBackgrounded: true,
       );
-      // quiet(20m) - 5s sinceLast vs maxWait(45m) - 5s pending → min ≈ 19m55s
-      expect(d, const Duration(minutes: 19, seconds: 55));
+      // quiet(1m) - 5s sinceLast vs maxWait(16m) - 5s pending → 55s
+      expect(d, const Duration(seconds: 55));
     });
 
-    test('background maxWait caps at 45 min of pending work', () {
+    test('background tier is 1 min quiet / 16 min max', () {
+      const deb = DeriveDebouncer();
+      expect(deb.backgroundQuietPeriod, const Duration(minutes: 1));
+      expect(deb.backgroundMaxWait, const Duration(minutes: 16));
+      // One 15-min offload interval must be able to fire a derive: the max
+      // wait is longer than the offload cadence, the quiet period is not.
+      expect(deb.backgroundMaxWait,
+          greaterThan(const Duration(seconds: kBackfillIntervalSeconds)));
+      expect(deb.backgroundQuietPeriod,
+          lessThan(const Duration(seconds: kBackfillIntervalSeconds)));
+    });
+
+    test('an offload burst derives one minute after it goes quiet', () {
+      final deb = _deb();
+      bool fire(Duration sinceLast) => deb.shouldDerive(
+            hasPending: true,
+            sinceLastRecord: sinceLast,
+            sinceFirstPending: sinceLast + const Duration(seconds: 20),
+            dataStaleness: const Duration(minutes: 2),
+            isBackgrounded: true,
+          );
+      expect(fire(const Duration(seconds: 59)), isFalse);
+      expect(fire(const Duration(minutes: 1)), isTrue);
+    });
+
+    test('background maxWait caps at 16 min of pending work', () {
       final d = _deb().nextCheckDelay(
-        sinceLastRecord: const Duration(minutes: 2),
-        sinceFirstPending: const Duration(minutes: 44),
+        sinceLastRecord: Duration.zero,
+        sinceFirstPending: const Duration(minutes: 15, seconds: 30),
         dataStaleness: const Duration(minutes: 3),
         isBackgrounded: true,
       );
-      expect(d, const Duration(minutes: 1),
-          reason: 'maxWait 45m - 44m pending = 1m');
+      expect(d, const Duration(seconds: 30),
+          reason: 'maxWait 16m - 15m30s pending = 30s (quiet 1m is later)');
     });
 
     test('foreground still wins over background when both set', () {
@@ -61,6 +85,43 @@ void main() {
         isBackgrounded: true,
       );
       expect(d, equals(const Duration(seconds: 1)));
+    });
+  });
+
+  group('ViewRefreshPolicy — refresh on view', () {
+    test('fresh data does not ask', () {
+      expect(
+          ViewRefreshPolicy.shouldRequest(const Duration(minutes: 4), null),
+          isFalse);
+    });
+
+    test('data 5 min old, or none at all, asks', () {
+      expect(
+          ViewRefreshPolicy.shouldRequest(const Duration(minutes: 5), null),
+          isTrue);
+      expect(ViewRefreshPolicy.shouldRequest(null, null), isTrue);
+    });
+
+    test('rate limit: no second ask inside the min gap, then allowed', () {
+      const stale = Duration(minutes: 20);
+      expect(
+          ViewRefreshPolicy.shouldRequest(stale, const Duration(seconds: 119)),
+          isFalse);
+      expect(
+          ViewRefreshPolicy.shouldRequest(stale, const Duration(minutes: 2)),
+          isTrue);
+      expect(ViewRefreshPolicy.minGap,
+          greaterThan(const Duration(seconds: 90)),
+          reason: 'must sit above the engine 90 s foreground floor');
+    });
+
+    test('ageOfMinute: minutes since the last scored minute, never negative',
+        () {
+      final now = DateTime(2026, 12, 8, 10, 30);
+      expect(ViewRefreshPolicy.ageOfMinute(null, now), isNull);
+      expect(ViewRefreshPolicy.ageOfMinute(10 * 60 + 10, now),
+          const Duration(minutes: 20));
+      expect(ViewRefreshPolicy.ageOfMinute(11 * 60, now), Duration.zero);
     });
   });
 

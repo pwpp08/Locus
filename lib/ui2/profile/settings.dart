@@ -31,6 +31,8 @@ import '../../telemetry/health_uploader.dart';
 import '../ui2.dart';
 import '../../updater/update_service.dart';
 import 'band_notifications.dart' show BandNotifications;
+import 'firmware_flash_screen.dart';
+import '../../ble/ble_state.dart' show kFirmwareFlashEnabled;
 import 'notices.dart' show NoticesScreen;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import 'data.dart' show DataScreen;
@@ -416,6 +418,10 @@ class AboutView extends StatelessWidget {
               sub: l?.settingsComponentGalleryRowSub ??
                   'Every component, at any text scale, in either theme',
               onTap: onGallery),
+          if (kFirmwareFlashEnabled)
+            SetRow(LucideIcons.upload, C.danger, 'Install an image',
+                sub: 'WHOOP 5 only. Use at your own risk',
+                onTap: () => goto(c, const FirmwareFlashScreen())),
           SetRow(LucideIcons.code, C.dialStrain,
               l?.settingsDeveloperModeRowTitle ?? 'Developer mode',
               switchValue: true, onTap: onToggleDev),

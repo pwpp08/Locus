@@ -301,7 +301,7 @@ void main() {
       now: now,
       wakeAt: wake,
     );
-    expect(BatteryForecaster.describe(real, wakeAt: wake), contains('%/h'));
+    expect(BatteryForecaster.describe(real, wakeAt: wake), contains('Your band'));
   });
 
   test('describe() only claims "before you wake" when that is actually true',
@@ -339,7 +339,7 @@ void main() {
     expect(f.willNotSurvive(thin), isTrue);
     expect(thin.predictedEmptyAt!.isAfter(wake), isTrue);
     final body = BatteryForecaster.describe(thin, wakeAt: wake);
-    expect(body, contains('Charge it now'));
+    expect(body, contains('Charge it before bed'));
     expect(body, contains('3% left'));
   });
 }

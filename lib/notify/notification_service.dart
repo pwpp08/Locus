@@ -119,6 +119,20 @@ class NotificationService {
     importance: Importance.defaultImportance,
   );
 
+  /// The on-the-charger card. Low importance by default: no sound, no
+  /// heads-up, so a percent update never lights the phone up. The user can
+  /// raise it in the phone's settings.
+  static const AndroidNotificationChannel _chargingChannel =
+      AndroidNotificationChannel(
+    'band_charging',
+    'Band charging',
+    description: 'A quiet card while your band is on the charger',
+    importance: Importance.low,
+    playSound: false,
+    enableVibration: false,
+    showBadge: false,
+  );
+
   /// The slim "Sleeping · since 23:10" line while a sleep is in progress.
   /// Low importance: no sound, no heads-up, one quiet row in the shade.
   static const AndroidNotificationChannel _sleepChannel =
@@ -327,6 +341,7 @@ class NotificationService {
     await androidImpl?.createNotificationChannel(_remindersChannel);
     await androidImpl?.createNotificationChannel(_alarmSoundChannel);
     await androidImpl?.createNotificationChannel(_sleepChannel);
+    await androidImpl?.createNotificationChannel(_chargingChannel);
     _inited = true;
   }
 
@@ -452,6 +467,27 @@ class NotificationService {
     }
   }
 
+  /// The charging card: silent, cannot be swiped away (DeviceAlerts cancels
+  /// it when the charge is over or the band is full), and an update never
+  /// alerts again.
+  static const NotificationDetails _chargingDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'band_charging',
+      'Band charging',
+      channelDescription: 'A quiet card while your band is on the charger',
+      importance: Importance.low,
+      priority: Priority.low,
+      icon: '@mipmap/launcher_icon',
+      ongoing: true,
+      autoCancel: false,
+      onlyAlertOnce: true,
+      playSound: false,
+      enableVibration: false,
+      silent: true,
+    ),
+    iOS: DarwinNotificationDetails(presentSound: false),
+  );
+
   NotificationDetails _details(NotifCategory c, {bool ongoing = false}) {
     final ch = _channelFor(c);
     return NotificationDetails(
@@ -505,7 +541,7 @@ class NotificationService {
         e.osId ?? await NotificationIds.instance.idFor(e),
         e.title,
         e.body.isEmpty ? null : e.body,
-        _details(e.category, ongoing: e.osId == idCharging),
+        e.osId == idCharging ? _chargingDetails : _details(e.category),
         payload: e.route,
       );
       return true;

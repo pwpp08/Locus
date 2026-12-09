@@ -1,10 +1,15 @@
 // A workout's screen and the day's heart rate, from My Day.
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/summary.dart' show LoggedSet, StrengthLog;
 import 'package:openstrap_edge/ui2/screens/day_heart.dart';
 import 'package:openstrap_edge/ui2/screens/workout_detail.dart';
 import 'package:openstrap_edge/ui2/screens/window_editor.dart' show HrPoint;
@@ -92,6 +97,142 @@ WorkoutDetail _detail() {
         splitsKm: const [],
         splitsMi: const []),
   );
+}
+
+
+/// A 100-minute lift or a 36-minute run with a busy, spiky heart rate, for
+/// the renders and the tabs.
+WorkoutDetail _session({required bool lift}) {
+  final start = DateTime(2025, 5, lift ? 21 : 14, lift ? 16 : 17, lift ? 17 : 16)
+          .millisecondsSinceEpoch ~/
+      1000;
+  final end = start + (lift ? 100 : 36) * 60;
+  final pad = (end - start) ~/ 12;
+  final from = start - pad, to = end + pad;
+  final rnd = math.Random(7);
+  final lo = lift ? [110, 138, 151, 165, 178] : [110, 138, 151, 164, 178];
+  final hr = <({int t, double v})>[];
+  final n = 420;
+  for (var i = 0; i <= n; i++) {
+    final t = from + (to - from) * i ~/ n;
+    final f = (t - start) / (end - start);
+    double v;
+    if (f < 0 || f > 1) {
+      v = 84 + 30 * rnd.nextDouble();
+    } else if (lift) {
+      v = 112 +
+          22 * math.sin(f * 61) * math.sin(f * 9) +
+          38 * math.exp(-math.pow((f - .12) / .05, 2)) +
+          62 * math.exp(-math.pow((f - .84) / .04, 2)) +
+          66 * math.exp(-math.pow((f - .92) / .03, 2)) +
+          26 * (rnd.nextDouble() - .5);
+    } else {
+      v = 128 + 52 * math.sin(f * 45).abs() * (f < .55 ? 1 : .5) +
+          16 * (rnd.nextDouble() - .5);
+    }
+    hr.add((t: t, v: v));
+  }
+  final sec = [0, 0, 0, 0, 0];
+  var z0 = 0;
+  final runs = <List<(int, int)>>[[], [], [], [], []];
+  for (var i = 0; i + 1 < hr.length; i++) {
+    final e = hr[i];
+    if (e.t < start || e.t >= end) continue;
+    final dt = hr[i + 1].t - e.t;
+    var z = -1;
+    for (var k = 4; k >= 0; k--) {
+      if (e.v >= lo[k]) {
+        z = k;
+        break;
+      }
+    }
+    if (z < 0) {
+      z0 += dt;
+      continue;
+    }
+    sec[z] += dt;
+    final r = runs[z];
+    if (r.isNotEmpty && e.t - r.last.$2 <= 5) {
+      r[r.length - 1] = (r.last.$1, e.t + dt);
+    } else {
+      r.add((e.t, e.t + dt));
+    }
+  }
+  final at = DateTime.fromMillisecondsSinceEpoch(start * 1000);
+  final sets = [
+    for (final (k, kg, reps) in [
+      ('fx:Power_Clean', 60.0, 4),
+      ('fx:Power_Clean', 60.0, 4),
+      ('fx:Power_Clean', 62.5, 4),
+      ('bench_press', 50.0, 5),
+      ('bench_press', 50.0, 5),
+      ('bench_press', 52.5, 5),
+    ])
+      LoggedSet(k, reps, loadKg: kg, at: at),
+  ];
+  return WorkoutDetail(
+    id: 'x',
+    type: lift ? 'Weightlifting' : 'Running',
+    activity: activityByName(lift ? 'Weightlifting' : 'Running')!,
+    start: start,
+    end: end,
+    strain: lift ? 18.9 : 12.1,
+    calories: 612,
+    avgHr: 128,
+    maxHr: 192,
+    hr: hr,
+    from: from,
+    to: to,
+    zoneLo: lo,
+    zoneSec: sec,
+    zone0Sec: z0,
+    zoneRuns: runs,
+    avg: SportAverage(
+      strain: lift ? 13.6 : 12.1,
+      calories: 590,
+      avgHr: 131,
+      maxHr: 185,
+      durationSec: 5400,
+      typical: const [(.1, .3), (.15, .3), (.1, .2), (.0, .05), null],
+    ),
+    strength: lift ? StrengthLog(sets) : StrengthLog.empty,
+    strengthPr: lift ? const [false, false, true, false, false, true] : const [],
+  );
+}
+
+Future<void> _t24(WidgetTester t) async =>
+    t.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+
+Future<void> _iconFonts() async {
+  final cache = Platform.environment['PUB_CACHE'] ?? 'C:/pc';
+  final lucide = Directory('$cache/hosted/pub.dev')
+      .listSync()
+      .whereType<Directory>()
+      .firstWhere((d) => d.path.contains('lucide_icons_flutter-'));
+  for (final (family, path) in [
+    ('ActivityMS', 'assets/fonts/ActivityIcons/MaterialSymbols-Activity.ttf'),
+    ('ActivityTabler', 'assets/fonts/ActivityIcons/Tabler-Activity.ttf'),
+    (
+      'packages/lucide_icons_flutter/Lucide300',
+      '${lucide.path}/assets/build_font/LucideVariable-w300.ttf'
+    ),
+  ]) {
+    final l = FontLoader(family);
+    final bytes = File(path).readAsBytesSync();
+    l.addFont(Future.value(ByteData.sublistView(bytes)));
+    await l.load();
+  }
+}
+
+Future<void> _shot(WidgetTester t, GlobalKey key, String path) async {
+  final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final png = await t.runAsync(() async {
+    final img = await b.toImage(pixelRatio: 3);
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    return bytes!.buffer.asUint8List();
+  });
+  File(path).writeAsBytesSync(png!);
 }
 
 void main() {
@@ -289,5 +430,84 @@ void main() {
     expect(find.text('6.8'), findsOneWidget);
     expect(find.text('13.6'), findsNothing);
     expect(find.text('18.5'), findsOneWidget);
+  });
+
+  testWidgets('a lifting session has its exercises and zones as two tabs',
+      (t) async {
+    t.view.physicalSize = const Size(393 * 2, 2800 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: WorkoutDetailScreen(session: const {}, data: _session(lift: true)),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('EXERCISES'), findsOneWidget);
+    expect(find.text('2 Exercises'), findsOneWidget);
+    expect(find.text('6 Sets'), findsOneWidget);
+    expect(find.text('CARDIO'), findsOneWidget);
+    expect(find.text('ZONE 5'), findsNothing);
+    await t.tap(find.text('HR ZONES'));
+    await t.pumpAndSettle();
+    expect(find.text('ZONE 5'), findsOneWidget);
+    expect(find.text('ZONE 0'), findsOneWidget);
+    expect(find.text('TYPICAL RANGE'), findsOneWidget);
+    // A run has no tabs: its zones sit under the chart.
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: WorkoutDetailScreen(
+          key: const ValueKey('run'),
+          session: const {}, data: _session(lift: false)),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('HR ZONES'), findsNothing);
+    expect(find.text('ZONE 5'), findsOneWidget);
+    expect(find.text('CARDIO'), findsNothing);
+  });
+
+  testWidgets('renders (SHOTS_OUT only)', (t) async {
+    final out = Platform.environment['SHOTS_OUT'];
+    if (out == null) return;
+    Directory(out).createSync(recursive: true);
+    await _t24(t);
+    await _iconFonts();
+    final cases = <String, (WorkoutDetail, int, double)>{
+      'lift_card': (_session(lift: true), 2, 852),
+      'lift_exercises': (_session(lift: true), 0, 852),
+      'lift_zones': (_session(lift: true), 1, 852),
+      'run': (_session(lift: false), 0, 852),
+      'lift_exercises_full': (_session(lift: true), 0, 2300),
+      'lift_zones_full': (_session(lift: true), 1, 2300),
+      'run_full': (_session(lift: false), 0, 2000),
+    };
+    for (final e in cases.entries) {
+      final key = GlobalKey();
+      t.view.physicalSize = Size(393, e.value.$3);
+      t.view.devicePixelRatio = 1;
+      await t.pumpWidget(RepaintBoundary(
+        key: key,
+        child: MediaQuery(
+          data: MediaQueryData(
+              size: Size(393, e.value.$3),
+              padding: const EdgeInsets.only(top: 47)),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(),
+            home: WorkoutDetailScreen(session: const {}, data: e.value.$1),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      if (e.value.$2 == 2) {
+        await t.drag(find.byType(PageView), const Offset(-300, 0));
+        await t.pumpAndSettle();
+      }
+      if (e.value.$2 == 1) {
+        await t.tap(find.text('HR ZONES'));
+        await t.pumpAndSettle();
+      }
+      await _shot(t, key, '$out/${e.key}.png');
+    }
+    t.view.reset();
   });
 }

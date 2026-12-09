@@ -192,6 +192,25 @@ class C {
   static const recYellow = Color(0xFFFFDE00);
   static const recRed = Color(0xFFFF0026);
 
+  // The strength session's phase rings, read off the reference: warm-up is a
+  // pink to orange sweep, active runs blue through to the mint, rest is grey,
+  // cool-down a pale blue. Marks, never text.
+  static const ringWarmA = Color(0xFFEB6C8A);
+  static const ringWarmB = Color(0xFFF36C52);
+  static const ringWarmC = Color(0xFFF6A382);
+  static const ringActiveDeep = Color(0xFF1B4B72);
+  static const ringActiveCyan = Color(0xFF01C3CC);
+  static const ringRestDark = Color(0xFF4D5356);
+  static const ringRestLight = Color(0xFFA5A9AD);
+  static const ringCoolA = Color(0xFF55A3C4);
+  static const ringCoolB = Color(0xFFA6C4DB);
+  static const ringCoolC = Color(0xFF74B2E3);
+
+  /// The three-two-one countdown's ground, top to foot.
+  static const countTop = Color(0xFF77ABE2);
+  static const countMid = Color(0xFF4293E2);
+  static const countFoot = Color(0xFF1A2D60);
+
   /// Calibration: progress through the first nights while Locus learns your
   /// normal (the timeline ring, the sleeps-logged pips, the milestone and
   /// "more nights to calibrate" segments). A mark, never text or a fill, so
@@ -635,6 +654,61 @@ class F {
 
   /// The small grey note under a chart.
   static final trendNote = cap.copyWith(fontSize: 11);
+
+  // The Strength Trainer hub, measured off its reference screens
+  // (480 px = 393 pt, so 1 pt = 1.22 px).
+  static final stTitle = caps.copyWith(fontSize: 12.3, letterSpacing: 1.5);
+  static final stTab = caps.copyWith(fontSize: 10.7, letterSpacing: 1.1);
+  static final stHead = t2.copyWith(
+      fontSize: 21, fontWeight: FontWeight.w500, letterSpacing: -.3);
+  static final stCaption = over.copyWith(fontSize: 10.4, letterSpacing: 1.1);
+  static final stFigure = n34.copyWith(fontSize: 36.5);
+  static final stRow = body.copyWith(
+      fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: -.1);
+  static final stCardHead = head.copyWith(fontSize: 17.5, letterSpacing: -.2);
+  static final stBody = body.copyWith(
+      fontSize: 14.5,
+      fontWeight: FontWeight.w500,
+      height: 20.5 / 14.5,
+      letterSpacing: -.1);
+  static final stNote = body.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      height: 18 / 13,
+      letterSpacing: -.1);
+  static final stCaps = caps.copyWith(
+      fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.2);
+  static final stTag = over.copyWith(fontSize: 9.5, letterSpacing: .6);
+  static final stName = caps.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1.0);
+  static final stAxis = cap.copyWith(fontSize: 9, fontWeight: FontWeight.w500);
+  static final stIntroHead = t2.copyWith(
+      fontSize: 24.5, fontWeight: FontWeight.w500, letterSpacing: -.5);
+  static final stBig = homeDial.copyWith(fontSize: 52, letterSpacing: 5.5);
+  static final stValue = n24.copyWith(fontSize: 28);
+
+  // The strength workout flow, measured off its reference screens.
+  /// A field's text (the workout name, a rep count) and the numbers on the
+  /// set tables.
+  static final swField = body.copyWith(
+      fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -.1);
+  /// The phase timer inside the ring.
+  static final swRing = n48.copyWith(fontSize: 42, letterSpacing: -.5);
+  /// The phase's name above the timer (WARMUP, ACTIVE), a zone's name under
+  /// the strip, the figures in the set card and the keypad's digits.
+  static final swRingName = caps.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
+  static final swZone = cap.copyWith(
+      fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0);
+  static final swSetFig = n24.copyWith(fontSize: 16.5);
+  static final swKey = body.copyWith(
+      fontSize: 24, fontWeight: FontWeight.w400, letterSpacing: 0);
+  /// A coach mark's heading and its body.
+  static final swMarkHead = t2.copyWith(
+      fontSize: 21, fontWeight: FontWeight.w500, letterSpacing: -.3);
+  /// A section's heading on the exercise page and the custom-exercise form.
+  static final swSection = t2.copyWith(
+      fontSize: 21, fontWeight: FontWeight.w500, letterSpacing: -.3);
 
   /// The cardio fitness band's name, and the line under it.
   static final trendBand = head.copyWith(fontSize: 16);
@@ -4115,4 +4189,167 @@ class SH {
   static const body = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 16, height: 1.27,
       fontWeight: FontWeight.w500, letterSpacing: 0);
+}
+
+/// ── POPUP CARDS ── the action sheet behind a ••• button and the centred
+/// question card ("How was your workout?", "Discard workout"), measured off
+/// the strength trainer's reference screens (480 px = 393 pt). The general
+/// guide for these two popups: DESIGN.md §popups.
+class PC {
+  PC._();
+  static const _f = F.family;
+  static const _fb = ['Manrope', 'Helvetica Neue', 'Helvetica', 'Arial'];
+
+  // Action sheet: a diagonal slate ground, lighter at the top left.
+  static const sheetA = Color(0xFF263136);
+  static const sheetB = Color(0xFF12171A);
+  static const sheetRadius = 16.0;
+  static const handleW = 63.0;
+  static const handleH = 3.5;
+  static const handle = Color(0xFF3E4448);
+  static const toHandle = 16.0;
+  static const handleToTiles = 20.0;
+  static const padX = 20.0;
+  static const tileH = 56.0;
+  static const tileGap = 8.0;
+  static const tileRadius = 12.0;
+  static const tilePad = 20.0;
+  static const iconToLabel = 16.0;
+  // Each tile: a slate field fading darker to the right.
+  static const tileA = Color(0xFF384145);
+  static const tileB = Color(0xFF262D2F);
+  // Icons stay dim; the words carry the white.
+  static const icon = Color(0xFF8E9498);
+  static const foot = 24.0;
+
+  // Centred card: 314 pt wide, a soft slate fade top to foot, on a near-black
+  // scrim.
+  static const cardW = 314.0;
+  static const cardA = Color(0xFF29363D);
+  static const cardB = Color(0xFF1B2428);
+  static const cardRadius = 10.0;
+  static const cardPadX = 20.0;
+  static const cardPadTop = 26.0;
+  static const cardPadFoot = 14.0;
+  static const titleToBody = 16.0;
+  static const toButtons = 20.0;
+  static const buttonH = 41.0;
+  static const buttonGap = 10.0;
+  static const scrim = Color(0xD9000000);
+  static const outline = Color(0xFF4A5357);
+
+  static const label = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 13, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 1.8);
+  static const title = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 14, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 1.8);
+  static const body = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 12.5,
+      height: 17.5 / 12.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const tag = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 10.5, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 1.5);
+  static const button = TextStyle(
+      fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 1.4);
+}
+
+/// ── HEART SCREENER (ECG) ── the hub, the report, the capture and the Health
+/// card, measured off the reference screens (1064 px = 393 dp, 2.7 px to the dp;
+/// the capture ref 800 px = 393 dp). Purple is the trace and the action; green
+/// is only ever a tick inside a tile, never a word.
+class EG {
+  EG._();
+  static const page = [
+    Color(0xFF2A3238), Color(0xFF1F252A), Color(0xFF15191D), Color(0xFF101417),
+  ];
+  static const pageStops = [0.0, .22, .5, 1.0];
+  static const foot = Color(0xFF101417);
+
+  static const card = Color(0xFF2A3036);
+  static const cardOlder = Color(0xFF23292D);
+  static const panel = Color(0xFF1B1F23);
+  static const rowCard = Color(0xFF2B3035);
+
+  /// The "take a new reading" row: a purple wash over the card.
+  static const action = Color(0xFF3B3050);
+  static const purple = Color(0xFFA95CF0);
+  static const purpleDim = Color(0xFF6A4B8E);
+  static const fade = Color(0x00A95CF0);
+
+  /// Details: the ECG paper and the capture page.
+  static const paper = Color(0xFF1F2529);
+  static const paperLine = Color(0xFF2E353A);
+  static const paperFaint = Color(0x0DFFFFFF);
+  static const gridMinor = Color(0x08FFFFFF);
+  static const gridMajor = Color(0x14FFFFFF);
+  static const captureBg = Color(0xFF20282B);
+  static const track = Color(0xFF15191C);
+
+  /// A result's tile: tick on dark green, bang on dark amber, dash on grey.
+  static const okTile = Color(0xFF163A31);
+  static const ok = Color(0xFF38D39A);
+  static const warnTile = Color(0xFF4B3718);
+  static const warn = Color(0xFFF2A93B);
+  static const mutedTile = Color(0xFF353B40);
+  static const mutedMark = Color(0xFFB4BABD);
+
+  static const ink = Color(0xFFFFFFFF);
+  static const sub = Color(0xFF9FA5A9);
+  static const body = Color(0xFFC4C9CC);
+  static const chevron = Color(0xFFE6E8EA);
+  static const pill = Color(0x1FFFFFFF);
+  static const divider = Color(0xFF3A4146);
+
+  /// The grey heart on the Health card.
+  static const heartLight = Color(0xFF8A8F93);
+  static const heartDark = Color(0xFF3F4346);
+
+  static const title = TextStyle(
+      fontFamily: F.family, fontSize: 14.8, height: 1.2,
+      fontWeight: FontWeight.w700, letterSpacing: 2.4);
+  static const heading = TextStyle(
+      fontFamily: F.family, fontSize: 23, height: 1.3,
+      fontWeight: FontWeight.w500, letterSpacing: -.2);
+  static const actionCaps = TextStyle(
+      fontFamily: F.family, fontSize: 14.8, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 2.3);
+  static const cardTitle = TextStyle(
+      fontFamily: F.family, fontSize: 18.5, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: -.2);
+  static const cardSub = TextStyle(
+      fontFamily: F.family, fontSize: 14, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const rowText = TextStyle(
+      fontFamily: F.family, fontSize: 16, height: 1.25,
+      fontWeight: FontWeight.w500, letterSpacing: -.1);
+  static const rowCaps = TextStyle(
+      fontFamily: F.family, fontSize: 17, height: 1.2,
+      fontWeight: FontWeight.w600, letterSpacing: -.1);
+  static const bodyText = TextStyle(
+      fontFamily: F.family, fontSize: 16.5, height: 1.3,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const note = TextStyle(
+      fontFamily: F.family, fontSize: 13, height: 1.3,
+      fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const axis = TextStyle(
+      fontFamily: F.family, fontSize: 13, height: 1.2,
+      fontWeight: FontWeight.w600, letterSpacing: 0);
+  static const kicker = TextStyle(
+      fontFamily: F.family, fontSize: 11.5, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: 1.6);
+  static const pillText = TextStyle(
+      fontFamily: F.family, fontSize: 10, height: 1.2,
+      fontWeight: FontWeight.w800, letterSpacing: .4);
+  static const count = TextStyle(
+      fontFamily: F.numerals, fontFamilyFallback: [F.family], fontSize: 52,
+      height: 1, fontWeight: FontWeight.w700, letterSpacing: 0,
+      fontFeatures: [FontFeature.tabularFigures()]);
+  static const bpm = TextStyle(
+      fontFamily: F.numerals, fontFamilyFallback: [F.family], fontSize: 26,
+      height: 1, fontWeight: FontWeight.w700, letterSpacing: 0);
+  static const unit = TextStyle(
+      fontFamily: F.family, fontSize: 14, height: 1,
+      fontWeight: FontWeight.w700, letterSpacing: 2);
 }

@@ -197,6 +197,82 @@ void sayRestSaved(
   ));
 }
 
+/// The activity filter: the chooser's sheet, header and rows, with the
+/// chosen row white. [options] are (icon, name); the index picked, or null
+/// when it was closed.
+Future<int?> chooseActivityFilter(
+  BuildContext c,
+  List<(IconData, String)> options,
+  int selected,
+) =>
+    AppSheet.open<int>(
+      c,
+      builder: (sheet) {
+        final p = P.of(sheet);
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheet).height * .86),
+          child: Container(
+            decoration: sheetGround,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(height: SH.toHandle - S.x1),
+              const SheetHandle(),
+              _sheetHeader(sheet, p, 'Activity',
+                  leading: LucideIcons.x,
+                  onLeading: () => Navigator.of(sheet).pop()),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.fromLTRB(PH.chooseMargin, S.x5,
+                      PH.chooseMargin, S.x6 + MediaQuery.paddingOf(sheet).bottom),
+                  children: [
+                    for (var i = 0; i < options.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: PH.chooseGap),
+                        child: Pressable(
+                          onTap: () => Navigator.of(sheet).pop(i),
+                          semanticLabel: options[i].$2,
+                          child: Container(
+                            height: PH.chooseRow,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: PH.chooseMargin),
+                            decoration: BoxDecoration(
+                              color: i == selected ? p.ink : PH.chooseRowFill,
+                              borderRadius:
+                                  BorderRadius.circular(PH.chooseRadius),
+                            ),
+                            child: Row(children: [
+                              SizedBox(
+                                width: PH.chooseIcon,
+                                child: Icon(options[i].$1,
+                                    size: I.lg,
+                                    color: i == selected ? p.bg : p.ink3),
+                              ),
+                              const SizedBox(width: PH.chooseIconGap),
+                              Expanded(
+                                child: Text(
+                                  options[i].$2.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: F.caps.copyWith(
+                                      color: i == selected ? p.bg : p.ink),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        );
+      },
+      scroll: true,
+      bare: true,
+    );
+
 /// The shared sheet ground and handle, then [child].
 class _SheetFrame extends StatelessWidget {
   final Widget child;

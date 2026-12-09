@@ -1,13 +1,16 @@
-// THE STRENGTH TRAINER — two tabs.
+// THE STRENGTH TRAINER: three tabs under a cross, a title and an (i).
 //
-//   PROGRESS    total volume load (Σ reps × load) by day, week or month, and
-//               the personal records: pulled from the sets the person logged,
-//               added or changed by hand. A record opens its progress chart.
-//   MY WORKOUTS start a workout now or build one (by hand or from notes with
-//               the person's own AI key) and start it from the list.
+//   PROGRESS     total volume load (Σ reps × load) over a month or six, and the
+//                personal records: pulled from the sets the person logged,
+//                added or changed by hand. A record opens its progress chart.
+//   MY WORKOUTS  build one (by hand or from notes with the person's own AI
+//                key), open it, start it.
+//   LIBRARY      ready-made routines to open and start.
 //
-// Everything on Progress is derived on read from `strength_set` and the
-// records typed by hand (compute/strength_stats.dart); nothing is estimated.
+// The first open shows the welcome (strength_intro.dart); the first look at
+// Progress shows one coach mark. Everything on Progress is derived on read
+// from `strength_set` and the records typed by hand (compute/strength_stats
+// .dart); nothing is estimated.
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,13 +19,19 @@ import '../../compute/strength_stats.dart';
 import '../../data/day_label.dart';
 import '../../data/strength_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/prefs.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
 import '../activity/exercise_image.dart';
 import '../activity/live.dart';
 import '../ui2.dart';
 import 'home_screen.dart' show monthShortName, repoOf, weekdayShortName;
+import 'strength_info.dart';
+import 'strength_intro.dart';
+import 'strength_library.dart';
 import 'strength_record.dart';
+import 'strength_start.dart' show startStrengthWorkout;
+import 'strength_art.dart';
 import 'strength_workout.dart';
 import 'workout_screen.dart' show activityHost, loadSetHistory;
 
@@ -30,7 +39,9 @@ import 'workout_screen.dart' show activityHost, loadSetHistory;
 /// with the exercises (and the sets planned for them) already on its list.
 /// False when one is already running or it would not start.
 Future<bool> startStrengthSession(BuildContext c,
-    {List<PlannedExercise> plan = const [], String? name}) async {
+    {List<PlannedExercise> plan = const [],
+    String? name,
+    String? workoutId}) async {
   final AppState app;
   try {
     app = c.read<AppState>();
@@ -50,7 +61,12 @@ Future<bool> startStrengthSession(BuildContext c,
   if (app.activeWorkout == null) return false;
   LiveDraft.begin(a, weightKg: weight);
   if (name != null) LiveDraft.current?.put('workout_name', name);
+  if (workoutId != null) LiveDraft.current?.put('routine_id', workoutId);
   if (plan.isNotEmpty) {
+    LiveDraft.current?.put('groups', {
+      for (final e in plan)
+        if (e.group != null) e.key: e.group,
+    });
     LiveDraft.current?.put('exercise_plan', [for (final e in plan) e.key]);
     LiveDraft.current?.put('planned', {
       for (final e in plan)
@@ -75,22 +91,29 @@ String groupedKg(double v) {
   return out.toString();
 }
 
+
 class StrengthTrainerScreen extends StatefulWidget {
-  /// 0 Progress, 1 My workouts.
+  /// 0 Progress, 1 My workouts, 2 Library.
   final int tab;
 
   /// Whether hosted as a tab in the AppShell bar (clears nav bar, hides X close button).
   final bool tabMode;
 
+  /// Whether the welcome and the coach mark may show. Null: they do unless the
+  /// data was handed in (a test).
+  final bool? guides;
+
   /// Handed in by a test; read from the store when null.
   final ({List<LoggedRow> rows, List<TypedRecord> typed, List<StrengthWorkout> workouts})?
       data;
   const StrengthTrainerScreen(
-      {super.key, this.tab = 0, this.data, this.tabMode = false});
+      {super.key, this.tab = 0, this.data, this.tabMode = false, this.guides});
 
   @override
   State<StrengthTrainerScreen> createState() => _StrengthTrainerScreenState();
 }
+
+const _markKey = 'strength_coach_mark_seen';
 
 class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
   late int _tab = widget.tab;
@@ -98,6 +121,11 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
   List<TypedRecord> _typed = const [];
   List<StrengthWorkout> _workouts = const [];
   bool _loaded = false;
+
+  bool get _guides => widget.guides ?? widget.data == null;
+
+  /// The coach mark over Progress, until it is dismissed once.
+  late bool _mark = _guides && !Prefs.getBool(_markKey, false);
 
   /// The app's session, watched so a workout that ends — finished here, from
   /// the minimised bar, or from My Workouts — reloads Progress. This screen
@@ -144,6 +172,14 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
     } else {
       _load();
     }
+    if (_guides && !strengthIntroSeen()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => const StrengthIntroScreen()));
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -164,104 +200,113 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
     }
   }
 
-  void _info() => showInfoSheet(
-      context,
-      'Strength trainer',
-      'Volume load is every set\'s reps times its load, added up. A '
-      'personal record is your heaviest load for a lift, or your most '
-      'reps for one done with your body alone. They come from the sets '
-      'you log; you can add one by hand or change one, and it stands '
-      'until a logged set beats it.');
+  void _info() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const StrengthInfoScreen()));
+
+  void _gotIt() {
+    Prefs.setBool(_markKey, true);
+    setState(() => _mark = false);
+  }
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      body: SafeArea(
-        child: Column(children: [
-          // ── the header ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(S.x2, S.x2, S.x4, 0),
-            child: SizedBox(
-              height: S.x12,
-              child: Row(children: [
-                if (widget.tabMode)
-                  const SizedBox(width: S.x12)
-                else
-                  Pressable(
-                    onTap: () => Navigator.of(c).maybePop(),
-                    semanticLabel: 'Close',
-                    child: SizedBox(
-                      width: S.x12,
-                      height: S.x12,
-                      child: Icon(LucideIcons.x, size: I.lg + S.x1, color: p.ink),
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, .6],
+            colors: [p.bgTop, p.bg],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(children: [
+            Column(children: [
+              // ── the header ──
+              SizedBox(
+                height: S.x12,
+                child: Row(children: [
+                  if (widget.tabMode)
+                    const SizedBox(width: S.x16 + S.x3)
+                  else
+                    Pressable(
+                      onTap: () => Navigator.of(c).maybePop(),
+                      semanticLabel: 'Close',
+                      child: SizedBox(
+                        width: S.x16 + S.x3,
+                        height: S.x12,
+                        child: Icon(LucideIcons.x, size: I.xl, color: p.ink),
+                      ),
                     ),
-                  ),
-                Expanded(
-                  child: Center(
-                    child: Semantics(
-                      header: true,
-                      child: Text('STRENGTH TRAINER',
-                          style: F.body.copyWith(
-                              color: p.ink,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.6)),
-                    ),
-                  ),
-                ),
-                Pressable(
-                  onTap: _info,
-                  semanticLabel: 'About the strength trainer',
-                  child: SizedBox(
-                    width: S.x12,
-                    height: S.x12,
+                  Expanded(
                     child: Center(
-                      child: Container(
-                        width: S.x8 + S.half,
-                        height: S.x8 + S.half,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: p.ink, width: 2),
-                        ),
-                        child: Text('i',
-                            style: F.head.copyWith(
-                                color: p.ink,
-                                fontWeight: FontWeight.w800,
-                                height: 1)),
+                      child: Semantics(
+                        header: true,
+                        child: Text('STRENGTH TRAINER',
+                            style: F.stTitle.copyWith(color: p.ink)),
                       ),
                     ),
                   ),
-                ),
-              ]),
-            ),
-          ),
-          const SizedBox(height: S.x6),
-          // ── the tabs ──
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: S.x6),
-            child: Row(children: [
-              _tabLabel(p, 'PROGRESS', 0),
-              const SizedBox(width: S.x8 + S.half),
-              _tabLabel(p, 'MY WORKOUTS', 1),
+                  Pressable(
+                    onTap: _info,
+                    semanticLabel: 'About the strength trainer',
+                    child: SizedBox(
+                      width: S.x16 + S.x3,
+                      height: S.x12,
+                      child: Center(
+                        child: Container(
+                          width: S.x6 + S.x1,
+                          height: S.x6 + S.x1,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.ink, width: 1.5),
+                          ),
+                          child: Text('i',
+                              style: F.head.copyWith(
+                                  color: p.ink,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: S.x5 + S.half / 2),
+              // ── the tabs ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: S.gutter),
+                child: Row(children: [
+                  _tabLabel(p, 'PROGRESS', 0),
+                  const SizedBox(width: S.x6 + S.x1),
+                  _tabLabel(p, 'MY WORKOUTS', 1),
+                  const SizedBox(width: S.x6 + S.x1),
+                  _tabLabel(p, 'LIBRARY', 2),
+                ]),
+              ),
+              Expanded(
+                child: !_loaded
+                    ? const Center(child: CircularProgressIndicator())
+                    : switch (_tab) {
+                        0 => _ProgressTab(
+                            rows: _rows,
+                            typed: _typed,
+                            onChanged: _load,
+                            tabMode: widget.tabMode),
+                        1 => _WorkoutsTab(
+                            workouts: _workouts,
+                            onChanged: _load,
+                            tabMode: widget.tabMode),
+                        _ => StrengthLibraryTab(tabMode: widget.tabMode),
+                      },
+              ),
             ]),
-          ),
-          const SizedBox(height: S.x2),
-          Expanded(
-            child: !_loaded
-                ? const Center(child: CircularProgressIndicator())
-                : _tab == 0
-                    ? _ProgressTab(
-                        rows: _rows,
-                        typed: _typed,
-                        onChanged: _load,
-                        tabMode: widget.tabMode)
-                    : _WorkoutsTab(
-                        workouts: _workouts,
-                        onChanged: _load,
-                        tabMode: widget.tabMode),
-          ),
-        ]),
+            if (_mark && _tab == 0 && _loaded) _CoachMark(onDone: _gotIt),
+          ]),
+        ),
       ),
     );
   }
@@ -271,26 +316,101 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
         semanticLabel: label[0] + label.substring(1).toLowerCase(),
         child: SizedBox(
           height: S.tap,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IntrinsicWidth(
-              child: Column(children: [
-                Text(label,
-                    style: F.cap.copyWith(
-                        color: i == _tab ? p.ink : p.ink3,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.6)),
-                const SizedBox(height: S.x1 + S.half),
-                Container(
-                    height: S.x1 - S.half,
-                    color: i == _tab ? p.ink : const Color(0x00000000)),
-              ]),
-            ),
-          ]),
+          child: IntrinsicWidth(
+            child: Column(children: [
+              const SizedBox(height: S.x2 + S.half),
+              Text(label,
+                  style: F.stTab.copyWith(
+                      color: i == _tab ? p.ink : p.ink2, height: 14 / 10)),
+              const SizedBox(height: S.x2),
+              Container(
+                  height: S.half,
+                  color: i == _tab ? p.ink : const Color(0x00000000)),
+            ]),
+          ),
         ),
       );
 }
 
+/// The one coach mark: a black wash over the foot of Progress with a title,
+/// a line, and GOT IT. It is the person's to dismiss once; it is not shown
+/// again.
+class _CoachMark extends StatelessWidget {
+  final VoidCallback onDone;
+  const _CoachMark({required this.onDone});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Positioned.fill(
+      top: MediaQuery.sizeOf(c).height * .4,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, .27, .46, 1],
+            colors: [
+              C.char.withValues(alpha: 0),
+              C.char.withValues(alpha: .72),
+              C.char.withValues(alpha: .95),
+              C.char,
+            ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(S.x10 - S.half, 0, S.x8, S.x16 + S.x8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Visualize your\ntraining journey',
+                  style: F.stIntroHead.copyWith(color: p.ink, height: 31 / 24.5)),
+              const SizedBox(height: S.x1 + S.half),
+              Text(
+                  'Track weighted and non-weighted exercises, hit new personal '
+                  'bests, and celebrate every milestone for a complete picture '
+                  'of your training.',
+                  style: F.stNote.copyWith(color: p.ink2)),
+              const SizedBox(height: S.x6 + S.x1),
+              Pressable(
+                onTap: onDone,
+                semanticLabel: 'Got it',
+                child: Container(
+                  width: S.x16 + S.x12 - S.half,
+                  height: S.x10 - S.half / 2,
+                  padding: const EdgeInsets.all(S.half * .75),
+                  decoration: const BoxDecoration(
+                    borderRadius: R.rButton,
+                    gradient: LinearGradient(colors: [C.rose, C.coachGoA]),
+                  ),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                        color: C.char, borderRadius: R.rButton),
+                    child: Text('GOT IT',
+                        style: F.stTab
+                            .copyWith(color: C.lavender, letterSpacing: 1.5)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ══════════════════ PROGRESS ══════════════════
+
+/// The lifts the empty Progress shows, so the list is not blank.
+const _starterLifts = [
+  'deadlift',
+  'overhead_press',
+  'bench_press',
+  'barbell_row',
+];
 
 class _ProgressTab extends StatefulWidget {
   final List<LoggedRow> rows;
@@ -308,13 +428,17 @@ class _ProgressTab extends StatefulWidget {
 }
 
 class _ProgressTabState extends State<_ProgressTab> {
-  VolumeSpan _span = VolumeSpan.month;
+  // The switch is Month and 6 months; the window is weeks in one, months in
+  // the other.
+  int _range = 0;
   int _back = 0;
   int? _at;
 
-  Future<void> _open(PersonalRecord r) async {
+  VolumeSpan get _span => _range == 0 ? VolumeSpan.month : VolumeSpan.sixMonths;
+
+  Future<void> _open(String key) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => StrengthRecordScreen(exerciseKey: r.key)));
+        builder: (_) => StrengthRecordScreen(exerciseKey: key)));
     await widget.onChanged();
   }
 
@@ -326,11 +450,60 @@ class _ProgressTabState extends State<_ProgressTab> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    final records = mergeRecords(loggedRecords(widget.rows), widget.typed);
+    final empty = widget.rows.isEmpty && records.isEmpty;
+    final pad = EdgeInsets.fromLTRB(
+        S.gutter, S.x3, S.gutter, widget.tabMode ? S.navClear(c) : S.x16);
+
+    final head = Row(children: [
+      Expanded(
+        child: Text('Personal Records', style: F.stHead.copyWith(color: p.ink)),
+      ),
+      Pressable(
+        onTap: _add,
+        semanticLabel: 'Add a record',
+        child: Container(
+          height: S.x8,
+          padding: const EdgeInsets.symmetric(horizontal: S.x3),
+          decoration: BoxDecoration(
+              color: p.ink.withValues(alpha: .1), borderRadius: R.rSm),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(LucideIcons.plus, size: I.sm, color: p.ink),
+            const SizedBox(width: S.x1),
+            Text('ADD', style: F.stTab.copyWith(color: p.ink)),
+          ]),
+        ),
+      ),
+    ]);
+
+    final rows = <Widget>[
+      if (empty)
+        for (final k in _starterLifts)
+          _PrRow(exKey: k, record: null, onTap: () => _open(k))
+      else
+        for (final r in records)
+          _PrRow(exKey: r.key, record: r, onTap: () => _open(r.key)),
+    ];
+
+    if (empty) {
+      return ListView(padding: pad, children: [
+        const _EmptyCard(
+          ring: C.dialStrain,
+          title: 'Start Tracking Your Progress',
+          body: 'Complete a workout with Strength Trainer and you’ll see '
+              'your progress and trends here.',
+        ),
+        const SizedBox(height: S.x3 + S.hair),
+        head,
+        const SizedBox(height: S.x2),
+        for (final r in rows) ...[r, const SizedBox(height: S.x3)],
+      ]);
+    }
+
     final w = volumeWindow(widget.rows, _span, today: todayLabel(), back: _back);
-    final records =
-        mergeRecords(loggedRecords(widget.rows), widget.typed);
-    final tallest = w.bars.fold<double>(0, (a, b) => a > (b.kg ?? 0) ? a : (b.kg ?? 0));
-    final axis = volumeAxis(tallest);
+    final tallest =
+        w.bars.fold<double>(0, (a, b) => a > (b.kg ?? 0) ? a : (b.kg ?? 0));
+    final axis = _axis(tallest);
     final ticks = [for (var v = 0.0; v <= axis.hi + 1; v += axis.step) v];
     final at = _at;
     final bar = at == null || at >= w.bars.length ? null : w.bars[at];
@@ -340,49 +513,54 @@ class _ProgressTabState extends State<_ProgressTab> {
       return switch (_span) {
         VolumeSpan.week => '${weekdayShortName(d.weekday, l)}\n${d.day}',
         VolumeSpan.month => '${monthShortName(d.month, l)}\n${d.day}',
-        VolumeSpan.sixMonths => '${monthShortName(d.month, l)}\n',
+        VolumeSpan.sixMonths => monthShortName(d.month, l),
       };
     }
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-          S.x6, S.x4, S.x6, widget.tabMode ? S.navClear(c) : S.x16),
-      children: [
-        Text('Total volume load',
-            style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-        const SizedBox(height: S.x3),
-        // The same shape as Trend View: the figure left, the range segment
-        // right, then the window pager on its own row.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: ScrubReadout(
-                caption: bar == null ? 'Avg. volume load' : _barCaption(bar, l),
-                value: (bar == null ? w.average : bar.kg) == null
-                    ? '--'
-                    : groupedKg((bar == null ? w.average : bar.kg)!),
-                unit: (bar == null ? w.average : bar.kg) == null ? null : 'kg',
+    final shown = bar == null ? w.average : bar.kg;
+    return ListView(padding: pad, children: [
+      Text('Total Volume Load', style: F.stHead.copyWith(color: p.ink)),
+      const SizedBox(height: S.x4 + S.half),
+      // The figure left, the range switch right, the window pager under it.
+      SizedBox(
+        height: S.x10 + S.half / 2,
+        child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: OverflowBox(
+              alignment: Alignment.topLeft,
+              maxHeight: S.x16,
+              child: _Readout(
+                caption: bar == null ? 'AVG VOLUME LOAD' : _barCaption(bar, l),
+                value: shown == null ? '--' : groupedKg(shown),
+                unit: shown == null ? null : 'kg',
               ),
             ),
-            const SizedBox(width: S.x3),
-            RangeSegments(
-              const ['W', 'M', '6M'],
-              _span.index,
-              (i) => setState(() {
-                _span = VolumeSpan.values[i];
-                _back = 0;
-                _at = null;
-              }),
-              width: S.x16 * 2.2,
-            ),
-          ],
-        ),
-        const SizedBox(height: S.x3),
-        Align(
-          alignment: Alignment.centerRight,
+          ),
+          const SizedBox(width: S.x3),
+          RangeSegments(
+            const ['M', '6M'],
+            _range,
+            (i) => setState(() {
+              _range = i;
+              _back = 0;
+              _at = null;
+            }),
+            width: S.x16 * 2 + S.x10,
+            height: S.x10 + S.half / 2,
+            labelStyle: F.stCaps,
+          ),
+        ],
+      )),
+      const SizedBox(height: S.x1),
+      Align(
+        alignment: Alignment.centerRight,
+        child: Transform.translate(
+          offset: const Offset(S.x3, 0),
           child: WindowPager(
-            _range(w, l),
+            _rangeText(w, l),
+            tracking: 1.0,
             onEarlier: () => setState(() {
               _back++;
               _at = null;
@@ -395,8 +573,11 @@ class _ProgressTabState extends State<_ProgressTab> {
                     }),
           ),
         ),
-        const SizedBox(height: S.x4),
-        ScrubColumns(
+      ),
+      const SizedBox(height: S.x4 + S.hair),
+      Padding(
+        padding: const EdgeInsets.only(right: S.x4),
+        child: ScrubColumns(
           values: [for (final b in w.bars) b.kg],
           xLabels: [for (final b in w.bars) two(b.from)],
           lo: 0,
@@ -405,52 +586,33 @@ class _ProgressTabState extends State<_ProgressTab> {
           tickText: (v) => groupedKg(v),
           color: C.dialStrain,
           barWidth: S.x2 - S.half / 2,
-          height: S.x16 * 4 + S.x3,
-          gutter: S.x10 + S.x2,
+          height: S.x16 * 4 + S.x2 * 2,
+          gutter: S.x12 + S.half,
           highlight: _at,
           label: 'Total volume load',
           describe: (i) => '${_barCaption(w.bars[i], l)}, '
               '${w.bars[i].kg == null ? 'nothing logged' : '${groupedKg(w.bars[i].kg!)} kilograms'}',
           onScrub: (i) => setState(() => _at = i),
         ),
-        const SizedBox(height: S.x6),
-        Row(children: [
-          Expanded(
-            child: Text('Personal records',
-                style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-          ),
-          Pressable(
-            onTap: _add,
-            semanticLabel: 'Add a record',
-            child: Container(
-              height: S.x8 + S.x1,
-              padding: const EdgeInsets.symmetric(horizontal: S.x3),
-              decoration: BoxDecoration(
-                  color: p.ink.withValues(alpha: .1), borderRadius: R.rSm),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(LucideIcons.plus, size: I.sm, color: p.ink),
-                const SizedBox(width: S.x1),
-                Text('ADD',
-                    style: F.over.copyWith(
-                        color: p.ink,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2)),
-              ]),
-            ),
-          ),
-        ]),
-        const SizedBox(height: S.x4),
-        if (records.isEmpty)
-          Text(
-              'Log a lift and its record appears here, or add one by hand.',
-              style: F.body.copyWith(color: p.ink3, height: 1.4))
-        else
-          for (final r in records) ...[
-            _PrRow(record: r, onTap: () => _open(r)),
-            const SizedBox(height: S.x3 + S.half),
-          ],
-      ],
-    );
+      ),
+      const SizedBox(height: S.x5 + S.half),
+      head,
+      const SizedBox(height: S.x2),
+      if (rows.isEmpty)
+        Text('Log a lift and its record appears here, or add one by hand.',
+            style: F.stBody.copyWith(color: p.ink3))
+      else
+        for (final r in rows) ...[r, const SizedBox(height: S.x3)],
+    ]);
+  }
+
+  /// 0 to the next round figure above the tallest bar, with air over it.
+  ({double hi, double step}) _axis(double top) {
+    final a = volumeAxis(top);
+    if (top <= 0) return a;
+    var hi = (top / a.step).ceil() * a.step;
+    if (hi - top < a.step * .15) hi += a.step;
+    return (hi: hi, step: a.step);
   }
 
   String _barCaption(VolumeBar b, AppLocalizations? l) {
@@ -467,57 +629,141 @@ class _ProgressTabState extends State<_ProgressTab> {
         .toUpperCase();
   }
 
-  String _range(VolumeWindow w, AppLocalizations? l) {
+  String _rangeText(VolumeWindow w, AppLocalizations? l) {
     final a = DateTime.parse(w.from), b = DateTime.parse(w.to);
-    return '${monthShortName(a.month, l)} ${a.day} – ${monthShortName(b.month, l)} ${b.day}, '
+    return '${monthShortName(a.month, l)} ${a.day} - ${monthShortName(b.month, l)} ${b.day}, '
             '${(b.year % 100).toString().padLeft(2, '0')}'
         .toUpperCase();
   }
-
 }
 
-/// One personal record: the lift's photo, its name, its figure.
-class _PrRow extends StatelessWidget {
-  final PersonalRecord record;
-  final VoidCallback onTap;
-  const _PrRow({required this.record, required this.onTap});
+/// The caption over the big figure: small tracked caps, the number in the
+/// numeral face, its unit beside it.
+class _Readout extends StatelessWidget {
+  final String caption, value;
+  final String? unit;
+  const _Readout({required this.caption, required this.value, this.unit});
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final def = exerciseByKey(record.key);
-    final name = def?.label ?? record.key;
-    final v = record.value;
-    final text = v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
-    final unit = record.kind == RecordKind.reps ? 'reps' : 'kg';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(caption.toUpperCase(),
+            style: F.stCaption.copyWith(color: p.ink2)),
+        const SizedBox(height: S.x1 + S.half / 2),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(value,
+                style: F.stFigure
+                    .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+            if (unit != null) ...[
+              const SizedBox(width: S.x1),
+              Text(unit!,
+                  style: F.head.copyWith(
+                      color: p.ink, fontWeight: FontWeight.w500)),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The bordered empty card: the dumbbell, a head, two or three lines, and
+/// optionally the button under them.
+class _EmptyCard extends StatelessWidget {
+  final Color ring;
+  final String title, body;
+  final Widget? action;
+  const _EmptyCard(
+      {required this.ring,
+      required this.title,
+      required this.body,
+      this.action});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Container(
+      padding: EdgeInsets.fromLTRB(S.x6 + S.x1, action == null ? S.x10 + S.half : S.x8,
+          S.x6 + S.x1, action == null ? S.x10 : S.x8),
+      decoration: BoxDecoration(
+        borderRadius: R.rXl,
+        border: Border.all(color: p.ink.withValues(alpha: .16), width: S.hair),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        StrengthDumbbell(ring: ring, width: S.x16 + S.x12 - S.x2),
+        SizedBox(height: action == null ? S.x8 : S.x6),
+        Text(title,
+            textAlign: TextAlign.center,
+            style: F.stCardHead.copyWith(color: p.ink)),
+        const SizedBox(height: S.half / 2),
+        Text(body,
+            textAlign: TextAlign.center,
+            style: F.stBody.copyWith(color: p.ink3)),
+        if (action != null) ...[const SizedBox(height: S.x5), action!],
+      ]),
+    );
+  }
+}
+
+/// One personal record: the lift's photo, its name, its figure. With no
+/// record yet the figure is two dashes.
+class _PrRow extends StatelessWidget {
+  final String exKey;
+  final PersonalRecord? record;
+  final VoidCallback onTap;
+  const _PrRow(
+      {required this.exKey, required this.record, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final def = exerciseByKey(exKey);
+    final name = def?.label ?? exKey;
+    final v = record?.value;
+    final text = v == null
+        ? '--'
+        : v == v.roundToDouble()
+            ? '${v.round()}'
+            : v.toStringAsFixed(1);
+    final unit = record?.kind == RecordKind.reps ? 'reps' : 'kg';
     return Pressable(
       onTap: onTap,
-      semanticLabel: '$name, record $text $unit',
+      semanticLabel:
+          v == null ? '$name, no record yet' : '$name, record $text $unit',
       child: Container(
-        height: S.x16 + S.half,
-        padding: const EdgeInsets.fromLTRB(S.x2 + S.half, 0, S.x3, 0),
-        decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
+        height: S.x16 - S.half / 2,
+        padding: const EdgeInsets.fromLTRB(S.x1 - S.half / 2, 0, S.x4, 0),
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
         child: Row(children: [
           ExerciseImage(
               def: def,
-              width: S.x16 + S.x4,
-              height: S.x12 + S.x8 + S.x1 - S.half,
-              radius: R.rMd),
-          const SizedBox(width: S.x4 + S.half),
+              width: S.x16 + S.x2,
+              height: S.x12 + S.x8 + S.x1 - S.half * 2,
+              radius: R.rSm),
+          const SizedBox(width: S.x3),
           Expanded(
             child: Text(name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w500)),
+                style: F.stRow.copyWith(color: p.ink)),
           ),
           const SizedBox(width: S.x2),
           Text(text,
-              style: F.n24.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-          const SizedBox(width: S.x1 + S.half),
+              style: F.stValue.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+          const SizedBox(width: S.x1),
           Text(unit,
-              style: F.head.copyWith(color: p.ink2, fontWeight: FontWeight.w500)),
-          const SizedBox(width: S.x2 + S.half),
-          Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
+              style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w500)),
+          const SizedBox(width: S.x4),
+          Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink),
+          const SizedBox(width: S.x2),
         ]),
       ),
     );
@@ -536,7 +782,7 @@ class _WorkoutsTab extends StatelessWidget {
       this.tabMode = false});
 
   Future<void> _quick(BuildContext c) async {
-    final ok = await startStrengthSession(c);
+    final ok = await startStrengthWorkout(c);
     await onChanged();
     if (!ok && c.mounted) {
       AppSheet.show<void>(c,
@@ -548,61 +794,19 @@ class _WorkoutsTab extends StatelessWidget {
     }
   }
 
-  Future<void> _edit(BuildContext c, StrengthWorkout? w,
-      {List<PlannedExercise>? seed, String? name}) async {
-    await Navigator.of(c).push(MaterialPageRoute<void>(
-        builder: (_) => StrengthWorkoutScreen(
-            workout: w ?? StrengthWorkout.fresh(name ?? 'New workout', seed ?? const []),
-            isNew: w == null)));
+  Future<void> _open(BuildContext c, StrengthWorkout w) async {
+    await openStrengthWorkout(c, w);
     await onChanged();
   }
 
   Future<void> _ai(BuildContext c) async {
-    final r = await buildWorkoutFromNotes(c);
-    if (r == null || !c.mounted) return;
-    await _edit(c, null, seed: r.exercises, name: r.name);
+    await generateWorkoutWithAi(c);
+    await onChanged();
   }
 
-  /// By hand, or from notes with the person's own AI key.
-  Future<void> _build(BuildContext c) async {
-    final p = P.of(c);
-    final pick = await AppSheet.show<String>(c,
-        title: 'Build a workout',
-        child: Column(children: [
-          for (final (id, icon, label, sub) in const [
-            ('hand', LucideIcons.pencil, 'Build it yourself',
-                'Pick the exercises and plan the sets.'),
-            ('ai', null, 'Generate with AI',
-                'Describe it or paste your notes.'),
-          ])
-            Pressable(
-              onTap: () => Navigator.of(c).pop(id),
-              semanticLabel: label,
-              child: SizedBox(
-                height: S.x12 + S.x2,
-                child: Row(children: [
-                  icon == null
-                      ? CoachMark(size: I.md, color: p.ink2)
-                      : Icon(icon, size: I.md, color: p.ink2),
-                  const SizedBox(width: S.x4),
-                  Expanded(
-                    child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(label,
-                              style: F.body.copyWith(
-                                  color: p.ink, fontWeight: FontWeight.w600)),
-                          Text(sub, style: F.cap.copyWith(color: p.ink3)),
-                        ]),
-                  ),
-                ]),
-              ),
-            ),
-        ]));
-    if (pick == null || !c.mounted) return;
-    if (pick == 'ai') return _ai(c);
-    return _edit(c, null);
+  Future<void> _manual(BuildContext c) async {
+    await buildWorkoutManually(c);
+    await onChanged();
   }
 
   Future<void> _menu(BuildContext c, StrengthWorkout w) async {
@@ -634,9 +838,10 @@ class _WorkoutsTab extends StatelessWidget {
     if (pick == null || !c.mounted) return;
     switch (pick) {
       case 'start':
-        await startStrengthSession(c, plan: w.exercises, name: w.name);
+        await startStrengthWorkout(c,
+            plan: w.exercises, name: w.name, workoutId: w.id);
       case 'edit':
-        await _edit(c, w);
+        await _open(c, w);
       case 'copy':
         await StrengthStore.saveWorkout(
             StrengthWorkout.fresh('${w.name} copy', w.exercises));
@@ -656,100 +861,127 @@ class _WorkoutsTab extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final rule = Container(height: 1, color: p.ink.withValues(alpha: .1));
+    final manual = Pressable(
+      onTap: () => _manual(c),
+      semanticLabel: 'Build manually',
+      child: Container(
+        height: S.x12 - S.half / 2,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
+        child: Text('BUILD MANUALLY',
+            style: F.stTab.copyWith(color: p.ink, letterSpacing: 1.3)),
+      ),
+    );
     return ListView(
       padding: EdgeInsets.fromLTRB(
-          S.x6, S.x4, S.x6, tabMode ? S.navClear(c) : S.x16),
+          S.gutter, S.x4, S.gutter, tabMode ? S.navClear(c) : S.x16),
       children: [
-        // The saved plans first: they are what someone opens this page for
-        // once they have any.
-        Row(children: [
-          Expanded(
-            child: Text('My Workouts',
-                style: F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-          ),
-          _BuildButton(onTap: () => _build(c)),
-        ]),
-        if (workouts.isEmpty) ...[
-          const SizedBox(height: S.x2),
-          Text('Workouts you build or generate are kept here.',
-              style: F.body.copyWith(color: p.ink2, height: 1.4)),
-        ],
-        for (final w in workouts) ...[
-          const SizedBox(height: S.x3 + S.half),
-          _WorkoutRow(
-              workout: w,
-              onTap: () => _edit(c, w),
-              onMenu: () => _menu(c, w)),
-        ],
-        const SizedBox(height: S.x8),
-        rule,
-        const SizedBox(height: S.x6),
-        Text('Start a Workout',
-            style: F.t2.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-        const SizedBox(height: S.x2),
-        Text('Jump right into a workout and log exercises as you go.',
-            style: F.body.copyWith(color: p.ink2, height: 1.4)),
+        if (workouts.isEmpty)
+          _EmptyCard(
+            ring: C.lavender,
+            title: 'Create Your First Workout',
+            body: 'Build a workout in seconds with AI. Type it out or paste '
+                'your notes, and it does the rest.',
+            action: Pressable(
+              onTap: () => _ai(c),
+              semanticLabel: 'Generate with AI',
+              child: Container(
+                height: S.x12 - S.half,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: p.ink, borderRadius: R.rLg),
+                child: Text('GENERATE WITH AI',
+                    style: F.stCaps
+                        .copyWith(color: p.inkOn(p.ink), letterSpacing: 1.3)),
+              ),
+            ),
+          )
+        else
+          _AiCard(onTap: () => _ai(c)),
         const SizedBox(height: S.x4),
-        _Pill(
-            label: 'QUICK START',
-            filled: true,
-            onTap: () => _quick(c)),
+        manual,
+        if (workouts.isNotEmpty) ...[
+          const SizedBox(height: S.x6 + S.x1),
+          Row(children: [
+            Text('MY WORKOUTS',
+                style: F.stTab.copyWith(color: p.ink3, letterSpacing: 1.3)),
+            const SizedBox(width: S.x2),
+            Expanded(
+                child: Container(
+                    height: S.hair, color: p.ink.withValues(alpha: .12))),
+          ]),
+          const SizedBox(height: S.x4 + S.half),
+          for (final w in workouts) ...[
+            _WorkoutRow(
+                workout: w,
+                onTap: () => _open(c, w),
+                onMenu: () => _menu(c, w)),
+            const SizedBox(height: S.x3 + S.half / 2),
+          ],
+        ],
+        const SizedBox(height: S.x4),
+        Center(
+          child: Pressable(
+            onTap: () => _quick(c),
+            semanticLabel: 'Quick start',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(LucideIcons.play, size: I.sm, color: p.ink2),
+                const SizedBox(width: S.x2),
+                Text('QUICK START',
+                    style: F.stTab.copyWith(color: p.ink2, letterSpacing: 1.3)),
+              ]),
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
-/// A full-width pill: white (the primary) or a dark slate.
-class _Pill extends StatelessWidget {
-  final String label;
-  final bool filled;
+/// "Generate with AI": the one tinted card, a violet-to-teal wash with a
+/// thin rim, the way in to building from notes.
+class _AiCard extends StatelessWidget {
   final VoidCallback onTap;
-  const _Pill({required this.label, required this.onTap, this.filled = false});
+  const _AiCard({required this.onTap});
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Pressable(
       onTap: onTap,
-      semanticLabel: label[0] + label.substring(1).toLowerCase(),
+      semanticLabel: 'Generate with AI',
       child: Container(
-        height: S.x10 + S.x1,
-        alignment: Alignment.center,
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
         decoration: BoxDecoration(
-          color: filled ? p.ink : p.card,
-          borderRadius: R.rMd,
+          borderRadius: R.rXl,
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              Color.alphaBlend(C.coachEdgeA.withValues(alpha: .22), p.card),
+              Color.alphaBlend(C.coachEdgeB.withValues(alpha: .2), p.card),
+            ],
+          ),
+          border: Border.all(
+              color: Color.alphaBlend(
+                  C.coachEdgeA.withValues(alpha: .5), p.card2),
+              width: S.hair),
         ),
-        child: Text(label,
-            style: F.body.copyWith(
-                color: filled ? p.inkOn(p.ink) : p.ink,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.6)),
-      ),
-    );
-  }
-}
-
-/// "+ BUILD": the one way in to building a workout, by hand or with AI.
-class _BuildButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _BuildButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel: 'Build a workout',
-      child: Container(
-        height: S.x8,
-        padding: const EdgeInsets.symmetric(horizontal: S.x3),
-        decoration: BoxDecoration(color: p.card, borderRadius: R.rPill),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.plus, size: I.sm, color: p.ink),
-          const SizedBox(width: S.x1),
-          Text('BUILD',
-              style: F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w800)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Generate with AI', style: F.stCardHead.copyWith(color: p.ink)),
+          Text(
+              'Describe your workout and it is built for you. Type it out '
+              'or paste your notes, then check it over before you start.',
+              style: F.stBody.copyWith(color: p.ink2)),
+          const SizedBox(height: S.x2 + S.half),
+          Row(children: [
+            Text('GET STARTED',
+                style: F.stTab.copyWith(color: C.lavender, letterSpacing: 1.5)),
+            const SizedBox(width: S.x1 + S.half),
+            const Icon(LucideIcons.arrowRight, size: I.md, color: C.lavender),
+          ]),
         ]),
       ),
     );
@@ -766,7 +998,7 @@ class _WorkoutRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Container(
-      height: S.x16 + S.half,
+      height: S.x12 + S.x2 - S.half / 2,
       decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
       child: Row(children: [
         Expanded(
@@ -774,16 +1006,13 @@ class _WorkoutRow extends StatelessWidget {
             onTap: onTap,
             semanticLabel: workout.name,
             child: Padding(
-              padding: const EdgeInsets.only(left: S.x5 - S.half),
+              padding: const EdgeInsets.only(left: S.x4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(workout.name.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: F.body.copyWith(
-                        color: p.ink,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.6)),
+                    style: F.stName.copyWith(color: p.ink, letterSpacing: 1.25)),
               ),
             ),
           ),
@@ -792,17 +1021,17 @@ class _WorkoutRow extends StatelessWidget {
           onTap: onMenu,
           semanticLabel: 'More, ${workout.name}',
           child: SizedBox(
-            width: S.x16,
-            height: S.x16,
+            width: S.x12 + S.x4,
+            height: S.x12,
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: S.x1),
+                if (i > 0) const SizedBox(width: S.x1 + S.half / 2),
                 Container(
-                  width: S.x2 + S.half,
-                  height: S.x2 + S.half,
+                  width: S.x2 - S.half / 2,
+                  height: S.x2 - S.half / 2,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: p.ink, width: S.half),
+                    border: Border.all(color: p.ink, width: 1.2),
                   ),
                 ),
               ],

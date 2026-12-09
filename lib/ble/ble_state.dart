@@ -1181,12 +1181,19 @@ class DeriveDebouncer {
     // keeps capture running with no OS deferral, see DeriveScheduler). Nobody
     // can see a fresh number while backgrounded, the queued jobs are durable,
     // and the foreground flip re-evaluates immediately (the engine pokes the
-    // timer in setBackground) — so the only thing a fast background cadence
-    // buys is widget/Health-Connect freshness, which tolerates ~45 min. This
-    // is what caps the all-night light-derive churn (one pass per maxWait
-    // instead of one per 5-min fresh window).
-    this.backgroundQuietPeriod = const Duration(minutes: 20),
-    this.backgroundMaxWait = const Duration(minutes: 45),
+    // timer in setBackground). A fast cadence buys widget / Health-Connect /
+    // stress-monitor freshness, so this is tuned to the band's own offload
+    // rhythm: history lands every 15 min (kBackfillIntervalSeconds), so the
+    // 1-min quiet period fires right after each offload settles, and the
+    // 16-min max wait is a floor for a never-quiet stream just past one
+    // offload interval. That is at most one LIGHT pass per offload (~4/h),
+    // not one per 5-min fresh window, which is what still caps the all-night
+    // churn. (It was 20 min / 45 min: with offloads every 15 min the quiet
+    // period never elapsed and the 45-min max wait set the lag.) Only the
+    // light pass rides this debouncer; heavy finalize/cross-day work is
+    // queued separately (DeriveScheduler.requestHeavy) and keeps its cadence.
+    this.backgroundQuietPeriod = const Duration(minutes: 1),
+    this.backgroundMaxWait = const Duration(minutes: 16),
   });
 
   final Duration backgroundQuietPeriod;
@@ -2407,3 +2414,9 @@ class NotifyDiag {
     return 'frames[$frames] chunks[$list]$more';
   }
 }
+
+/// Whether this build offers the user-supplied image update flow. Off unless
+/// the build opts in (`--dart-define=ENABLE_FIRMWARE_FLASH=true`), so store
+/// builds never contain a reachable path to it.
+const bool kFirmwareFlashEnabled =
+    bool.fromEnvironment('ENABLE_FIRMWARE_FLASH', defaultValue: false);

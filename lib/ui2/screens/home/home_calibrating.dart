@@ -3,11 +3,15 @@
 // how many more days it needs), and the card that stands at the top of My
 // Dashboard before the first night, the band with a pulse running through it.
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../compute/stress_monitor.dart' show stressLevel;
+import '../../../state/app_state.dart';
+import '../../../sync/sync_policy.dart' show ViewRefreshPolicy;
 import '../../../state/clock_format.dart';
 import '../../ui2.dart';
 import '../calibration.dart' show CalibrationStrip, Milestone;
@@ -48,6 +52,32 @@ class HomeStressCard extends StatefulWidget {
 class _HomeStressCardState extends State<HomeStressCard> {
   /// The minute a finger is on, or null at rest (the latest reading).
   int? _scrub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshIfStale());
+  }
+
+  @override
+  void didUpdateWidget(HomeStressCard old) {
+    super.didUpdateWidget(old);
+    if (old.data != widget.data) _refreshIfStale();
+  }
+
+  /// On screen with a newest minute over ~5 min old: pull what the band has
+  /// banked (rate-limited in AppState); the derive that follows reaches Home
+  /// through the usual revision reload.
+  void _refreshIfStale() {
+    if (!mounted || widget.past || widget.now != null) return;
+    try {
+      final age =
+          ViewRefreshPolicy.ageOfMinute(widget.data?.last, DateTime.now());
+      unawaited(context.read<AppState>().refreshForView(age));
+    } catch (_) {
+      // No AppState above a golden or the gallery.
+    }
+  }
 
   @override
   Widget build(BuildContext c) {

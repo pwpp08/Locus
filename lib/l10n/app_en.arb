@@ -11831,6 +11831,102 @@
       }
     }
   },
+  "ecgHubHeading": "Electrocardiogram (ECG)",
+  "ecgHubInfoBody": "An ECG records the small electrical signals your heart makes with each beat. Your band takes a 30 second reading and reports a result. It is health information, not a diagnosis, and it cannot detect a heart attack. If you feel unwell, get medical help.",
+  "ecgTakeNewReading": "Take a new ECG reading",
+  "ecgLastReport": "Your last ECG report",
+  "ecgAllReports": "All ECG reports",
+  "ecgNoReportsTitle": "No ECG reports yet",
+  "ecgNoReportsBody": "Take a reading and it will show up here. It stays on this phone, even when the band is away.",
+  "ecgBackgroundNote": "Checking your rhythm in the background is not available with this band.",
+  "ecgIhrnTitle": "Irregular heart rhythm notifications",
+  "ecgIhrnBody": "Locus does not check your heart rhythm in the background with this band yet. Take an ECG reading whenever you want a check.",
+  "ecgJustNow": "Just now",
+  "ecgMinutesAgo": "{n, plural, =1{1 minute ago} other{{n} minutes ago}}",
+  "@ecgMinutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ecgHoursAgo": "{n, plural, =1{1 hour ago} other{{n} hours ago}}",
+  "@ecgHoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ecgDaysAgo": "{n, plural, =1{1 day ago} other{{n} days ago}}",
+  "@ecgDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ecgLast24h": "In the last 24 hours",
+  "ecgDetailsTitle": "ECG details",
+  "ecgDetailsInfoBody": "The waveform is what your band recorded over 30 seconds. The result comes from the band, not from this phone. It is health information, not a diagnosis.",
+  "ecgDisclaimer": "The waveform shown is not intended for medical diagnosis. The result is reported by your band.",
+  "ecgNormalSinus": "Normal sinus rhythm",
+  "ecgRowAfibNot": "AFib not detected",
+  "ecgRowAfibPossible": "Possible AFib detected",
+  "ecgRowAfibUnknown": "AFib not assessed",
+  "ecgRowHighNot": "High heart rate not detected",
+  "ecgRowHigh": "High heart rate detected",
+  "ecgRowHighUnknown": "High heart rate not assessed",
+  "ecgRowLowNot": "Low heart rate not detected",
+  "ecgRowLow": "Low heart rate detected",
+  "ecgRowLowUnknown": "Low heart rate not assessed",
+  "ecgRowSinus": "Normal sinus rhythm detected",
+  "ecgRowSinusNot": "Normal sinus rhythm not detected",
+  "ecgRowSinusUnknown": "Sinus rhythm not assessed",
+  "ecgExplainSinus": "A normal sinus rhythm result means your heart is beating in a regular pattern, with the upper and lower chambers working in step. It does not guarantee that you are healthy or free of a heart condition. If you are not feeling well or have symptoms, talk to your doctor.",
+  "ecgExplainLowHr": "A low heart rate result means your heart rate was 50 beats per minute or lower during the reading. That is common in very fit people and during sleep, and is often harmless. If you feel dizzy, faint or short of breath, talk to your doctor.",
+  "ecgExplainPossibleAfib": "A possible AFib result means your band saw an irregular rhythm that can be a sign of atrial fibrillation. AFib comes and goes, and one reading cannot confirm it. Show this result to your doctor, and get medical help right away if you have chest pain, fainting or trouble breathing.",
+  "ecgExplainAfibHighHr": "This result means your band saw an irregular rhythm that can be a sign of atrial fibrillation, together with a heart rate of 100 to 150 beats per minute. One reading cannot confirm AFib. Talk to your doctor soon, and get medical help right away if you have chest pain, fainting or trouble breathing.",
+  "ecgExplainHighHr": "A high heart rate result means your heart rate was very fast during the reading, above 150 beats per minute. Rest and try again in a few minutes. If it stays high, or you feel chest pain, dizziness or shortness of breath, get medical help.",
+  "ecgExplainHighHrNoAfib": "A high heart rate result means your heart rate was above 100 beats per minute during the reading, and no AFib was seen. Exercise, stress, caffeine and illness can all do this. If it keeps happening, or you have symptoms, talk to your doctor.",
+  "ecgExplainInconclusive": "Your band could not tell what your rhythm is from this reading. Movement or poor contact can cause this, and it does not mean something is wrong. Try again with your arm resting and your fingers still. If you keep getting this result, or you feel unwell, talk to your doctor.",
+  "ecgExplainUnreadable": "Your band could not get a signal that was good enough to read. Try again with your arm resting and your fingers still on both metal sides.",
+  "ecgOlderReading": "Taken on {date}",
+  "@ecgOlderReading": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ecgDeleteVerb": "Delete",
+  "ecgDeleteTitle": "Delete this reading?",
+  "ecgDeleteBody": "The result and its waveform are removed from this phone.",
+  "ecgCaptureTitle": "Take an ECG",
+  "ecgStepSit": "Sit down and rest your arm on a table or your lap.",
+  "ecgStepTouch": "Touch both metal sides of the band with the thumb and index finger of your other hand.",
+  "ecgStepStill": "Keep still for 30 seconds. Do not talk.",
+  "ecgStart": "Start reading",
+  "ecgInProgress": "ECG reading in progress…",
+  "ecgSecUnit": "SEC",
+  "ecgTryAgain": "Try again",
+  "ecgReasonsTitle": "What the band saw",
+  "ecgBusyBody": "Finish your {what} first, then take the reading.",
+  "@ecgBusyBody": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "ecgBusyWorkout": "workout",
+  "ecgBusyBreathing": "breathing session",
+  "ecgNeedsBand": "Connect your MG band to take a reading.",
+  "ecgNotMgBand": "This band cannot take an ECG.",
+  "ecgHealthDisclaimer": "The ECG comes from your band, and Locus is not a medical device. Nothing here diagnoses or manages a condition. Always talk to your doctor about health concerns, and never delay medical care because of what these features show.",
+  "ecgNoEcgYet": "No ECG yet",
+  "ecgTakeAnEcg": "Take an ECG",
+  "ecgReportLabel": "ECG report",
   "activityReviewTitle": "Detected activities",
   "activityPossibleNap": "Possible nap",
   "activityPossibleWorkout": "Possible workout",
