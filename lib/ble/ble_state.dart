@@ -267,15 +267,17 @@ class BandStatus {
       condition != BandCondition.disconnected;
 }
 
-/// True for WHOOP 5.0 / MG firmware 50.43.x, which keeps answering commands
-/// but sends no history or live data until a WHOOP-signed membership token is
-/// on the band (edge#673; reported on 50.43.1.0 and 50.43.2.0).
+/// True for the WHOOP 5.0 / MG firmware releases that keep answering commands
+/// but send no history or live data until a WHOOP-signed membership token is
+/// on the band: 50.43.x (edge#673; reported on 50.43.1.0 and 50.43.2.0) and
+/// its successor 50.44.x, the newer locked release a stock downgrade undoes.
 /// [firmware] is `Gen5HelloInfo.firmwareVersion` (`major.minor.build.x`).
 // ponytail: a version prefix, not a probe for the token itself. A later
-// firmware with the same lock needs adding here; one that lifts it on 50.43
-// still only shows this while the data flags below are tripped.
+// firmware with the same lock needs adding here; one that lifts it on 50.43/
+// 50.44 still only shows this while the data flags below are tripped.
 bool isDataLockedFirmware(String? firmware) =>
-    firmware != null && firmware.startsWith('50.43.');
+    firmware != null &&
+    (firmware.startsWith('50.43.') || firmware.startsWith('50.44.'));
 
 /// True when a GATT error [code] means the band will not accept the phone's
 /// encryption key: insufficient authentication (5), authorization (8) or

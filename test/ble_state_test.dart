@@ -784,7 +784,9 @@ void main() {
       );
       expect(isDataLockedFirmware(null), isFalse);
       expect(isDataLockedFirmware('50.43.1.0'), isTrue);
+      expect(isDataLockedFirmware('50.44.1.0'), isTrue);
       expect(isDataLockedFirmware('50.430.0.0'), isFalse);
+      expect(isDataLockedFirmware('50.440.0.0'), isFalse);
       expect(isDataLockedFirmware('5.43.0.0'), isFalse);
     });
 
