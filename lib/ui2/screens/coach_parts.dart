@@ -39,9 +39,9 @@ BoxDecoration aiSurface({double radius = R.xxl, bool pill = false}) =>
 /// The review bar's words: white, semibold, 1.35 lines, at the bar's 13.
 /// [long] is long prose: `F.body` (15), a step lighter, 1.5 lines.
 TextStyle aiTextStyle({bool long = false}) => (long ? F.body : F.cap).copyWith(
-    color: C.white,
-    fontWeight: long ? FontWeight.w500 : FontWeight.w600,
-    height: long ? 1.5 : 1.35);
+    color: long ? const P().ink2 : C.white,
+    fontWeight: long ? FontWeight.w400 : FontWeight.w600,
+    height: long ? 1.6 : 1.35);
 
 /// The coach's ground: warm taupe under the header, through slate and navy,
 /// into the near-black floor. The fall is a fixed [C.coachDusk] deep, so a
@@ -162,9 +162,10 @@ class CoachUserBubble extends StatelessWidget {
       );
 }
 
-/// The coach's turn: the review bar's card (AI surface, the orb at its left,
-/// white words), bold where it matters, and under a finished answer, copy
-/// and (on the latest one) answer again.
+/// The coach's turn: no card. The orb at the left, the words beside it on the
+/// ground, aired out (1.6 lines, bullets indented under a hanging dot), bold
+/// where it matters, and under a finished answer, copy and (on the latest
+/// one) answer again.
 class CoachAnswer extends StatelessWidget {
   final String text;
 
@@ -184,11 +185,8 @@ class CoachAnswer extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Padding(
         padding: EdgeInsets.only(bottom: actions ? S.x3 : S.x5),
-        child: DecoratedBox(
-          decoration: aiSurface(),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                S.x3, S.x3, S.x4, S.x3),
+        child: Padding(
+            padding: const EdgeInsets.only(right: S.x2),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // The coach's mark at the bar's left, level with the first line,
               // as the review bar carries it.
@@ -235,7 +233,6 @@ class CoachAnswer extends StatelessWidget {
                 ),
               ),
             ]),
-          ),
         ),
       );
 
@@ -255,6 +252,7 @@ class CoachAnswer extends StatelessWidget {
 Widget aiMarkdown(BuildContext context, String text, TextStyle style) =>
     GptMarkdown(
       blockQuoteBuilder: (c, content, _) => CoachCallout(content),
+      unOrderedListBuilder: (c, child, config) => CoachBullet(child, config),
       spacedParagraphs(text),
       style: style,
       inlineComponents: kCoachInlineMarkdown,
@@ -280,6 +278,38 @@ Widget aiMarkdown(BuildContext context, String text, TextStyle style) =>
             builder: (_) => TrendViewScreen(initial: id)));
       },
     );
+
+/// A bullet in a reply: indented under the paragraph above it, a small dot
+/// hanging at the left, a step of air under it before the next.
+class CoachBullet extends StatelessWidget {
+  final Widget child;
+  final GptMarkdownConfig config;
+  const CoachBullet(this.child, this.config, {super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final style = config.style ?? aiTextStyle(long: true);
+    final size = (style.fontSize ?? 15) * (style.height ?? 1.6);
+    return Padding(
+      padding: const EdgeInsets.only(left: S.x4, bottom: S.x1),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          height: size,
+          child: Center(
+            child: Container(
+              width: S.x1 + S.half,
+              height: S.x1 + S.half,
+              decoration: BoxDecoration(
+                  color: style.color, shape: BoxShape.circle),
+            ),
+          ),
+        ),
+        const SizedBox(width: S.x4),
+        Expanded(child: child),
+      ]),
+    );
+  }
+}
 
 const _chartScheme = 'chart:';
 

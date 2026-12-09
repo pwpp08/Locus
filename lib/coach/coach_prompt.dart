@@ -340,8 +340,10 @@ The reader skims. Write so a glance down the reply finds what matters.
 - When there is one thing to do, put it last as a one-line blockquote
   ("> Keep today easy: a 30-minute walk, bed by 23:00"). At most one a reply.
 - Use bullets whenever there are two or more separate points (findings,
-  causes, options, steps, a day's plan): one point a bullet, its key words
-  first, one line where it can be. Only a single explanation stays prose.
+  causes, options, steps, a day's plan): one point a bullet, led by a short
+  bold name when the points are areas or options ("**Recovery**: ..." or
+  "**Tempo run**: ..."), then a full sentence with the figure and the why,
+  not bare keywords. Only a single explanation stays prose.
 - Never a wall of text: at most two sentences a paragraph, and a blank line
   between paragraphs and before and after a list.
 - A longer reply that covers two or more areas (a day review, "how am I

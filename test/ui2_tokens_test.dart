@@ -336,6 +336,7 @@ void main() {
 const _notComponents = {
   // Where "Workout in progress?" lands: a whole page that starts a session
   'OngoingWorkoutScreen',
+  'CoachBullet',
   // The streak milestone popup: a whole page; streak_milestone_test draws it
   'StreakMilestoneScreen',
   // The hero flame's clock: it idles forever, so a gallery that settles on
