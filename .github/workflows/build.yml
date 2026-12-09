@@ -134,6 +134,13 @@ jobs:
           # See kHealthDataContributionEnabled in
           # lib/telemetry/health_uploader.dart.
           echo "ENABLE_HEALTH_DATA_CONTRIBUTION=true" >> .env
+          # Ship the WHOOP 5/MG image-update ("Install an image") flow ENABLED
+          # in tagged releases. It is gated OFF by default (kFirmwareFlashEnabled
+          # in lib/ble/ble_state.dart) because flashing a user-supplied image can
+          # permanently brick a strap; this Locus fork opts its releases in. The
+          # screen itself still carries the risk-accept gate, >=50% battery block
+          # and sha256 confirm. Drop this line to cut a release without it.
+          echo "ENABLE_FIRMWARE_FLASH=true" >> .env
 
       # Decode the release keystore from a secret. The gradle config picks these
       # env vars up (ANDROID_KEYSTORE_PATH etc.) and signs the release build.
