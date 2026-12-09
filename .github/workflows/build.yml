@@ -151,13 +151,33 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Mount Firebase Secrets
+      # Firebase telemetry is OPTIONAL (opt-in; see AGENTS.md §1 and
+      # android/app/build.gradle.kts). When the repo/run HAS the Firebase
+      # secrets, mount the real config and build with the real bridge. When it
+      # does NOT (e.g. a fork with no FIREBASE_OPTIONS_DART_B64), decoding a
+      # blank secret used to overwrite the committed dummy lib/firebase_options.
+      # dart with a 0-byte file — so DefaultFirebaseOptions went undefined and
+      # the release failed to compile. Instead swap in the repo's own no-op
+      # FLOSS bridge (docs/fdroid/firebase_bridge.floss.dart: identical API, no
+      # firebase_* imports), exactly as the F-Droid build does, so the APK
+      # compiles with no Firebase at all. gradle already skips the
+      # google-services plugins when google-services.json is absent/empty, so no
+      # Crashlytics/Analytics is baked in either.
+      - name: Mount Firebase (or swap in the no-op bridge)
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           FIREBASE_OPTIONS_DART_B64: ${{ secrets.FIREBASE_OPTIONS_DART_B64 }}
         run: |
-          echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
-          echo "$FIREBASE_OPTIONS_DART_B64" | base64 -d > lib/firebase_options.dart
+          if [ -n "$FIREBASE_OPTIONS_DART_B64" ]; then
+            echo "Firebase secrets present — real telemetry build."
+            echo "$FIREBASE_OPTIONS_DART_B64" | base64 -d > lib/firebase_options.dart
+            if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+              echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
+            fi
+          else
+            echo "No Firebase secrets — swapping in the no-op FLOSS bridge (no telemetry)."
+            cp docs/fdroid/firebase_bridge.floss.dart lib/telemetry/firebase_bridge.dart
+          fi
 
       - name: Build release APK
         env:
