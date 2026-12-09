@@ -405,6 +405,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ? HomeData.load(repo, l)
           : HomeData.loadForDay(repo, day, l);
       final daysRead = reuse ? Future.value(_days) : repo.availableDays();
+      // If the first read throws, the second's failure has no one waiting.
+      daysRead.ignore();
       final d = await loading;
       final days = await daysRead;
       // The very first read of a cold start: the three dials (and what sits
