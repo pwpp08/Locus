@@ -2123,7 +2123,12 @@ const String kAnalyticsPin = '77fe373eb819fda235f80610e898a4bc20a7a249';
 // main merge commit. Re-pointed at that branch's Huami gap fix (minutes()
 // empty after a counter gap); NO kAlgoVersion bump: the adapter already
 // decoded only gap-free transfers, so no output changes.
-const String kProtocolPin = '89080bcfac7767b3a871fd3a7d9307f5f30dad26';
+// REPIN: Locus fork pwpp08/protocol locus-fw @ 5c11097 = the prior pin 89080bcf
+// + ONE additive cherry-pick (upstream protocol #85 / 1d580ba, the gen5
+// image-update payload builders `FwUpdate`). Touches no existing file — a new
+// src file + its export + a test. NO kAlgoVersion bump: firmware-load opcodes
+// are not a record decode or a derived output, nothing feeds the metrics.
+const String kProtocolPin = '5c11097493fe962bea531cf687d1ab649670d607';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
