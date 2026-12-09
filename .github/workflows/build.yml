@@ -191,8 +191,18 @@ jobs:
         id: rename
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/openstrap-edge-${GITHUB_REF_NAME}.apk
-          echo "apk=dist/openstrap-edge-${GITHUB_REF_NAME}.apk" >> "$GITHUB_OUTPUT"
+          # Match the filename grammar the in-app updater parses
+          # (lib/updater/update_service.dart: locus-<version>.<build>-<sha>.apk),
+          # the same name apk.yml gives the rolling `latest` build. This lets the
+          # updater read a TAGGED release's build number and commit and compare
+          # it by build, exactly as it does for `latest`. The old name
+          # (openstrap-edge-<tag>.apk) matched that grammar nowhere, so a tagged
+          # release carried neither build nor sha and could only ever be
+          # version-string compared.
+          ver="${GITHUB_REF_NAME#v}"
+          apk="dist/locus-${ver}.${{ needs.preflight.outputs.build }}-${GITHUB_SHA::7}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       # The plain .apk on the run page, not a zip: `archive: false` uploads the
       # single file as it is and names the artifact after it.
