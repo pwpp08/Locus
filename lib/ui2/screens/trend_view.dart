@@ -2715,7 +2715,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
             avg != null &&
             prev != null &&
             !(monthly && _range == TrendRange.sixMonths)
-        ? _DeltaChip(m: m, avg: avg, prev: prev, range: _range, window: true)
+        // Just the change and its triangle ("2%" with ▼): the range pager
+        // beside it already names the window, so no "vs. prior week" words.
+        ? _DeltaChip(m: m, avg: avg, prev: prev, range: _range)
         : null;
 
     final labels = [
@@ -4701,16 +4703,12 @@ class _DeltaChip extends StatelessWidget {
   /// is one of two on a screen (sleep need rises, and it is shown in green).
   final bool? higherBetter;
 
-  /// Says what it is against ("12% vs. prior week"), as under the figure; off
-  /// where the pager beside it already names the window.
-  final bool window;
   const _DeltaChip({
     required this.m,
     required this.avg,
     required this.prev,
     required this.range,
     this.higherBetter,
-    this.window = false,
   });
 
   @override
@@ -4766,7 +4764,7 @@ class _DeltaChip extends StatelessWidget {
             ),
             const SizedBox(width: S.x1),
           ],
-          Text(window ? '$text vs. $past' : text, maxLines: 1, style: ink),
+          Text(text, maxLines: 1, style: ink),
         ],
       ),
     ),

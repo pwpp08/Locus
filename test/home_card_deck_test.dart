@@ -275,6 +275,28 @@ void main() {
     expect(find.text('You’re all set.'), findsNothing);
   });
 
+  testWidgets('every card is solid: nothing shows through the top one', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(393 * 3, 852 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(_app());
+    await t.pump();
+    // A card is the Container that carries the card radius; each one is fully
+    // opaque, or the card beneath shows through as a second outline.
+    final cards = find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.decoration is BoxDecoration &&
+          (w.decoration! as BoxDecoration).borderRadius == R.rCard,
+    );
+    expect(cards, findsWidgets);
+    for (final c in t.widgetList<Container>(cards)) {
+      expect((c.decoration! as BoxDecoration).color!.a, 1.0);
+    }
+  });
+
   testWidgets('the badge fills pink with the swipe and drains on release', (
     t,
   ) async {

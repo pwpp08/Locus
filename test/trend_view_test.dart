@@ -268,7 +268,7 @@ void main() {
     expect(find.text('100'), findsAtLeastNWidgets(1));
     expect(find.text('ms'), findsAtLeastNWidgets(1));
     // The chip says how much and against what, as the reference's does.
-    expect(find.text('25% vs. prior week'), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
     expect(
         find.byWidgetPredicate((w) =>
             w is Semantics && w.properties.label == '25% up vs. prior week'),
@@ -360,7 +360,7 @@ void main() {
     expect(find.text('ZONE 3'), findsNothing);
     expect(find.textContaining('3:30'), findsWidgets);
     expect(find.text('WEEKLY TOTAL'), findsWidgets);
-    expect(find.text('100% vs. prior week'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
     expect(find.textContaining('your previous 7-day total of 1:45'), findsOneWidget);
     // And the breakdown under the chart, a line per zone: 7 × 10 = 1:10 each.
     expect(find.textContaining('HR ZONES BREAKDOWN'), findsOneWidget);

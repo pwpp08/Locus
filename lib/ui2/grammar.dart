@@ -871,6 +871,31 @@ BoxDecoration panelDecoration(BuildContext c,
   );
 }
 
+/// The page backdrop's colour a fraction [t] (0 top, 1 bottom) of the way down
+/// the screen.
+Color _backdropAt(double t) {
+  const g = PageBackdrop.gradient;
+  final stops = g.stops!;
+  for (var i = 1; i < stops.length; i++) {
+    if (t <= stops[i]) {
+      final k = (t - stops[i - 1]) / (stops[i] - stops[i - 1]);
+      return Color.lerp(g.colors[i - 1], g.colors[i], k.clamp(0.0, 1.0))!;
+    }
+  }
+  return g.colors.last;
+}
+
+/// An OPAQUE card colour: what the ordinary 5 % veil looks like over the
+/// backdrop [at] of the way down the screen, but with nothing showing through.
+/// For a card that sits over other cards (the Home deck), where the veil let
+/// the card beneath be seen through the one on top. [veil] is the share of
+/// white laid over the backdrop; a card beneath takes less, so the edge that
+/// peeks out below the top card still reads as a separate card.
+Color solidPanelColor(BuildContext c, {double veil = .05, double at = .4}) {
+  final p = P.of(c);
+  return Color.alphaBlend(p.ink.withValues(alpha: veil), _backdropAt(at));
+}
+
 /// Sets the tone of every [Surface] below it that was not given one: the My
 /// dashboard grid wraps its cards in [PanelTone.lift].
 class PanelScope extends InheritedWidget {

@@ -239,6 +239,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   HomeData? _d;
   bool _loading = true;
+
+  /// True from the first paint of the dials until the first read of everything
+  /// under them (cards, My Day, the dashboard) lands. Only the first load: a
+  /// later reload keeps what is shown, so nothing blinks away on every sync.
+  bool _extrasPending = true;
   String? _day;
   List<String> _days = const [];
   bool _failed = false;
@@ -343,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           },
       };
       _loading = false;
+      _extrasPending = false;
       return;
     }
     _day = _takeAsked();
@@ -393,20 +399,39 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       final day = _day;
       final l = AppLocalizations.of(context);
       final reuse = !fresh && _loader != null && _days.isNotEmpty;
-      final d = day == null || day == todayLabel()
-          ? await HomeData.load(repo, l)
-          : await HomeData.loadForDay(repo, day, l);
-      final days = reuse ? _days : await repo.availableDays();
+      // The day's figures and the list of days are independent reads: started
+      // together, so neither waits behind the other.
+      final loading = day == null || day == todayLabel()
+          ? HomeData.load(repo, l)
+          : HomeData.loadForDay(repo, day, l);
+      final daysRead = reuse ? Future.value(_days) : repo.availableDays();
+      final d = await loading;
+      final days = await daysRead;
+      // The very first read of a cold start: the three dials (and what sits
+      // above them) are all that is on screen, so they are shown the moment
+      // they are read, instead of after every dashboard series under them has
+      // loaded too (about three seconds of "--"). Later reads, and a switch
+      // of day, keep what is on screen until all of it is ready, so yesterday's
+      // sessions are never under today's dials.
+      if (_d == null && stillNewest(#home, t)) {
+        setState(() => (_d = d, _days = days, _loading = false, _failed = false));
+      }
       unawaited(_loadStreak(repo));
       await _loadExtras(repo, d, reuse: reuse);
       if (stillNewest(#home, t)) {
-        setState(() => (_d = d, _days = days, _loading = false, _failed = false));
+        setState(() => (
+              _d = d,
+              _days = days,
+              _loading = false,
+              _failed = false,
+              _extrasPending = false
+            ));
         // The Health tab, loaded while Home is read, so it opens filled.
         unawaited(HealthTabData.prefetch(repo));
       }
     } catch (_) {
       if (stillNewest(#home, t)) {
-        setState(() => (_loading = false, _failed = true));
+        setState(() => (_loading = false, _failed = true, _extrasPending = false));
       }
     }
   }
@@ -616,21 +641,29 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final layers = reuse ? _layers : <String, List<Map<String, double>>>{};
     Map<String, ({double bed, double wake})>? spans = reuse ? _spans : null;
     if (!reuse) {
-      for (final k in {..._tiles, 'strain', 'recovery'}) {
-        final m = trendMetricOf(k);
-        if (m != null) daily[k] = await loader.daily(m);
-      }
+      // Asked together: the loader keeps each series once however many cards
+      // want it, and one after another they were a queue of reads, each
+      // waiting for the one before (a card per tile, a second or more in all).
+      await Future.wait([
+        for (final k in {..._tiles, 'strain', 'recovery'})
+          if (trendMetricOf(k) case final m?)
+            loader.daily(m).then((v) => daily[k] = v),
+      ]);
       // What the expanded cards draw besides the daily figure: the layers of a
       // stacked or paired metric, and bed and wake for nights on a clock.
+      final reads = <Future<void>>[];
+      var spansAsked = spans != null;
       for (final k in _tiles) {
         final m = trendMetricOf(k);
         if (m == null) continue;
         if (m.kind == TrendKind.stacked || m.kind == TrendKind.dual) {
-          layers[k] = await loader.layers(m);
-        } else if (m.kind == TrendKind.floating) {
-          spans ??= await loader.sleepSpans();
+          reads.add(loader.layers(m).then((v) => layers[k] = v));
+        } else if (m.kind == TrendKind.floating && !spansAsked) {
+          spansAsked = true;
+          reads.add(loader.sleepSpans().then((v) => spans = v));
         }
       }
+      await Future.wait(reads);
     }
     final first = reuse ? _firstDay : await loader.firstDay();
     double? vo2Target;
@@ -1042,7 +1075,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             onNote: quietDay || noScoreNote(d, l) == null
                 ? null
                 : () => go(c, ReadinessDetail(day: isToday ? null : _day))),
-        if (isToday) ...[
+        if (isToday && !_extrasPending) ...[
           // The Health and Stress Monitor cards live on the Health tab.
           DailyCardDeck(cards: _cards, day: todayLabel()),
         ],
@@ -1052,6 +1085,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         ],
       ],
 
+      // Everything under the dials waits for its first read (a cold start
+      // shows the dials alone for that moment). A reload later keeps it.
+      if (!_extrasPending) ...[
       // The first weeks: what to set up, under the dials.
       if (firstWeeks) const GetStartedSection(),
 
@@ -1355,6 +1391,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ),
         },
       ),
+      ],
     ]),
       if (dialsShown) _foldedDials(c, d, openDial),
     ]);

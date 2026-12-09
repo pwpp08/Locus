@@ -621,6 +621,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                     : ListView(
                         padding: EdgeInsets.only(bottom: S.navClear(c)),
                         children: [
+                          if (_autoDetected) ...[
+                            const _AutoTag(),
+                            const SizedBox(height: S.x4),
+                          ],
                           _strain(c, p, d),
                           if (lift) ...[
                             const SizedBox(height: S.x6 + S.x1),
@@ -909,6 +913,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
       ),
     );
   }
+
+  /// A session the band found and the athlete confirmed (its id is the
+  /// suggestion's): the reference tags it under the header.
+  bool get _autoDetected =>
+      ((widget.session['id'] as String?) ?? '').startsWith('suggestion:');
 
   // ── EXERCISES | HR ZONES ────────────────────────────────────────────────
   Widget _tabs(P p) => Padding(
@@ -1507,6 +1516,54 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   );
 }
 
+/// "Auto-detected": an outlined tag with a lightbulb, under the header.
+class _AutoTag extends StatelessWidget {
+  const _AutoTag();
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: S.x4 + S.half),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          label: 'Auto-detected',
+          excludeSemantics: true,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: S.x3,
+              vertical: S.x1 + S.half,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: R.rMd,
+              border: Border.all(
+                color: p.ink3.withValues(alpha: .7),
+                width: S.hair * 1.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.lightbulb, size: I.md, color: p.ink2),
+                const SizedBox(width: S.x2),
+                Text(
+                  'Auto-detected',
+                  style: F.body.copyWith(
+                    color: p.ink2,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Stat {
   final IconData icon;
   final String label, value, unit;
@@ -1539,7 +1596,7 @@ class _VsPill extends StatelessWidget {
         horizontal: S.x2,
         vertical: S.x1 - S.hair / 2,
       ),
-      decoration: BoxDecoration(color: p.card, borderRadius: R.rSm),
+      decoration: BoxDecoration(color: p.card2, borderRadius: R.rSm),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2086,10 +2143,20 @@ class _ChartPaint extends CustomPainter {
     canvas.clipRect(plot.inflate(2));
     if (pts.length >= 2) {
       paintWindowed(canvas, plot.inflate(2), xOf(d.start), xOf(d.end), outside: .55, () {
+      // Curves through the midpoints of the samples, not straight runs
+      // between them: a heart-rate trace is jittery second to second, and the
+      // straight version read as a saw-edge along the top of the fill.
       final line = Path()..moveTo(xOf(pts.first.t), yOf(pts.first.v));
-      for (final e in pts.skip(1)) {
-        line.lineTo(xOf(e.t), yOf(e.v));
+      for (var i = 1; i < pts.length - 1; i++) {
+        final cx = xOf(pts[i].t), cy = yOf(pts[i].v);
+        final nx = (cx + xOf(pts[i + 1].t)) / 2;
+        final ny = (cy + yOf(pts[i + 1].v)) / 2;
+        line.quadraticBezierTo(cx, cy, nx, ny);
       }
+      line.lineTo(xOf(pts.last.t), yOf(pts.last.v));
+      // The fill is strongest right under the highest point and fades out
+      // gradually to the floor, so its upper edge melts into the ground.
+      final crest = pts.map((e) => yOf(e.v)).reduce(math.min);
       final z = zone;
       if (z == null) {
         // The whole trace, filled to the floor.
@@ -2101,12 +2168,14 @@ class _ChartPaint extends CustomPainter {
           fill,
           Paint()
             ..shader = ui.Gradient.linear(
-              Offset(0, plot.top),
+              Offset(0, crest),
               Offset(0, plot.bottom),
               [
-                fillBase.withValues(alpha: .42),
-                fillBase.withValues(alpha: .05),
+                fillBase.withValues(alpha: .55),
+                fillBase.withValues(alpha: .24),
+                fillBase.withValues(alpha: .04),
               ],
+              const [0, .45, 1],
             ),
         );
         canvas.drawPath(
@@ -2115,7 +2184,8 @@ class _ChartPaint extends CustomPainter {
             ..color = C.dialStrain
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.75
-            ..strokeJoin = StrokeJoin.round,
+            ..strokeJoin = StrokeJoin.round
+            ..strokeCap = StrokeCap.round,
         );
       } else {
         // One zone lit: the trace grey, and each stretch in the zone filled

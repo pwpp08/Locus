@@ -87,6 +87,42 @@ void main() {
     expect(hMm(-5, sign: true), '−0:05');
   });
 
+  group('the optimal window on the night bar', () {
+    // Bed 23:49, wake 06:55, drawn from x 50 to 350 on a bar 10..390 wide.
+    double? at(int? t, {int? lead}) => nightBarX(t,
+        bed: 23 * 60 + 49,
+        wake: 6 * 60 + 55,
+        xl: 50,
+        xr: 350,
+        min: 10,
+        max: 390,
+        lead: lead ?? 6 * 60);
+
+    test('a bedtime far before bed sits left of the wake time, not wrapped', () {
+      // A big need (after a hard day) asks for 13 h in bed: 17:25, which is
+      // over six hours before the bed on the bar. It used to wrap round to
+      // the right of the wake time and the window vanished, with a message
+      // that said three nights were needed.
+      final from = at(17 * 60 + 25, lead: 12 * 60), to = at(6 * 60 + 55);
+      expect(from, 10, reason: 'off the left edge, held at it');
+      expect(to! > from!, isTrue);
+    });
+
+    test('an ordinary optimal bedtime lands where it belongs', () {
+      final from = at(23 * 60, lead: 12 * 60); // 49 min before bed
+      expect(from, greaterThan(10));
+      expect(from, lessThan(at(23 * 60 + 49)!));
+    });
+
+    test('no bed, no wake or no time puts nothing on the bar', () {
+      expect(at(null), isNull);
+      expect(
+          nightBarX(600,
+              bed: null, wake: 400, xl: 0, xr: 1, min: 0, max: 1),
+          isNull);
+    });
+  });
+
   testWidgets('the recommendation sheet shows the breakdown', (t) async {
     final plan = SleepPlan.of(_insights());
     await t.pumpWidget(MaterialApp(

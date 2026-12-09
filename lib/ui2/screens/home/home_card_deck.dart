@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
-import '../../grammar.dart' show Pressable, SideDrag, panelDecoration;
+import '../../grammar.dart' show Pressable, SideDrag, solidPanelColor;
 import '../../theme.dart';
 import '../../ui2.dart' show LucideIcons;
 import 'card_pictures.dart';
@@ -247,6 +247,9 @@ class _DailyCardDeckState extends State<DailyCardDeck>
         card,
         count: n,
         content: depth == 0 ? 1 : (depth == 1 ? rise : 0),
+        // The card rising into the top place takes the top card's shade as it
+        // arrives.
+        shade: depth == 0 ? 0 : (depth == 1 ? 1 - rise : 1),
         // Full at the point a release throws the card. It reads the card's
         // offset, so it drains on the same spring that brings the card back.
         fill: top
@@ -364,6 +367,10 @@ class DailyCardFace extends StatelessWidget {
   /// card that is not on top.
   final VoidCallback? onOpen;
 
+  /// 0 for the top card, 1 for one beneath it: a card beneath is a shade
+  /// darker than the one on top.
+  final double shade;
+
   const DailyCardFace(
     this.card, {
     super.key,
@@ -372,6 +379,7 @@ class DailyCardFace extends StatelessWidget {
     this.onDone,
     this.fill = 0,
     this.onOpen,
+    this.shade = 0,
   });
 
   @override
@@ -453,9 +461,13 @@ class DailyCardFace extends StatelessWidget {
     );
     return Container(
       width: double.infinity,
-      // No halo: the card is a translucent veil, and a shadow under it would
-      // show through.
-      decoration: panelDecoration(c),
+      // SOLID: the card used to be a translucent veil, so the card beneath
+      // it showed through as a second outline. A card beneath is a shade
+      // darker, so its edge below the top card still reads as a card.
+      decoration: BoxDecoration(
+        borderRadius: R.rCard,
+        color: solidPanelColor(c, veil: .075 - .03 * shade.clamp(0.0, 1.0)),
+      ),
       child: Opacity(
         opacity: content.clamp(0.0, 1.0),
         child: Stack(

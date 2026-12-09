@@ -879,6 +879,28 @@ class _GoalSheet extends StatelessWidget {
   }
 }
 
+/// Where minute-of-day [t] stands on the night bar that runs from [bed] to
+/// [wake] between [xl] and [xr]: minutes after bedtime, or up to [lead] before
+/// it, kept between [min] and [max]. Null with no bed, wake or time.
+@visibleForTesting
+double? nightBarX(
+  int? t, {
+  required int? bed,
+  required int? wake,
+  required double xl,
+  required double xr,
+  required double min,
+  required double max,
+  int lead = 6 * 60,
+}) {
+  if (t == null || bed == null || wake == null) return null;
+  final span = (wake - bed) % 1440;
+  if (span == 0) return null;
+  var rel = (t - bed) % 1440;
+  if (rel > 1440 - lead) rel -= 1440;
+  return (xl + rel / span * (xr - xl)).clamp(min, max);
+}
+
 /// The night as a bar: where it starts and ends, the time in bed between, and
 /// under it the optimal window your own nights give. It slides a little under
 /// a finger and springs back to the time in bed, centred, when let go.
@@ -962,16 +984,18 @@ class _PlannerBarState extends State<_PlannerBar>
           // In this widget's own coordinates (the screen's, less the gutter).
           double x(double f) => w * f - S.gutter;
           final xl = x(_PlannerBar._lo), xr = x(_PlannerBar._hi);
-          final span = bed == null || wake == null ? null : (wake - bed) % 1440;
           // A time on the bar's own scale: minutes after bedtime, or up to
-          // _leadMin before it. Kept on screen.
-          double? xAt(int? t) {
-            if (t == null || span == null || span == 0) return null;
-            var rel = (t - bed!) % 1440;
-            if (rel > 1440 - _PlannerBar._leadMin) rel -= 1440;
-            return (xl + rel / span * (xr - xl))
-                .clamp(S.x2 - S.gutter, w - S.gutter - S.x2);
-          }
+          // [lead] before it. Kept on screen.
+          double? xAt(int? t, {int lead = _PlannerBar._leadMin}) => nightBarX(
+                t,
+                bed: bed,
+                wake: wake,
+                xl: xl,
+                xr: xr,
+                min: S.x2 - S.gutter,
+                max: w - S.gutter - S.x2,
+                lead: lead,
+              );
 
           Widget time(String t, String caption, double cx,
                   {VoidCallback? onTap}) =>
@@ -998,8 +1022,16 @@ class _PlannerBarState extends State<_PlannerBar>
                 ),
               );
 
-          final from = xAt(widget.recFrom), to = xAt(widget.recTo);
+          // The optimal bedtime can sit far BEFORE the chosen one (a big need,
+          // after a hard day, asks for a very early night). Within a day of it
+          // it is simply off the left of the bar, so it is placed there rather
+          // than wrapped round to the right — which put it after the wake time
+          // and made the whole window vanish.
+          final from = xAt(widget.recFrom, lead: 12 * 60), to = xAt(widget.recTo);
           final haveRec = from != null && to != null && to > from;
+          // The times themselves are known whenever the plan has them, on the
+          // bar or not. Only a plan with no times is "not enough nights".
+          final haveTimes = widget.recFrom != null && widget.recTo != null;
           final muted = C.dialSleep.withValues(alpha: .85);
           const barTop = _PlannerBar._barTop, barH = _PlannerBar._barH;
           return SizedBox(
@@ -1080,7 +1112,7 @@ class _PlannerBarState extends State<_PlannerBar>
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1)),
                     const SizedBox(height: S.x1),
-                    if (haveRec)
+                    if (haveTimes)
                       Text(
                           '${clock(widget.recFrom!)} – ${clock(widget.recTo!)}',
                           style: F.num(F.cap).copyWith(color: p.ink3))
