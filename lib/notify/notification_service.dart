@@ -34,7 +34,11 @@ import 'package:timezone/timezone.dart' as tz;
 import 'alarm_headsup.dart';
 import 'notification_event.dart';
 import 'notification_ids.dart';
-import 'tap_router.dart' show kRouteSleep;
+import 'tap_router.dart'
+    show kRouteSleep, kRouteWorkoutOngoing, routeId, routePath, workoutOngoingRoute;
+
+/// The button on "Workout in progress?": start tracking the bout live.
+const String kOngoingActionTrack = 'ongoing_track';
 
 /// The next wall-clock instant at [hour]:[minute] — optionally the next
 /// [weekday] — strictly after [now], in [now]'s own timezone.
@@ -347,12 +351,27 @@ class NotificationService {
 
   void _onTap(NotificationResponse r) {
     // A button on the alarm heads-up, not a tap on the card.
+    final route = _routeOf(r);
+    if (r.actionId == kOngoingActionTrack) {
+      if (route != null) _taps.add(route);
+      return;
+    }
     if (r.actionId != null && r.actionId!.isNotEmpty) {
       unawaited(handleAlarmHeadsUpAction(r));
       return;
     }
-    final route = r.payload;
     if (route != null && route.isNotEmpty) _taps.add(route);
+  }
+
+  /// Where a response goes: its payload, or for the Track it button the same
+  /// bout's route with `track=1` so the screen starts the session on arrival.
+  static String? _routeOf(NotificationResponse r) {
+    final route = r.payload;
+    if (r.actionId == kOngoingActionTrack && route != null) {
+      final id = routeId(route);
+      return id == null ? route : workoutOngoingRoute(id, track: true);
+    }
+    return route;
   }
 
   /// If the app was launched by tapping a notification, replay its route once.
@@ -360,7 +379,8 @@ class NotificationService {
     try {
       final d = await _plugin.getNotificationAppLaunchDetails();
       if (d?.didNotificationLaunchApp ?? false) {
-        final route = d?.notificationResponse?.payload;
+        final r = d?.notificationResponse;
+        final route = r == null ? null : _routeOf(r);
         if (route != null && route.isNotEmpty) _taps.add(route);
       }
     } catch (_) {}
@@ -488,7 +508,8 @@ class NotificationService {
     iOS: DarwinNotificationDetails(presentSound: false),
   );
 
-  NotificationDetails _details(NotifCategory c, {bool ongoing = false}) {
+  NotificationDetails _details(NotifCategory c,
+      {bool ongoing = false, bool trackAction = false}) {
     final ch = _channelFor(c);
     return NotificationDetails(
       android: AndroidNotificationDetails(
@@ -509,6 +530,15 @@ class NotificationService {
         // The on-the-charger card cannot be swiped away; DeviceAlerts cancels
         // it when the charge is over.
         ongoing: ongoing,
+        // "Workout in progress?" carries its one button. It opens the app (a
+        // live session needs the band link and the screen), so it is a tap
+        // with a verb rather than a background action.
+        actions: trackAction
+            ? const [
+                AndroidNotificationAction(kOngoingActionTrack, 'Track it',
+                    showsUserInterface: true, cancelNotification: true),
+              ]
+            : null,
       ),
       iOS: const DarwinNotificationDetails(),
     );
@@ -541,7 +571,11 @@ class NotificationService {
         e.osId ?? await NotificationIds.instance.idFor(e),
         e.title,
         e.body.isEmpty ? null : e.body,
-        e.osId == idCharging ? _chargingDetails : _details(e.category),
+        e.osId == idCharging
+            ? _chargingDetails
+            : _details(e.category,
+                trackAction:
+                    routePath(e.route ?? '') == kRouteWorkoutOngoing),
         payload: e.route,
       );
       return true;

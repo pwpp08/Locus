@@ -431,6 +431,7 @@ ShellDomain domainForRoute(String route) => switch (routePath(route)) {
       kRouteRecovery ||
       kRouteSteps ||
       kRouteDetectedActivities ||
+      kRouteWorkoutOngoing ||
       kRouteWorkoutSuggestion =>
         ShellDomain.today,
       kRouteWorkoutIdle => ShellDomain.today,
@@ -478,6 +479,11 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
             ? IdentifyActivityScreen(focusId: routeId(route))
             : DetectedActivitiesScreen(focusId: routeId(route)),
       kRouteWorkoutSuggestion => IdentifyActivityScreen(focusId: routeId(route)),
+      // The bout is still going: the offer to track it live (the button on
+      // the notification itself arrives with `track=1` and starts it).
+      kRouteWorkoutOngoing => OngoingWorkoutScreen(
+          focusId: routeId(route),
+          autoTrack: Uri.tryParse(route)?.queryParameters['track'] == '1'),
       // Battery, band and sources all live behind this one.
       kRouteProfile => const ProfileHome(),
       // The alarm safety notifications land where either can actually be

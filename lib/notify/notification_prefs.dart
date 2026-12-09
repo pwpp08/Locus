@@ -317,7 +317,9 @@ class NotificationPrefs {
     // (On the PATH: the payload carries the bout as `?id=…`, and an equality
     // check against the bare route would miss every real one.)
     final activityRoute = routePath(event.route ?? '');
-    final activityPrompt = activityRoute == kRouteDetectedActivities || activityRoute == kRouteWorkoutSuggestion;
+    final activityPrompt = activityRoute == kRouteDetectedActivities ||
+        activityRoute == kRouteWorkoutSuggestion ||
+        activityRoute == kRouteWorkoutOngoing;
     if (activityPrompt) {
       final nap = Uri.tryParse(event.route ?? '')?.queryParameters['kind'] == 'nap';
       if (nap ? !napDetectEnabled : !autoDetectEnabled) return false;

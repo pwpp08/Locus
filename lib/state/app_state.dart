@@ -5938,12 +5938,16 @@ class AppState extends ChangeNotifier {
     String? workoutId,
     String type = 'other',
     bool trackRoute = true,
+    DateTime? startedAt,
+    List<(int, int)> earlierHr = const [],
   }) =>
       _workoutController.startWorkout(
         targetKcal: targetKcal,
         workoutId: workoutId,
         type: type,
         trackRoute: trackRoute,
+        startedAt: startedAt,
+        earlierHr: earlierHr,
       );
 
   Future<void> retryRouteTracking() => _workoutController.retryRouteTracking();

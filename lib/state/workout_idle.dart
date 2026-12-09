@@ -118,4 +118,12 @@ class WorkoutIdleWatch {
   /// PRESENTED notification confirms; a drop (quiet hours, muted category)
   /// leaves the retry loop running so the ask survives the night.
   void confirmFired() => _fired = true;
+
+  /// The session counts as active from [now]: a session started on a bout that
+  /// was already under way has a start hours of effort back, and must not be
+  /// asked about before its first tick.
+  void touch(DateTime now) {
+    _lastActive = now;
+    _lastAsk = null;
+  }
 }

@@ -86,6 +86,7 @@ NotifClass? classOf(NotificationEvent e) => switch (e.category) {
       NotifCategory.reminders
           when e.priority == NotifPriority.normal &&
               (routePath(e.route ?? '') == kRouteWorkoutSuggestion ||
+               routePath(e.route ?? '') == kRouteWorkoutOngoing ||
                routePath(e.route ?? '') == kRouteDetectedActivities) =>
         NotifClass.prompt,
       // Same mechanism, second route: the movement/sedentary prompt. It is a

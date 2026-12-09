@@ -479,18 +479,27 @@ class WorkoutController {
   /// the Start Activity screen's TRACK ROUTE switch.
   // ponytail: not persisted, so a session resumed after a relaunch records
   // its route again; store it with the session if that matters.
+  ///
+  /// [startedAt] backdates the session to a bout already under way (the
+  /// "Workout in progress?" offer): the clock runs from there, and
+  /// [earlierHr], the band's own seconds since, fill the tallies up to now so
+  /// the strain, calories and zones are of the whole bout, not only of what
+  /// came after the tap. A gap in those seconds stays a gap.
   void startWorkout({
     double targetKcal = 300,
     String? workoutId,
     String type = 'other',
     bool trackRoute = true,
+    DateTime? startedAt,
+    List<(int, int)> earlierHr = const [],
   }) {
     if (activeWorkout != null) return;
     // A new session owns no draft yet. One left in Prefs belongs to a session
     // that ended without clearing it (finalized as stale on relaunch), and its
     // pause would hold this session's clock. Setup opens the fresh one after.
     LiveDraft.clear();
-    final start = DateTime.now();
+    final now = DateTime.now();
+    final start = startedAt != null && startedAt.isBefore(now) ? startedAt : now;
     final id = workoutId ?? 'w${start.millisecondsSinceEpoch}';
     _resetWorkoutStepState();
     _workoutRawBase = _liveRaw();
@@ -516,6 +525,12 @@ class WorkoutController {
       workoutId: id,
       type: type,
     );
+    if (start != now && earlierHr.isNotEmpty) {
+      // The zone of each earlier second is read against this session's own
+      // set, the same one the ticks use from here on.
+      activeWorkout!.backfill(earlierHr, now, _zoneFor);
+    }
+    if (start != now) activeWorkout!.idleWatch.touch(now);
     // The workout is now an owner (HR; plus IMU for a foreground gait type —
     // the live step count rides the 100 Hz stream). AFTER the assignment: the
     // engine reads the owner set synchronously on entry. A deliberate workout
@@ -1810,6 +1825,42 @@ class LiveWorkoutState {
   /// time the app was dead) as active minutes at the last known heart rate.
   /// The first new sample after this simply starts a fresh minute/gap, same
   /// as a real pause in the stream.
+  /// The seconds of a bout that began before this session did, put into the
+  /// tallies the way the ticks would have: the finished minutes of heart rate
+  /// (a minute with no sample stays empty), the seconds in each zone and at
+  /// each bpm, and the peak. [samples] are (epoch second, bpm), one a second.
+  void backfill(
+    List<(int, int)> samples,
+    DateTime now,
+    int Function(int hr) zoneOf,
+  ) {
+    final startSec = startTime.millisecondsSinceEpoch ~/ 1000;
+    final nowMinute = (now.millisecondsSinceEpoch ~/ 1000 - startSec) ~/ 60;
+    final sums = <int, double>{}, counts = <int, int>{};
+    final zones = List<double>.filled(zoneSeconds.length, 0);
+    final byBpm = <int, double>{};
+    for (final (t, hr) in samples) {
+      if (hr <= 0 || t < startSec) continue;
+      final m = (t - startSec) ~/ 60;
+      if (m >= nowMinute) continue; // the minute under way is the ticks'
+      _hrPeak.add(hr);
+      sums[m] = (sums[m] ?? 0) + hr;
+      counts[m] = (counts[m] ?? 0) + 1;
+      final z = zoneOf(hr);
+      if (z >= 0 && z < zones.length) zones[z] += 1;
+      byBpm[hr] = (byBpm[hr] ?? 0) + 1;
+    }
+    restoreTally(
+      minuteHr: [
+        for (var m = 0; m < nowMinute; m++)
+          counts[m] == null ? null : sums[m]! / counts[m]!,
+      ],
+      zoneSecondsIn: zones,
+      secondsByBpm: byBpm,
+      maxHrSeenIn: _hrPeak.max,
+    );
+  }
+
   void restoreTally({
     required List<double?> minuteHr,
     required List<double> zoneSecondsIn,

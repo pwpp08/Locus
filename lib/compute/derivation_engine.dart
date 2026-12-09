@@ -20,6 +20,7 @@
 // metric_series each time.
 
 import '../data/activity_store.dart';
+import 'ongoing_bout.dart';
 import '../models/activity_suggestion.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -58,7 +59,7 @@ import '../notify/fired_keys.dart';
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/tap_router.dart'
-    show activitySuggestionRoute, kRouteHealth, kRouteRecovery;
+    show activitySuggestionRoute, kRouteHealth, kRouteRecovery, workoutOngoingRoute;
 import '../telemetry/firebase_bridge.dart';
 import '../telemetry/telemetry_service.dart';
 import 'crossday_pipeline.dart';
@@ -5982,22 +5983,68 @@ class DerivationEngine {
       final napCandidates = recording == null
           ? blocks.napSuggestions
           : napsOutsideRecording(blocks.napSuggestions, recording.sinceSec);
-      final newSuggestions = [
-        ...await activityStore.reconcile(ActivityKind.workout, blocks.suggestionsToPersist),
+      // A bout that ends right at the edge of the data may be half done (the
+      // rest between two sets looks like its end), so it is not typed from the
+      // part seen: its sport is left off until the data has run on past it.
+      final boutNowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final workoutCandidates = [
+        for (final c in blocks.suggestionsToPersist)
+          if (boutState(
+                  endSec: ((c['end_ts'] ?? c['end']) as num).toInt(),
+                  dataEdgeSec: dataNowSec,
+                  nowSec: boutNowSec) ==
+              BoutState.ongoing)
+            {...c}..remove('sport')
+          else
+            c,
+      ];
+      final created = [
+        ...await activityStore.reconcile(ActivityKind.workout, workoutCandidates),
         ...await activityStore.reconcile(ActivityKind.nap, napCandidates),
+      ];
+      // A bout first seen while it was going is asked about again once it has
+      // settled: it is not new then, so the pending list is looked at too. The
+      // fire-once key keeps one that was already asked about from being asked
+      // twice.
+      final newSuggestions = [
+        ...created,
+        for (final p in await activityStore.pending())
+          if (p.kind == ActivityKind.workout &&
+              !created.any((c) => c.id == p.id))
+            p,
       ];
       for (final suggestion in newSuggestions) {
         // The rows are already banked; a failed prompt must not mark the day partial.
         try {
           if (forceFinalize || !await activityStore.mayNotifyNew(suggestion)) continue;
           final nap = suggestion.kind == ActivityKind.nap;
+          final when = nap
+              ? BoutState.settled
+              : boutState(
+                  endSec: suggestion.endTs,
+                  dataEdgeSec: dataNowSec,
+                  nowSec: boutNowSec);
+          // Too early to say either way: a later derive decides.
+          if (when == BoutState.unknown) continue;
+          final boutDate = (suggestion.details['date'] as String?) ?? day.date;
+          if (when == BoutState.ongoing) {
+            await NotificationCenter.instance.emit(NotificationEvent(
+              dedupeKey: '$boutDate:activity-live:${suggestion.id}',
+              category: NotifCategory.reminders, priority: NotifPriority.normal,
+              title: 'Workout in progress?',
+              body: 'Locus sees you working out. Track it live to get the '
+                  'whole session.',
+              date: boutDate, route: workoutOngoingRoute(suggestion.id),
+            ), allowPermissionPrompt: false);
+            continue;
+          }
           await NotificationCenter.instance.emit(NotificationEvent(
-            dedupeKey: '${day.date}:activity:${suggestion.id}',
+            dedupeKey: '$boutDate:activity:${suggestion.id}',
             category: NotifCategory.reminders, priority: NotifPriority.normal,
             title: nap ? 'Nap Detected' : 'Workout Detected',
             body: 'Locus found a possible ${nap ? 'nap' : 'workout'}. '
                 'Review it to add it to your day.',
-            date: day.date, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),
+            date: boutDate, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),
           ), allowPermissionPrompt: false);
         } catch (e) {
           _log('activity prompt failed for ${suggestion.id}: $e');

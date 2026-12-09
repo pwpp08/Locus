@@ -30,6 +30,17 @@ String activitySuggestionRoute(String id, String kind) => Uri(
 
 const String kRouteWorkoutSuggestion = '/workouts/suggestion';
 
+/// "Workout in progress?": a bout the band sees that has not ended yet. Opens
+/// the offer to track it live. Carries the bout as `?id=`; `track=1` is the
+/// notification's own Track it button, which starts the session on arrival.
+/// Its own path, for the same reason as [kRouteWorkoutSuggestion]: the OS gate
+/// is route-keyed, and the reminders-at-normal pair stays closed to the rest.
+const String kRouteWorkoutOngoing = '/workouts/ongoing';
+String workoutOngoingRoute(String id, {bool track = false}) => Uri(
+      path: kRouteWorkoutOngoing,
+      queryParameters: {'id': id, if (track) 'track': '1'},
+    ).toString();
+
 /// The sedentary/movement nudges ("time to move", the desk-posture check).
 ///
 /// A DEDICATED PATH, not the plain `/today`, and that is load-bearing: the
@@ -154,6 +165,7 @@ const Map<String, int> _screenRoutes = {
   // request at all, and the shell then falls back to the tab index.
   kRouteMeds: 0,
   kRouteWorkoutSuggestion: 0,
+  kRouteWorkoutOngoing: 0,
   kRouteDetectedActivities: 0,
   kRouteProfile: 0,
   kRouteRecap: 2, // Heart, i.e. Health — domainForRoute decides anyway
