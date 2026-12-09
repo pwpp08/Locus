@@ -34,13 +34,23 @@ class PlannedSet {
 class PlannedExercise {
   final String key;
   final List<PlannedSet> sets;
-  const PlannedExercise(this.key, this.sets);
+
+  /// Exercises that share a number are one superset (done back to back);
+  /// null is a lift on its own.
+  final int? group;
+  const PlannedExercise(this.key, this.sets, {this.group});
 
   PlannedExercise copyWith({List<PlannedSet>? sets}) =>
-      PlannedExercise(key, sets ?? this.sets);
+      PlannedExercise(key, sets ?? this.sets, group: group);
 
-  Map<String, Object?> toJson() =>
-      {'key': key, 'sets': [for (final s in sets) s.toJson()]};
+  /// The same lift in superset [g] (null takes it out of one).
+  PlannedExercise inGroup(int? g) => PlannedExercise(key, sets, group: g);
+
+  Map<String, Object?> toJson() => {
+        'key': key,
+        'sets': [for (final s in sets) s.toJson()],
+        if (group != null) 'group': group,
+      };
 
   static PlannedExercise? from(Object? j) {
     if (j is! Map || j['key'] is! String) return null;
@@ -48,7 +58,8 @@ class PlannedExercise {
       if (j['sets'] is List)
         for (final s in j['sets'] as List) ?PlannedSet.from(s),
     ];
-    return PlannedExercise(j['key'] as String, sets);
+    return PlannedExercise(j['key'] as String, sets,
+        group: (j['group'] as num?)?.toInt());
   }
 }
 

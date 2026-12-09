@@ -196,6 +196,8 @@ final _rules = <_Rule>[
       'lib/ui2/profile/settings.dart',
       // Device settings shows the band itself, as the reference page does.
       'lib/ui2/profile/device_settings.dart',
+      // The Heart Screener card shows the heart picture the user supplied.
+      'lib/ui2/screens/ecg/heart_screener_card.dart',
       // The chest strap glyph is the user's own drawing, tinted like an icon.
       'lib/ui2/device_icons.dart',
       // Get Started's charging card shows the band on its strap.
@@ -414,6 +416,9 @@ const _notComponents = {
   'WeightTrendScreen', 'LogWeightSheet',
   // AI settings → Memory: a Scaffold over the saved notes.
   'CoachMemoryScreen',
+  // Opt-in image update (kFirmwareFlashEnabled): a Scaffold route that claims
+  // the BLE link; firmware_flash_test drives its controller through a seam.
+  'FirmwareFlashScreen',
   // The Health tab and Locus Age read the database and run a ticker forever;
   // the storage and import pages are Scaffold routes over the app state.
   'HealthTab', 'HealthTabView', 'LocusAgeScreen', 'TouchWatcher', 'StorageScreen',
@@ -576,7 +581,7 @@ const _notComponents = {
   // time picker on tap. Covered by `log_workout_test.dart`, which pumps each
   // at a real phone width against injected rows.
   'IdentifyActivityScreen', 'LogWorkout',
-  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
+  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthIntroScreen', 'StrengthInfoScreen', 'StrengthArt', 'StrengthDumbbell', 'StrengthLibraryTab', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
   'WindowEditor', 'WindowPreview',
   // A settings page of SetRow and SetDropdown, all in the gallery already;
   // covered by `ai_button_test.dart`.
@@ -625,4 +630,41 @@ const _notComponents = {
   'FoodAiOffCard', 'FoodChip', 'FoodMealChips', 'FoodPage', 'FoodCard',
   'FoodKicker', 'FoodAnalyzingPill', 'FoodGlyphDisc', 'FoodSplitBar',
   'FoodActionTile', 'FoodEmpty',
+  // The Heart Screener (MG band ECG): its screens read the database or a
+  // controller, and its parts are drawn by ecg_screens_test (renders)
+  'HeartScreenerScreen', 'EcgReportsScreen', 'EcgDetailsScreen',
+  'EcgCaptureScreen', 'EcgCaptureView', 'EcgHeader', 'EcgInfoButton',
+  'EcgPage', 'EcgTile', 'EcgResultRows', 'EcgRowCard', 'EcgPreview',
+  'HeartScreenerCard',
+  // The strength workout flow: pages and their parts, drawn by strength_flow_test
+  'SwBar',
+  'SwBarButton',
+  'SwPhaseRing',
+  'SwHeart',
+  'SwSetCard',
+  'SwPeriodNote',
+  'SwMark',
+  'SwTabs',
+  'SwKeypad',
+  'SwRpeDialog',
+  'SwSavingPage',
+  'SwButton',
+  'SwFoot',
+  'SwDashed',
+  'SwTile',
+  'SwRow',
+  'SwHandle',
+  'SwCoachMark',
+  'SwCheckPage',
+  'SwCheckBody',
+  'SwInput',
+  'StrengthPickScreen',
+  'CustomExerciseScreen',
+  'ExerciseDetailScreen',
+  'NameWorkoutScreen',
+  'StrengthAiScreen',
+  'WorkoutDetailsScreen',
+  'RoutineExercisesScreen',
+  'DeviceLocationScreen',
+  'CountdownScreen',
 };

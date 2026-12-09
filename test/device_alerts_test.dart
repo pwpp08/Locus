@@ -123,11 +123,11 @@ int tsAged(int ageSec) =>
 void main() {
   test('the low line uses the measured rate, never a fixed one', () {
     expect(DeviceAlerts.lowBatteryBody(30, 0.8),
-        'Your band has about 38 hours left (30%). Time to charge.');
+        'Your band has less than 38 hours of battery life left. Time to charge.');
     expect(DeviceAlerts.lowBatteryBody(30, null),
-        'Your band is at 30%. Charge it soon to keep tracking.');
+        'Your band is at 30%. Time to charge.');
     expect(DeviceAlerts.lowBatteryBody(2, 4),
-        'Your band is at 2% and may run out within the hour. Charge it now.');
+        'Your band has less than an hour of battery life left. Charge it now.');
   });
 
 
@@ -278,7 +278,7 @@ void main() {
       a.onDeviceState(batteryPct: 42, charging: true, chargingTs: tsAged(2));
       await a.settled;
       expect(sink.countOf(NotificationService.idCharging), 3);
-      expect(sink.events.last.body, 'Your band is at 42% and charging.');
+      expect(sink.events.last.body, 'Your band is at 42%.');
       // Swiped away: it is not put back.
       sink.showing = false;
       a.onDeviceState(batteryPct: 43, charging: true, chargingTs: tsAged(2));

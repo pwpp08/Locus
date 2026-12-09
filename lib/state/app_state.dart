@@ -150,7 +150,8 @@ import '../sync/paired_device.dart';
 import '../sync/sync_policy.dart'
     show
         BandPromptPolicy,
-        BandPromptRequest;
+        BandPromptRequest,
+        ViewRefreshPolicy;
 import '../sync/update_service.dart';
 import '../telemetry/telemetry_service.dart';
 import '../telemetry/health_uploader.dart';
@@ -5590,6 +5591,25 @@ class AppState extends ChangeNotifier {
       _sync.openSession(foreground: foreground);
   Future<void> forceResync() => _sync.forceResync();
   Future<void> foregroundCatchUp() => _sync.foregroundCatchUp();
+
+  DateTime? _lastViewRefreshAt;
+
+  /// A screen showing live-ish numbers asks for a pull when its newest value
+  /// is [dataAge] old (null: none). Rate-limited by [ViewRefreshPolicy], so a
+  /// rebuild loop cannot hammer the band; the derive that follows reaches the
+  /// screen through the insights revision. Returns whether a pull was asked.
+  Future<bool> refreshForView(Duration? dataAge) async {
+    final now = DateTime.now();
+    final last = _lastViewRefreshAt;
+    if (!ViewRefreshPolicy.shouldRequest(
+        dataAge, last == null ? null : now.difference(last))) {
+      return false;
+    }
+    _lastViewRefreshAt = now;
+    await foregroundCatchUp();
+    return true;
+  }
+
   Future<void> syncNow() => _sync.syncNow();
   Future<SyncReport> syncForShortcut(ShortcutSyncTask task) =>
       _sync.syncForShortcut(task);

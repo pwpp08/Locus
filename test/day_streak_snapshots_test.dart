@@ -1,5 +1,4 @@
-// Writes PNGs of the streak page (42, 1000 and 3000 days, frozen) and the Home
-// header badge, for comparing with the references. Off unless STREAK_OUT names
+// Writes PNGs of the streak page (42, 1000 and 3000 days, frozen), for comparing with the references. Off unless STREAK_OUT names
 // a folder.
 
 import 'dart:io';
@@ -12,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/day_streak.dart';
 import 'package:openstrap_edge/ui2/profile/day_streak_screen.dart';
 import 'package:openstrap_edge/ui2/profile/day_streak_share.dart';
-import 'package:openstrap_edge/ui2/screens/home/home_header.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 import 'support/fonts.dart';
@@ -164,37 +162,4 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
-
-  testWidgets('snapshot home badge', skip: out == null, (t) async {
-    await shot(
-      t,
-      'home',
-      Scaffold(
-        backgroundColor: SK.ground,
-        body: Padding(
-          padding: const EdgeInsets.fromLTRB(S.x4, 42, S.x4, 0),
-          child: SizedBox(
-            height: S.tap,
-            child: Stack(alignment: Alignment.center, children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: HomeAvatar(streak: _run(74)),
-              ),
-              Center(
-                child: DayPager(
-                  day: 'Today',
-                  today: 'Today',
-                  days: const ['Today'],
-                  onDay: (_) {},
-                  onCalendar: () {},
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-      const Size(393, 200),
-    );
-    expect(t.takeException(), isNull);
-  });
 }

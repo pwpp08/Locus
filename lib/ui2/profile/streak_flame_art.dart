@@ -78,13 +78,13 @@ final Path _shell = _cubics(const [
   [0, 40, 3, 26, 8.2, 14],
 ]);
 
+// The centre tongue: rises from the bowl to one pointed tip, so the flame
+// ends in a point rather than a flat edge.
 final Path _crown = _cubics(const [
-  [15, 47],
-  [17, 30, 23, 12, 29, 0],
-  [35, 2, 41, 0, 48, 0],
-  [56, 0, 62, 0, 70, 1],
-  [76, 16, 80, 30, 79, 40],
-  [78, 46, 40, 52, 15, 47],
+  [16, 46],
+  [19, 30, 30, 13, 44, 0],
+  [51, 11, 66, 23, 75, 40],
+  [76, 47, 40, 51, 16, 46],
 ]);
 
 /// The gold (3000 days) or blue (1000) flame. [lit] false draws it in grey.
@@ -135,27 +135,28 @@ void paintBloomFlame(Canvas canvas, Size size,
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          pal.shellDeep.withValues(alpha: 0),
-          pal.shellMid.withValues(alpha: .5),
-          pal.shellMid.withValues(alpha: .9),
+          pal.shellTop.withValues(alpha: .7),
+          pal.shellTop.withValues(alpha: .9),
+          pal.shellMid,
           pal.shellMid,
         ],
-        stops: const [0, .35, .7, 1],
+        stops: const [0, .2, .6, 1],
       ).createShader(const Rect.fromLTWH(0, 0, 100, 48)),
   );
   canvas.drawPath(
+    // A sliver of light up the tongue's left edge, to the same point.
     Path()
-      ..moveTo(30, 6)
-      ..cubicTo(26, 20, 22, 34, 20, 46)
-      ..lineTo(36, 46)
-      ..cubicTo(36, 30, 36, 18, 38, 6)
+      ..moveTo(43, 2)
+      ..cubicTo(33, 15, 25, 30, 21, 46)
+      ..lineTo(32, 46)
+      ..cubicTo(32, 31, 36, 16, 43, 2)
       ..close(),
     Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [pal.hi.withValues(alpha: 0), pal.hi.withValues(alpha: .42)],
-      ).createShader(const Rect.fromLTWH(20, 6, 18, 40)),
+        colors: [pal.hi.withValues(alpha: .15), pal.hi.withValues(alpha: .42)],
+      ).createShader(const Rect.fromLTWH(20, 2, 24, 44)),
   );
 
   canvas.save();

@@ -24,6 +24,7 @@ import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
+import 'package:openstrap_edge/ui2/activity/live_strength_parts.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
 import 'package:openstrap_edge/ui2/activity/share.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart';
@@ -158,17 +159,18 @@ class _StrainRepo extends LocalRepository {
 /// to be chips and rows on the screen itself.
 /// One set on the redesigned logger: START SET opens it, FINISH SET logs the
 /// outlined row.
+/// One set, the way the live screen runs it: START (FIRST) SET, then END SET.
 Future<void> _logSet(WidgetTester tester) async {
-  await tester.tap(find.text('START SET'));
+  final first = find.text('START FIRST SET');
+  await tester.tap(first.evaluate().isNotEmpty ? first : find.text('START SET'));
   await tester.pump();
-  await tester.tap(find.textContaining('FINISH SET'));
+  await tester.tap(find.text('END SET'));
   await tester.pump();
 }
 
-Future<void> _openMore(WidgetTester tester, String row) async {
-  await tester.tap(find.bySemanticsLabel('More'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(row.toUpperCase()));
+/// The header's + : the exercise picker.
+Future<void> _addExercise(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Add exercise'));
   await tester.pumpAndSettle();
 }
 
@@ -1117,7 +1119,16 @@ void main() {
       await tester.pumpAndSettle();
 
       await _logSet(tester);
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      // ••• → END WORKOUT → "How was your workout?" → END WORKOUT.
+      await tester.tap(find.bySemanticsLabel('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('END WORKOUT'));
+      await tester.pumpAndSettle();
+      expect(find.text('HOW WAS YOUR WORKOUT?'), findsOneWidget);
+      await tester.tap(find.text('END WORKOUT'));
+      await tester.pump();
+      // The SAVED page holds for a moment before the summary replaces it.
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       expect(handed, isNotNull, reason: 'the app has to be told, or the '
@@ -1275,7 +1286,7 @@ void main() {
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
       await _logSet(tester);
-      expect(find.bySemanticsLabel('Start set 2'), findsOneWidget);
+      expect(find.text('REST'), findsOneWidget);
 
       // Minimise: the route is gone and every widget with it. The set was
       // held in `_LiveStrengthState` and died here — silently, while
@@ -1286,14 +1297,17 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Start set 2'), findsOneWidget,
+      expect(find.text('REST'), findsOneWidget,
+          reason: 'the phase comes back as it was left');
+      expect(find.text('START SET'), findsOneWidget,
           reason: 'a typed set is the one thing nothing can recompute');
       expect((LiveDraft.current!.data['sets']! as List).length, 1);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a lift can be chosen, replaced, and changed without retagging sets',
+    testWidgets('a lift can be chosen and another added without retagging sets',
         (tester) async {
+      final sem = tester.ensureSemantics();
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -1323,25 +1337,21 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.text('Incline DB press'), findsOneWidget);
+      expect(LiveDraft.current!.data['exercise_plan'], ['incline_db_press']);
 
-      // No set belongs to this slot yet, so changing it replaces the slot.
-      await _openMore(tester, 'Swap exercise');
+      // The + adds a lift after it; the first keeps its place.
+      await _addExercise(tester);
       await tester.tap(find.text('Back squat'));
       await tester.pumpAndSettle();
-      expect(LiveDraft.current!.data['exercise_plan'], ['back_squat']);
-
-      // Once a set exists, changing exercises switches/adds instead of
-      // relabelling what the user already logged.
-      await _logSet(tester);
-      await _openMore(tester, 'Swap exercise');
-      await tester.tap(find.text('Bench press'));
-      await tester.pumpAndSettle();
       expect(LiveDraft.current!.data['exercise_plan'],
-          ['back_squat', 'bench_press']);
+          ['incline_db_press', 'back_squat']);
+
+      // A set lifted now belongs to the exercise it was lifted on.
+      await _logSet(tester);
       final saved = LiveDraft.current!.data['sets']! as List<Object?>;
-      expect((saved.single as Map)['k'], 'back_squat');
+      expect((saved.single as Map)['k'], 'incline_db_press');
       expect(tester.takeException(), isNull);
+      sem.dispose();
     });
 
     testWidgets('the exercise picker searches the offline catalogue and exposes '
@@ -1566,7 +1576,7 @@ void main() {
       await tester.pumpWidget(_frame(LiveStrength(activity), Brightness.light, 1.0));
       await tester.pumpAndSettle();
       await _logSet(tester);
-      expect(find.bySemanticsLabel('Start set 2'), findsOneWidget);
+      expect(find.text('REST'), findsOneWidget);
       expect(find.textContaining('RESTING'), findsNothing);
       expect(find.text('SKIP REST'), findsNothing);
       expect(find.text('START SET'), findsOneWidget);
@@ -1574,6 +1584,7 @@ void main() {
 
     testWidgets('a first push-up set is bodyweight, not the carried-over load',
         (tester) async {
+      final sem = tester.ensureSemantics();
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -1582,6 +1593,12 @@ void main() {
       final activity = activityByName('weight_training')!;
       LiveDraft.begin(activity);
       LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      // One planned set, so the next one up is the exercise added after it.
+      LiveDraft.current!.put('planned', {
+        'bench_press': [
+          {'reps': 8, 'kg': 40.0}
+        ],
+      });
 
       var sets = <LoggedSet>[];
       await tester.pumpWidget(_frame(
@@ -1592,7 +1609,7 @@ void main() {
       await _logSet(tester);
       expect(sets.single.loadKg, 40, reason: 'bench keeps its stepper load');
 
-      await _openMore(tester, 'Add exercise');
+      await _addExercise(tester);
       await tester.tap(find.text('Push-up'));
       await tester.pumpAndSettle();
       await _logSet(tester);
@@ -1600,6 +1617,7 @@ void main() {
       expect(sets.last.loadKg, isNull,
           reason: 'no history for push-ups must not invent a 40 kg load');
       expect(StrengthLog(sets).volumeKg, 40 * 8);
+      sem.dispose();
     });
 
     testWidgets('a session that failed to save says so and can retry',
@@ -1684,10 +1702,14 @@ void main() {
 
     testWidgets('a logged set reads back in its row and the next row is up',
         (tester) async {
+      final sem = tester.ensureSemantics();
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       addTearDown(LiveDraft.clear);
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.ensureLoaded();
+      Prefs.setBool(kStrengthExercisesMark, true);
 
       final activity = activityByName('weight_training')!;
       LiveDraft.begin(activity, weightKg: 72.4);
@@ -1698,6 +1720,8 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('EXERCISES'));
+      await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Start set 1'), findsOneWidget);
 
       // Default entry is 40 kg × 8, three rows of it.
@@ -1705,10 +1729,13 @@ void main() {
       await _logSet(tester);
 
       expect(find.bySemanticsLabel('Start set 2'), findsOneWidget);
-      expect(find.bySemanticsLabel('Start set 1'), findsNothing);
+      expect(find.bySemanticsLabel('Start set 1'), findsNothing,
+          reason: 'a lifted row offers a redo, not another start');
+      expect(find.bySemanticsLabel('Redo set 1'), findsOneWidget);
       expect(find.text('320'), findsNothing,
           reason: 'totals live in the summary, not on the logging screen');
       expect(tester.takeException(), isNull);
+      sem.dispose();
     });
 
     testWidgets(
@@ -1721,6 +1748,9 @@ void main() {
       final activity = activityByName('weight_training')!;
       LiveDraft.begin(activity, weightKg: 72.4);
       LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.ensureLoaded();
+      Prefs.setBool(kStrengthExercisesMark, true);
 
       await tester.pumpWidget(_frame(
           ChangeNotifierProvider<UnitsController>.value(
@@ -1729,14 +1759,24 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('EXERCISES'));
+      await tester.pumpAndSettle();
 
       // Default entry is 40 kg, shown as its lb rounding — never "40 kg".
       expect(find.text('88'), findsWidgets);
       expect(find.text('WEIGHT (LB)'), findsOneWidget);
       expect(find.textContaining('KG'), findsNothing);
 
-      // A typed load is read in lb and stored in kg.
-      await tester.enterText(find.byType(TextField).at(1), '93');
+      // A typed load is read in lb and stored in kg: tap the box, type on the
+      // keypad (the first digit replaces what was there).
+      await tester.tap(find.text('88').first);
+      await tester.pump();
+      for (final k in ['9', '3']) {
+        await tester.tap(find.descendant(
+            of: find.byType(SwKeypad), matching: find.text(k)));
+      }
+      await tester.pump();
+      await tester.tap(find.text('Done'));
       await tester.pump();
       await _logSet(tester);
       expect(find.text('93'), findsWidgets);

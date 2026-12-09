@@ -105,4 +105,13 @@ class WorkoutAiEngine {
         : CoachEngine.chatOnce(config: config, messages: messages));
     return parseWorkoutAi(raw);
   }
+
+  /// The same, for a chat: every line the person has sent so far. A later
+  /// line changes the workout the earlier ones asked for.
+  Future<AiWorkout?> buildFrom(List<String> turns) {
+    if (turns.length < 2) return build(turns.isEmpty ? '' : turns.first);
+    return build('${turns.first}\n\nThey then asked for these changes, in '
+        'order, so give the workout as it should be now:\n'
+        '${[for (final t in turns.skip(1)) '- $t'].join('\n')}');
+  }
 }

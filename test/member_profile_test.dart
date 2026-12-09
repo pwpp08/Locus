@@ -25,8 +25,12 @@ DateTime _day(int back) {
 }
 
 class _Fake extends CommunityService {
-  _Fake({this.shares = true}) : super.forTest();
+  _Fake({this.shares = true, this.age = 28.4, this.gap}) : super.forTest();
   final bool shares;
+  final double age;
+
+  /// Years from the real age, as the server hands it back; null is an older row.
+  final double? gap;
   String? state;
   var follows = 0;
 
@@ -71,7 +75,9 @@ class _Fake extends CommunityService {
                       rhr: 48 + (i % 14).toDouble(),
                       calories: 1900 + ((i * 31) % 1400).toDouble(),
                       hrMax: 150 + ((i * 3) % 40).toDouble(),
-                      locusAge: i == 0 ? 28.4 : null),
+                      locusAge: i == 0 ? age : null,
+                      locusGap: i == 0 ? gap : null,
+                      locusPace: i == 0 && gap != null ? 1.0 : null),
               ],
               activities: [
                 for (var i = 0; i < 12; i++)
@@ -92,7 +98,7 @@ Widget _app(Widget home, {double w = 390}) => MediaQuery(
     );
 
 /// Your own page with the same shape of numbers.
-Widget _own() => DataHighlightsScreen(
+Widget _own({double age = 28.4, double realAge = 31.5}) => DataHighlightsScreen(
       series: {
         'sleep_performance': {for (var i = 0; i < 35; i++) dayKey(i): 62.0 + (i * 5) % 37},
         'recovery': {for (var i = 0; i < 35; i++) dayKey(i): 30.0 + (i * 7) % 68},
@@ -116,7 +122,7 @@ Widget _own() => DataHighlightsScreen(
           'city': 'Budapest', 'country': 'HU',
         },
         recoveries: 35,
-        age: const WhoopAgeResult(whoopAge: 28.4, age: 31.5, pace: 1),
+        age: WhoopAgeResult(whoopAge: age, age: realAge, pace: 1),
         streak: DayStreak.empty,
         since: DateTime(2025, 3),
       ),
@@ -219,5 +225,57 @@ void main() {
     });
     Directory(out).createSync(recursive: true);
     File('$out/side_by_side.png').writeAsBytesSync(png!);
+  });
+
+  // The blob's colour is the Locus Age against the real age: the member's page
+  // takes the shared gap, so it matches your own page for the same reading.
+  for (final c in [
+    ('younger', 27.4, -4.1),
+    ('even', 31.0, -.5),
+    ('older', 34.0, 2.5),
+  ]) {
+    testWidgets('the ${c.$1} blob is the colour your own page gives',
+        (t) async {
+      final out = Platform.environment['SHOTS_OUT'];
+      if (out == null) return;
+      t.view.physicalSize = const Size(390 * 2, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      CommunityService.debugInstance = _Fake(age: c.$2, gap: c.$3);
+      final key = GlobalKey();
+      await t.pumpWidget(RepaintBoundary(
+        key: key,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(children: [
+            SizedBox(
+                width: 390, child: _app(_own(age: c.$2, realAge: c.$2 - c.$3))),
+            SizedBox(
+                width: 390,
+                child: _app(const MemberProfile(
+                    userId: 'u1', name: 'Ana Lopez', hue: 20))),
+          ]),
+        ),
+      ));
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 120));
+      }
+      final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final png = await t.runAsync(() async {
+        final img = await b.toImage(pixelRatio: 1.5);
+        final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+        img.dispose();
+        return bytes!.buffer.asUint8List();
+      });
+      Directory(out).createSync(recursive: true);
+      File('$out/blob_${c.$1}.png').writeAsBytesSync(png!);
+    });
+  }
+
+  testWidgets('without the shared gap the birth year is the fallback',
+      (t) async {
+    await member(t, _Fake(age: 34));
+    expect(find.text('LOCUS AGE'), findsOneWidget);
+    expect(find.textContaining('older'), findsWidgets);
   });
 }

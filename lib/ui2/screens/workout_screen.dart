@@ -23,6 +23,7 @@ import '../../health/health_workout_import.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
+import '../../data/strength_store.dart';
 import '../activity/catalogue.dart';
 import '../activity/live.dart';
 import '../activity/summary.dart';
@@ -64,6 +65,7 @@ ActivityHost activityHost(AppState app,
       if (id != null) await app.deleteWorkout(id);
     },
     onSets: (sets) => _bankSets(app, sets),
+    saveRoutine: _saveRoutine,
     history: history,
     bandConnected: app.isConnected,
   );
@@ -173,6 +175,18 @@ List<Map<String, Object?>> _setRows(List<LoggedSet> sets) {
   ];
 }
 
+/// "Save changes to routine": the sets, reps and loads the session ended with
+/// replace the saved workout's own. A workout deleted meanwhile is left gone.
+Future<void> _saveRoutine(String id, List<PlannedExercise> plan) async {
+  final all = await StrengthStore.workouts();
+  for (final w in all) {
+    if (w.id == id) {
+      await StrengthStore.saveWorkout(w.copyWith(exercises: plan));
+      return;
+    }
+  }
+}
+
 /// Bank the sets logged so far against the OPEN session. Called on every set,
 /// because a typed set is the one thing in a session no sensor can reproduce
 /// and it used to live in widget state until the user pressed stop.
@@ -207,6 +221,11 @@ Future<ActivityResult> _finishSession(
   // is its own narrow UPDATE and it has to run AFTER stopWorkout, not before.
   if (draft.private) {
     await app.repo?.setWorkoutPrivate(id, true);
+  }
+
+  // The self-rated exertion, if the person gave one.
+  if (draft.rpe != null) {
+    await LocalDb.setSessionRpe(id, draft.rpe);
   }
 
   // Written on every set already; written again here because the last one

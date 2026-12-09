@@ -15,17 +15,22 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../compute/whoop_scores.dart' show kWhoopMuscularTypes;
 import '../../data/db.dart';
 import '../../data/local_repository.dart';
 import '../../gps/route_models.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../activity/catalogue.dart';
+import '../activity/exercise_image.dart';
+import '../activity/load_split.dart' show muscularShare;
 import '../activity/share.dart' show ShareSheet;
+import '../activity/summary.dart' show LoggedSet, StrengthLog;
 import '../activity/tiles.dart';
 import '../ui2.dart';
 import 'home_screen.dart' show repoOf, unitsOf;
 import 'add_activity.dart' show openEditActivity;
+import 'heart_rate_settings.dart' show HeartRateSettingsScreen;
 import 'log_workout.dart' show bumpInsights;
 import 'window_editor.dart' show HrPoint;
 import 'workout_screen.dart' show sessionResultOf;
@@ -85,6 +90,14 @@ class WorkoutDetail {
   final SportAverage avg;
   final WorkoutRoute? route;
 
+  /// Seconds under zone 1's floor, or null when the band's seconds are gone
+  /// and only the five zones' minutes were banked.
+  final int? zone0Sec;
+
+  /// The sets logged in a strength session, in order, and which of them beat
+  /// the exercise's best from before the session (same length as the sets).
+  final StrengthLog strength;
+  final List<bool> strengthPr;
 
   const WorkoutDetail({
     required this.id,
@@ -105,6 +118,9 @@ class WorkoutDetail {
     this.zoneRuns = const [[], [], [], [], []],
     this.avg = const SportAverage(),
     this.route,
+    this.zone0Sec,
+    this.strength = StrengthLog.empty,
+    this.strengthPr = const [],
   });
 
   int get durationSec => end - start;
@@ -187,6 +203,7 @@ class WorkoutDetail {
     } catch (_) {}
     final hr = <HrPoint>[];
     final zoneSec = [0, 0, 0, 0, 0];
+    int? zone0Sec;
     final runs = <List<(int, int)>>[[], [], [], [], []];
     void addRun(int z, int a, int b) {
       if (z < 0) return;
@@ -221,7 +238,11 @@ class WorkoutDetail {
         final next = i + 1 < sec.length ? sec[i + 1].$1 : t + 1;
         final dt = (next - t).clamp(0, 5);
         final z = zoneOf(v);
-        if (z >= 0) zoneSec[z] += dt;
+        if (z >= 0) {
+          zoneSec[z] += dt;
+        } else if (lo != null) {
+          zone0Sec = (zone0Sec ?? 0) + dt;
+        }
         addRun(z, t, t + dt);
       }
     } else {
@@ -311,6 +332,52 @@ class WorkoutDetail {
       }
     } catch (_) {}
 
+    // The sets of a strength session, and the ones that beat what the same
+    // exercise had done before it started.
+    var strength = StrengthLog.empty;
+    var strengthPr = <bool>[];
+    try {
+      if (id.isNotEmpty) {
+        final rows = await LocalDb.strengthSets(id);
+        if (rows.isNotEmpty) {
+          strength = StrengthLog([
+            for (final r in rows)
+              LoggedSet(
+                (r['exercise_key'] as String?) ?? '',
+                (r['reps'] as num?)?.toInt() ?? 0,
+                loadKg: (r['load_kg'] as num?)?.toDouble(),
+                at: DateTime.fromMillisecondsSinceEpoch(
+                  ((r['at_ts'] as num?)?.toInt() ?? 0) * 1000,
+                ),
+              ),
+          ]);
+          final best = <String, double>{};
+          for (final k in strength.exercises) {
+            var b = 0.0;
+            for (final r in await LocalDb.recentSetsFor(k, limit: 400)) {
+              if (r['session_id'] == id) continue;
+              if (((r['at_ts'] as num?)?.toInt() ?? 0) >= start) continue;
+              final v = _setScore(
+                (r['load_kg'] as num?)?.toDouble(),
+                (r['reps'] as num?)?.toInt() ?? 0,
+              );
+              if (v > b) b = v;
+            }
+            best[k] = b;
+          }
+          for (final s in strength.sets) {
+            final v = _setScore(s.loadKg, s.reps);
+            final b = best[s.exerciseKey] ?? 0;
+            strengthPr.add(b > 0 && v > b);
+            if (v > b) best[s.exerciseKey] = v;
+          }
+        }
+      }
+    } catch (_) {
+      strength = StrengthLog.empty;
+      strengthPr = [];
+    }
+
     final strain = n('strain')?.toDouble();
     var curve = <HrPoint>[];
     try {
@@ -347,8 +414,15 @@ class WorkoutDetail {
       zoneRuns: runs,
       avg: avg,
       route: route,
+      zone0Sec: zone0Sec,
+      strength: strength,
+      strengthPr: strengthPr,
     );
   }
+
+  /// What a set counts for a record: its load, or its reps with no load.
+  static double _setScore(double? kg, int reps) =>
+      kg != null && kg > 0 ? kg : reps.toDouble();
 }
 
 /// Opens a session from My Day. Resolves true when it was deleted or edited.
@@ -369,6 +443,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
 
   /// The zone lit on the chart, 0…4, or null.
   int? _zone;
+
+  /// Which tab a lifting session shows (0 exercises, 1 zones), and the
+  /// exercise card in view.
+  int _tab = 0, _page = 0;
+  final _pager = PageController(viewportFraction: .94);
 
   /// The chart's view in epoch seconds (the whole of it when null), the time
   /// under the finger, and where a pinch began.
@@ -427,6 +506,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   @override
   void dispose() {
     _pulse.stop();
+    _pager.dispose();
     super.dispose();
   }
 
@@ -515,22 +595,23 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
         Activity('Activity', LucideIcons.activity, C.dialStrain, Track.duration, 5);
     final start = d?.start ?? (s['start_ts'] as num?)?.toInt() ?? 0;
     final end = d?.end ?? (s['end_ts'] as num?)?.toInt() ?? start;
+    // A lifting session with its sets logged gets the two tabs; anything
+    // else shows its zones straight under the chart.
+    final lift = d != null && d.strength.sets.isNotEmpty;
+    final tab = lift ? _tab : 1;
     return Scaffold(
-      body: SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                p.bg,
-                Color.alphaBlend(p.ink.withValues(alpha: .025), p.bg),
-                Color.alphaBlend(p.ink.withValues(alpha: .04), p.bg),
-                p.bg,
-              ],
-              stops: const [0.0, 0.12, 0.35, 0.55],
-            ),
+      body: DecoratedBox(
+        // The page ground: lighter slate at the top, settling into the dark
+        // by the chart and staying there.
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [p.bgTop, Color.lerp(p.bgTop, p.bg, .875)!, p.bg],
+            stops: const [0.0, .42, .85],
           ),
+        ),
+        child: SafeArea(
           child: Column(
             children: [
               _header(c, p, a, start, end),
@@ -541,19 +622,39 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                         padding: EdgeInsets.only(bottom: S.navClear(c)),
                         children: [
                           _strain(c, p, d),
-                          const SizedBox(height: S.x2),
-                          _chart(c, p, d),
+                          if (lift) ...[
+                            const SizedBox(height: S.x6 + S.x1),
+                            _tabs(p),
+                          ],
                           const SizedBox(height: S.x6),
+                          _chart(c, p, d),
+                          if (tab == 0)
+                            _exercises(c, p, d, a)
+                          else
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: S.x4 + S.half,
+                              ),
+                              child: Column(
+                                children: [
+                                  const SizedBox(height: S.x5),
+                                  _legend(p, d),
+                                  const SizedBox(height: S.x5 + S.half),
+                                  for (var z = 4; z >= (d.zone0Sec == null ? 0 : -1); z--) ...[
+                                    _zoneCard(c, p, d, z),
+                                    const SizedBox(height: S.x2 + S.half),
+                                  ],
+                                  const SizedBox(height: S.x2),
+                                  _zoneNote(p),
+                                ],
+                              ),
+                            ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: S.x4 + S.half,
+                            ),
                             child: Column(
                               children: [
-                                _legend(p, d),
-                                const SizedBox(height: S.x4),
-                                for (var z = 4; z >= 0; z--) ...[
-                                  _zoneCard(c, p, d, z),
-                                  const SizedBox(height: S.x2 + S.half),
-                                ],
                                 if (d.route != null) ...[
                                   const SizedBox(height: S.x6),
                                   _RouteCard(d: d, onShare: () => _share()),
@@ -611,7 +712,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
         '${_mo[s.month - 1]} ${s.day}, ${s.year} ${clock(s)} to ${clock(e)}';
     final menuKey = GlobalKey();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(S.x2, S.x2, S.x3, S.x2),
+      padding: const EdgeInsets.fromLTRB(S.x2, S.x4, S.x3, S.x4),
       child: Row(
         children: [
           Pressable(
@@ -621,12 +722,12 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
               width: S.tap,
               height: S.tap,
               child: Center(
-                child: BoldChevron(left: true, height: S.x5 * 0.9, color: p.ink),
+                child: BoldChevron(left: true, height: S.x4 + S.x1, color: p.ink),
               ),
             ),
           ),
-          const SizedBox(width: S.x2),
-          Icon(a.icon, size: I.lg + S.x1, color: p.ink),
+          const SizedBox(width: S.x3),
+          Icon(a.icon, size: S.x10 - S.x1, color: p.ink),
           const SizedBox(width: S.x3),
           Expanded(
             child: Column(
@@ -636,10 +737,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   a.displayName(c).toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: F.cap.copyWith(
+                  style: F.body.copyWith(
                     color: p.ink,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 1.3,
+                    letterSpacing: 2.2,
+                    height: 1.15,
                   ),
                 ),
                 FittedBox(
@@ -648,9 +750,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   child: Text(
                     when,
                     maxLines: 1,
-                    style: F.over.copyWith(
+                    style: F.cap.copyWith(
                       color: p.ink3,
                       fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
                     ),
                   ),
                 ),
@@ -669,19 +772,19 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
             },
             semanticLabel: 'More',
             child: SizedBox(
-              width: S.tap + S.x2,
+              width: S.tap,
               height: S.tap,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: S.x1 * 0.9),
+                    if (i > 0) const SizedBox(width: S.x1 + S.half),
                     Container(
-                      width: (S.x2 + S.half) * 0.9,
-                      height: (S.x2 + S.half) * 0.9,
+                      width: S.x2 - S.hair,
+                      height: S.x2 - S.hair,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: p.ink, width: S.half * 0.9),
+                        border: Border.all(color: p.ink, width: S.hair + .3),
                       ),
                     ),
                   ],
@@ -695,8 +798,8 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   }
 
   // ── the strain, against the sport's month ──────────────────────────────
-  // While a finger is on the chart this row is the reading under it instead:
-  // the beats a minute and the time, in the strain's place and size.
+  // While a finger is on the chart the strain is the reading under it
+  // instead: the beats a minute and the time, in the strain's place.
   Widget _strain(BuildContext c, P p, WorkoutDetail d) {
     final v = d.strain;
     final avg = d.avg.strain;
@@ -710,87 +813,142 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     final label = F.over.copyWith(
       color: p.ink3,
       fontWeight: FontWeight.w800,
-      letterSpacing: 1.4,
+      letterSpacing: 1.1,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: S.x4),
-      child: SizedBox(
-        height: S.x16,
-        child: at != null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final big = F.num(F.t1).copyWith(
+      color: C.dialStrain,
+      fontWeight: FontWeight.w700,
+      height: 1.05,
+    );
+    final left = at != null
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        '${at.v.round()}',
-                        style: F.n34.copyWith(
-                          color: C.dialStrain,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: S.x2),
-                      Text(
-                        'bpm',
-                        style: F.body.copyWith(
-                          color: C.dialStrain,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(children: [
-                    Text(
-                      _clockAt(at.t),
-                      style: F.num(F.cap).copyWith(color: p.ink3),
+                  Text('${at.v.round()}', style: big),
+                  const SizedBox(width: S.x2),
+                  Text(
+                    'bpm',
+                    style: F.body.copyWith(
+                      color: C.dialStrain,
+                      fontWeight: FontWeight.w500,
                     ),
-                    if (d.strainAt(at.t) case final sv?) ...[
-                      const SizedBox(width: S.x3),
-                      Text(
-                        'STRAIN ',
-                        style: F.over.copyWith(
-                          color: p.ink3,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        sv.toStringAsFixed(1),
-                        style: F.num(F.cap).copyWith(
-                          color: p.ink,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ]),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        v == null ? '--' : v.toStringAsFixed(1),
-                        style: F.n34.copyWith(
-                          color: C.dialStrain,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (v != null && avg != null) ...[
-                        const SizedBox(width: S.x3),
-                        _VsPill(up: v >= avg, text: avg.toStringAsFixed(1)),
-                      ],
-                    ],
                   ),
-                  Text('ACTIVITY STRAIN', style: label),
                 ],
               ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _clockAt(at.t),
+                    style: F.num(F.cap).copyWith(color: p.ink3),
+                  ),
+                  if (d.strainAt(at.t) case final sv?) ...[
+                    const SizedBox(width: S.x3),
+                    Text('STRAIN ', style: label),
+                    Text(
+                      sv.toStringAsFixed(1),
+                      style: F.num(F.cap).copyWith(
+                        color: p.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(v == null ? '--' : v.toStringAsFixed(1), style: big),
+                  if (v != null && avg != null) ...[
+                    const SizedBox(width: S.x3),
+                    _VsPill(
+                      up: (v - avg).abs() < .05 ? null : v > avg,
+                      text: avg.toStringAsFixed(1),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: S.half),
+              Text('ACTIVITY STRAIN', style: label),
+            ],
+          );
+    // CARDIO / MUSCULAR, for the sports that carry a muscular load.
+    double? share;
+    if (v != null && kWhoopMuscularTypes.contains(d.activity.typeKey)) {
+      share = muscularShare(
+        type: d.activity.typeKey,
+        strain: v,
+        activeMinutes: d.zoneSec.fold<int>(0, (a, b) => a + b) / 60,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: S.x4 + S.half),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          left,
+          if (share != null) ...[
+            const SizedBox(width: S.x5),
+            Container(width: S.hair, height: S.x16 - S.x6, color: p.line),
+            const SizedBox(width: S.x5),
+            Expanded(child: _SplitBar(muscular: share)),
+          ],
+        ],
       ),
     );
   }
+
+  // ── EXERCISES | HR ZONES ────────────────────────────────────────────────
+  Widget _tabs(P p) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: S.x5 + S.half),
+    child: Container(
+      height: S.x12 - S.x1 + S.hair,
+      padding: const EdgeInsets.all(S.x1 + S.hair / 2),
+      decoration: BoxDecoration(
+        color: Color.lerp(p.bg, p.bgTop, .1),
+        borderRadius: R.rXxl,
+        border: Border.all(color: p.line.withValues(alpha: .35), width: S.hair),
+      ),
+      child: Row(
+        children: [
+          for (final (i, name) in ['EXERCISES', 'HR ZONES'].indexed)
+            Expanded(
+              child: Pressable(
+                onTap: () => setState(() => _tab = i),
+                semanticLabel: name,
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _tab == i ? p.card : null,
+                    borderRadius: R.rLg,
+                  ),
+                  child: Text(
+                    name,
+                    style: F.caps.copyWith(
+                      color: _tab == i ? p.ink : p.ink3,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   static String _clockAt(int t) {
     final x = DateTime.fromMillisecondsSinceEpoch(t * 1000);
@@ -859,23 +1017,165 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     );
   }
 
+  // ── the exercises: one card each, a summary first ──────────────────────
+  Widget _exercises(BuildContext c, P p, WorkoutDetail d, Activity a) {
+    final log = d.strength;
+    final keys = log.exercises;
+    final imperial = unitsOf(c)?.isImperial ?? false;
+    String vol(double? kg) => kg == null
+        ? '--'
+        : '${(imperial ? kg * 2.20462262185 : kg).round()}';
+    final unit = imperial ? 'lb' : 'kg';
+    final pages = <Widget>[];
+    void all() => Navigator.of(c).push(
+      MaterialPageRoute<void>(builder: (_) => _AllSets(d: d, imperial: imperial)),
+    );
+    pages.add(
+      _LiftCard(
+        tile: Icon(a.icon, size: S.x8 + S.x1, color: p.ink),
+        title: '${keys.length} ${keys.length == 1 ? 'Exercise' : 'Exercises'}',
+        sub: Text(
+          '${log.setCount} ${log.setCount == 1 ? 'Set' : 'Sets'}',
+          style: F.cap.copyWith(color: C.dialStrain),
+        ),
+        volume: vol(log.volumeKg),
+        unit: unit,
+        reps: '${log.repCount}',
+      ),
+    );
+    for (final k in keys) {
+      final sets = log.forExercise(k);
+      var medals = 0;
+      for (var i = 0; i < log.sets.length; i++) {
+        if (log.sets[i].exerciseKey == k &&
+            i < d.strengthPr.length &&
+            d.strengthPr[i]) {
+          medals++;
+        }
+      }
+      double? kg;
+      for (final s in sets) {
+        if (s.volume != null) kg = (kg ?? 0) + s.volume!;
+      }
+      final def = exerciseByKey(k);
+      pages.add(
+        _LiftCard(
+          tile: ExerciseImage(
+            def: def,
+            width: _LiftCard.tileW,
+            height: _LiftCard.tileH,
+          ),
+          title: def?.label ?? k,
+          sub: Row(
+            children: [
+              Text(
+                '${sets.length} ${sets.length == 1 ? 'Set' : 'Sets'}',
+                style: F.cap.copyWith(color: C.dialStrain),
+              ),
+              for (var i = 0; i < medals && i < 4; i++) ...[
+                SizedBox(width: i == 0 ? S.x2 : S.x1),
+                Icon(LucideIcons.medal, size: S.x4 + S.half, color: C.refZone4),
+              ],
+            ],
+          ),
+          volume: vol(kg),
+          unit: unit,
+          reps: '${sets.fold<int>(0, (a, s) => a + s.reps)}',
+          chevron: true,
+          onTap: all,
+        ),
+      );
+    }
+    return Column(
+      children: [
+        const SizedBox(height: S.x8 + S.half),
+        SizedBox(
+          height: _LiftCard.height,
+          child: PageView(
+            controller: _pager,
+            onPageChanged: (i) => setState(() => _page = i),
+            children: [
+              for (final w in pages)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: S.x2 - S.half / 2),
+                  child: w,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: S.x5),
+        SizedBox(
+          height: S.x6,
+          child: Stack(
+            children: [
+              Align(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < pages.length; i++) ...[
+                      if (i > 0) const SizedBox(width: S.x2 + S.half),
+                      Container(
+                        width: S.x2,
+                        height: S.x2,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == _page ? p.ink : p.line,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: S.x5),
+                  child: Pressable(
+                    onTap: all,
+                    semanticLabel: 'View all sets',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'VIEW ALL',
+                          style: F.caps.copyWith(
+                            color: p.ink,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        const SizedBox(width: S.x2),
+                        Icon(LucideIcons.arrowRight, size: S.x5, color: p.ink3),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   // ── the legend over the zones ───────────────────────────────────────────
   Widget _legend(P p, WorkoutDetail d) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       SizedBox(
-        width: S.x5,
-        height: S.x6,
+        width: S.x4 + S.hair,
+        height: S.x4 + S.hair,
         child: CustomPaint(
-          painter: _TypicalBox(p.ink2, p.ink.withValues(alpha: .12)),
+          painter: _TypicalBox(p.ink2, p.ink.withValues(alpha: .1)),
         ),
       ),
-      const SizedBox(width: S.x4),
+      const SizedBox(width: S.x3 + S.half),
       Text(
         'TYPICAL RANGE',
         style: F.caps.copyWith(
           color: p.ink2,
           fontWeight: FontWeight.w800,
-          letterSpacing: 1.4,
+          letterSpacing: 1.6,
         ),
       ),
       const Spacer(),
@@ -884,47 +1184,68 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
         style: F.caps.copyWith(
           color: p.ink2,
           fontWeight: FontWeight.w800,
-          letterSpacing: 1.4,
+          letterSpacing: 1.6,
         ),
       ),
       Text(
         _hms(d.durationSec),
-        style: F.num(F.t2).copyWith(color: p.ink, fontWeight: FontWeight.w700),
+        style: F.num(F.head).copyWith(color: p.ink, fontWeight: FontWeight.w700),
       ),
     ],
   );
 
+  Widget _zoneNote(P p) => Padding(
+    padding: const EdgeInsets.only(top: S.x2),
+    child: Pressable(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const HeartRateSettingsScreen()),
+      ),
+      semanticLabel: 'View HR settings',
+      child: Center(
+        child: Text(
+          'View HR Settings',
+          style: F.cap.copyWith(
+            color: p.ink2,
+            decoration: TextDecoration.underline,
+            decorationColor: p.ink2,
+            letterSpacing: 0,
+          ),
+        ),
+      ),
+    ),
+  );
+
   // ── one zone ────────────────────────────────────────────────────────────
   Widget _zoneCard(BuildContext c, P p, WorkoutDetail d, int z) {
-    final secs = d.zoneSec[z];
+    final secs = z < 0 ? (d.zone0Sec ?? 0) : d.zoneSec[z];
     final active = secs > 0;
     final lo = d.zoneLo;
     final range = lo == null
         ? ''
+        : z < 0
+        ? '<${lo[0]} BPM'
         : z == 4
         ? '${lo[4]}+ BPM'
         : '${lo[z]}-${lo[z + 1] - 1} BPM';
-    final pct = d.durationSec <= 0 ? 0 : (secs / d.durationSec * 100).round();
+    final share = d.durationSec <= 0 ? 0.0 : secs / d.durationSec * 100;
+    // Under one percent is said as "<1%", not rounded to nothing.
+    final pct = secs > 0 && share < 1 ? '<1%' : '${share.round()}%';
     final picking = _zone != null;
     final on = _zone == z;
     final dim = active ? 1.0 : .28;
     final ink = p.ink.withValues(alpha: dim);
+    final hue = z < 0 ? p.ink3 : _zoneColors[z];
     final pctColor = !active
         ? ink
         : picking && !on
         ? p.ink2
-        : _zoneColors[z];
+        : hue;
     final (hm, ss) = _hmParts(secs);
     final card = Container(
-      padding: EdgeInsets.fromLTRB(
-        (S.x4 + S.half) * 0.9,
-        S.x5 * 0.9,
-        (S.x4 + S.half) * 0.9,
-        S.x5 * 0.9,
-      ),
+      padding: const EdgeInsets.fromLTRB(S.x3 + S.half, S.x2 + S.half, S.x3 + S.half, S.x5),
       decoration: BoxDecoration(
         color: p.card,
-        borderRadius: R.rLg,
+        borderRadius: R.rMd,
         border: Border.all(
           color: on ? p.ink.withValues(alpha: .7) : p.card,
           width: S.half / 2,
@@ -933,89 +1254,94 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                'ZONE ${z + 1}',
-                style: F.caps.copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                ),
-              ),
-              const SizedBox(width: S.x3 * 0.9),
-              Flexible(
-                child: Text(
-                  range,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          SizedBox(
+            height: S.x4,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  'ZONE ${z + 1}',
                   style: F.caps.copyWith(
-                    color: active ? p.ink2 : ink,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
+                    color: ink,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
                   ),
                 ),
-              ),
-              const SizedBox(width: S.x3 * 0.9),
-              Text(
-                '$pct%',
-                style: F.caps.copyWith(
-                  color: pctColor,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .6,
+                const SizedBox(width: S.x3),
+                Flexible(
+                  child: Text(
+                    range,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.caps.copyWith(
+                      color: active ? p.ink2 : ink,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                hm,
-                style: F.num(F.head).copyWith(
-                  color: ink,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(width: S.x3),
+                Text(
+                  pct,
+                  style: F.caps.copyWith(
+                    color: pctColor,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .4,
+                  ),
                 ),
-              ),
-              Text(
-                ':$ss',
-                style: F.num(F.cap).copyWith(
-                  color: active ? p.ink3 : ink,
-                  fontWeight: FontWeight.w600,
+                const Spacer(),
+                Text(
+                  hm,
+                  style: F.num(F.head).copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                  ),
                 ),
-              ),
-            ],
+                Text(
+                  ':$ss',
+                  style: F.num(F.cap).copyWith(
+                    color: active ? p.ink3 : ink,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
           ),
           if (active) ...[
-            const SizedBox(height: S.x3 * 0.9),
-            SizedBox(
-              height: (S.x6 * 0.9).roundToDouble(),
-              child: CustomPaint(
-                painter: _ZoneBar(
-                  frac: d.durationSec <= 0 ? 0 : secs / d.durationSec,
-                  color: _zoneColors[z],
-                  typical: picking ? null : d.avg.typical[z],
-                  runs: picking
-                      ? [
-                          for (final (a, b) in d.zoneRuns[z])
-                            (
-                              (a - d.start) / math.max(1, d.durationSec),
-                              (b - d.start) / math.max(1, d.durationSec),
-                            ),
-                        ]
-                      : null,
-                  runColor: on ? _zoneColors[z] : p.ink.withValues(alpha: .78),
-                  hatch: p.ink.withValues(alpha: .14),
-                  box: p.ink,
-                ),
-              ),
-            ),
+          const SizedBox(height: S.x2),
+          SizedBox(
+            height: S.x4 + S.half,
+            child: CustomPaint(
+                    painter: _ZoneBar(
+                      frac: d.durationSec <= 0 ? 0 : secs / d.durationSec,
+                      color: hue,
+                      typical: picking || z < 0 ? null : d.avg.typical[z],
+                      runs: picking && z >= 0
+                          ? [
+                              for (final (a, b) in d.zoneRuns[z])
+                                (
+                                  (a - d.start) / math.max(1, d.durationSec),
+                                  (b - d.start) / math.max(1, d.durationSec),
+                                ),
+                            ]
+                          : null,
+                      runColor: on ? hue : p.ink.withValues(alpha: .78),
+                      hatch: p.ink.withValues(alpha: .1),
+                      box: p.ink,
+                    ),
+                  ),
+          ),
           ],
         ],
       ),
     );
-    if (!active) return card;
+    if (!active || z < 0) return card;
     return Pressable(
       onTap: () => setState(() => _zone = on ? null : z),
-      semanticLabel: 'Zone ${z + 1}, $pct percent. Show it on the chart',
+      semanticLabel: 'Zone ${z + 1}, $pct. Show it on the chart',
       child: card,
     );
   }
@@ -1198,9 +1524,10 @@ class _Stat {
   );
 }
 
-/// "▼ 6.9": the sport's average, and which side of it this session landed.
+/// "▼ 6.9": the sport's average, and which side of it this session landed
+/// (a dot when it landed on it).
 class _VsPill extends StatelessWidget {
-  final bool up;
+  final bool? up;
   final String text;
   const _VsPill({required this.up, required this.text});
 
@@ -1209,28 +1536,353 @@ class _VsPill extends StatelessWidget {
     final p = P.of(c);
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: S.x2 + S.half,
-        vertical: S.x1,
+        horizontal: S.x2,
+        vertical: S.x1 - S.hair / 2,
       ),
-      decoration: BoxDecoration(
-        color: p.ink.withValues(alpha: .1),
-        borderRadius: R.rSm,
-      ),
+      decoration: BoxDecoration(color: p.card, borderRadius: R.rSm),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          DeltaTriangle(up: up, color: p.ink2, size: S.x3),
+          if (up == null)
+            Container(
+              width: S.x2,
+              height: S.x2,
+              decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
+            )
+          else
+            DeltaTriangle(up: up!, color: p.ink, size: S.x3 - S.hair),
           const SizedBox(width: S.x2),
           Text(
             text,
             style: F.num(
-              F.body,
-            ).copyWith(color: p.ink2, fontWeight: FontWeight.w700),
+              F.cap,
+            ).copyWith(color: p.ink2, fontWeight: FontWeight.w600, height: 1.2),
           ),
         ],
       ),
     );
   }
+}
+
+/// CARDIO | MUSCULAR: the share of a strength session's load that came from
+/// the heart and from the muscles, as a bar in a dark rim with a white tick
+/// where the two meet, and the percentages under each end.
+class _SplitBar extends StatelessWidget {
+  final double muscular;
+  const _SplitBar({required this.muscular});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final m = muscular.clamp(0.0, 1.0);
+    final mPct = (m * 100).round();
+    final cPct = 100 - mPct;
+    final cardio = Color.alphaBlend(C.char.withValues(alpha: .4), C.dialStrain);
+    final label = F.over.copyWith(
+      color: p.ink,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.5,
+    );
+    final pct = F.num(F.cap).copyWith(
+      color: p.ink,
+      fontWeight: FontWeight.w700,
+      letterSpacing: .6,
+    );
+    Widget ends(Widget l, Widget r) =>
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [l, r]);
+    return Semantics(
+      label: 'Cardio $cPct percent, muscular $mPct percent',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ends(Text('CARDIO', style: label), Text('MUSCULAR', style: label)),
+            const SizedBox(height: S.x2),
+            Container(
+              height: S.x5 + S.hair,
+              padding: const EdgeInsets.all(S.half / 2),
+              decoration: BoxDecoration(
+                color: C.char,
+                borderRadius: R.rSm,
+                border: Border.all(color: C.char, width: S.half / 2),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(R.sm - 2)),
+                child: LayoutBuilder(
+                  builder: (_, box) => Stack(
+                    children: [
+                      Positioned.fill(child: ColoredBox(color: cardio)),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: box.maxWidth * m,
+                        child: const ColoredBox(color: C.dialStrain),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: S.x2),
+            ends(Text('$cPct%', style: pct), Text('$mPct%', style: pct)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One card of the exercises carousel: the lighter row on top with the tile,
+/// the name and the sets, the two big figures under it.
+class _LiftCard extends StatelessWidget {
+  static const tileW = S.x16 + S.x3 + S.half; // 78
+  static const tileH = S.x16 - S.hair;
+  static const height = 152.0;
+
+  final Widget tile;
+  final String title, volume, unit, reps;
+  final Widget sub;
+  final bool chevron;
+  final VoidCallback? onTap;
+  const _LiftCard({
+    required this.tile,
+    required this.title,
+    required this.sub,
+    required this.volume,
+    required this.unit,
+    required this.reps,
+    this.chevron = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final cap = F.caps.copyWith(
+      color: p.ink3,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.4,
+    );
+    final num = F.num(F.t1).copyWith(color: p.ink, fontWeight: FontWeight.w700);
+    Widget figure(String v, String? u, String label) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(v, style: num),
+            if (u != null) ...[
+              const SizedBox(width: S.x1),
+              Text(
+                u,
+                style: F.body.copyWith(
+                  color: p.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+        Text(label, style: cap),
+      ],
+    );
+    final card = ClipRRect(
+      borderRadius: R.rMd,
+      child: Column(
+        children: [
+          Container(
+            height: S.x16 + S.x2,
+            color: p.card2,
+            padding: const EdgeInsets.all(S.x1 + S.hair / 2),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: R.rMd,
+                  child: Container(
+                    width: tileW,
+                    height: tileH,
+                    color: p.line,
+                    alignment: Alignment.center,
+                    child: tile,
+                  ),
+                ),
+                const SizedBox(width: S.x4 - S.hair),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: F.cap.copyWith(color: p.ink, letterSpacing: 0),
+                      ),
+                      const SizedBox(height: S.x1),
+                      sub,
+                    ],
+                  ),
+                ),
+                if (chevron)
+                  Padding(
+                    padding: const EdgeInsets.only(right: S.x4),
+                    child: BoldChevron(left: false, height: S.x4, color: p.ink),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              color: Color.alphaBlend(p.card.withValues(alpha: .4), p.bg),
+              padding: const EdgeInsets.only(left: S.x6 - S.hair),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  figure(volume, unit, 'VOLUME LOAD'),
+                  const SizedBox(width: S.x8 + S.x1),
+                  figure(reps, null, 'TOTAL REPS'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return card;
+    return Pressable(onTap: onTap, semanticLabel: title, child: card);
+  }
+}
+
+/// Every set of a lifting session, exercise by exercise.
+class _AllSets extends StatelessWidget {
+  final WorkoutDetail d;
+  final bool imperial;
+  const _AllSets({required this.d, required this.imperial});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final k = imperial ? 2.20462262185 : 1.0;
+    String load(double? kg) => kg == null
+        ? 'Bodyweight'
+        : '${_trim(kg * k)} ${imperial ? 'lb' : 'kg'}';
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [p.bgTop, Color.lerp(p.bgTop, p.bg, .875)!, p.bg],
+            stops: const [0.0, .42, .85],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(S.x2, S.x4, S.x4, S.x4),
+                child: Row(
+                  children: [
+                    Pressable(
+                      onTap: () => Navigator.of(c).maybePop(),
+                      semanticLabel: 'Back',
+                      child: SizedBox(
+                        width: S.tap,
+                        height: S.tap,
+                        child: Center(
+                          child: BoldChevron(
+                            left: true,
+                            height: S.x4 + S.x1,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: S.x3),
+                    Text(
+                      'EXERCISES',
+                      style: F.body.copyWith(
+                        color: p.ink,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    S.x4 + S.half,
+                    0,
+                    S.x4 + S.half,
+                    S.navClear(c),
+                  ),
+                  children: [
+                    for (final key in d.strength.exercises) ...[
+                      Container(
+                        padding: const EdgeInsets.all(S.x4),
+                        decoration: BoxDecoration(
+                          color: p.card,
+                          borderRadius: R.rMd,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              exerciseByKey(key)?.label ?? key,
+                              style: F.body.copyWith(color: p.ink),
+                            ),
+                            const SizedBox(height: S.x2),
+                            for (final (i, s) in d.strength
+                                .forExercise(key)
+                                .indexed)
+                              Padding(
+                                padding: const EdgeInsets.only(top: S.x2),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'SET ${i + 1}',
+                                      style: F.caps.copyWith(
+                                        color: p.ink3,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.4,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      '${load(s.loadKg)} x ${s.reps}',
+                                      style: F.num(F.body).copyWith(
+                                        color: p.ink,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: S.x2 + S.half),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _trim(double v) =>
+      v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 }
 
 String _hms(int sec) {
@@ -1265,7 +1917,7 @@ class _WorkoutChart extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return SizedBox(
-      height: S.x16 * 3 + S.x4,
+      height: S.x16 * 3 + S.x12 + S.x1,
       child: CustomPaint(
         size: Size.infinite,
         painter: _ChartPaint(
@@ -1276,8 +1928,8 @@ class _WorkoutChart extends StatelessWidget {
           scrubT: scrubT,
           ink: p.ink,
           ink3: p.ink3,
-          grid: p.ink.withValues(alpha: .1),
-          ground: Color.alphaBlend(p.ink.withValues(alpha: .04), p.bg),
+          grid: C.char.withValues(alpha: .55),
+          ground: Color.lerp(p.bgTop, p.bg, .875)!,
         ),
       ),
     );
@@ -1359,24 +2011,26 @@ class _ChartPaint extends CustomPainter {
     required this.ground,
   });
 
-  static const _foot = S.x8;
+  static const _foot = S.x6 + S.x1;
+
+  /// The trace's fill: the strain blue pulled toward the ground.
+  static final fillBase = Color.alphaBlend(
+    C.char.withValues(alpha: .55),
+    C.dialStrain,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final plot = Rect.fromLTRB(0, S.x2, size.width, size.height - _foot);
-    final bgPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(0, plot.top),
-        Offset(0, plot.bottom),
-        [
-          Color.alphaBlend(ink.withValues(alpha: .025), ground),
-          ground,
-          ground,
-          C.char.withValues(alpha: .5),
-        ],
-        [0.0, 0.20, 0.70, 1.0],
-      );
-    canvas.drawRect(plot, bgPaint);
+    final plot = Rect.fromLTRB(0, S.x1, size.width, size.height - _foot);
+    canvas.drawRect(
+      plot,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, plot.top),
+          Offset(0, plot.bottom),
+          [Color.alphaBlend(ink.withValues(alpha: .03), ground), ground],
+        ),
+    );
     final span = math.max(1, v1 - v0);
     double xOf(num t) => (t - v0) / span * size.width;
     // What is in view, with a sample either side so the trace runs off the edge.
@@ -1393,10 +2047,15 @@ class _ChartPaint extends CustomPainter {
     var lo = 75.0, hi = 150.0;
     if (all.isNotEmpty) {
       final vs = all.map((e) => e.v);
-      lo = ((vs.reduce(math.min) - 4) / 25).floor() * 25.0;
-      hi = ((vs.reduce(math.max) + 4) / 25).ceil() * 25.0;
+      lo = vs.reduce(math.min) - 8;
+      hi = vs.reduce(math.max) + 6;
       if (hi - lo < 50) hi = lo + 50;
     }
+    // A line every 25 bpm, wherever the scale happens to begin.
+    final marks = [
+      for (var v = (lo / 25).ceil() * 25.0; v < hi; v += 25)
+        if (v > lo + 4) v,
+    ];
     double yOf(double v) => plot.bottom - (v - lo) / (hi - lo) * plot.height;
 
     // The grid: a line every 25 bpm, and the width in quarters.
@@ -1407,14 +2066,26 @@ class _ChartPaint extends CustomPainter {
       final x = plot.width * i / 4;
       canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), gp);
     }
-    for (var v = lo + 25; v < hi; v += 25) {
+    for (final v in marks) {
       canvas.drawLine(Offset(0, yOf(v)), Offset(size.width, yOf(v)), gp);
     }
+
+    // Outside the session the ground goes darker toward the foot.
+    final xs = xOf(d.start).clamp(0.0, size.width);
+    final xe = xOf(d.end).clamp(xs, size.width);
+    final scrim = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset(0, plot.top),
+        Offset(0, plot.bottom),
+        [C.char.withValues(alpha: .1), C.char.withValues(alpha: .55)],
+      );
+    canvas.drawRect(Rect.fromLTRB(0, plot.top, xs, plot.bottom), scrim);
+    canvas.drawRect(Rect.fromLTRB(xe, plot.top, size.width, plot.bottom), scrim);
 
     canvas.save();
     canvas.clipRect(plot.inflate(2));
     if (pts.length >= 2) {
-      paintWindowed(canvas, plot.inflate(2), xOf(d.start), xOf(d.end), () {
+      paintWindowed(canvas, plot.inflate(2), xOf(d.start), xOf(d.end), outside: .55, () {
       final line = Path()..moveTo(xOf(pts.first.t), yOf(pts.first.v));
       for (final e in pts.skip(1)) {
         line.lineTo(xOf(e.t), yOf(e.v));
@@ -1433,8 +2104,8 @@ class _ChartPaint extends CustomPainter {
               Offset(0, plot.top),
               Offset(0, plot.bottom),
               [
-                C.dialStrain.withValues(alpha: .42),
-                C.dialStrain.withValues(alpha: .02),
+                fillBase.withValues(alpha: .42),
+                fillBase.withValues(alpha: .05),
               ],
             ),
         );
@@ -1443,7 +2114,7 @@ class _ChartPaint extends CustomPainter {
           Paint()
             ..color = C.dialStrain
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
+            ..strokeWidth = 1.75
             ..strokeJoin = StrokeJoin.round,
         );
       } else {
@@ -1491,41 +2162,48 @@ class _ChartPaint extends CustomPainter {
     canvas.restore();
 
     // Labels on the left, over the grid.
-    for (var v = lo + 25; v < hi; v += 25) {
-      _text(
-        canvas,
+    for (final v in marks) {
+      final tp = _layout(
         '${v.round()}',
-        Offset(S.x1, yOf(v) - S.x2),
-        ink3,
-        F.num(F.cap),
+        F.num(F.caps).copyWith(
+          color: ink3.withValues(alpha: .75),
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0,
+        ),
       );
+      tp.paint(canvas, Offset(S.x2, yOf(v) - tp.height / 2));
     }
 
     // Where the session starts and ends: dashed lines, dots at the foot, and
     // the clock times under them, for whichever of them is in view.
+    final foot = plot.bottom - S.x1;
     for (final (t, left) in [(d.start, true), (d.end, false)]) {
       if (t < v0 || t > v1) continue;
       final x = xOf(t);
       final dash = Paint()
-        ..color = ink.withValues(alpha: .8)
-        ..strokeWidth = 1.5;
-      for (var y = plot.top; y < plot.bottom; y += S.x2) {
+        ..color = ink.withValues(alpha: .9)
+        ..strokeWidth = 1;
+      for (var y = plot.top + S.x1; y < foot; y += S.x1 + S.half) {
         canvas.drawLine(
           Offset(x, y),
-          Offset(x, math.min(y + S.x1, plot.bottom)),
+          Offset(x, math.min(y + S.x1 - S.hair, foot)),
           dash,
         );
       }
-      canvas.drawCircle(Offset(x, plot.bottom), S.x1, Paint()..color = ink);
+      canvas.drawCircle(Offset(x, foot), S.half + .5, Paint()..color = ink);
       final at = DateTime.fromMillisecondsSinceEpoch(t * 1000);
       final tp = _layout(
         formatClock(at.hour, at.minute),
-        F.num(F.cap).copyWith(color: ink, fontWeight: FontWeight.w700),
+        F.num(F.caps).copyWith(
+          color: ink,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0,
+        ),
       );
-      final tx = left ? x : x - tp.width;
+      final tx = left ? x + 1 : x - tp.width;
       tp.paint(
         canvas,
-        Offset(tx.clamp(0, size.width - tp.width), plot.bottom + S.x2),
+        Offset(tx.clamp(0, size.width - tp.width), foot + S.half),
       );
     }
 
@@ -1565,9 +2243,6 @@ class _ChartPaint extends CustomPainter {
     textDirection: TextDirection.ltr,
   )..layout();
 
-  void _text(Canvas canvas, String s, Offset at, Color color, TextStyle st) =>
-      _layout(s, st.copyWith(color: color)).paint(canvas, at);
-
   @override
   bool shouldRepaint(_ChartPaint o) =>
       o.d != d ||
@@ -1605,7 +2280,7 @@ class _ZoneBar extends CustomPainter {
     final hp = Paint()
       ..color = hatch
       ..strokeWidth = 2;
-    for (var x = -size.height; x < size.width + size.height; x += 6) {
+    for (var x = -size.height; x < size.width + size.height; x += 4.5) {
       canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hp);
     }
     canvas.restore();
@@ -1643,7 +2318,7 @@ class _ZoneBar extends CustomPainter {
     if (t != null) {
       final x0 = t.$1 * size.width, x1 = math.max(t.$2 * size.width, x0 + 4);
       final rect = Rect.fromLTRB(x0, -S.x1, x1, size.height + S.x1);
-      canvas.drawRect(rect, Paint()..color = box.withValues(alpha: .12));
+      canvas.drawRect(rect, Paint()..color = box.withValues(alpha: .07));
       final dp = Paint()
         ..color = box.withValues(alpha: .85)
         ..strokeWidth = 1.2;

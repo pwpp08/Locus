@@ -225,13 +225,13 @@ class DeviceAlerts {
   static String lowBatteryBody(double pct, double? drainPerHour) {
     final at = '${pct.round()}%';
     if (drainPerHour == null || drainPerHour <= 0) {
-      return 'Your band is at $at. Charge it soon to keep tracking.';
+      return 'Your band is at $at. Time to charge.';
     }
     final hours = pct / drainPerHour;
-    final h = hours.round();
-    return hours < 1
-        ? 'Your band is at $at and may run out within the hour. Charge it now.'
-        : 'Your band has about $h hours left ($at). Time to charge.';
+    return hours <= 1
+        ? 'Your band has less than an hour of battery life left. Charge it now.'
+        : 'Your band has less than ${hours.ceil()} hours of battery life left. '
+            'Time to charge.';
   }
 
   /// Completes when all queued alert work has settled. Tests only.
@@ -458,7 +458,7 @@ class DeviceAlerts {
               osId: NotificationService.idCharging,
               kind: 'band_charging_pct:${chargingTs ?? 0}:$pct',
               title: 'Charging',
-              body: 'Your band is at $pct% and charging.',
+              body: 'Your band is at $pct%.',
             )));
       }
     }
@@ -478,7 +478,7 @@ class DeviceAlerts {
             title: 'Charging',
             body: batteryPct == null
                 ? 'Your band is on the charger.'
-                : 'Your band is at ${batteryPct.round()}% and charging.',
+                : 'Your band is at ${batteryPct.round()}%.',
           )));
         if (dropped) {
           _chargeShownDay = shownBefore;
@@ -533,7 +533,7 @@ class DeviceAlerts {
             // in the dedupe key lets the retention sweep reach it.
             kind: 'band_full:${nowSec ~/ 3600}',
             title: 'Fully Charged',
-            body: 'Your band is at 100%. You can take it off the charger.',
+            body: 'Your band is fully charged.',
           )));
       if (dropped) {
         // Quiet hours or the category off: nothing was shown and nothing will

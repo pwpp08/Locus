@@ -559,6 +559,34 @@ class BackfillPolicy {
   }
 }
 
+/// When a screen that is being LOOKED at may ask the band for what it has
+/// banked since the last offload (Stress Monitor, Home's stress card). The
+/// background offload is every 15 min, so a number can be that old on opening.
+class ViewRefreshPolicy {
+  /// Data older than this is worth a pull.
+  static const Duration staleAfter = Duration(minutes: 5);
+
+  /// Least gap between two view-triggered pulls. Above the 90 s foreground
+  /// floor in [BackfillPolicy], so a pull that found nothing is not asked
+  /// again by the very rebuild its result causes.
+  static const Duration minGap = Duration(minutes: 2);
+
+  /// [dataAge] is how old the newest scored minute is (null: none yet);
+  /// [sinceLastRequest] how long since the last pull asked for here (null:
+  /// never).
+  /// Age of today's newest scored minute ([lastMinuteOfDay], null: none).
+  static Duration? ageOfMinute(int? lastMinuteOfDay, DateTime now) {
+    if (lastMinuteOfDay == null) return null;
+    final nowMin = now.hour * 60 + now.minute;
+    return Duration(minutes: nowMin > lastMinuteOfDay ? nowMin - lastMinuteOfDay : 0);
+  }
+
+  static bool shouldRequest(Duration? dataAge, Duration? sinceLastRequest) {
+    if (sinceLastRequest != null && sinceLastRequest < minGap) return false;
+    return dataAge == null || dataAge >= staleAfter;
+  }
+}
+
 class HistoricalSyncCommandPolicy {
   static double waitSeconds(double? lastSendAt, double now) {
     if (lastSendAt == null) return 0.0;

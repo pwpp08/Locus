@@ -10,8 +10,10 @@
 // ([uploadScores] works out which). The server decides who reads what.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/day_label.dart';
@@ -409,6 +411,19 @@ String communityError(Object e) {
   return s.replaceFirst('Exception: ', '');
 }
 
+/// The app picture as the community keeps it: at most 512 px, JPEG, well
+/// under the bucket's 1 MB. Null when it cannot be read.
+Uint8List? _avatarBytes(Uint8List raw) {
+  final im = img.decodeImage(raw);
+  if (im == null) return null;
+  final small = im.width > 512 || im.height > 512
+      ? img.copyResize(im,
+          width: im.width >= im.height ? 512 : null,
+          height: im.height > im.width ? 512 : null)
+      : im;
+  return Uint8List.fromList(img.encodeJpg(small, quality: 85));
+}
+
 class CommunityService extends ChangeNotifier {
   CommunityService._();
 
@@ -537,6 +552,7 @@ class CommunityService extends ChangeNotifier {
         'username': username.trim().replaceFirst('@', ''),
       if (p.birthYear == null && birthYear != null) 'birth_year': birthYear,
     });
+    await syncAppPhoto();
   }
 
   /// A new account with an email and a password. Someone already in the
@@ -631,6 +647,7 @@ class CommunityService extends ChangeNotifier {
       _listen();
       notifyListeners();
       unawaited(uploadScores());
+      unawaited(syncAppPhoto());
     } catch (e) {
       debugPrint('community refresh: $e');
     }
@@ -758,6 +775,40 @@ class CommunityService extends ChangeNotifier {
       unawaited(_db.storage.from('avatars').remove([old]).then((_) {}, onError: (_) {}));
     }
   }
+
+  /// The picture set in Edit profile is the community picture too: put it up
+  /// when it is new here, take the community one down when it was removed. A
+  /// picture changed by hand in the community afterwards stays until the app
+  /// picture changes again.
+  Future<void> syncAppPhoto() async {
+    final me = myId, p = profile;
+    if (!ready || me == null || p == null || _syncingPhoto) return;
+    _syncingPhoto = true;
+    try {
+      final key = 'community.avatar_from.$me';
+      final done = Prefs.getString(key, '');
+      final app = Prefs.getString('profile.photo_path', '');
+      if (app.isEmpty) {
+        if (done.isEmpty) return;
+        if (p.avatarPath != null) await setAvatar(null);
+        Prefs.setString(key, '');
+        return;
+      }
+      if (app == done && p.avatarPath != null) return;
+      final f = File(app);
+      if (!f.existsSync()) return;
+      final small = await compute(_avatarBytes, await f.readAsBytes());
+      if (small == null) return;
+      await setAvatar(small);
+      Prefs.setString(key, app);
+    } catch (e) {
+      debugPrint('community photo: $e');
+    } finally {
+      _syncingPhoto = false;
+    }
+  }
+
+  bool _syncingPhoto = false;
 
   // ── teams ────────────────────────────────────────────────────────────────
 
@@ -1075,9 +1126,18 @@ class CommunityService extends ChangeNotifier {
         final today = todayLabel();
         final ages = <Map<String, Object?>>[];
         for (final d in [today, ...finishedSaturdays(today, full ? 26 : 5)]) {
-          final v = (await loader.whoopAge(asOf: d)).whoopAge;
+          final res = await loader.whoopAge(asOf: d);
+          final v = res.whoopAge;
           if (v != null) {
-            ages.add({'user_id': me, 'day': d, 'locus_age': v, 'updated_at': now});
+            final base = res.age;
+            ages.add({
+              'user_id': me,
+              'day': d,
+              'locus_age': v,
+              'locus_gap': base == null ? null : v - base,
+              'locus_pace': res.pace,
+              'updated_at': now,
+            });
           }
         }
         if (ages.isNotEmpty) await _db.from('daily_scores').upsert(ages);
@@ -1087,7 +1147,7 @@ class CommunityService extends ChangeNotifier {
         if (!rec) ...{'recovery': null, 'hrv': null, 'rhr': null},
         if (!str) ...{'strain': null, 'calories': null, 'hr_max': null},
         if (!slp) ...{'sleep_min': null, 'sleep_perf': null},
-        if (!age) 'locus_age': null,
+        if (!age) ...{'locus_age': null, 'locus_gap': null, 'locus_pace': null},
       };
       if (cleared.isNotEmpty) {
         await _db.from('daily_scores').update(cleared).eq('user_id', me);

@@ -1098,9 +1098,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "89080bcfac7767b3a871fd3a7d9307f5f30dad26"
-      resolved-ref: "89080bcfac7767b3a871fd3a7d9307f5f30dad26"
-      url: "https://github.com/OpenStrap/protocol.git"
+      ref: "5c11097493fe962bea531cf687d1ab649670d607"
+      resolved-ref: "5c11097493fe962bea531cf687d1ab649670d607"
+      url: "https://github.com/pwpp08/protocol.git"
     source: git
     version: "1.0.0"
   ota_update:

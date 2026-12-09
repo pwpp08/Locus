@@ -10,6 +10,7 @@
 // tier would have to be sold. What replaces them is what this app actually
 // knows — how much it has measured, and from what.
 
+import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
 
@@ -468,6 +469,8 @@ class ProfilePhoto {
     final old = path.value;
     Prefs.setString(_key, next ?? '');
     path.value = next;
+    // The community picture follows (a no-op until signed in there).
+    unawaited(CommunityService.instance.syncAppPhoto());
     if (old != null && old != next) {
       try {
         await File(old).delete();

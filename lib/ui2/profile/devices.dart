@@ -42,6 +42,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
 import 'package:provider/provider.dart';
+import '../screens/ecg/ecg_hub.dart' show HeartScreenerScreen;
+import '../screens/ecg/ecg_kit.dart' show ecgPush;
 
 import '../../ble/adapters/_registry.dart'
     show
@@ -75,7 +77,13 @@ import '../../ble/polar_pmd_link.dart' show PolarPmdLink;
 import '../../ble/session_link.dart' show SessionLink;
 import '../../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../../ble/band_status_l10n.dart' show localizedBandStatus;
-import '../../ble/ble_state.dart' show BandStatus, kMaxConcurrentSecondaryLinks;
+import '../../ble/ble_state.dart'
+    show
+        BandStatus,
+        BandCondition,
+        kFirmwareFlashEnabled,
+        kMaxConcurrentSecondaryLinks;
+import 'firmware_flash_screen.dart';
 import '../../compute/derive_scheduler.dart'
     show DeriveHold, DeriveJobKind, DeriveStatus;
 import '../../compute/inputs/canonical.dart' show columnFor, flagOnOrPrimary;
@@ -98,6 +106,24 @@ import 'profile.dart';
 import 'settings.dart' show backToRoot, settingsGround;
 import 'data_sources.dart' show DataSourcesScreen;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
+
+/// The band-fault info strip. When the fault is a WHOOP firmware lock
+/// (`BandCondition.firmwareLocked` — a 50.43/50.44 release that connects but
+/// withholds data, see [isDataLockedFirmware]) and this build ships the image
+/// update flow, the fix becomes a button that opens it: the one in-app route
+/// off a release that locks the app out. Otherwise the card keeps its honest
+/// explanation with no button. Nothing here flashes anything — the user still
+/// supplies the earlier image and confirms on [FirmwareFlashScreen].
+Widget _bandFaultCard(BuildContext c, BandStatus fault) {
+  if (fault.condition == BandCondition.firmwareLocked && kFirmwareFlashEnabled) {
+    return StatusCard(fault.title, fault.reason,
+        fix: 'Flash an earlier release',
+        icon: LucideIcons.lock,
+        onFix: () => goto(c, const FirmwareFlashScreen()));
+  }
+  return StatusCard(fault.title, fault.reason,
+      fix: fault.fix ?? '', icon: LucideIcons.bluetoothOff);
+}
 
 /// Measurement quality, which is the ONLY thing that decides precedence.
 enum SourceTier {
@@ -1544,9 +1570,7 @@ class MyDevicesView extends StatelessWidget {
                       footer: s.isBand ? BandStats(s, forecast: bandForecast) : null),
                   if (s.isBand && fault != null) ...[
                     const SizedBox(height: S.x2),
-                    StatusCard(fault.title, fault.reason,
-                        fix: fault.fix ?? '',
-                        icon: LucideIcons.bluetoothOff),
+                    _bandFaultCard(c, fault),
                   ],
                   const SizedBox(height: S.x3),
                 ],
@@ -2169,6 +2193,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
             },
       forecast: _forecast,
       onFind: app?.buzzBand,
+      onHeartScreener: (app != null && app.pairedIsMaverick)
+          ? () => ecgPush(c, const HeartScreenerScreen())
+          : null,
       onRename: (app != null && app.isConnected)
           ? () => renameBand(c, app, s.name)
           : null,
@@ -2536,6 +2563,9 @@ class DeviceDetailView extends StatelessWidget {
   final HealthSource s;
   final VoidCallback? onFind, onForget, onSync;
 
+  /// Opens the Heart Screener. Only an MG band passes it; null hides the row.
+  final VoidCallback? onHeartScreener;
+
   /// Rename the band. Null when there is nothing to rename (the phone) or no
   /// link to carry the write — the name lives on the strap, not on the phone,
   /// so an offline rename would be a lie the next connect quietly undoes.
@@ -2563,6 +2593,7 @@ class DeviceDetailView extends StatelessWidget {
       this.onFind,
       this.onForget,
       this.onSync,
+      this.onHeartScreener,
       this.onRename,
       this.status,
       this.wornOn,
@@ -2635,6 +2666,11 @@ class DeviceDetailView extends StatelessWidget {
                 'This band is decoded but nobody here has worn one. Its '
                     'numbers have not been checked against the hardware, only '
                     'against the protocol.'),
+      if (onHeartScreener != null)
+        SetRow(LucideIcons.heartPulse, C.dialStrain,
+            l?.ecgHeartScreener ?? 'Heart Screener',
+            sub: l?.ecgHubHeading ?? 'Electrocardiogram (ECG)',
+            onTap: onHeartScreener),
       if (onFind != null)
         SetRow(LucideIcons.bellRing, C.strainDown,
             l?.devicesBuzzTheBand ?? 'Buzz the band',
@@ -2777,8 +2813,7 @@ class DeviceDetailView extends StatelessWidget {
                   ],
                   if (fault != null) ...[
                     const SizedBox(height: S.x5),
-                    StatusCard(fault.title, fault.reason,
-                        fix: fault.fix ?? '', icon: LucideIcons.bluetoothOff),
+                    _bandFaultCard(c, fault),
                   ],
                   // ── the facts: battery, last data, calibration ──
                   if (s.isBand) ...[

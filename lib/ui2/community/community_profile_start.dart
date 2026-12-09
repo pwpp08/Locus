@@ -85,8 +85,8 @@ class _ProfileStartState extends State<_ProfileStart> {
               style: F.t2.copyWith(color: p.ink)),
           const SizedBox(height: S.x2),
           Text(
-            'Pick the name people find you by. A picture is optional and can '
-            'be changed any time in Privacy.',
+            'Pick the name people find you by. The picture you set in your '
+            'profile is used here; it can be changed any time in Privacy.',
             textAlign: TextAlign.center,
             style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),

@@ -15,6 +15,7 @@
 // type back to its entry, and an unknown type simply falls through to null.
 
 import 'custom_activities.dart';
+import 'custom_exercises.dart';
 import 'package:flutter/widgets.dart';
 import '../activity_icons.dart';
 import '../lucide.dart';
@@ -6046,7 +6047,8 @@ final Map<String, ExerciseDef> _exercisesByKey = {
   for (final e in exerciseLibrary) e.key: e,
 };
 
-ExerciseDef? exerciseByKey(String key) => _exercisesByKey[key];
+ExerciseDef? exerciseByKey(String key) =>
+    _exercisesByKey[key] ?? customExerciseDefs()[key];
 
 String _norm(String s) => s
     .toLowerCase()

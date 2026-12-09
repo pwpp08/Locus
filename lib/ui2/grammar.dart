@@ -3025,6 +3025,10 @@ class BigButton extends StatelessWidget {
   /// The reference's second action ("Retry", "Need help?", "Got it"): no
   /// fill, a white rim, white caps.
   final bool outline;
+
+  /// A 48 tall full-width button with the small caps label, for a pair of
+  /// actions side by side (a popup's Close and Share). Same rounded rectangle.
+  final bool slim;
   final VoidCallback? onTap;
 
   const BigButton(
@@ -3042,6 +3046,7 @@ class BigButton extends StatelessWidget {
     this.compact = false,
     this.fill = false,
     this.outline = false,
+    this.slim = false,
   });
 
   @override
@@ -3090,12 +3095,14 @@ class BigButton extends StatelessWidget {
         // A minimum, never a fixed height — at accessibility text sizes the
         // label is taller than 56 and a fixed box would clip it.
         constraints:
-            BoxConstraints(minHeight: compact ? S.x10 : S.x12 + S.x2),
+            BoxConstraints(
+                minHeight: compact ? S.x10 : (slim ? S.x12 : S.x12 + S.x2)),
         width: compact && !fill ? null : double.infinity,
         padding: compact
             ? EdgeInsets.symmetric(
                 horizontal: fill ? S.x2 : S.x4, vertical: S.x2)
-            : const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x3),
+            : EdgeInsets.symmetric(
+                horizontal: slim ? S.x3 : S.x5, vertical: slim ? S.x2 : S.x3),
         alignment: compact && !fill ? null : Alignment.center,
         decoration: BoxDecoration(
             color: ground,
@@ -3110,10 +3117,10 @@ class BigButton extends StatelessWidget {
                 compact,
                 Text(
                   label.toUpperCase(),
-                  style: (compact ? F.caps : F.body).copyWith(
+                  style: (compact || slim ? F.caps : F.body).copyWith(
                       color: ink,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: compact ? .8 : 1.4),
+                      letterSpacing: compact ? .8 : (slim ? 1.2 : 1.4)),
                   textAlign: TextAlign.center,
                   maxLines: compact ? 1 : 2,
                 ),

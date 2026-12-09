@@ -141,12 +141,19 @@ class _MemberProfileState extends State<MemberProfile> {
     final photo = h?.avatarPath;
     final now = DateTime.now();
     final recoveries = _days.where((d) => d.recovery != null).length;
-    final locusAge = ([..._days]..sort((a, b) => b.day.compareTo(a.day)))
+    final latestAge = ([..._days]..sort((a, b) => b.day.compareTo(a.day)))
         .where((d) => d.locusAge != null)
-        .firstOrNull
-        ?.locusAge;
+        .firstOrNull;
+    final locusAge = latestAge?.locusAge;
     final run = _streak(_days);
     final real = h?.birthYear == null ? null : now.year - h!.birthYear!;
+    // The blob's colour is the Locus Age against the real age. The shared gap
+    // gives that to the fraction of a year, as the own page has it; older rows
+    // fall back to the birth year's whole years.
+    final gap = latestAge?.locusGap;
+    final baseAge = locusAge != null && gap != null
+        ? locusAge - gap
+        : real?.toDouble();
     final (String follow, bool soft) = h == null
         ? ('Follow', false)
         : h.following_
@@ -206,7 +213,8 @@ class _MemberProfileState extends State<MemberProfile> {
               ? null
               : WhoopAgeResult(
                   whoopAge: locusAge,
-                  age: real?.toDouble(),
+                  age: baseAge,
+                  pace: latestAge?.locusPace,
                 ),
           ageSub: real == null ? '' : null,
           streak: run == 0

@@ -33,7 +33,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../data/day_label.dart';
 import 'level_badge.dart';
-import '../../compute/day_streak.dart' show DayStreak;
 import 'streak_flame.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
@@ -432,6 +431,22 @@ Map<String, Widget> componentCases() => {
           const SizedBox(height: SH.toButtons),
           SheetActions(cancel: 'Cancel', go: 'Confirm', onGo: () {}),
         ]),
+      ),
+      // The session popups: the ••• action sheet and the centred card.
+      'icon_action_sheet': Material(
+        type: MaterialType.transparency,
+        child: IconActionSheet(actions: [
+          (LucideIcons.x, 'Cancel set', () {}),
+          (LucideIcons.trash2, 'Discard workout', () {}),
+        ]),
+      ),
+      'card_dialog': CardDialog(
+        title: 'Discard workout',
+        body: 'You will lose all of your data from this session.',
+        actions: [
+          CardButton('Discard', onTap: () {}),
+          CardButton('Cancel', outline: true, onTap: () {}),
+        ],
       ),
       'sheet_ground': const Material(
         type: MaterialType.transparency,
@@ -2180,16 +2195,6 @@ Map<String, Widget> _stateCases() => {
             SizedBox(width: S.x4),
             StreakFlame(size: I.hero, tier: FlameTier.ice),
           ],
-        ),
-      ),
-      'home_avatar_streak': Center(
-        child: HomeAvatar(
-          streak: DayStreak(
-            current: 7,
-            max: 7,
-            started: DateTime(2026, 7, 1),
-            week: DayStreak.empty.week,
-          ),
         ),
       ),
       'level_badge': const Center(

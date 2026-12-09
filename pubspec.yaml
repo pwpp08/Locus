@@ -48,7 +48,15 @@ dependencies:
   # heads where possible — a deleted branch can orphan a PR-branch SHA.
   openstrap_protocol:
     git:
-      url: https://github.com/OpenStrap/protocol.git
+      # Locus fork of OpenStrap/protocol. Carries our exact upstream pin
+      # (89080bcf) plus ONE cherry-picked additive commit: the gen5 image-update
+      # payload builders (`FwUpdate`), upstream protocol #85 / 1d580ba, which
+      # touches no existing file (one new src file + its export + a test). Kept
+      # as a surgical fork rather than bumping to upstream 1d580ba so the 26
+      # intervening protocol commits (deprecated-API drops, battery/decode
+      # tweaks) can't shift any analytics output or golden. Re-point at
+      # OpenStrap/protocol once the FwUpdate builders land on a pinnable SHA.
+      url: https://github.com/pwpp08/protocol.git
       # protocol PR #27 head. main deliberately stays on a pre-gen5 SHA so the
       # multiband surface doesn't ride in as a side effect of unrelated work —
       # that is the right call THERE. This is the branch that wants it.
@@ -261,7 +269,8 @@ dependencies:
       # REPIN: protocol feat/multidevice-verified-decoders head (multi-device
       # decoders; WHOOP decode untouched, pinned by whoop_freeze_golden_test).
       # Re-point at the merge commit once it lands on protocol main.
-      ref: 89080bcfac7767b3a871fd3a7d9307f5f30dad26
+      # locus-fw @ 89080bcf + the FwUpdate (gen5 image-update) cherry-pick.
+      ref: 5c11097493fe962bea531cf687d1ab649670d607
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -720,6 +729,9 @@ flutter:
     - assets/images/card_art/
     # Unsplash photos for the community (credits in the folder).
     - assets/images/community/
+    # Strength Trainer hero, intro and library pictures (StrengthArt).
+    - assets/images/strength/
+    - assets/images/ecg/
     # The Free Exercise DB photos and steps (public domain), bundled so no
     # exercise picture is ever fetched. tool/gen_free_exercises.py writes them.
     - assets/exercises/

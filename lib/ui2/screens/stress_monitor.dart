@@ -22,6 +22,7 @@ import '../../data/day_naps.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../sync/sync_policy.dart' show ViewRefreshPolicy;
 import '../activity/catalogue.dart' show activityByName, kUnknownActivityIcon;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
@@ -491,19 +492,26 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _load();
-      // Looking at it now: pull what the band has banked since the last
-      // offload, which can be a quarter of an hour old. The derive that
-      // follows lands in [reload].
-      if (widget.source == null && mounted && _day == _today) {
-        try {
-          unawaited(context.read<AppState>().foregroundCatchUp());
-        } catch (_) {
-          // No AppState above a golden or the gallery.
-        }
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  bool _askedBand = false;
+
+  /// Looking at today now: when its newest minute is over ~5 min old, pull
+  /// what the band has banked since the last offload (up to a quarter of an
+  /// hour). Rate-limited in AppState; the derive that follows lands in
+  /// [reload].
+  void _refreshIfStale(StressMonitorData d) {
+    if (_askedBand || widget.source != null || !mounted || d.day != _today) {
+      return;
+    }
+    _askedBand = true;
+    try {
+      final age = ViewRefreshPolicy.ageOfMinute(d.last, DateTime.now());
+      unawaited(context.read<AppState>().refreshForView(age));
+    } catch (_) {
+      // No AppState above a golden or the gallery.
+    }
   }
 
   /// A sync or a derive wrote newer minutes: read the day again, in place.
@@ -535,6 +543,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
       _data = d;
       _loaded = day;
     });
+    _refreshIfStale(d);
   }
 
   void _page(int by) {

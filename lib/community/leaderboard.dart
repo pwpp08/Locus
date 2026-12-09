@@ -62,6 +62,10 @@ class DayScore {
   final DateTime day;
   final double? recovery, strain, sleepMin, sleepPerf, hrv, rhr, calories, hrMax;
   final double? locusAge;
+
+  /// Years the Locus Age sits from the real age, and the pace of aging: what
+  /// colours and shapes the blob without the birthday. Null on older rows.
+  final double? locusGap, locusPace;
   final DateTime? updatedAt;
   const DayScore(this.userId, this.day,
       {this.recovery,
@@ -73,6 +77,8 @@ class DayScore {
       this.calories,
       this.hrMax,
       this.locusAge,
+      this.locusGap,
+      this.locusPace,
       this.updatedAt});
 
   factory DayScore.fromJson(Map<String, dynamic> j) {
@@ -89,6 +95,8 @@ class DayScore {
       calories: n('calories'),
       hrMax: n('hr_max'),
       locusAge: n('locus_age'),
+      locusGap: n('locus_gap'),
+      locusPace: n('locus_pace'),
       updatedAt: DateTime.tryParse('${j['updated_at']}')?.toLocal(),
     );
   }

@@ -284,3 +284,207 @@ Future<T?> showSheetActions<T>(BuildContext context,
             outline: true, onTap: () => Navigator.of(c).pop()),
       ]),
     );
+
+// ══════════════════ POPUP CARDS ══════════════════
+// The two popups of a running session, from the strength trainer reference:
+// the action sheet behind a ••• button (an icon and spaced caps on each
+// gradient tile) and the centred question card. Sizes and colours are [PC].
+
+/// The action sheet behind a ••• button: a diagonal slate ground, a slim
+/// handle, then one gradient tile per action with a dim icon and white caps.
+/// Returns the value of the tile tapped, or null.
+Future<T?> showIconActions<T>(
+        BuildContext context, List<(T, IconData, String)> actions) =>
+    AppSheet.open<T>(
+      context,
+      bare: true,
+      scroll: true,
+      builder: (c) => IconActionSheet(
+        actions: [
+          for (final a in actions)
+            (a.$2, a.$3, () => Navigator.of(c).pop(a.$1)),
+        ],
+      ),
+    );
+
+class IconActionSheet extends StatelessWidget {
+  final List<(IconData, String, VoidCallback)> actions;
+  const IconActionSheet({super.key, required this.actions});
+
+  @override
+  Widget build(BuildContext c) {
+    final foot = MediaQuery.paddingOf(c).bottom;
+    return Container(
+      decoration: const BoxDecoration(
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(PC.sheetRadius)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [PC.sheetA, PC.sheetB],
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          PC.padX, PC.toHandle, PC.padX, PC.foot + foot),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: PC.handleW,
+              height: PC.handleH,
+              decoration: const BoxDecoration(
+                  color: PC.handle, borderRadius: R.rPill),
+            ),
+          ),
+          const SizedBox(height: PC.handleToTiles),
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(height: PC.tileGap),
+            Pressable(
+              onTap: actions[i].$3,
+              semanticLabel: actions[i].$2,
+              child: Container(
+                height: PC.tileH,
+                padding: const EdgeInsets.symmetric(horizontal: PC.tilePad),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(PC.tileRadius),
+                  gradient: const LinearGradient(
+                      colors: [PC.tileA, PC.tileB]),
+                ),
+                child: Row(children: [
+                  Icon(actions[i].$1, size: I.md, color: PC.icon),
+                  const SizedBox(width: PC.iconToLabel),
+                  Expanded(
+                    child: Text(actions[i].$2.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PC.label.copyWith(color: DC.pure)),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens [builder] (usually a [CardDialog]) as a card in the middle of the
+/// screen over a near-black scrim, and hands back what it pops.
+Future<T?> showCardDialog<T>(BuildContext context,
+        {required WidgetBuilder builder, bool dismissible = true}) =>
+    Navigator.of(context).push<T>(PageRouteBuilder<T>(
+      opaque: false,
+      barrierDismissible: dismissible,
+      barrierColor: PC.scrim,
+      barrierLabel: 'Close',
+      transitionDuration: Motion.base,
+      reverseTransitionDuration: Motion.base,
+      pageBuilder: (c, _, _) => builder(c),
+      transitionsBuilder: (c, a, _, child) {
+        final e = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: e,
+          child: Motion.enabled(c)
+              ? ScaleTransition(
+                  scale: Tween(begin: .96, end: 1.0).animate(e), child: child)
+              : child,
+        );
+      },
+    ));
+
+/// The centred question card: a spaced-caps [title], a grey [body], any
+/// [content], then [actions] stacked full width (a [CardButton] each, the
+/// white one first and Cancel outlined under it).
+class CardDialog extends StatelessWidget {
+  final String title, body;
+  final Widget? content;
+  final List<Widget> actions;
+  const CardDialog({
+    super.key,
+    required this.title,
+    this.body = '',
+    this.content,
+    this.actions = const [],
+  });
+
+  @override
+  Widget build(BuildContext c) => Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: PC.cardW),
+                padding: const EdgeInsets.fromLTRB(PC.cardPadX, PC.cardPadTop,
+                    PC.cardPadX, PC.cardPadFoot),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(PC.cardRadius),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [PC.cardA, PC.cardB],
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(title.toUpperCase(),
+                          textAlign: TextAlign.center,
+                          style: PC.title.copyWith(color: DC.pure)),
+                    ),
+                    if (body.isNotEmpty) ...[
+                      const SizedBox(height: PC.titleToBody),
+                      Text(body, style: PC.body.copyWith(color: SH.soft)),
+                    ],
+                    if (content != null) ...[
+                      const SizedBox(height: PC.titleToBody),
+                      content!,
+                    ],
+                    const SizedBox(height: PC.toButtons),
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: PC.buttonGap),
+                      actions[i],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A [CardDialog]'s button: white with dark caps, or [outline]d.
+class CardButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool outline;
+  const CardButton(this.label, {super.key, this.onTap, this.outline = false});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: Container(
+          height: PC.buttonH,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: outline ? null : DC.pure,
+            borderRadius: R.rButton,
+            border: outline
+                ? Border.all(color: PC.outline, width: SH.outlineW)
+                : null,
+          ),
+          child: Text(label.toUpperCase(),
+              maxLines: 1,
+              style: PC.button.copyWith(color: outline ? DC.pure : DC.scrim)),
+        ),
+      );
+}

@@ -13,14 +13,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:provider/provider.dart';
 
 import '../../compute/stress_monitor.dart' show kStressBaselineDays;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
 import '../../data/day_label.dart';
 import '../../data/db.dart' show LocalDb;
 import '../../data/local_repository.dart';
+import '../../ecg/ecg_models.dart' show EcgReading;
+import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
 import '../../state/ai_button_prefs.dart';
 import '../ui2.dart';
+import 'ecg/ecg_capture.dart';
+import 'ecg/ecg_hub.dart';
+import 'ecg/ecg_kit.dart';
+import 'ecg/heart_screener_card.dart';
 import 'health_monitor.dart'
     show
         HealthHeartRate,
@@ -138,6 +146,10 @@ class HealthTab extends StatefulWidget {
 class _HealthTabState extends State<HealthTab> with RevisionReload {
   HealthTabData _d = HealthTabData.cached ?? const HealthTabData();
 
+  /// The Heart Screener card: only for an MG band, with its latest reading.
+  EcgReading? _ecg;
+  bool _mgSeen = false;
+
   @override
   void initState() {
     super.initState();
@@ -156,25 +168,77 @@ class _HealthTabState extends State<HealthTab> with RevisionReload {
   @override
   void reload() => unawaited(() async {
         final token = beginRead(#health);
+        final mg = _isMg(context);
         final d = await HealthTabData.load(repoOf(context));
-        if (mounted && stillNewest(#health, token)) setState(() => _d = d);
+        EcgReading? ecg;
+        if (mg) {
+          try {
+            ecg = (await const LocalDbEcgSource().readings(limit: 1))
+                .firstOrNull;
+          } catch (_) {}
+        }
+        if (mounted && stillNewest(#health, token)) {
+          setState(() {
+            _d = d;
+            _ecg = ecg;
+          });
+        }
       }());
 
+  /// Whether the paired band is an MG band; false with no AppState above.
+  static bool _isMg(BuildContext c) {
+    try {
+      return c.read<AppState>().pairedIsMaverick;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
-  Widget build(BuildContext c) => HealthTabView(
+  Widget build(BuildContext c) {
+    bool mg;
+    try {
+      mg = c.watch<AppState>().pairedIsMaverick;
+    } catch (_) {
+      mg = false;
+    }
+    if (mg != _mgSeen) {
+      _mgSeen = mg;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) reload();
+      });
+    }
+    return HealthTabView(
         data: _d,
+        heartScreener: mg
+            ? HeartScreenerCard(
+                reading: _ecg,
+                onOpen: () => ecgPush(c, const HeartScreenerScreen())
+                    .then((_) => reload()),
+                onTake: () => ecgPush(
+                        c,
+                        EcgCaptureScreen(
+                            controller: c.read<AppState>().ecg))
+                    .then((_) => reload()),
+              )
+            : null,
         onAge: () => go(c, const LocusAgeScreen(page: true)),
         onHealth: () => go(c, const HealthMonitorScreen()),
         onStress: () => go(c, const StressMonitorScreen()),
         onJournal: () => go(c, const JournalCompose()),
         onPatterns: () => go(c, const YourPatternsScreen()),
       );
+  }
 }
 
 /// The tab drawn from [data]: what the renders and the gallery photograph.
 class HealthTabView extends StatelessWidget {
   final HealthTabData data;
   final VoidCallback? onAge, onHealth, onStress, onJournal, onPatterns;
+
+  /// The Heart Screener card, for an MG band; null draws nothing (and no
+  /// medical note under the cards).
+  final Widget? heartScreener;
 
   /// The live heart rate at the top; a render passes a still one.
   final Widget? heart;
@@ -188,6 +252,7 @@ class HealthTabView extends StatelessWidget {
     this.onJournal,
     this.onPatterns,
     this.heart,
+    this.heartScreener,
   });
 
   @override
@@ -231,6 +296,10 @@ class HealthTabView extends StatelessWidget {
                 const SizedBox(height: S.x4),
                 HealthMonitorCard(vitals: d.vitals, onTap: onHealth),
                 const SizedBox(height: S.x4),
+                if (heartScreener != null) ...[
+                  heartScreener!,
+                  const SizedBox(height: S.x4),
+                ],
                 StressCard(data: d.stress, onTap: onStress),
                 const SizedBox(height: S.x4),
                 JournalCard(week: d.journal, onTap: onJournal),
@@ -249,6 +318,13 @@ class HealthTabView extends StatelessWidget {
                   ),
                   review: true,
                 ),
+                if (heartScreener != null) ...[
+                  const SizedBox(height: S.x5),
+                  Text(
+                    AppLocalizations.of(c)?.ecgHealthDisclaimer ?? '',
+                    style: F.cap.copyWith(color: HM.footnote, height: 1.35),
+                  ),
+                ],
               ]),
             ),
           ],

@@ -19,6 +19,7 @@ import '../activity/day_strain.dart' show ActivityCard;
 import '../ui2.dart';
 import 'home/home_data.dart' show monthShortName, weekdayShortName;
 import 'home_screen.dart' show repoOf;
+import 'add_activity.dart' show chooseActivityFilter;
 import 'metric_detail.dart' show detailScaffold;
 
 /// Weeks the chart reaches back, this one included.
@@ -213,10 +214,16 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
   }
 
   Future<void> _pickKind(BuildContext anchor, List<String> kinds) async {
-    final options = ['All activities', ...kinds];
-    final got = await showChoiceMenu(
-        anchor, options, _kind == null ? 0 : kinds.indexOf(_kind!) + 1,
-        title: 'Activity');
+    // The same sheet and rows as choosing an activity to start.
+    final got = await chooseActivityFilter(
+      context,
+      [
+        (LucideIcons.list, 'All activities'),
+        for (final k in kinds)
+          (activityByName(k)?.icon ?? LucideIcons.activity, k),
+      ],
+      _kind == null ? 0 : kinds.indexOf(_kind!) + 1,
+    );
     if (got == null || !mounted) return;
     setState(() => _kind = got == 0 ? null : kinds[got - 1]);
   }
