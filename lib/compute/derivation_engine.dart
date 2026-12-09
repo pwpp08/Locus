@@ -20,6 +20,7 @@
 // metric_series each time.
 
 import '../data/activity_store.dart';
+import '../data/personal_ledger.dart';
 import 'ongoing_bout.dart';
 import '../models/activity_suggestion.dart';
 import 'dart:async';
@@ -87,6 +88,7 @@ import 'whoop_scores.dart'
     show kWhoopMuscularTypes, whoopLoadForStrain, whoopMuscularLoad, whoopStrainFromLoad;
 import 'activity_classifier.dart';
 import 'movement_bouts.dart';
+import 'personal_learning.dart';
 import 'workout_merge.dart';
 import 'profile.dart';
 import 'substrate.dart';
@@ -1896,7 +1898,21 @@ import 'vendor_sleep.dart';
 // on a band's day too, so a workout's strain and the day's agree. A
 // single-device install is byte-identical. Days derived before 121 keep their
 // stored values.
-const int kAlgoVersion = 121;
+// 121 → 122 (edge-only): the app learns from the person's own answers
+// (compute/personal_learning.dart). (1) A detected night is moved by where this
+// person puts the edges of theirs: each night they edit, or confirm untouched,
+// is kept beside what the detector had, and once five nights are on record
+// (three of them edited) and one edge has moved the same way on 70 % of them,
+// later detections are shifted by the shrunk median (at most 45 minutes) and
+// staged again over the shifted window. Plain accel-led detections only; a
+// night the person set, a fallback and a device's night are not moved. (2) A
+// detected bout is typed after the sports the person has named: each kept
+// session is an example of their heart (against reserve, and its spread), wrist
+// (stillness and turn), cadence, length and time of the week, and a bout is
+// named after its nearest examples when six are on record, three of that sport,
+// and they agree; otherwise the generic rules answer as before. Days derived
+// before 122 keep their stored values.
+const int kAlgoVersion = 122;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -4044,6 +4060,10 @@ class DerivationEngine {
     // fire in production and every night is anchored to the 03:30 cold start.
     // Read on main (the DB lives here) and capture into the worker.
     final priorSleep = await _storedSleepHistory(excludeDay: dayId);
+    // Where this person puts the edges of their night, from the nights they
+    // corrected. Read on main (the ledger lives in the DB) and captured into
+    // the worker. Null until they have corrected enough nights.
+    final learnedShift = await PersonalLedger.sleepShift();
     // The band's own hypnogram, from its own table — never `observation`.
     // Gated inside calendarDays; an override outranks it, so skip the read.
     // Only a device that owns hr1Hz over the night may stage it — or any
@@ -4109,6 +4129,7 @@ class DerivationEngine {
         override: override,
         priorSleep: priorSleep,
         vendorNights: vendorNights,
+        learned: learnedShift,
       );
       // Fold the MAIN sleep (most epochs) of a freshly-staged night into the
       // rolling profile — done here in the worker because the observations live
@@ -5857,6 +5878,7 @@ class DerivationEngine {
             family: _baselineFamily('quiet_hrr', daySub.deviceFamily)),
         savedSessions: savedSessions,
         habitSessions: habitSessions,
+        boutExamples: await PersonalLedger.bouts(),
         wristOffSpans: wristOffSpans,
         chargingSpans: chargingSpans,
         mainTstMin: (scMap?['tst_min'] as num?)?.round(),
@@ -5974,6 +5996,13 @@ class DerivationEngine {
       // DB writes + notification the pure compute deferred to us (DB-owning isolate).
       for (final w in blocks.sessionHrrWrites) {
         await LocalDb.setSessionHrr(w.$1, w.$2);
+      }
+      // What this day's kept sessions looked like, for typing the next bout.
+      // A failed write only means the model learns a day later.
+      try {
+        await PersonalLedger.addBouts(blocks.learnedBouts);
+      } catch (e) {
+        _log('personal bout ledger failed for ${day.date}: $e');
       }
       final activityStore = ActivityStore(await LocalDb.instance);
       // A sleep or nap the person started by hand is still running: stillness
@@ -10000,6 +10029,7 @@ class DerivationEngine {
       rhrScalar: inp.rhr,
       saved: inp.savedSessions,
       habits: inp.habitSessions,
+      boutExamples: inp.boutExamples,
       stepSpans: inp.stepSpans,
       date: inp.date,
       dayEndSec: inp.dayEndSec,
@@ -10072,6 +10102,7 @@ class DerivationEngine {
       suggestionsToPersist: wc.suggestionsToPersist,
       napSuggestions: napSuggestions,
       sessionHrrWrites: wc.sessionHrrWrites,
+      learnedBouts: wc.learnedBouts,
     );
   }
 
@@ -10090,6 +10121,7 @@ class DerivationEngine {
     required double? rhrScalar,
     required List<Map<String, dynamic>> saved,
     List<HabitSession> habits = const [],
+    List<BoutExample> boutExamples = const [],
     List<List<int>> stepSpans = const [],
     required String date,
     required int dayEndSec,
@@ -10218,6 +10250,7 @@ class DerivationEngine {
                 : (h.maxHr! - rhr) / (ceiling - rhr),
           ),
       ];
+      final personal = PersonalBoutModel(boutExamples);
       String typed(ana.DetectedWorkout b) {
         if (rhr == null) return b.sport;
         final f = boutFeatures(
@@ -10233,7 +10266,49 @@ class DerivationEngine {
           accelAt: s.accelPresentAt,
           stepsPerMin: stepsMin,
         );
-        return f == null ? b.sport : classifyBout(f, kept);
+        if (f == null) return b.sport;
+        // The person's own examples first: what THEIR wrist did on the
+        // sports they have named. The rules answer wherever it abstains.
+        return personal.predict(f) ?? classifyBout(f, kept);
+      }
+
+      // Each session the person kept this day is a labelled example of what
+      // their sport looks like (heart against reserve, the wrist, cadence,
+      // length, time of week). Left to the DB layer to bank: this half only
+      // reads. Only while the raw seconds are still there; the example is
+      // what outlives them.
+      final examples = <BoutExample>[];
+      if (rhr != null) {
+        for (final r in saved) {
+          final id = r['id'], type = r['type'];
+          final a = r['start_ts'], z = r['end_ts'];
+          if (id is! String || type is! String || a is! int || z is! int) {
+            continue;
+          }
+          final key = sportKey(type);
+          if (r['status'] == 'live' ||
+              z - a < 10 * 60 ||
+              key.isEmpty ||
+              key == kUnknownSport ||
+              key == 'other' ||
+              key == 'general_workout') {
+            continue;
+          }
+          final f = boutFeatures(
+            tsSec: s.tsSec,
+            hr: s.hr,
+            startSec: a,
+            endSec: z,
+            restingBpm: rhr,
+            maxBpm: ceiling,
+            ax: s.ax,
+            ay: s.ay,
+            az: s.az,
+            accelAt: s.accelPresentAt,
+            stepsPerMin: stepsMin,
+          );
+          if (f != null) examples.add(BoutExample(id, key, boutVector(f), a));
+        }
       }
 
       // The DB-owning layer applies the activation cutoff and alert policy.
@@ -10333,6 +10408,7 @@ class DerivationEngine {
         hrrTauS: hrrTauS,
         sessionHrrWrites: sessionHrr,
         suggestionsToPersist: toPersist,
+        learnedBouts: examples,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('[derive] auto-workout/HRR FAILED/skipped: $e');
@@ -10807,6 +10883,9 @@ class _DayBlocksInput {
   /// The last 60 days' kept sessions, for [ActivityHabits].
   final List<HabitSession> habitSessions;
 
+  /// What the person has named on their own wrist (personal_learning.dart).
+  final List<BoutExample> boutExamples;
+
   /// The user's nap edits for this day, replayed over the detector's output.
   final List<NapEdit> napEdits;
 
@@ -10861,6 +10940,7 @@ class _DayBlocksInput {
     this.quietHrrHistory = const [],
     required this.savedSessions,
     this.habitSessions = const [],
+    this.boutExamples = const [],
     this.napEdits = const [],
     required this.wristOffSpans,
     required this.chargingSpans,
@@ -10887,6 +10967,7 @@ class _DayBlocksOutput {
   final Map<String, dynamic> wake;
   final List<Map<String, dynamic>> suggestionsToPersist;
   final List<(String, double)> sessionHrrWrites;
+  final List<BoutExample> learnedBouts;
   const _DayBlocksOutput({
     required this.bundlePatch,
     this.napSuggestions = const [],
@@ -10895,6 +10976,7 @@ class _DayBlocksOutput {
     required this.wake,
     required this.suggestionsToPersist,
     required this.sessionHrrWrites,
+    this.learnedBouts = const [],
   });
 }
 
@@ -10905,19 +10987,24 @@ class _WorkoutCompute {
   final double? hrrTauS;
   final List<(String, double)> sessionHrrWrites;
   final List<Map<String, dynamic>> suggestionsToPersist;
+
+  /// This day's kept sessions as labelled examples, to bank by the caller.
+  final List<BoutExample> learnedBouts;
   const _WorkoutCompute({
     required this.boutJson,
     required this.hrrBpm,
     required this.hrrTauS,
     required this.sessionHrrWrites,
     required this.suggestionsToPersist,
+    this.learnedBouts = const [],
   });
   const _WorkoutCompute.empty()
       : boutJson = const [],
         hrrBpm = null,
       hrrTauS = null,
         sessionHrrWrites = const [],
-        suggestionsToPersist = const [];
+        suggestionsToPersist = const [],
+        learnedBouts = const [];
 }
 
 double? _median(List<double> xs) {

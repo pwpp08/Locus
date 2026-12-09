@@ -19,6 +19,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 
 import '../data/day_label.dart';
+import 'personal_learning.dart' show SleepShift;
 import 'vendor_sleep.dart';
 
 /// Minimum fraction of a nocturnal search window that must carry a REAL
@@ -1241,6 +1242,7 @@ List<PhysioDay> calendarDays(
   int Function(int epochSec)? tzOffsetAt,
   List<({int startSec, int endSec, String dayKey})> priorSleep = const [],
   List<VendorNight> vendorNights = const [],
+  SleepShift? learned,
 }) {
   final tzOffset = tzOffsetAt ?? tzOffsetSecondsAt;
   if (sub.isEmpty) return const [];
@@ -1364,6 +1366,29 @@ List<PhysioDay> calendarDays(
             // never the override or the HR-led fallback below).
             bandSleepState: sub.bandSleepStateSlice(loS, hiS),
           );
+          // Where this person puts the edges of their night, learned from the
+          // nights they corrected (personal_learning.dart): the detected
+          // window moved by that, and staged again over it. Only the plain
+          // detection; a night the person set is theirs, and the fallbacks
+          // below are not moved.
+          final w = s.window;
+          final moved = learned != null &&
+                  s.present &&
+                  w?.onsetMs != null &&
+                  w?.offsetMs != null
+              ? learned.apply(w!.onsetMs! ~/ 1000, w.offsetMs! ~/ 1000)
+              : null;
+          if (moved != null) {
+            final shifted = ana.segmentSleep(
+              accelSlice,
+              hrSlice,
+              hrBaseline: hrBaseline,
+              rrMs: rrMsSeg,
+              rrTsMs: rrTsSeg,
+              forcedWindow: moved,
+            );
+            if (shifted.present) s = shifted;
+          }
         } else {
           // Not an error and not "no sleep" — just no accel evidence. Fall
           // through to the HR-led path below, which is exactly the degraded

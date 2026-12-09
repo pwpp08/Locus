@@ -54,6 +54,8 @@ import '../compute/inputs/canonical.dart'
         sourceChain;
 import '../compute/inputs/source_order.dart' show SourceUse;
 import '../compute/main_sleep_rule.dart';
+import '../compute/personal_learning.dart' show SleepCorrection;
+import '../data/personal_ledger.dart';
 import '../compute/manual_session.dart' show supersededSuggestionIds;
 import '../compute/hr_max.dart';
 import '../compute/inputs/measurement_inputs.dart'
@@ -2510,6 +2512,10 @@ class AppState extends ChangeNotifier {
           source: 'manual',
         );
       }
+      // The detected window against the person's answer, before it replaces
+      // it: what later nights are moved by (personal_learning.dart).
+      await _recordSleepCorrection(date, onsetSec, offsetSec,
+          edited: source == 'manual');
       await LocalDb.putSleepOverride(
         dayId: date,
         onsetTs: onsetSec,
@@ -2520,6 +2526,57 @@ class AppState extends ChangeNotifier {
     final rederive = _reanalyzeForOverride(date);
     if (wait) await rederive;
     return plan;
+  }
+
+  /// Keeps what the detector had for [date] beside what the person said, when
+  /// the detection is the plain accel-led one (a fallback's or a device's
+  /// window says nothing about where this detector puts the edges). The
+  /// window is taken without the shift the app itself may have added, so the
+  /// next shift is judged against the detector alone and never chases its own
+  /// tail. A night edited twice keeps its first detection. Never throws: a
+  /// failed note only means the model learns from one night fewer.
+  Future<void> _recordSleepCorrection(
+    String date,
+    int userOn,
+    int userOff, {
+    required bool edited,
+  }) async {
+    try {
+      final prior = [
+        for (final c in await PersonalLedger.sleepCorrections())
+          if (c.day == date) c,
+      ];
+      if (prior.isNotEmpty) {
+        await PersonalLedger.addSleepCorrection(SleepCorrection(
+          day: date,
+          autoOn: prior.first.autoOn,
+          autoOff: prior.first.autoOff,
+          userOn: userOn,
+          userOff: userOff,
+          edited: edited,
+        ));
+        return;
+      }
+      // An override already on the day predates the ledger: its detection is
+      // gone, and a window that was edited is not the detector's.
+      if (await LocalDb.getSleepOverride(date) != null) return;
+      final night = await repo?.getDaySleep(date);
+      if (night == null || night['sleep_source'] != 'auto') return;
+      final on = (night['onset_ts'] as num?)?.toInt();
+      final off = (night['wake_ts'] as num?)?.toInt();
+      if (on == null || off == null || off <= on) return;
+      final shift = await PersonalLedger.sleepShift();
+      await PersonalLedger.addSleepCorrection(SleepCorrection(
+        day: date,
+        autoOn: on - (shift?.onsetSec ?? 0),
+        autoOff: off - (shift?.wakeSec ?? 0),
+        userOn: userOn,
+        userOff: userOff,
+        edited: edited,
+      ));
+    } catch (e) {
+      _log('[sleep] could not note the correction for $date: $e');
+    }
   }
 
   /// The day's main sleep as it stands: the person's saved window when there
@@ -2669,6 +2726,9 @@ class AppState extends ChangeNotifier {
     final onset = (sleep['onset_ts'] as num?)?.toInt();
     final offset = (sleep['wake_ts'] as num?)?.toInt();
     if (onset == null || offset == null || offset <= onset) return;
+    // Confirmed as it stands: the same window twice, which says the detector
+    // was right on this night.
+    await _recordSleepCorrection(date, onset, offset, edited: false);
     await LocalDb.putSleepOverride(
       dayId: date,
       onsetTs: onset,

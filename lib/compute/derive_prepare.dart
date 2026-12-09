@@ -6,6 +6,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../ble/adapters/signals.dart';
 import '../data/coverage_resolver.dart';
 import 'movement.dart' show movementBuckets;
+import 'personal_learning.dart' show SleepShift;
 import 'sleep_latency.dart';
 import 'substrate.dart';
 import 'vendor_sleep.dart';
@@ -410,6 +411,7 @@ PreparedDerivationPayload prepareDerivationPayload(
   SleepWindowOverride? override,
   List<({int startSec, int endSec, String dayKey})> priorSleep = const [],
   List<VendorNight> vendorNights = const [],
+  SleepShift? learned,
 }) {
   if (sub.isEmpty || sub.lastTs == null) {
     return const PreparedDerivationPayload(dataNowSec: 0, days: []);
@@ -420,6 +422,7 @@ PreparedDerivationPayload prepareDerivationPayload(
     override: override,
     priorSleep: priorSleep,
     vendorNights: vendorNights,
+    learned: learned,
   )) {
     if (targetDay != null && day.date != targetDay) continue;
     final daySub = sub.slice(day.startSec, day.endSec);
@@ -473,6 +476,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
   SleepWindowOverride? override,
   List<({int startSec, int endSec, String dayKey})> priorSleep = const [],
   List<VendorNight> vendorNights = const [],
+  SleepShift? learned,
 }) {
   // An UNCLAIMED device night (our rows saw under half of it) ending today IS
   // the night: above our detection, below the user's word. It never reaches
@@ -519,7 +523,8 @@ SleepSessionCandidate prepareSleepSessionCandidate(
       targetDay: targetDay,
       override: override,
       priorSleep: priorSleep,
-      vendorNights: claimed);
+      vendorNights: claimed,
+      learned: learned);
   if (payload.days.isEmpty) return SleepSessionCandidate.absent(targetDay);
   final day = payload.days.first;
   return SleepSessionCandidate(
