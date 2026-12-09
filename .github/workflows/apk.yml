@@ -1,6 +1,8 @@
 name: apk
 
-# An installable Android APK on every push to main (and on demand).
+# An installable Android APK on every push to any branch (and on demand).
+# A branch's APK is the run's Artifact only; just main replaces the rolling
+# `latest` release the app's updater reads.
 #
 # Where it goes: the run's Artifacts (the plain .apk, not a zip), and a rolling
 # pre-release called `latest`, replaced on every successful build, so the
@@ -31,7 +33,7 @@ name: apk
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -122,6 +124,7 @@ jobs:
 
       # Replace the rolling pre-release so `latest` is always the newest build.
       - name: Update the rolling `latest` release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           APK: ${{ steps.name.outputs.apk }}
