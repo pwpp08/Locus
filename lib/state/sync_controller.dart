@@ -455,6 +455,20 @@ class SyncController {
         );
         break;
       }
+      if (!frontierAdvanced && report.records == 0) {
+        // Nothing came at all. The stale-block case below walks the flash
+        // cursor, so its sessions BRING records; an empty one is not that. A
+        // strap's newest stamp runs on with its live clock past the last
+        // record it has flushed to flash, so "newer than our frontier" stays
+        // true after a complete drain — and every further request came back
+        // empty while Home's pull waited on all twenty (~20 s of "catching
+        // up" for nothing).
+        _log(
+          'Backfill stop — an empty session; the strap has nothing newer to '
+          'send (strap newest=$strapNewest, frontier=$frontierAfter).',
+        );
+        break;
+      }
       if (!frontierAdvanced) {
         // Frontier stuck but the strap says it HAS newer data. This happens when
         // a stretch of flash carries STALE/duplicate timestamps — e.g. the band

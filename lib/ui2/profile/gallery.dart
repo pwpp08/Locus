@@ -305,11 +305,6 @@ Map<String, Widget> componentCases() => {
             'minutes are normal. 85% or more is generally good.',
         note: 'From your last 14 nights.',
       ),
-      'observation': const Observation(
-        'Your resting heart rate has risen on six of the last seven nights',
-        'From 51 to 58 bpm, alongside a 0.4° skin-temperature rise.',
-        advice: 'Worth mentioning if it continues past a week.',
-      ),
       'consistency': const Consistency(
           18, 24, 'Nights with a full sleep record', C.dialStrain),
       'pill_row': const Wrap(spacing: S.x2, runSpacing: S.x2, children: [
@@ -1978,10 +1973,6 @@ Map<String, Widget> _stateCases() => {
       'goal_trajectory_gaining': const GoalTrajectory(
           'Weight', '71.2 kg', '76 kg', '0.25 kg per week', .34, C.stressLow,
           rateDown: false),
-      'observation_no_advice': const Observation(
-        'Your skin temperature has been above baseline for three nights',
-        '+0.6° against your own 28-night mean.',
-      ),
       'consistency_none': const Consistency(
           0, 7, 'Nights with a full sleep record', C.dialStrain),
       'consistency_full': const Consistency(
@@ -2757,8 +2748,7 @@ Map<String, Widget> _listCases() => {
         ('nights_in_baseline', '14'),
         ('artifact_share', '2.1%'),
       ]),
-      'investigate_row': Builder(builder: (c) => investigateRow(c, () {})),
-      'no_data': const Surface(
+        'no_data': const Surface(
           child: NoData(message: 'No nights recorded this week')),
       'moment_row': Builder(
         builder: (c) {

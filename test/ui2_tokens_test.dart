@@ -343,6 +343,7 @@ const _notComponents = {
   // The More tab's list with its search field: a whole tab, not a part
   // (settings_search_test)
   'SettingsSearch',
+  'BandMotionStepsRow',
   // Where "Workout in progress?" lands: a whole page that starts a session
   'OngoingWorkoutScreen',
   'CoachBullet',

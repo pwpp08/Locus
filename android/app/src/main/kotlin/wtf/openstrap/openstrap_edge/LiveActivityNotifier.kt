@@ -624,7 +624,9 @@ object LiveActivityNotifier {
             )
             .setProgress((f.zonePos * 100).roundToInt().coerceIn(0, 600))
             .setProgressTrackerIcon(
-                Icon.createWithResource(ctx, R.drawable.ic_live_heart).setTint(Color.WHITE),
+                // A plain dot, as on the drawn card: a heart riding the track read as a
+                // second heart-rate icon, not a position.
+                Icon.createWithResource(ctx, R.drawable.ic_live_dot),
             )
         return Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_live_heart)

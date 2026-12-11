@@ -5,14 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
-
-int _noon(int daysAgo) {
-  final n = DateTime.now();
-  return DateTime(n.year, n.month, n.day - daysAgo, 12).millisecondsSinceEpoch ~/
-      1000;
-}
 
 Future<void> _host(WidgetTester t, Widget w,
     {double height = 900, bool screen = false}) async {
@@ -101,49 +94,4 @@ void main() {
         contains('Usual range 52–58'));
     handle.dispose();
   });
-
-  group('MetricDetail verdict', () {
-    MetricData hrv({Map<String, dynamic>? baselines}) => MetricData(
-          daysAvailable: 30,
-          series: [
-            for (var i = 20; i >= 1; i--) (t: _noon(i), v: 55.0),
-            (t: _noon(0), v: 48.0),
-          ],
-          baselines: baselines,
-        );
-
-    Future<void> pump(WidgetTester t, MetricData d) async {
-      t.view.physicalSize = const Size(390 * 3, 1600 * 3);
-      t.view.devicePixelRatio = 3;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(MaterialApp(
-        theme: buildTheme(),
-        home: Scaffold(body: MetricDetail('hrv', data: d)),
-      ));
-      await t.pumpAndSettle();
-    }
-
-    testWidgets('HRV is judged against the pipeline baseline', (t) async {
-      await pump(
-          t,
-          hrv(baselines: const {
-            'hrv': {'baseline': 54, 'spread': 2, 'n_valid': 20},
-          }));
-      expect(find.text('Below usual'), findsOneWidget);
-      expect(find.text('· −6 ms from your usual 54 ms'), findsOneWidget);
-      await t.tap(find.text('30 DAYS'));
-      await t.pumpAndSettle();
-      expect(find.byType(BandLayer), findsOneWidget);
-    });
-
-    testWidgets('no pipeline baseline is no band, never one made up from the '
-        'chart', (t) async {
-      await pump(t, hrv());
-      expect(find.text('Below usual'), findsNothing);
-      await t.tap(find.text('30 DAYS'));
-      await t.pumpAndSettle();
-      expect(find.byType(BandLayer), findsNothing);
-    });
-  });
-
 }

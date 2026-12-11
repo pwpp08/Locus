@@ -43,7 +43,6 @@ import '../ui2.dart';
 import 'calibration.dart' show CalibrationStrip, Milestone;
 import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart';
-import 'metric_detail.dart';
 import 'trend_view.dart'
     show TrendViewScreen, kSkinTempTrend, trendMetricOf;
 
@@ -982,11 +981,11 @@ class _VitalTile extends StatelessWidget {
       onLongPress: () => _showVitalCard(c, v),
       // The chart Home's dashboard row opens for the same metric; skin
       // temperature has a trend of its own that only this tile opens.
-      onTap: () => go(
-              c,
-              trendMetricOf(v.key) != null || v.key == kSkinTempTrend.id
-                  ? TrendViewScreen(initial: v.key)
-                  : MetricDetail(v.key)),
+      // A vital with no trend of its own (SpO₂) opens its card instead; the
+      // old metric drill-down it used to open is gone.
+      onTap: () => trendMetricOf(v.key) != null || v.key == kSkinTempTrend.id
+          ? go(c, TrendViewScreen(initial: v.key))
+          : _showVitalCard(c, v),
       semanticLabel: '${v.label.replaceAll('\n', ' ')}. '
           '${v.present ? '${v.value} ${v.unit}. ' : ''}$word',
       child: Container(

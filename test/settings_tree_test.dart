@@ -137,6 +137,7 @@ void main() {
     // The chip is the card's: it does nothing while the card is off.
     await t.tap(find.byType(AppSwitch).last);
     await t.pump();
-    expect(LiveActivity.chip, isTrue);
+    expect(LiveActivity.chip, isFalse,
+        reason: 'off by default (the drawn card), and untouched while the card is off');
   });
 }

@@ -191,7 +191,8 @@ class _LiveActivitySettingsState extends State<LiveActivitySettings> {
       Text(
         'Android 16 and up: keep the workout in a chip beside the clock, '
         'and in the Now Bar on phones that have one. Android draws that '
-        'notification itself; turn this off to keep the Locus card instead. '
+        "notification itself, without the Locus card's look; leave this off "
+        'to keep the card. '
         'Applies from the next workout.',
         style: F.cap.copyWith(color: p.ink3, height: 1.5),
       ),

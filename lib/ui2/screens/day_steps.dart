@@ -76,7 +76,13 @@ class DayStepsData {
     this.daySource,
     this.note,
     this.bandLabel = _defaultBand,
+    this.bandMotion,
   });
+
+  /// The derive's estimate from the band's own motion (`steps.band_motion`,
+  /// band_motion_steps.dart): `value` when it could make one, else `reason`.
+  /// Null on a day derived before it existed.
+  final Map<String, dynamic>? bandMotion;
 
   /// The fallback name for the strap. Nothing is paired, or the link has not
   /// said which generation it is this process — either way, naming a model we
@@ -141,6 +147,10 @@ class DayStepsData {
       daySource: d['day_source'] as String?,
       note: d['note'] as String?,
       bandLabel: bandLabel,
+      bandMotion: switch (d['band_motion']) {
+        final Map m => m.cast<String, dynamic>(),
+        _ => null,
+      },
     );
   }
 }
@@ -309,6 +319,10 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
       else ...[
         _chart(c, p, d),
         Section(l?.dayStepsThroughDay ?? 'Through the day', _rows(c, p, d)),
+      ],
+      if (d.bandMotion != null) ...[
+        const SizedBox(height: S.x4),
+        BandMotionStepsRow(d.bandMotion!, bandLabel: d.bandLabel),
       ],
       const SizedBox(height: S.x4),
       detailLinkRow(
@@ -497,5 +511,78 @@ String bandLabel(BuildContext c) {
     return bandLabelFor(app.device.generation) ?? fallback;
   } catch (_) {
     return fallback;
+  }
+}
+
+/// The band's own estimate, as one row under the count: the number when the
+/// derive could make one, the reason when it could not, and a tap for how it
+/// is made. Never mixed into the count above it.
+class BandMotionStepsRow extends StatelessWidget {
+  final Map<String, dynamic> estimate;
+  final String bandLabel;
+  const BandMotionStepsRow(this.estimate, {super.key, required this.bandLabel});
+
+  static String reasonText(String? reason) => switch (reason) {
+        'too_little_counted_walking' =>
+          'Not enough walking was counted today to learn your pace from',
+        'walking_not_separable' =>
+          'Your band’s motion did not tell walking apart from sitting today',
+        'no_still_minutes' || 'no_band_motion' =>
+          'Not enough band motion recorded today',
+        _ => 'No estimate for this day',
+      };
+
+  @override
+  Widget build(BuildContext c) {
+    final value = (estimate['value'] as num?)?.toInt();
+    final sub = value == null
+        ? reasonText(estimate['reason'] as String?)
+        : '≈ ${thousands(value)} steps, estimated from wrist motion';
+    return detailLinkRow(
+      c,
+      LucideIcons.watch,
+      'From $bandLabel’s motion',
+      sub,
+      () => _explain(c, value),
+    );
+  }
+
+  void _explain(BuildContext c, int? value) {
+    final p = P.of(c);
+    final walking = (estimate['walking_min'] as num?)?.toInt();
+    final cadence = (estimate['cadence_spm'] as num?)?.toInt();
+    final learned = (estimate['calibration_min'] as num?)?.toInt();
+    AppSheet.show<void>(
+      c,
+      title: 'Steps from band motion',
+      child: Builder(
+        builder: (c) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (value != null) ...[
+              Text('≈ ${thousands(value)} steps',
+                  style: F.t1.copyWith(color: p.ink)),
+              const SizedBox(height: S.x2),
+              Text(
+                '$walking minutes looked like walking, at your $cadence '
+                'steps a minute — learned from $learned minutes your phone '
+                'counted today.',
+                style: F.body.copyWith(color: p.ink2, height: 1.5),
+              ),
+              const SizedBox(height: S.x3),
+            ],
+            Text(
+              'Your band records motion once a second, which is too slow to '
+              'see single steps. So this is an estimate: the minutes your '
+              'wrist moved the way it does while you walk, times your own '
+              'pace. It counts walks your phone missed, and can count hand '
+              'work as walking. It is shown here only and never changes your '
+              'step count.',
+              style: F.cap.copyWith(color: p.ink3, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

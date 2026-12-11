@@ -186,8 +186,6 @@ final Map<String, Widget Function()> rootCases = {
           consistency: 89,
         ),
       ),
-  'metric_resting_hr': () => MetricDetail('resting_hr',
-      data: MetricData(series: _days(30, 54, 6), daysAvailable: 30)),
   'breathing': () => const Center(
       child: BreathCircle(t: .7, label: 'Inhale')),
   // The live workout is a Scaffold of its own and Char in both themes.

@@ -159,7 +159,6 @@ Future<List<DailyCard>> loadDailyCards(
         : d.readiness.value?.toDouble(),
     strainTarget: (d.strainTarget?['value'] as num?)?.toDouble(),
     nightIsToday: d.heldOverNight == null,
-    illnessShown: d.illnessState != null && d.illnessState != 'green',
     stepGoal: d.stepGoal,
     strainNow: d.strain.value?.toDouble(),
     stepsNow: d.steps.value?.toDouble(),

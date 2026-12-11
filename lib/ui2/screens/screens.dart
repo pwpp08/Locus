@@ -2,7 +2,6 @@
 export 'action_sheet.dart';
 export 'advanced.dart';
 export 'ai_briefing.dart';
-export 'beats.dart';
 export 'behavior_insights.dart';
 export 'circadian_detail.dart';
 export 'coach.dart';
@@ -17,7 +16,6 @@ export 'day_timeline.dart';
 export 'dial_parts.dart';
 export 'edit_time_in_bed.dart';
 export 'driver_breakdown.dart';
-export 'investigate.dart';
 export 'journal_compose.dart';
 export 'metric_detail.dart';
 export 'compare_metrics.dart';

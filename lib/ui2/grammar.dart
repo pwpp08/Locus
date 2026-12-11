@@ -14,7 +14,7 @@
 //
 // Plus the non-card primitives (rows, inline metrics, sections) and the
 // widgets that encode the behavioural rules — Recommendation, GoalTrajectory,
-// Observation, Consistency.
+// Consistency.
 //
 // Two rules the components enforce so screens cannot break them:
 //
@@ -2526,79 +2526,6 @@ class GoalTrajectory extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A health observation that may deserve a clinician. Not gamification, not a
-/// diagnosis — a statement of what was measured and what it might be worth.
-class Observation extends StatelessWidget {
-  final String headline, detail, advice;
-  final VoidCallback? onTap;
-
-  const Observation(
-    this.headline,
-    this.detail, {
-    super.key,
-    this.advice = '',
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final ink = p.on(C.strainDown);
-    return Pressable(
-      onTap: onTap,
-      semanticLabel:
-          (AppLocalizations.of(
-                    c,
-                  )?.supplementObservationSemantic(headline, detail, advice) ??
-                  'Health observation. $headline. $detail. $advice')
-              .trim(),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(S.x5),
-        decoration: washCard(C.strainDown, p.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                accentDisc(c, C.strainDown, LucideIcons.stethoscope),
-                const SizedBox(width: S.x3),
-                Flexible(
-                  child: Text(
-                    uiText(c, 'HEALTH OBSERVATION'),
-                    style: F.caps.copyWith(color: ink, fontWeight: FontWeight.w800),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: S.x3),
-            Text(
-              headline,
-              style: F.body.copyWith(
-                color: p.ink,
-                fontWeight: FontWeight.w700,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: S.x2),
-            Text(detail, style: F.cap.copyWith(color: p.ink2, height: 1.5)),
-            if (advice.isNotEmpty) ...[
-              const SizedBox(height: S.x2),
-              Text(advice, style: F.cap.copyWith(color: p.ink2, height: 1.5)),
-            ],
-            if (onTap != null) ...[
-              const SizedBox(height: S.x3),
-              _Cta(uiText(c, 'View data'), ink),
-            ],
-          ],
-        ),
       ),
     );
   }

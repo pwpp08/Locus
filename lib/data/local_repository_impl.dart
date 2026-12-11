@@ -1562,6 +1562,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'day_total': dayTotal,
         'day_source': 'strap_counter',
         'note': st?['note'] as String?,
+        'band_motion': st?['band_motion'],
         'spans': [
           for (final s in counter)
             if (s is Map && s['start_ts'] is num && s['end_ts'] is num)

@@ -25,9 +25,14 @@ import 'health_rhr_seed.dart' show isOwnHealthSample;
 
 /// The tightest band a phone-vs-watch factor may take: past it the two were
 /// not counting the same day (the watch on the charger, the phone in a
-/// drawer), not miscounting it.
-const double kPhoneRefFactorMin = 0.7;
-const double kPhoneRefFactorMax = 1.3;
+/// drawer), not miscounting it. Wide enough for a phone in a pocket against a
+/// wrist watch: a hand-counted test put that pair at 1.30, the old ceiling.
+const double kPhoneRefFactorMin = 0.6;
+const double kPhoneRefFactorMax = 1.6;
+
+/// Pseudo-days of "no correction" the factor is pulled toward. One, not the
+/// band counter's three: the watch is a measured reference, not a guess.
+const double kPhoneRefPriorDays = 1.0;
 
 /// How many finished days are compared.
 const int kPhoneRefLookbackDays = 21;
@@ -44,21 +49,25 @@ bool stepRefDayAdmissible(StepRefDay d) =>
     d.watch / d.phone >= kPhoneRefFactorMin * .8 &&
     d.watch / d.phone <= kPhoneRefFactorMax / .8;
 
-/// The factor that turns the phone's count into the watch's: a ratio of sums
-/// over the admitted days, shrunk toward 1.0 by
-/// [kStepFactorPriorWeight] pseudo-days and clamped. Uncalibrated (factor 1,
-/// no days) under three days.
+/// The factor that turns the phone's count into the watch's: the MEDIAN of
+/// the admitted days' ratios, shrunk toward 1.0 by [kPhoneRefPriorDays]
+/// pseudo-days and clamped. Uncalibrated (factor 1, no days) under three days.
+///
+/// The median, not a ratio of sums: a watch that ran flat by the afternoon
+/// still admits its day, and its short total pulled a pooled ratio down
+/// toward 1 however many full days sat beside it.
 StepCalibrationProfile estimatePhoneStepReference(List<StepRefDay> days) {
   final ok = days.where(stepRefDayAdmissible).toList(growable: false);
   if (ok.length < 3) {
     return StepCalibrationProfile.uncalibrated(
         kPhoneStepRefFamily, Wearing.wrist);
   }
-  final watch = ok.fold<int>(0, (a, d) => a + d.watch);
-  final phone = ok.fold<int>(0, (a, d) => a + d.phone);
-  final ratio = watch / phone;
-  final shrunk = (ok.length * ratio + kStepFactorPriorWeight) /
-      (ok.length + kStepFactorPriorWeight);
+  final ratios = [for (final d in ok) d.watch / d.phone]..sort();
+  final n = ratios.length;
+  final ratio =
+      n.isOdd ? ratios[n ~/ 2] : (ratios[n ~/ 2 - 1] + ratios[n ~/ 2]) / 2;
+  final shrunk =
+      (n * ratio + kPhoneRefPriorDays) / (n + kPhoneRefPriorDays);
   return StepCalibrationProfile(
     deviceFamily: kPhoneStepRefFamily,
     wearing: Wearing.wrist,

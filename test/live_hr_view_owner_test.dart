@@ -16,7 +16,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/profile/devices.dart';
-import 'package:openstrap_edge/ui2/screens/metric_detail.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 void main() {
@@ -40,31 +39,6 @@ void main() {
     await t.pumpWidget(host(app, const SizedBox()));
     await t.pump();
   }
-
-  testWidgets('the live resting-HR screen owns HR while mounted', (t) async {
-    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
-    t.view.devicePixelRatio = 3;
-    addTearDown(t.view.reset);
-    final app = AppState.forTesting();
-    addTearDown(app.dispose);
-    await t.pumpWidget(host(app, const MetricDetail('resting_hr')));
-    await t.pump();
-    expect(app.debugLiveOwners.visibleLiveHrView, isTrue);
-    await pumpOut(t, app);
-    expect(app.debugLiveOwners.visibleLiveHrView, isFalse);
-  });
-
-  testWidgets('another metric\'s screen owns nothing', (t) async {
-    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
-    t.view.devicePixelRatio = 3;
-    addTearDown(t.view.reset);
-    final app = AppState.forTesting();
-    addTearDown(app.dispose);
-    await t.pumpWidget(host(app, const MetricDetail('hrv')));
-    await t.pump();
-    expect(app.debugLiveOwners.visibleLiveHrView, isFalse);
-    await pumpOut(t, app);
-  });
 
   testWidgets('neither the band page nor a sensor page holds the HR stream',
       (t) async {

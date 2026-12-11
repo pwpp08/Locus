@@ -14,38 +14,7 @@ Widget _app(Widget home, {double scale = 1, Brightness b = Brightness.light}) =>
       child: MaterialApp(theme: buildTheme(), home: home),
     );
 
-/// [_app] for a test that taps a link rather than pumping its target alone.
-Widget _nav(Widget home) => _app(home);
-
 void main() {
-  Future<void> tapLink(WidgetTester t, String text) async {
-    await t.ensureVisible(find.text(text));
-    await t.pumpAndSettle();
-    await t.tap(find.text(text));
-    await t.pumpAndSettle();
-  }
-
-
-  testWidgets('HRV detail has the same door to Advanced', (t) async {
-    t.view.physicalSize = const Size(390 * 3, 4000 * 3);
-    t.view.devicePixelRatio = 3;
-    addTearDown(t.view.reset);
-    final now = DateTime.now();
-    await t.pumpWidget(_nav(MetricDetail('hrv',
-        data: MetricData(daysAvailable: 7, series: [
-          for (var i = 0; i < 7; i++)
-            (
-              t: DateTime(now.year, now.month, now.day - 6 + i, 12)
-                      .millisecondsSinceEpoch ~/
-                  1000,
-              v: 50.0 + i,
-            ),
-        ]))));
-    await t.pumpAndSettle();
-    await tapLink(t, 'Advanced charts');
-    expect(find.byType(AdvancedScreen), findsOneWidget);
-  });
-
   testWidgets('the Advanced screen fits 3.1x text in both themes', (t) async {
     for (final b in Brightness.values) {
       await t.pumpWidget(_app(const AdvancedScreen(), scale: 3.1, b: b));

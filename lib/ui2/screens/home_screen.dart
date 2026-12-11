@@ -14,7 +14,6 @@ import 'package:provider/provider.dart';
 import '../../compute/day_streak.dart' show loadDayStreak;
 import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/streak_milestone.dart' show celebrateStreak;
-import '../../compute/findings.dart' show isRecentFindingDate;
 import '../../compute/profile.dart' show Profile;
 import '../../compute/whoop_age.dart' show whoopVo2Target;
 import '../../data/day_label.dart'
@@ -79,7 +78,6 @@ import 'home/home_rings.dart';
 import 'home/home_skeleton.dart' show HomeSkeleton;
 import 'home/home_tonights_sleep.dart';
 import 'journal_compose.dart';
-import 'metric_detail.dart' show MetricDetail;
 import 'nap_detail.dart' show NapDetailScreen;
 import 'plus_menu.dart';
 import 'readiness_detail.dart';
@@ -1042,7 +1040,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             },
           ),
       if (rebuilt != null) ...[rebuilt, const SizedBox(height: S.x3)],
-      ...?_bodyWatch(c, d, todayLabel(widget.now)),
       const SizedBox(height: S.x2 + S.half),
 
       if (!bare && isToday)
@@ -1654,40 +1651,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             name: 'DashboardAddScreen'));
     if (ids == null || ids.isEmpty || !mounted) return;
     _saveDashboard(tiles: [..._tiles, ...ids], reload: true);
-  }
-
-  static List<Widget>? _bodyWatch(BuildContext c, HomeData d, String today) {
-    final state = d.illnessState;
-    if (state == null || state == 'green') return null;
-    final day = d.illnessDay;
-    if (day == null || !isRecentFindingDate(day, today: today)) return null;
-    final l = AppLocalizations.of(c);
-
-    final sameNight = day == today;
-    final z = d.illnessZ;
-    final zAbs = z == null ? '' : z.abs().toStringAsFixed(1);
-
-    return [
-      Observation(
-        state == 'red'
-            ? (l?.homeIllnessRedTitle ?? 'Recent nights add up to a raised resting heart rate')
-            : sameNight
-                ? (l?.homeIllnessAmberSameNight ?? 'Last night sat outside your normal range')
-                : (l?.homeIllnessAmberOtherNight(prettyDay(d.illnessDay, l)) ??
-                    '${prettyDay(d.illnessDay, l)} sat outside your normal range'),
-        z == null
-            ? (l?.homeIllnessBodyNoZ ??
-                'Your resting heart rate has run above your usual over recent nights. This tracks one signal, so it shows a pattern, not a cause.')
-            : (z >= 0
-                ? (l?.homeIllnessBodyAbove(zAbs) ??
-                    'Recent nights put your resting heart rate above your usual. That night was $zAbs× your normal night-to-night swing above it. A pattern, not a cause.')
-                : (l?.homeIllnessBodyBelow(zAbs) ??
-                    'Recent nights together put your resting heart rate above your usual, even though that night on its own was $zAbs× your normal night-to-night swing below it. A pattern, not a cause.')),
-        advice: l?.homeIllnessAdvice ?? 'Worth noting if it continues past a couple of days.',
-        onTap: () => go(c, const MetricDetail('resting_hr')),
-      ),
-      const SizedBox(height: S.x3),
-    ];
   }
 
   /// The page: the pull ([PullToRefresh]) first, then the list.

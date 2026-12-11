@@ -83,6 +83,7 @@ import 'sleep_profile_policy.dart';
 import 'derive_prepare.dart';
 import 'onehz_pipeline.dart';
 import 'step_cadence.dart';
+import 'band_motion_steps.dart';
 import 'strain_peak.dart' show peakStrain;
 import 'whoop_scores.dart'
     show kWhoopMuscularTypes, whoopLoadForStrain, whoopMuscularLoad, whoopStrainFromLoad;
@@ -1920,7 +1921,12 @@ import 'vendor_sleep.dart';
 // through (a ride) and bouts with no accelerometer keep the heart-rate edge.
 // The suggestion id stays on the detector's start. Days derived before 123
 // keep their stored values.
-const int kAlgoVersion = 123;
+//
+// v124 — steps.band_motion: an estimate of the day's steps from the band's
+// own 1 Hz motion (minutes that look like walking × the cadence the day's
+// counted minutes ran at), carried beside the count and never in it
+// (band_motion_steps.dart). The published step value is unchanged.
+const int kAlgoVersion = 124;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -7826,6 +7832,7 @@ class DerivationEngine {
       dynHistoryDays,
       counterProfile: counterProfile,
       counterWearing: counterWearing,
+      stepSpans: stepSpans,
     );
     // `_stepsAndEnergy` just wrote `steps` — REAL pedometer counts from
     // `live_coverage`, band 100 Hz or phone, never an estimate. `wake` was
@@ -8298,6 +8305,7 @@ class DerivationEngine {
     int dynHistoryDays, {
     StepCalibrationProfile? counterProfile,
     int counterWearing = Wearing.wrist,
+    List<List<int>> stepSpans = const [],
   }) {
     try {
       // STEPS FIRST — they depend on NOTHING from the band substrate.
@@ -8335,6 +8343,20 @@ class DerivationEngine {
       if (daySub.length < 60) return;
       final motion = _motionMinutes(daySub);
       if (motion.isEmpty) return;
+
+      // What the band's own motion says, as an estimate beside the count —
+      // never the count (band_motion_steps.dart).
+      final st = bundle['steps'];
+      if (st is Map<String, dynamic>) {
+        st['band_motion'] = bandMotionStepEstimate([
+          for (final m in motion)
+            (
+              startSec: m.tsMinStartMs ~/ 1000,
+              samples: m.nSamples,
+              dynAmp: m.dynAmp,
+            ),
+        ], stepSpans);
+      }
 
       // This day's own contribution to the personal floor, persisted to
       // metric_series so tomorrow's derive can anchor on it. Null for a day too

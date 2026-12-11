@@ -11,39 +11,6 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 import 'support/fonts.dart';
 
-/// Deterministic, so a failure is never noise.
-List<double> _series(int n, double base, double amp) => List<double>.generate(
-  n,
-  (i) => base + ((i * 37) % 17) / 17 * amp - amp / 2,
-);
-
-/// The same series with the timestamps a real `getChart` carries: one point per
-/// day, ending TODAY, stamped at local noon the way `metric_series` reads back.
-///
-/// Anchored to the run date on purpose. The screens label their axes and their
-/// "as of" line RELATIVE to today, so a fixture pinned to a fixed calendar date
-/// would render "88 days ago" on one morning and "89 days ago" the next — a
-/// test that fails on the passage of time. Anchored here, the rendered text
-/// is identical on every run, and a gap in the fixture would show up as one.
-List<ChartPoint> _points(int n, double base, double amp) {
-  final vs = _series(n, base, amp);
-  final now = DateTime.now();
-  return [
-    for (var i = 0; i < n; i++)
-      (
-        t:
-            DateTime(
-              now.year,
-              now.month,
-              now.day - (n - 1 - i),
-              12,
-            ).millisecondsSinceEpoch ~/
-            1000,
-        v: vs[i],
-      ),
-  ];
-}
-
 // ── fixtures ──
 
 final _shot = GlobalKey();
@@ -92,70 +59,6 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _loadType();
-  });
-
-  testWidgets('a min-unit metric does not print its unit twice', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    // `metricValue('min', v)` is already "7h 23m"; the hero used to print
-    // `spec.unit` beside it, so Time asleep read "7h 23m min".
-    await tester.pumpWidget(
-      _frame(
-        MetricDetail(
-          'sleep',
-          data: MetricData(series: _points(30, 443, 0), daysAvailable: 30),
-        ),
-        Brightness.light,
-        1,
-      ),
-    );
-    await tester.pumpAndSettle();
-    final mins = tester
-        .widgetList<Text>(find.byType(Text))
-        .where((t) => (t.data ?? '').contains('m min'));
-    expect(mins, isEmpty, reason: 'the unit is baked into the formatted value');
-    expect(find.text('7h 23m'), findsWidgets);
-  });
-
-  testWidgets('the percentile sentence dates itself when the newest stored '
-      'reading is not today\'s', (tester) async {
-    tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    // Four days of stored points ending FOUR DAYS AGO. The rank the rollup
-    // carries is that day's; "Today sits at the 22nd percentile" was printed
-    // unconditionally, two rows under a hero saying "4 days ago".
-    final stale = [
-      for (final p in _points(8, 54, 6)) (t: p.t - 4 * 86400, v: p.v),
-    ];
-    await tester.pumpWidget(
-      _frame(
-        MetricDetail(
-          'resting_hr',
-          data: MetricData(
-            series: stale,
-            daysAvailable: 30,
-            percentile: const {'percentile_of_you': 22.0},
-          ),
-        ),
-        Brightness.light,
-        1,
-      ),
-    );
-    await tester.pumpAndSettle();
-    // The screen opens on Today, which has no stored point here — the rank is
-    // a property of the history, so the sentence lives on a wider range.
-    await tester.tap(find.text('30 DAYS'));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Your reading from 4 days ago is higher than 22%'),
-      findsOneWidget,
-    );
   });
 
 

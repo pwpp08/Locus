@@ -270,6 +270,22 @@ void main() {
       await rig.quiesce();
     }));
 
+    test('an empty complete session ends the loop even while the strap\'s '
+        'newest stamp runs ahead of the frontier', syncCase((rig, timers) async {
+      // The field log: strap newest ~400 s past a frontier that no session
+      // moved, every session complete with 0 records — twenty of them, ~20 s
+      // of "catching up" on Home for nothing.
+      await _open(rig);
+      rig.engine.newestTs = 1800000000;
+      await LocalDb.setCursor('rec_ts_hw', '${1800000000 - 400}');
+      rig.engine.syncScript
+          .addAll([for (var i = 0; i < 30; i++) SyncReport(0, 1, true)]);
+      await rig.app.forceResync();
+      expect(rig.engine.count('runSync'), 1);
+      expect(_logged(rig, 'Backfill stop — an empty session'), isTrue);
+      await rig.quiesce();
+    }));
+
     test('a terminal Stuck connection runs no session at all',
         syncCase((rig, timers) async {
       await _open(rig);

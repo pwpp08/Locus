@@ -20,7 +20,9 @@ class LiveActivity {
   static bool get isActive => _active;
 
   static const _kOn = 'live_activity.on';
-  static const _kChip = 'live_activity.chip';
+  // A new key: the drawn card became the default, and the old key's stored
+  // "on" was only ever the old default.
+  static const _kChip = 'live_activity.chip.v2';
 
   /// The card at all. On by default: a workout is what the lock screen is
   /// for while it runs.
@@ -28,8 +30,9 @@ class LiveActivity {
   static set enabled(bool v) => Prefs.setBool(_kOn, v);
 
   /// Android 16+: a promoted Live Update with its status bar chip, in place
-  /// of the drawn card. The system draws it, so the two cannot be one.
-  static bool get chip => Prefs.getBool(_kChip, true);
+  /// of the drawn card. The system draws it, so the two cannot be one. Off
+  /// by default: the drawn card is the Live Activity look.
+  static bool get chip => Prefs.getBool(_kChip, false);
   static set chip(bool v) => Prefs.setBool(_kChip, v);
 
   /// Start the activity for a session. [startedAt] drives the live timer.

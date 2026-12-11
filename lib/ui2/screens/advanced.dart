@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
-import 'beats.dart';
 import 'circadian_detail.dart';
 import 'home_screen.dart' show go;
 import 'metric_detail.dart' show detailScaffold, detailLinkRow;
@@ -29,15 +28,6 @@ class AdvancedScreen extends StatelessWidget {
         style: F.cap.copyWith(color: p.ink2, height: 1.5),
       ),
       const SizedBox(height: S.x4),
-      detailLinkRow(
-        c,
-        LucideIcons.heartPulse,
-        l?.advancedBeatsTitle ?? 'Beat to beat',
-        l?.advancedBeatsSub ??
-            'Each beat against the last, HRV through the night, deceleration capacity',
-        () => go(c, const Beats()),
-      ),
-      const SizedBox(height: S.x3),
       detailLinkRow(
         c,
         LucideIcons.calendarClock,
