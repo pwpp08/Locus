@@ -7,6 +7,7 @@ import 'ai/briefing.dart' show BriefingPeriod;
 import 'community/community_service.dart';
 import 'coach/coach_config.dart';
 import 'l10n/app_localizations.dart';
+import 'live/live_activity.dart';
 import 'notify/notification_service.dart';
 import 'notify/tap_router.dart';
 import 'state/ai_master.dart';
@@ -544,6 +545,8 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
       // is no longer needed. Then look for a newer one.
       unawaited(UpdateService.instance.cleanupInstalled());
       UpdateService.instance.checkOnStartup(context);
+      // Once: a phone with live alerts off for Locus is offered the switch.
+      unawaited(maybeAskLiveAlerts(context));
     });
     // Android mostly brings the app back rather than launching it again, so
     // the launch check alone almost never ran. Look again on every return.
@@ -598,6 +601,16 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
     app.navRequest.value = -1;
     if ((s == null || s.isEmpty) && tab < 0) return;
     final toSession = s != null && routePath(s) == kRouteWorkoutIdle;
+    final wantsEnd =
+        toSession && Uri.tryParse(s)?.queryParameters['end'] == '1';
+    // The live card with no workout behind it: a leftover from a process
+    // that died. Clear it rather than land on Home with no way to stop it.
+    if (toSession && app.activeWorkout == null) {
+      unawaited(_clearIfOrphan(app, s));
+      return;
+    }
+    // The End button: the live screen asks, then finishes the usual way.
+    if (wantsEnd) LiveShellState.endRequested.value = true;
     // Already on the live screen: popping it to push it again loses its place.
     if (toSession && LiveShellState.showing > 0) return;
     // Back to the shell first: a tap while another screen is open used to
@@ -616,6 +629,22 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
       return;
     }
     if (tab >= 0) _go(domainForTab(tab));
+  }
+
+  /// A cold start from the card may land before a killed run's workout is
+  /// resumed: wait for that, then either open it (ask again) or clear the
+  /// card that has nothing behind it.
+  Future<void> _clearIfOrphan(AppState app, String route) async {
+    await app.liveReconciled;
+    if (!mounted) return;
+    if (app.activeWorkout != null) {
+      app.screenRequest.value = route;
+      return;
+    }
+    unawaited(LiveActivity.end());
+    LiveDraft.clear();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+        content: Text('No workout is running. The notification is cleared.')));
   }
 
   void _go(ShellDomain d) {

@@ -40,12 +40,18 @@ const double kCoachPanelShort = .5;
 const double kCoachPanelTall = .92;
 
 /// Open [builder] in the coach panel over whatever is on screen.
-Future<T?> openCoachPanel<T>(BuildContext c, {required WidgetBuilder builder}) =>
-    Navigator.of(c).push<T>(_CoachPanelRoute<T>(builder: builder));
+Future<T?> openCoachPanel<T>(BuildContext c, {required WidgetBuilder builder}) {
+  // The button on the page in front, read while that page is still current:
+  // once the panel's route is up, every page under it reads as not current.
+  final from = CoachOrbAnchor.front();
+  return Navigator.of(c)
+      .push<T>(_CoachPanelRoute<T>(builder: builder, from: from));
+}
 
 class _CoachPanelRoute<T> extends PopupRoute<T> {
-  _CoachPanelRoute({required this.builder});
+  _CoachPanelRoute({required this.builder, this.from});
   final WidgetBuilder builder;
+  final CoachOrbTarget? from;
 
   @override
   Color? get barrierColor => null;
@@ -65,7 +71,7 @@ class _CoachPanelRoute<T> extends PopupRoute<T> {
 
   @override
   Widget buildPage(BuildContext c, Animation<double> a, Animation<double> b) =>
-      _CoachPanel(child: Builder(builder: builder));
+      _CoachPanel(from: from, child: Builder(builder: builder));
 }
 
 /// What the screen inside the panel can ask of it: the handle that pulls it
@@ -97,7 +103,11 @@ class CoachPanelScope extends InheritedWidget {
 
 class _CoachPanel extends StatefulWidget {
   final Widget child;
-  const _CoachPanel({required this.child});
+
+  /// The button the panel grows out of and shrinks back into; null when the
+  /// page in front has none (a quick action, a card's link).
+  final CoachOrbTarget? from;
+  const _CoachPanel({required this.child, this.from});
 
   @override
   State<_CoachPanel> createState() => _CoachPanelState();
@@ -270,18 +280,20 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
   /// How far the handle can travel before the panel is all button.
   double get _reach => _orb.center.dy - _full.top;
 
-  /// The floating coach button on screen, or where it stands by default when
-  /// it is hidden or under another page.
+  /// The floating coach button the panel came out of, or, when the page in
+  /// front had none, where a page's own button stands by default: the bottom
+  /// corner of a pushed page, with no tab bar under it. Never the tab bar's
+  /// button while a page covers it.
   Rect _orbRect(MediaQueryData mq) {
-    final box = kCoachOrbKey.currentContext?.findRenderObject();
-    if (box is RenderBox && box.attached && box.hasSize) {
-      final r = box.localToGlobal(Offset.zero) & box.size;
+    final from = widget.from;
+    if (from != null) {
+      final r = from.rect;
       if (r.overlaps(Offset.zero & mq.size)) return r;
     }
     final side = AiButtonPrefs.side;
     return Rect.fromLTWH(
-      mq.size.width - S.x4 - side,
-      mq.size.height - mq.padding.bottom - S.x16 - S.x6 - side,
+      mq.size.width - S.gutter - side,
+      mq.size.height - mq.padding.bottom - S.x4 - side,
       side,
       side,
     );

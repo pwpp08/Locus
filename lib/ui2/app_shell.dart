@@ -500,7 +500,8 @@ class AiOrb extends StatelessWidget {
     if (!framed) return orb;
     // The frame: lit at the top left, a little teal at the right.
     final radius = BorderRadius.circular(size * .31);
-    return Container(
+    return CoachOrbAnchor(
+        child: Container(
       width: size,
       height: size,
       padding: EdgeInsets.all(math.max(S.hair, size / 64)),
@@ -523,7 +524,75 @@ class AiOrb extends StatelessWidget {
             color: C.aiFrame.withValues(alpha: .88), borderRadius: radius),
         child: orb,
       ),
-    );
+    ));
+  }
+}
+
+/// Every floating coach button on screen, newest last. The coach panel grows
+/// out of the one on the page it was opened from and shrinks back into that
+/// same one, not into the tab bar's button that a pushed page covers (the
+/// 2026-12-08 report: on Profile the close ended above the page's own button).
+class CoachOrbAnchor extends StatefulWidget {
+  final Widget child;
+  const CoachOrbAnchor({super.key, required this.child});
+
+  static final List<_CoachOrbAnchorState> _all = [];
+
+  /// The button on the page in front (its route is the current one), newest
+  /// first; null when the page in front has none. Call before the panel's own
+  /// route goes up, while the page is still current.
+  static CoachOrbTarget? front() {
+    for (final a in _all.reversed) {
+      if (!a.mounted) continue;
+      final route = ModalRoute.of(a.context);
+      if (route != null && !route.isCurrent) continue;
+      if (a.rect == null) continue;
+      return CoachOrbTarget._(a);
+    }
+    return null;
+  }
+
+  @override
+  State<CoachOrbAnchor> createState() => _CoachOrbAnchorState();
+}
+
+class _CoachOrbAnchorState extends State<CoachOrbAnchor> {
+  @override
+  void initState() {
+    super.initState();
+    CoachOrbAnchor._all.add(this);
+  }
+
+  @override
+  void dispose() {
+    CoachOrbAnchor._all.remove(this);
+    super.dispose();
+  }
+
+  /// Where the button is on screen, or null before it is laid out.
+  Rect? get rect {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  @override
+  Widget build(BuildContext c) => widget.child;
+}
+
+/// One floating coach button, followed while it is on screen; once it is gone
+/// (its page closed under the panel), the last place it stood.
+class CoachOrbTarget {
+  final _CoachOrbAnchorState _a;
+  Rect _last;
+  CoachOrbTarget._(this._a) : _last = _a.rect!;
+
+  Rect get rect {
+    if (_a.mounted) {
+      final r = _a.rect;
+      if (r != null) _last = r;
+    }
+    return _last;
   }
 }
 

@@ -432,6 +432,107 @@ const double kEndShare = .6;
   return (start, end);
 }
 
+/// How far before a bout's start its warm-up is looked for: the climb the
+/// heart rate alone does not count yet (a jog out, the first easy sets).
+const int kStartLookbackSec = 15 * 60;
+
+/// A minute counts as moving when this share of its seconds moved.
+const double kMovingMinuteShare = .25;
+
+/// [startSec] moved back over the minutes just before it where the wrist was
+/// already moving like the bout itself and the heart was already up off its
+/// level before: the most probable real start, read from heart rate and
+/// movement together. At most [kStartLookbackSec]; one quiet minute (a
+/// traffic light, a rest) is passed over, two end it. Unchanged where the
+/// movement cannot say: no accelerometer, a bout the wrist is still through
+/// (a ride), or no clear rise.
+int extendStartByMotion({
+  required List<int> tsSec,
+  required List<int> hr,
+  required List<double> ax,
+  required List<double> ay,
+  required List<double> az,
+  bool Function(int i)? accelAt,
+  required int startSec,
+  required int endSec,
+  List<List<int>> excluded = const [],
+}) {
+  final from = startSec - kStartLookbackSec - 5 * 60;
+  final to = math.min(endSec, startSec + 20 * 60);
+  // Per minute (keyed by its first second): seconds measured, seconds
+  // moving, heart rate sum and count.
+  final measured = <int, int>{}, moving = <int, int>{};
+  final hrSum = <int, int>{}, hrN = <int, int>{};
+  int minuteOf(int t) => startSec + ((t - startSec) / 60).floor() * 60;
+  for (var i = 0; i < tsSec.length; i++) {
+    final t = tsSec[i];
+    if (t < from || t >= to) continue;
+    final m = minuteOf(t);
+    if (i < hr.length && hr[i] > 0) {
+      hrSum[m] = (hrSum[m] ?? 0) + hr[i];
+      hrN[m] = (hrN[m] ?? 0) + 1;
+    }
+    if (i == 0 || tsSec[i - 1] != t - 1) continue;
+    if (accelAt != null && (!accelAt(i) || !accelAt(i - 1))) continue;
+    if (i >= ax.length || i >= ay.length || i >= az.length) continue;
+    final dx = ax[i] - ax[i - 1],
+        dy = ay[i] - ay[i - 1],
+        dz = az[i] - az[i - 1];
+    final v = math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!v.isFinite) continue;
+    measured[m] = (measured[m] ?? 0) + 1;
+    if (v >= kStillSecond) moving[m] = (moving[m] ?? 0) + 1;
+  }
+  double? share(int m) {
+    final n = measured[m] ?? 0;
+    return n < 30 ? null : (moving[m] ?? 0) / n;
+  }
+
+  double? hrOf(int m) {
+    final n = hrN[m] ?? 0;
+    return n < 20 ? null : hrSum[m]! / n;
+  }
+
+  double? median(Iterable<double?> xs) {
+    final v = [for (final x in xs) ?x]..sort();
+    return v.length < 3 ? null : v[v.length ~/ 2];
+  }
+
+  // The bout's own movement and heart, from its first twenty minutes.
+  final inside = [for (var m = startSec; m < to; m += 60) m];
+  final boutMove = median(inside.map(share));
+  final plateau = median(inside.map(hrOf));
+  if (boutMove == null ||
+      plateau == null ||
+      boutMove < 2 * kMovingMinuteShare) {
+    return startSec;
+  }
+  // The level before: the quietest stretch of the lookback.
+  final beforeHr = [for (var m = from; m < startSec; m += 60) ?hrOf(m)]..sort();
+  if (beforeHr.length < 5) return startSec;
+  final rest = beforeHr[beforeHr.length ~/ 5];
+  if (plateau - rest < 10) return startSec;
+  final hrLine = rest + .25 * (plateau - rest);
+  final moveLine = math.max(kMovingMinuteShare, .5 * boutMove);
+
+  bool free(int t) =>
+      !excluded.any((s) => s.length >= 2 && t >= s[0] && t < s[1]);
+
+  var start = startSec, quiet = 0;
+  for (var m = startSec - 60; m >= startSec - kStartLookbackSec; m -= 60) {
+    if (!free(m)) break;
+    final s = share(m), h = hrOf(m);
+    if (s == null || h == null) break;
+    if (s >= moveLine && h >= hrLine) {
+      start = m;
+      quiet = 0;
+    } else if (++quiet > 1) {
+      break;
+    }
+  }
+  return start;
+}
+
 /// Sports whose heart rate climbs and falls with sets and rests.
 const Set<String> kIntervalSports = {
   'weightlifting', 'weight_training', 'hiit', 'powerlifting', 'bodyweight',

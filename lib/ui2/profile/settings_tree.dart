@@ -142,6 +142,29 @@ class LiveActivitySettings extends StatefulWidget {
 }
 
 class _LiveActivitySettingsState extends State<LiveActivitySettings> {
+  /// The phone's live alerts switch for Locus. Read again whenever the app
+  /// comes back, because it is flipped in the phone's settings, not here.
+  PromotedStatus _promo = PromotedStatus.unsupported;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onResume: _check);
+    _check();
+  }
+
+  Future<void> _check() async {
+    final s = await LiveActivity.promotedStatus();
+    if (mounted && s != _promo) setState(() => _promo = s);
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -172,6 +195,24 @@ class _LiveActivitySettingsState extends State<LiveActivitySettings> {
         'Applies from the next workout.',
         style: F.cap.copyWith(color: p.ink3, height: 1.5),
       ),
+      // Only on a phone that has the switch at all.
+      if (_promo != PromotedStatus.unsupported) ...[
+        const SizedBox(height: S.x4),
+        const DashedRule(),
+        const SizedBox(height: S.x6),
+        SwitchHead('Live alerts', _promo == PromotedStatus.on,
+            onTap: () => LiveActivity.openPromotionSettings()),
+        const SizedBox(height: S.x2),
+        Text(
+          _promo == PromotedStatus.on
+              ? 'On. Your phone lets Locus pin a running workout to the '
+                  'status bar and the lock screen. Tap to change it in the '
+                  "phone's settings."
+              : "Off in your phone's settings, so the chip cannot show. Tap "
+                  'to open the switch for Locus and turn it on.',
+          style: F.cap.copyWith(color: p.ink3, height: 1.5),
+        ),
+      ],
     ]);
   }
 }

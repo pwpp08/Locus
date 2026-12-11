@@ -3056,7 +3056,8 @@ class AppState extends ChangeNotifier {
     unawaited(_checkSchemaHealth());
     // Rehydrate/finalize any workout left `status='live'` by a killed previous
     // run (issue: "can't stop workout, only delete"). Best-effort, non-blocking.
-    unawaited(_reconcileOrphanedLiveWorkout());
+    liveReconciled = _reconcileOrphanedLiveWorkout();
+    unawaited(liveReconciled);
     initialized = true;
     notifyListeners();
     // Companion (anonymous telemetry + health-data contribution) — best-effort,
@@ -6021,6 +6022,11 @@ class AppState extends ChangeNotifier {
   /// stop buttons never collide). Call on app resume.
   Future<void> maybeStopBreathingFromLiveActivity() =>
       _breathingController.maybeStopBreathingFromLiveActivity();
+
+  /// Done once a workout left live by a killed run is resumed or closed:
+  /// a tapped live notification waits for it before deciding whether a
+  /// workout is really running.
+  Future<void> liveReconciled = Future<void>.value();
 
   Future<void> _reconcileOrphanedLiveWorkout() =>
       _workoutController.reconcileOrphanedLiveWorkout();

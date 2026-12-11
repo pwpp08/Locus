@@ -334,6 +334,15 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Home's loading blocks: their light keeps crossing while Home loads, so a
+  // gallery that settles on quiet cannot hold them; home_skeleton_test draws it
+  'HomeSkeleton',
+  // Draws nothing of its own: marks a floating coach button for the coach
+  // panel to grow out of (coach_panel_test)
+  'CoachOrbAnchor',
+  // The More tab's list with its search field: a whole tab, not a part
+  // (settings_search_test)
+  'SettingsSearch',
   // Where "Workout in progress?" lands: a whole page that starts a session
   'OngoingWorkoutScreen',
   'CoachBullet',
@@ -584,7 +593,7 @@ const _notComponents = {
   // time picker on tap. Covered by `log_workout_test.dart`, which pumps each
   // at a real phone width against injected rows.
   'IdentifyActivityScreen', 'LogWorkout',
-  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthIntroScreen', 'StrengthInfoScreen', 'StrengthArt', 'StrengthDumbbell', 'StrengthLibraryTab', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
+  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthInfoScreen', 'StrengthArt', 'StrengthDumbbell', 'StrengthLibraryTab', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
   'WindowEditor', 'WindowPreview',
   // A settings page of SetRow and SetDropdown, all in the gallery already;
   // covered by `ai_button_test.dart`.

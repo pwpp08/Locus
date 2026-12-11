@@ -16,6 +16,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/db.dart' show LocalDb;
 import '../../gps/gps_source.dart';
 import '../../gps/route_types.dart';
 import '../../models/alarm_item.dart';
@@ -52,7 +53,13 @@ const double _kDock = 89;
 class StartActivityScreen extends StatefulWidget {
   /// The activity to open on; running when null.
   final Activity? initial;
-  const StartActivityScreen({super.key, this.initial});
+
+  /// A workout the band already sees going ("Workout in progress?" → Track
+  /// it): the session starts at this moment, where the detector put the
+  /// effort's start, not at the tap, and the heart rate since is put into it.
+  /// The screen is otherwise the one a manual start shows.
+  final DateTime? since;
+  const StartActivityScreen({super.key, this.initial, this.since});
 
   @override
   State<StartActivityScreen> createState() => _StartActivityScreenState();
@@ -65,7 +72,8 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
   /// A sleep or a nap chosen in place of an activity, and when it began once it
   /// has. Sleep is what the screen opens on, unless it was opened for a
   /// particular activity (2026-12-03).
-  late WindowKind? _rest = widget.initial == null ? WindowKind.sleep : null;
+  late WindowKind? _rest =
+      widget.initial == null && widget.since == null ? WindowKind.sleep : null;
   DateTime? _restSince;
   Timer? _tick;
 
@@ -228,7 +236,27 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
         t == null || t == 0 ? '' : '${_a.typeKey}|$t');
     Prefs.setString(
         Prefs.activityZoneLimit, _zoneLimit == 0 ? '' : '$_zoneLimit');
-    app.startWorkout(type: _a.typeKey, trackRoute: _route);
+    final since = widget.since;
+    var earlier = const <(int, int)>[];
+    if (since != null) {
+      try {
+        earlier = [
+          for (final r in await LocalDb.hrSamplesInRange(
+              since.millisecondsSinceEpoch ~/ 1000,
+              DateTime.now().millisecondsSinceEpoch ~/ 1000))
+            ((r['rec_ts'] as num).toInt(), (r['hr'] as num).toInt()),
+        ];
+      } catch (_) {
+        // The clock still runs from the start; the minutes before the tap
+        // just have no heart rate in them.
+      }
+    }
+    app.startWorkout(
+      type: _a.typeKey,
+      trackRoute: _route,
+      startedAt: since,
+      earlierHr: earlier,
+    );
     if (app.activeWorkout == null) {
       if (mounted) {
         setState(() {
@@ -238,7 +266,13 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       }
       return;
     }
-    LiveDraft.begin(_a, private: _a.private, weightKg: _weightKg);
+    // The live screen's clock is the draft's: it starts where the session
+    // does, so a tracked bout shows its whole length, not the time since the
+    // tap (the 2026-12-10 report).
+    LiveDraft.begin(_a,
+        private: _a.private,
+        weightKg: _weightKg,
+        startedAt: app.activeWorkout?.startTime);
     await nav.pushReplacement(MaterialPageRoute<void>(
       builder: (_) => liveFor(_a,
           private: _a.private,

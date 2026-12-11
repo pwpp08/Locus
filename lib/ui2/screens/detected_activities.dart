@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../models/activity_suggestion.dart';
 import '../../state/app_state.dart';
@@ -13,13 +12,12 @@ import '../../compute/manual_session.dart'
     show ManualWindowErrorMessage, ManualWindowException;
 import '../../data/local_repository.dart';
 import '../activity/catalogue.dart';
-import '../activity/live.dart';
 import '../ui2.dart';
 import 'add_activity.dart';
 import 'home_screen.dart';
 import 'log_workout.dart' show bumpInsights;
+import 'start_activity.dart' show StartActivityScreen;
 import 'window_editor.dart';
-import 'workout_screen.dart' show activityHost, loadSetHistory;
 
 /// The last activity logged that the catalogue can name, or null.
 Future<Activity?> recentActivityOf(LocalRepository repo) async {
@@ -528,16 +526,17 @@ Future<(int, int)?> editNapWindow(BuildContext c, ActivitySuggestion s,
 }
 
 /// Where "Workout in progress?" lands: the band sees a workout that has not
-/// ended. Tracking it starts a live session from where the bout began, with
-/// the heart rate so far already in it, and the activity left as a general
-/// workout: it is named when it ends, never guessed from half of it.
+/// ended. Tracking it asks what the activity is on the Start Activity screen,
+/// then starts the live session from where the bout began, with the heart
+/// rate so far already in it.
 class OngoingWorkoutScreen extends StatefulWidget {
   const OngoingWorkoutScreen({super.key, this.focusId, this.autoTrack = false});
 
   /// The bout the notification was about.
   final String? focusId;
 
-  /// The notification's own Track it button: start without asking again.
+  /// The notification's own Track it button: straight on to the Start
+  /// Activity screen, without this page's question first.
   final bool autoTrack;
 
   @override
@@ -547,7 +546,6 @@ class OngoingWorkoutScreen extends StatefulWidget {
 class _OngoingWorkoutScreenState extends State<OngoingWorkoutScreen> {
   ActivitySuggestion? _s;
   var _loading = true;
-  var _busy = false;
   String? _refused;
 
   @override
@@ -575,54 +573,27 @@ class _OngoingWorkoutScreenState extends State<OngoingWorkoutScreen> {
     if (widget.autoTrack && s != null) unawaited(_track());
   }
 
+  /// Track it: first what the activity is, on the same Start Activity screen
+  /// a manual start uses (the detector's guess picked, General workout when
+  /// it has none), then the same live screen. The session starts where the
+  /// detector found the effort began, not at the tap.
   Future<void> _track() async {
     final s = _s;
-    if (s == null || _busy) return;
+    if (s == null) return;
     final app = context.read<AppState>();
-    final nav = Navigator.of(context);
     if (app.activeWorkout != null) {
       setState(
         () => _refused = 'A session is already running. Only one can be live at a time.',
       );
       return;
     }
-    setState(() {
-      _busy = true;
-      _refused = null;
-    });
-    final a = activityByName('General workout') ?? allActivities.first;
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    var earlier = const <(int, int)>[];
-    try {
-      earlier = [
-        for (final r in await LocalDb.hrSamplesInRange(s.startTs, nowSec))
-          ((r['rec_ts'] as num).toInt(), (r['hr'] as num).toInt()),
-      ];
-    } catch (_) {
-      // The clock still runs from the start; the minutes before the tap just
-      // have no heart rate in them.
-    }
-    final history = await loadSetHistory();
-    if (!mounted) return;
-    app.startWorkout(
-      type: a.typeKey,
-      startedAt: DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000),
-      earlierHr: earlier,
-    );
-    if (app.activeWorkout == null) {
-      setState(() {
-        _busy = false;
-        _refused = 'The session could not start. Try again.';
-      });
-      return;
-    }
-    LiveDraft.begin(a, private: a.private, weightKg: null);
-    await nav.pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => liveFor(
-        a,
-        private: a.private,
-        weightKg: null,
-        host: activityHost(app, history: history),
+    final guess = activityByName(s.details['guess'] as String?) ??
+        activityByName('General workout') ??
+        allActivities.first;
+    await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => StartActivityScreen(
+        initial: guess,
+        since: DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000),
       ),
     ));
   }
@@ -670,7 +641,7 @@ class _OngoingWorkoutScreenState extends State<OngoingWorkoutScreen> {
                     ],
                     if (s != null) ...[
                       const SizedBox(height: S.x4),
-                      BigButton('Track it', busy: _busy, onTap: _track),
+                      BigButton('Track it', onTap: _track),
                       const SizedBox(height: S.x3),
                       BigButton('Not now',
                           outline: true,

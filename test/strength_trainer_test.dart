@@ -11,7 +11,6 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/screens/plus_menu.dart';
 import 'package:openstrap_edge/ui2/screens/strength_info.dart';
-import 'package:openstrap_edge/ui2/screens/strength_intro.dart';
 import 'package:openstrap_edge/ui2/screens/strength_ai.dart';
 import 'package:openstrap_edge/ui2/screens/strength_library.dart';
 import 'package:openstrap_edge/ui2/screens/strength_start.dart';
@@ -201,38 +200,20 @@ void main() {
     }
   });
 
-  testWidgets('the welcome shows on the first open and not again', (t) async {
+  testWidgets('the first open goes straight to the hub, no welcome pages',
+      (t) async {
     t.view.physicalSize = const Size(411 * 2, 1800 * 2);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await Prefs.ensureLoaded();
-    Prefs.setBool('strength_intro_seen', false);
     Prefs.setBool('strength_coach_mark_seen', true);
     await t.pumpWidget(_app(const StrengthTrainerScreen(
       guides: true,
       data: (rows: [], typed: [], workouts: []),
     )));
     await t.pumpAndSettle();
-    expect(find.text('Welcome to Strength Trainer'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Get started'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('training journey'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Next'));
-    await t.pumpAndSettle();
-    expect(find.text('Let\u2019s Start Lifting!'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Done'));
-    await t.pumpAndSettle();
-    expect(find.text('STRENGTH TRAINER'), findsOneWidget);
-    expect(strengthIntroSeen(), isTrue);
-
-    // Opened again: straight to the hub.
-    await t.pumpWidget(_app(const SizedBox()));
-    await t.pumpWidget(_app(const StrengthTrainerScreen(
-      guides: true,
-      data: (rows: [], typed: [], workouts: []),
-    )));
-    await t.pumpAndSettle();
     expect(find.text('Welcome to Strength Trainer'), findsNothing);
+    expect(find.text('STRENGTH TRAINER'), findsOneWidget);
   });
 
   testWidgets('the coach mark shows once and GOT IT keeps it away', (t) async {
@@ -240,7 +221,6 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await Prefs.ensureLoaded();
-    Prefs.setBool('strength_intro_seen', true);
     Prefs.setBool('strength_coach_mark_seen', false);
     await t.pumpWidget(_app(const StrengthTrainerScreen(
       guides: true,

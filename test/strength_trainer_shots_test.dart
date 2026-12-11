@@ -13,7 +13,6 @@ import 'package:openstrap_edge/compute/strength_stats.dart';
 import 'package:openstrap_edge/data/strength_store.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/strength_info.dart';
-import 'package:openstrap_edge/ui2/screens/strength_intro.dart';
 import 'package:openstrap_edge/ui2/screens/strength_record.dart';
 import 'package:openstrap_edge/ui2/screens/strength_trainer.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -119,20 +118,8 @@ void main() {
         }
       }
     }
-    SharedPreferences.setMockInitialValues({'strength_intro_seen': true});
+    SharedPreferences.setMockInitialValues({});
     await Prefs.ensureLoaded();
-  });
-
-  testWidgets('intro 1', (t) async {
-    await _shot(t, 'intro_1', const StrengthIntroScreen());
-  });
-
-  testWidgets('intro 2 and 3', (t) async {
-    await _mount(t, const StrengthIntroScreen());
-    await t.tap(find.bySemanticsLabel('Get started'));
-    await _snap(t, 'intro_2');
-    await t.tap(find.bySemanticsLabel('Next'));
-    await _snap(t, 'intro_3');
   });
 
   testWidgets('hub: progress, empty, with the coach mark', (t) async {

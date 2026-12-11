@@ -64,6 +64,7 @@ object LiveActivityNotifier {
     private const val OWN_ID = 4310
     private const val LOCK_CHANNEL_ID = "live_workout_lock"
     private const val LOCK_ID = 4311
+    private const val LOCK_TTL_MS = 6_000L
     private const val TAG = "LiveActivity"
 
     /** The page under the card, and the grey of zone 0 and the labels. */
@@ -108,6 +109,13 @@ object LiveActivityNotifier {
     private var wordmark: Bitmap? = null
 
     fun register(engine: FlutterEngine, app: Context) {
+        // A fresh process holds no session, so a card still on its own id is
+        // a leftover from a process that died mid-workout: it would sit in the
+        // shade, ongoing and unswipeable, naming nothing. Dart starts it again
+        // if the workout is resumed.
+        if (session == null) {
+            (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(OWN_ID)
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -159,6 +167,11 @@ object LiveActivityNotifier {
                     }
                     "openFullScreenSettings" -> {
                         openFullScreenSettings(app)
+                        result.success(true)
+                    }
+                    "promotedStatus" -> result.success(promotedStatus(app))
+                    "openPromotionSettings" -> {
+                        openPromotionSettings(app)
                         result.success(true)
                     }
                     else -> result.notImplemented()
@@ -223,8 +236,22 @@ object LiveActivityNotifier {
         nm.createNotificationChannel(ch)
     }
 
+    /** The lock screen opener has done its job once the app is in front:
+     *  MainActivity calls this on resume, so it never sits in the shade
+     *  beside the live card. */
+    fun dismissLock(ctx: Context) {
+        main.removeCallbacksAndMessages(null)
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LOCK_ID)
+    }
+
     private fun postLockScreen(ctx: Context) {
         val s = session ?: return
+        val nmCheck = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Without the full-screen permission it opens nothing and would only
+        // be a second notification about the same workout.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            !nmCheck.canUseFullScreenIntent()
+        ) return
         ensureLockChannel(ctx)
         val i = Intent(ctx, MainActivity::class.java)
         i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -242,6 +269,7 @@ object LiveActivityNotifier {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
+            .setTimeoutAfter(LOCK_TTL_MS)
             .setContentIntent(pi)
             .setFullScreenIntent(pi, true)
             .build()
@@ -254,7 +282,47 @@ object LiveActivityNotifier {
         }
         // It has done its job once the screen is up; do not leave it in the shade.
         main.removeCallbacksAndMessages(null)
-        main.postDelayed({ nm.cancel(LOCK_ID) }, 10_000)
+        main.postDelayed({ nm.cancel(LOCK_ID) }, LOCK_TTL_MS)
+    }
+
+    /**
+     * Android 16+ Live Updates ("Live Alerts" on OxygenOS): "unsupported"
+     * below Android 16 or where the system has no such switch, else "on" or
+     * "off" for this app. The method is newer than some SDK stubs, so it is
+     * looked up rather than called.
+     */
+    private fun promotedStatus(ctx: Context): String {
+        if (Build.VERSION.SDK_INT < 36) return "unsupported"
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return try {
+            val m = NotificationManager::class.java.getMethod("canPostPromotedNotifications")
+            if (m.invoke(nm) as Boolean) "on" else "off"
+        } catch (e: Exception) {
+            Log.w(TAG, "promoted status: $e")
+            "unsupported"
+        }
+    }
+
+    /** The phone's own Live Updates switch for this app, or failing that
+     *  the app's notification settings. */
+    private fun openPromotionSettings(ctx: Context) {
+        val tries = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= 36) {
+            tries.add(
+                Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS")
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
+            )
+        }
+        tries.add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+        for (i in tries) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "promotion settings: $e")
+            }
+        }
     }
 
     private fun openFullScreenSettings(ctx: Context) {
@@ -333,6 +401,18 @@ object LiveActivityNotifier {
         i.putExtra(MainActivity.EXTRA_ROUTE, "/workouts/idle")
         return PendingIntent.getActivity(
             ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /** The End button: opens the app, which asks before ending a workout
+     *  that is really running, and clears the card when none is. */
+    private fun endIntent(ctx: Context): PendingIntent {
+        val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+            ?: Intent(ctx, MainActivity::class.java)
+        i.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        i.putExtra(MainActivity.EXTRA_ROUTE, "/workouts/idle?end=1")
+        return PendingIntent.getActivity(
+            ctx, 2, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
@@ -427,6 +507,7 @@ object LiveActivityNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openApp(ctx))
+            .addAction(0, "End", endIntent(ctx))
             .build()
     }
 
@@ -547,7 +628,9 @@ object LiveActivityNotifier {
             )
         return Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_live_heart)
-            .setContentTitle(if (f.hr == null) s.name else "$hr bpm")
+            // The workout's name always leads: a bare "142 bpm" said nothing
+            // about what was being tracked.
+            .setContentTitle(if (f.hr == null) s.name else "${s.name} · $hr bpm")
             .setContentText(line)
             .setStyle(style)
             .setOngoing(true)
@@ -562,6 +645,11 @@ object LiveActivityNotifier {
             .setCategory(Notification.CATEGORY_WORKOUT)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(ctx))
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(ctx, R.drawable.ic_live_heart), "End", endIntent(ctx),
+                ).build(),
+            )
             .build()
     }
 }

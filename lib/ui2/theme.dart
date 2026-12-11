@@ -3081,6 +3081,9 @@ class Motion {
   /// One lap of the coach pill's light round its edge.
   static const lap = Duration(milliseconds: 1500);
 
+  /// One band of light across Home's loading blocks ([HomeSkeleton]).
+  static const skeleton = Duration(milliseconds: 1600);
+
   /// The least time "Analyzing…" shows on an opened review, even when the
   /// answer is already kept: long enough to be read as the coach working.
   static const analyzeMin = Duration(milliseconds: 2600);

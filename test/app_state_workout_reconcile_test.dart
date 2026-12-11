@@ -68,9 +68,10 @@ void main() {
         await settleMs(200);
         expect(ticks.ticks, 2);
         expect(spies.keepAwake, [true]);
-        expect(spies.liveActivityMethods, isEmpty,
-            reason: 'a resumed session does not restart the Live Activity '
-                '(today\'s behaviour)');
+        expect(spies.liveActivityMethods, ['start'],
+            reason: 'a resumed session takes its live card back, with its '
+                'name: a card left from the killed run named nothing and '
+                'could not be stopped');
         ticks.stop();
         await finish(app);
       });

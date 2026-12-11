@@ -76,6 +76,7 @@ import 'home/home_dials.dart';
 import 'home/home_header.dart';
 import 'home/home_my_day.dart';
 import 'home/home_rings.dart';
+import 'home/home_skeleton.dart' show HomeSkeleton;
 import 'home/home_tonights_sleep.dart';
 import 'journal_compose.dart';
 import 'metric_detail.dart' show MetricDetail;
@@ -1393,7 +1394,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ),
         },
       ),
-      ],
+      ] else if (widget.data == null)
+        // The first read of everything under the dials is still out: the
+        // blocks it will fill, not an empty page (2026-12-11).
+        const HomeSkeleton(),
     ]),
       if (dialsShown) _foldedDials(c, d, openDial),
     ]);

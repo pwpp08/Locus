@@ -36,6 +36,7 @@ import 'device_settings.dart' show DeviceSettings;
 import 'profile_sheets.dart' show changeProfilePhoto;
 import 'report_issue.dart' show ReportIssueScreen;
 import 'settings.dart';
+import 'settings_search.dart' show SettingsSearch;
 import 'settings_tree.dart';
 
 // ══════════════════ shared list furniture ══════════════════
@@ -849,7 +850,8 @@ class ProfileHomeView extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final s = stats;
-    final list = ListView(
+    // The search field sits over the whole list; typing gives way to results.
+    final list = SettingsSearch(
       padding: EdgeInsets.fromLTRB(
           ST.margin, 0, ST.margin, tab ? S.navClear(c) : S.x10),
       children: [

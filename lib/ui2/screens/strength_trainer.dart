@@ -7,8 +7,8 @@
 //                key), open it, start it.
 //   LIBRARY      ready-made routines to open and start.
 //
-// The first open shows the welcome (strength_intro.dart); the first look at
-// Progress shows one coach mark. Everything on Progress is derived on read
+// The first look at Progress shows one coach mark; there are no welcome
+// pages. Everything on Progress is derived on read
 // from `strength_set` and the records typed by hand (compute/strength_stats
 // .dart); nothing is estimated.
 
@@ -27,7 +27,6 @@ import '../activity/live.dart';
 import '../ui2.dart';
 import 'home_screen.dart' show monthShortName, repoOf, weekdayShortName;
 import 'strength_info.dart';
-import 'strength_intro.dart';
 import 'strength_library.dart';
 import 'strength_record.dart';
 import 'strength_start.dart' show startStrengthWorkout;
@@ -172,14 +171,8 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
     } else {
       _load();
     }
-    if (_guides && !strengthIntroSeen()) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(
-            fullscreenDialog: true,
-            builder: (_) => const StrengthIntroScreen()));
-      });
-    }
+    // No welcome pages on the first open (the user, 2026-12-11): the trainer
+    // opens straight onto its tabs. The Progress tip still shows once.
   }
 
   Future<void> _load() async {

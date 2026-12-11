@@ -121,6 +121,13 @@ class MainActivity : FlutterFragmentActivity() {
         clearPendingHeadlessBoot()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The app is in front: the lock screen opener must not linger in the
+        // shade as a second notification about the same workout.
+        LiveActivityNotifier.dismissLock(applicationContext)
+    }
+
     override fun onStop() {
         activityAttached = false
         super.onStop()

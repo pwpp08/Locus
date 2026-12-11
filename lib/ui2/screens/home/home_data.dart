@@ -507,14 +507,25 @@ class HomeData {
     final readiness = recoveryState == 'provisional'
         ? metricOf(d('readiness_provisional'))
         : overnightMetric(today, d('readiness'), l);
+    final todayDay = (today['status'] as Map?)?['today_day']?.toString();
     final absentDiag = readiness.value != null
         ? null
-        : await LocalDb.readinessAbsentDiag(
-            (today['status'] as Map?)?['today_day']?.toString());
+        : await LocalDb.readinessAbsentDiag(todayDay);
+
+    // The night's score as Sleep's own screen reads it (the stored series),
+    // when the insights bundle has not caught up with it yet: the ring showed
+    // only the hours for minutes after the score was there (2026-12-11).
+    final perfPct = envValue(perfEnv)?['pct'] as num?;
+    final storedPerf = perfPct != null || todayDay == null
+        ? null
+        : await _storedOn('sleep_performance', todayDay);
+    final sleepPerformance = perfPct == null && storedPerf is num
+        ? Metric.parse({'value': storedPerf, 'unit': '%'})
+        : envMetric(perfEnv, perfPct, unit: '%');
 
     return HomeData(
       name: profile['name']?.toString(),
-      dayId: (today['status'] as Map?)?['today_day']?.toString(),
+      dayId: todayDay,
       heldOverNight: heldOver,
       illnessState: illness is Map ? illness['state']?.toString() : null,
       illnessDay: illness is Map ? illness['date']?.toString() : null,
@@ -540,9 +551,7 @@ class HomeData {
       stepGoal: (today['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
       sleepNeedMin: envMetric(needEnv, needSec == null ? null : needSec / 60,
           unit: 'min'),
-      sleepPerformance: envMetric(
-          perfEnv, envValue(perfEnv)?['pct'] as num?,
-          unit: '%'),
+      sleepPerformance: sleepPerformance,
       bedtime: envMetric(
           bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?),
       strainTarget: strain is Map && strain['strain_target'] is Map

@@ -30,6 +30,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/widgets.dart' show WidgetsBinding;
+
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import '../ble/hrs_link.dart';
@@ -755,7 +757,13 @@ class WorkoutController {
       // counting calories/strain/zone-seconds against a workout the user never
       // started.
       if (activeWorkout != null) return;
-      if (rows.isEmpty) return;
+      if (rows.isEmpty) {
+        // Nothing is running, so any live card still up is a leftover from
+        // a process that died mid-workout: ongoing, unswipeable, naming no
+        // workout, and its tap led nowhere.
+        unawaited(LiveActivity.end());
+        return;
+      }
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       var resumed = false;
       for (final row in rows) {
@@ -896,7 +904,20 @@ class WorkoutController {
           _log('[workout] finalized a stale live-session row from a previous run (id=${row['id']}).');
         }
       }
-      if (resumed) _notify();
+      if (resumed) {
+        // The card belongs to the resumed workout again, with its name.
+        final w = activeWorkout!;
+        unawaited(LiveActivity.start(
+          startedAt: w.startTime,
+          targetKcal: w.targetKcal.round(),
+          maxHr: w.hrMax?.round() ?? 0,
+          rhr: _restingHr(),
+          name: activityByName(w.type)?.name ?? 'Workout',
+        ));
+        _notify();
+      } else {
+        unawaited(LiveActivity.end());
+      }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
     }
@@ -1193,9 +1214,47 @@ class WorkoutController {
     return v.isNegative ? Duration.zero : v;
   }
 
+  // ── gap diagnostics ──
+  // Workouts keep coming back with a quarter of an hour of no heart rate and
+  // no movement in the middle, and nothing in the log said why. These lines
+  // say when it starts and ends and what the app was doing, so a report
+  // exported right after one can tell a frozen app from a dropped band.
+  DateTime? _lastTickAt, _hrQuietSince;
+  bool _gapLogged = false;
+
+  String _gapContext() {
+    final life = WidgetsBinding.instance.lifecycleState?.name ?? 'unknown';
+    return ' (app $life, band ${_linkDeviceFamily() ?? 'not linked'})';
+  }
+
+  void _watchHrGap(int? hr, DateTime now) {
+    if (hr != null) {
+      final since = _hrQuietSince;
+      if (since != null && _gapLogged) {
+        _log('[GAP] heart rate back after '
+            '${now.difference(since).inSeconds}s in the workout${_gapContext()}');
+      }
+      _hrQuietSince = null;
+      _gapLogged = false;
+      return;
+    }
+    final since = _hrQuietSince ??= now;
+    if (!_gapLogged && now.difference(since).inSeconds >= 120) {
+      _gapLogged = true;
+      _log('[GAP] no heart rate for 2 min in the workout${_gapContext()}');
+    }
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
+    // A tick that comes long after the last one: the app itself was frozen.
+    final tickAt = DateTime.now(), lastTick = _lastTickAt;
+    _lastTickAt = tickAt;
+    if (lastTick != null && tickAt.difference(lastTick).inSeconds >= 30) {
+      _log('[GAP] the workout clock did not tick for '
+          '${tickAt.difference(lastTick).inSeconds}s${_gapContext()}');
+    }
 
     // Pause is held by the live screen's draft. While paused the clock and
     // every tally (zones, strain, calories, the idle watch) hold too, so the
@@ -1220,6 +1279,7 @@ class WorkoutController {
     // like an hour of zone 3. Absent stays absent — the tick simply skips.
     final hr = _liveHr();
     w.currentHr = hr;
+    _watchHrGap(hr, now);
     if (hr != null) {
       // Smooth at accrual (issue #127): a raw `> maxHrSeen` would let a 1–2 s
       // PPG spike define the session max. accrueHr feeds the rolling-median peak.

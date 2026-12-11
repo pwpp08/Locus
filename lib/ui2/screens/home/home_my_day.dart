@@ -442,9 +442,12 @@ class HomeNoSleepRow extends StatelessWidget {
         borderRadius: R.rXl,
       ),
       child: Row(children: [
+        // A quarter narrower than an activity row's block: with no time in
+        // it, the moon alone needs less room (the user, 2026-12-11).
         Container(
-          width: 100.0,
+          width: 75.0,
           height: S.x10,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
               color: C.blockSleep,
               borderRadius: BorderRadius.circular(R.md + S.half)),
@@ -454,7 +457,6 @@ class HomeNoSleepRow extends StatelessWidget {
         // One flex pair: the label and the button share what the moon leaves,
         // each shrinking to its slot, so they can never run into each other.
         Expanded(
-          flex: 4,
           child: Align(
             alignment: Alignment.centerLeft,
             child: FittedBox(
@@ -466,31 +468,22 @@ class HomeNoSleepRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: S.x2),
-        Expanded(
-          flex: 5,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Pressable(
-                onTap: onAdd,
-                semanticLabel: 'Add sleep',
-                child: Container(
-                  height: 38.0,
-                  padding: const EdgeInsets.symmetric(horizontal: S.x3),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: R.rMd,
-                    border: Border.all(color: p.ink, width: 1.5),
-                  ),
-                  child: Text('ADD SLEEP',
-                      maxLines: 1,
-                      textScaler: const TextScaler.linear(.85),
-                      style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
-                ),
-              ),
+        // A short ADD, sized to its word: the row already says what it adds.
+        Pressable(
+          onTap: onAdd,
+          semanticLabel: 'Add sleep',
+          child: Container(
+            height: 38.0,
+            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: R.rMd,
+              border: Border.all(color: p.ink, width: 1.5),
             ),
+            child: Text('ADD',
+                maxLines: 1,
+                textScaler: const TextScaler.linear(.85),
+                style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
           ),
         ),
       ]),

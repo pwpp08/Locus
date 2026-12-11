@@ -312,15 +312,21 @@ class LiveDraft {
   }
 
   /// Open a draft for a session the app has just accepted.
+  ///
+  /// [startedAt] is the session's own start when it began before this call
+  /// (a tracked bout is backdated to where the effort began); now otherwise.
   static LiveDraft begin(Activity a,
       {bool private = false,
       double? weightKg,
       int? workSec,
       int? restSec,
-      int? rounds}) {
+      int? rounds,
+      DateTime? startedAt}) {
     _loaded = true;
+    final now = DateTime.now();
     _current = LiveDraft._(a.typeKey,
-        startedAt: DateTime.now(),
+        startedAt:
+            startedAt != null && startedAt.isBefore(now) ? startedAt : now,
         private: private,
         weightKg: weightKg,
         workSec: workSec,
@@ -587,10 +593,50 @@ class LiveShell extends StatefulWidget {
   State<LiveShell> createState() => LiveShellState();
 }
 
+/// Once ever: on a phone that has Live Updates ("Live Alerts") but has them
+/// off for this app, offer the phone's switch. The status row on the Live
+/// activity settings page stays as the way back later.
+Future<void> maybeAskLiveAlerts(BuildContext context) async {
+  if (!LiveActivity.enabled || !LiveActivity.chip || LiveActivity.promoAsked) {
+    return;
+  }
+  if (await LiveActivity.promotedStatus() != PromotedStatus.off) return;
+  LiveActivity.promoAsked = true;
+  if (!context.mounted) return;
+  await AppSheet.show<void>(
+    context,
+    title: 'Turn on live alerts',
+    child: Builder(
+      builder: (c) => Text(
+        'Your phone can pin a running workout to the status bar and the '
+        'lock screen, with its heart rate and time. It is off for Locus: '
+        'turn on live alerts in the next screen.',
+        style: F.cap.copyWith(color: P.of(c).ink2, height: 1.5),
+      ),
+    ),
+    actions: [
+      Builder(
+        builder: (s) => BigButton('Open settings', onTap: () {
+          Navigator.of(s).pop();
+          unawaited(LiveActivity.openPromotionSettings());
+        }),
+      ),
+      Builder(
+        builder: (s) => BigButton('Not now',
+            soft: true, onTap: () => Navigator.of(s).pop()),
+      ),
+    ],
+  );
+}
+
 class LiveShellState extends State<LiveShell> {
   /// How many live screens are up, so a tapped workout notification does not
   /// open a second one.
   static int showing = 0;
+
+  /// Set by the notification's End button; the live screen asks before it
+  /// ends anything, then runs its own finish (trim, short-session, summary).
+  static final ValueNotifier<bool> endRequested = ValueNotifier<bool>(false);
 
   /// Seeded from the draft, so reopening a minimised session — or relaunching
   /// after a kill — carries on from where the session actually is rather than
@@ -610,8 +656,12 @@ class LiveShellState extends State<LiveShell> {
   void initState() {
     super.initState();
     showing++;
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => unawaited(_askLockScreenAccess()));
+    endRequested.addListener(_onEndRequested);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (endRequested.value) return _onEndRequested();
+      await _askLockScreenAccess();
+      if (mounted) await maybeAskLiveAlerts(context);
+    });
     // The session clock is real time, not motion: it runs whether or not the
     // platform wants animation, and it stops in dispose so nothing outlives
     // the screen. With a draft it is READ from wall time rather than counted
@@ -662,9 +712,23 @@ class LiveShellState extends State<LiveShell> {
     );
   }
 
+  Future<void> _onEndRequested() async {
+    if (!endRequested.value || !mounted || _finishing) return;
+    endRequested.value = false;
+    final name = widget.a.name;
+    final end = await AppDialog.show(context,
+        title: 'End $name?',
+        body: 'Your $name is still running. End it and save it now?',
+        primary: 'End workout',
+        secondary: 'Keep going');
+    if (!mounted || end != DialogChoice.primary) return;
+    await finish();
+  }
+
   @override
   void dispose() {
     showing--;
+    endRequested.removeListener(_onEndRequested);
     _t?.cancel();
     clock.dispose();
     super.dispose();

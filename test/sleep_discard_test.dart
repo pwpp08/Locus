@@ -74,7 +74,7 @@ void main() {
   });
 
   for (final scale in [1.0, 3.0]) {
-    testWidgets('NO SLEEP and ADD SLEEP never overlap at ${scale}x',
+    testWidgets('NO SLEEP and ADD never overlap at ${scale}x',
         (t) async {
       t.view.physicalSize = const Size(360 * 3, 800 * 3);
       t.view.devicePixelRatio = 3;
@@ -88,7 +88,7 @@ void main() {
       ));
       expect(t.takeException(), isNull);
       final a = t.getRect(find.text('NO SLEEP'));
-      final b = t.getRect(find.text('ADD SLEEP'));
+      final b = t.getRect(find.text('ADD'));
       expect(a.overlaps(b), isFalse);
       expect(a.right, lessThanOrEqualTo(b.left));
     });

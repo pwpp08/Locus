@@ -468,8 +468,9 @@ void main() {
         expect(r.trace, ['rhr', 'hold:true', 'nudge', 'notify']);
         await until(() => spies.keepAwake.isNotEmpty);
         expect(spies.keepAwake, [true]);
-        expect(spies.liveActivityMethods, isEmpty,
-            reason: 'a resume does not restart the Live Activity');
+        await until(() => spies.liveActivityMethods.isNotEmpty);
+        expect(spies.liveActivityMethods, ['start'],
+            reason: 'a resume takes its live card back, with its name');
         r.c.noteWorkoutSample(nowMs());
         r.raw = 50;
         expect(r.c.workoutStepsMeasured, isNull,

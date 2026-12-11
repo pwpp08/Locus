@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 import '../notify/notification_service.dart';
 import '../state/prefs.dart';
 
+/// The phone's Live Updates switch for this app.
+enum PromotedStatus { unsupported, on, off }
+
 class LiveActivity {
   static const MethodChannel _ch = MethodChannel('openstrap/live_activity');
   static bool _active = false;
@@ -103,6 +106,33 @@ class LiveActivity {
       await _ch.invokeMethod('openFullScreenSettings');
     } catch (_) {}
   }
+
+  /// Android 16+ Live Updates ("Live Alerts" on some phones): whether this
+  /// phone has them at all, and if so whether they are on for this app.
+  static Future<PromotedStatus> promotedStatus() async {
+    try {
+      return switch (await _ch.invokeMethod<String>('promotedStatus')) {
+        'on' => PromotedStatus.on,
+        'off' => PromotedStatus.off,
+        _ => PromotedStatus.unsupported,
+      };
+    } catch (_) {
+      return PromotedStatus.unsupported;
+    }
+  }
+
+  /// Opens the phone's Live Updates switch for this app.
+  static Future<void> openPromotionSettings() async {
+    try {
+      await _ch.invokeMethod('openPromotionSettings');
+    } catch (_) {}
+  }
+
+  static const _kPromoAsked = 'live_activity.promo_asked';
+
+  /// Whether the one-time "turn on live alerts" prompt was already shown.
+  static bool get promoAsked => Prefs.getBool(_kPromoAsked, false);
+  static set promoAsked(bool v) => Prefs.setBool(_kPromoAsked, v);
 
   static Future<void> end() async {
     try {

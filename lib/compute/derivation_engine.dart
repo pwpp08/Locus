@@ -1912,7 +1912,15 @@ import 'vendor_sleep.dart';
 // named after its nearest examples when six are on record, three of that sport,
 // and they agree; otherwise the generic rules answer as before. Days derived
 // before 122 keep their stored values.
-const int kAlgoVersion = 122;
+// 122 → 123 (edge-only): a detected workout's start is looked for further
+// back, up to 15 minutes, over the warm-up the heart-rate edge left out: the
+// minutes just before it where the wrist was already moving like the bout and
+// the heart was already a quarter of the way up from its level before
+// (activity_classifier.dart extendStartByMotion). Bouts the wrist is still
+// through (a ride) and bouts with no accelerometer keep the heart-rate edge.
+// The suggestion id stays on the detector's start. Days derived before 123
+// keep their stored values.
+const int kAlgoVersion = 123;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -6015,6 +6023,9 @@ class DerivationEngine {
       // A bout that ends right at the edge of the data may be half done (the
       // rest between two sets looks like its end), so it is not typed from the
       // part seen: its sport is left off until the data has run on past it.
+      // What the part seen looks like is kept as 'guess', only to pre-select
+      // the activity on the Start Activity screen Track it opens; the person
+      // picks what it really is there.
       final boutNowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final workoutCandidates = [
         for (final c in blocks.suggestionsToPersist)
@@ -6023,7 +6034,8 @@ class DerivationEngine {
                   dataEdgeSec: dataNowSec,
                   nowSec: boutNowSec) ==
               BoutState.ongoing)
-            {...c}..remove('sport')
+            ({...c, if (c['sport'] != null) 'guess': c['sport']}
+              ..remove('sport'))
           else
             c,
       ];
@@ -10336,6 +10348,20 @@ class DerivationEngine {
             startSec: b.startSec,
             endSec: b.endSec,
             interval: interval,
+            excluded: apart,
+          );
+          // Then back over the warm-up: the minutes before it where the wrist
+          // already moved like the bout and the heart was already up, up to
+          // fifteen minutes (activity_classifier.dart).
+          start = extendStartByMotion(
+            tsSec: s.tsSec,
+            hr: s.hr,
+            ax: s.ax,
+            ay: s.ay,
+            az: s.az,
+            accelAt: s.accelPresentAt,
+            startSec: start,
+            endSec: end,
             excluded: apart,
           );
           // Sets and rests: the detector caught only the hardest stretch, so
