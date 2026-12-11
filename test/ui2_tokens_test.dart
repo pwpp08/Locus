@@ -678,6 +678,5 @@ const _notComponents = {
   'StrengthAiScreen',
   'WorkoutDetailsScreen',
   'RoutineExercisesScreen',
-  'DeviceLocationScreen',
   'CountdownScreen',
 };

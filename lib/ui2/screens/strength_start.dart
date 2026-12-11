@@ -1,23 +1,18 @@
 // BEFORE THE SESSION: a routine's WORKOUT DETAILS page and its exercise list,
-// the DEVICE LOCATION question (which wrist the band is on), the three-two-one
-// countdown, and the one call that runs them in order and then opens the live
-// session.
+// the three-two-one countdown, and the one call that runs them in order and
+// then opens the live session.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../data/strength_store.dart';
-import '../../state/prefs.dart';
 import '../activity/catalogue.dart';
 import '../ui2.dart';
 import 'strength_detail.dart';
 import 'strength_flow_parts.dart';
 import 'strength_trainer.dart' show startStrengthSession;
 import 'strength_workout.dart';
-
-/// Which wrist the band is on, kept for the next session.
-const kWristPref = 'strength.wrist';
 
 /// A routine from the library: what its details page shows.
 typedef StrengthRoutine = ({
@@ -37,17 +32,13 @@ Future<void> openRoutineDetails(BuildContext c, StrengthRoutine r) =>
     Navigator.of(c).push(MaterialPageRoute<void>(
         builder: (_) => WorkoutDetailsScreen(routine: r)));
 
-/// Wrist, countdown, then the live session. False when it could not start.
+/// Countdown, then the live session. False when it could not start.
+/// (A which-wrist page used to come first; nothing read its answer.)
 Future<bool> startStrengthWorkout(BuildContext c,
     {List<PlannedExercise> plan = const [],
     String? name,
     String? workoutId}) async {
   final nav = Navigator.of(c);
-  final wrist = await nav.push<String>(MaterialPageRoute(
-      builder: (_) =>
-          DeviceLocationScreen(initial: Prefs.getString(kWristPref, 'left'))));
-  if (wrist == null || !c.mounted) return true;
-  Prefs.setString(kWristPref, wrist);
   await nav.push<void>(PageRouteBuilder(
       opaque: true,
       pageBuilder: (_, _, _) => const CountdownScreen(),
@@ -227,67 +218,6 @@ class RoutineExercisesScreen extends StatelessWidget {
                         routine.name, routine.exercises))));
           }),
         ),
-      ]),
-    );
-  }
-}
-
-// ══════════════════ DEVICE LOCATION ══════════════════
-
-class DeviceLocationScreen extends StatefulWidget {
-  final String initial;
-  const DeviceLocationScreen({super.key, this.initial = 'left'});
-
-  @override
-  State<DeviceLocationScreen> createState() => _DeviceLocationScreenState();
-}
-
-class _DeviceLocationScreenState extends State<DeviceLocationScreen> {
-  late String _wrist = widget.initial;
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    Widget seg(String id, String label) => Expanded(
-          child: Pressable(
-            onTap: () => setState(() => _wrist = id),
-            semanticLabel: label,
-            child: Container(
-              height: S.x12,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _wrist == id ? p.ink : p.ink.withValues(alpha: .1),
-                borderRadius: R.rSm,
-              ),
-              child: Text(label.toUpperCase(),
-                  style: F.stName.copyWith(
-                      color: _wrist == id ? p.bg : p.ink, letterSpacing: 1.4)),
-            ),
-          ),
-        );
-    return Scaffold(
-      body: Column(children: [
-        const SwBar('Device location'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(S.x6, S.x2 + 1, S.x6, S.x5),
-          child: Text(
-              'Select which wrist your device is on and ensure the sensor is '
-              'on the outside of your wrist. This information is essential '
-              'for accurately calculating your muscular load.',
-              style: F.stNote.copyWith(color: p.ink3)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: S.x6),
-          child: Row(children: [
-            seg('left', 'Left wrist'),
-            const SizedBox(width: S.x2),
-            seg('right', 'Right wrist'),
-          ]),
-        ),
-        const Spacer(),
-        SwFoot(
-            child: SwButton('Continue',
-                onTap: () => Navigator.of(c).pop(_wrist))),
       ]),
     );
   }

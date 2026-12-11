@@ -148,7 +148,6 @@ void main() {
     );
     await shot(t, 'routine_details', WorkoutDetailsScreen(routine: routine));
     await shot(t, 'routine_list', RoutineExercisesScreen(routine: routine));
-    await shot(t, 'device_location', const DeviceLocationScreen());
     await shot(t, 'countdown', const CountdownScreen(hold: 2));
     await shot(t, 'complete', const SwCheckBody('Complete'));
     final ai = WorkoutAiEngine(
