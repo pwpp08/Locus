@@ -569,6 +569,9 @@ class _SetupWheelState extends State<SetupWheel> {
           width: widget.width,
           child: FittedBox(
             fit: BoxFit.scaleDown,
+            alignment: widget.align == TextAlign.left
+                ? Alignment.centerLeft
+                : Alignment.center,
             child: Text(
               widget.label(i),
               textAlign: widget.align,

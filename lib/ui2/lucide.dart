@@ -13,6 +13,14 @@ class LucideIcons {
   LucideIcons._();
 
   static const IconData activity = base.LucideIcons.activity300;
+  static const IconData eyeOff = base.LucideIcons.eyeOff300;
+  static const IconData link = base.LucideIcons.link300;
+  static const IconData droplets = base.LucideIcons.droplets300;
+  static const IconData slidersHorizontal = base.LucideIcons.slidersHorizontal300;
+  static const IconData clipboard = base.LucideIcons.clipboard300;
+  static const IconData images = base.LucideIcons.images300;
+  static const IconData testTube = base.LucideIcons.testTube300;
+  static const IconData fileUp = base.LucideIcons.fileUp300;
   static const IconData alarmClock = base.LucideIcons.alarmClock300;
   static const IconData alarmClockCheck = base.LucideIcons.alarmClockCheck300;
   static const IconData annoyed = base.LucideIcons.annoyed300;

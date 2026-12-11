@@ -25,6 +25,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/ai_button_prefs.dart';
 import '../ui2.dart';
+import '../hormonal/health_cards.dart' show HormonalHealthCards;
 import 'ecg/ecg_capture.dart';
 import 'ecg/ecg_hub.dart';
 import 'ecg/ecg_kit.dart';
@@ -209,6 +210,7 @@ class _HealthTabState extends State<HealthTab> with RevisionReload {
       });
     }
     return HealthTabView(
+      hormonal: true,
         data: _d,
         heartScreener: mg
             ? HeartScreenerCard(
@@ -243,6 +245,10 @@ class HealthTabView extends StatelessWidget {
   /// The live heart rate at the top; a render passes a still one.
   final Widget? heart;
 
+  /// The Hormonal Insights and labs cards, read from the database; off in
+  /// renders and the gallery.
+  final bool hormonal;
+
   const HealthTabView({
     super.key,
     required this.data,
@@ -253,6 +259,7 @@ class HealthTabView extends StatelessWidget {
     this.onPatterns,
     this.heart,
     this.heartScreener,
+    this.hormonal = false,
   });
 
   @override
@@ -304,6 +311,7 @@ class HealthTabView extends StatelessWidget {
                 const SizedBox(height: S.x4),
                 JournalCard(week: d.journal, onTap: onJournal),
                 const SizedBox(height: S.x4),
+                if (hormonal) const HormonalHealthCards(),
                 _Card(
                   'YOUR PATTERNS',
                   'Your patterns: your weekdays, your body clock and when you train',

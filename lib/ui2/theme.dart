@@ -4356,3 +4356,120 @@ class EG {
       fontFamily: F.family, fontSize: 14, height: 1,
       fontWeight: FontWeight.w700, letterSpacing: 2);
 }
+
+/// Hormonal insights: the cycle, pregnancy and lab screens, measured off the
+/// reference (480 px = 393 pt).
+class HI {
+  HI._();
+
+  /// The page: slate at the top fading to near black.
+  static const page = [Color(0xFF2B3238), Color(0xFF1C2125), Color(0xFF14181B)];
+  static const pageStops = [0.0, .35, 1.0];
+
+  /// The cycle screens' purple wash at the top.
+  static const cycleTop = Color(0xFF4A4A78);
+  static const cycleMid = Color(0xFF262838);
+
+  /// The pregnancy screens' green wash, and postpartum's blue one.
+  static const pregTop = Color(0xFF2D5246);
+  static const pregMid = Color(0xFF1C2A27);
+  static const postTop = Color(0xFF2E4A60);
+  static const postMid = Color(0xFF1C2630);
+
+  /// Phase guidance washes per phase.
+  static const menstrualTop = Color(0xFF6A3A34);
+  static const ovulatoryTop = Color(0xFF2F4B5E);
+
+  static const floor = Color(0xFF121518);
+  static const card = Color(0xFF2A2F34);
+  static const cardSoft = Color(0xFF23282C);
+  static const row = Color(0xFF2E3338);
+  static const dialog = Color(0xFF2C3338);
+  static const field = Color(0xFF15181B);
+  static const rule = Color(0x24FFFFFF);
+  static const label = Color(0xFF9BA0A5);
+  static const dim = Color(0xFF6E7378);
+  // The grey of the illustrations (key, calendar, book, clipboard).
+  static const art = Color(0xFF5C6063);
+  static const artDeep = Color(0xFF45494C);
+  static const artLit = Color(0xFF6E7275);
+  // The Health Connect card's slate.
+  static const connect = Color(0xFF1E2731);
+
+  /// The four phases.
+  static const menstrual = Color(0xFFF2735F);
+  static const follicular = Color(0xFFA4A2F0);
+  static const ovulatory = Color(0xFF74A7DE);
+  static const luteal = Color(0xFFAE5FE0);
+
+  /// A chosen option, and the outlined buttons' rim.
+  static const lavender = Color(0xFFA4A2F0);
+  static const onLavender = Color(0xFF15181B);
+
+  /// Light Flow chosen: a coral rim on a dark brown fill.
+  static const flowFill = Color(0xFF3B2622);
+
+  /// A ticked box.
+  static const tick = Color(0xFF6FA6EE);
+
+  /// The switch's green.
+  static const switchOn = Color(0xFF16D69A);
+
+  /// Pregnancy: the trimester bands and the mint accents.
+  static const mint = Color(0xFF22D18B);
+  static const mintSoft = Color(0xFF5DC6A0);
+  static const trim1 = Color(0xFF3B3B63);
+  static const trim2 = Color(0xFF45305F);
+  static const trim3 = Color(0xFF2E5446);
+  static const post = Color(0xFF3A3F44);
+  static const trim1Bar = Color(0xFF9E9CF0);
+  static const trim2Bar = Color(0xFFAE5FE0);
+  static const trim3Bar = Color(0xFF5DC6A0);
+  static const postBar = Color(0xFF4B5A73);
+  static const postBlue = Color(0xFF6FA6EE);
+  static const pink = Color(0xFFF07AB0);
+  static const purple = Color(0xFFB45FE6);
+
+  /// Labs: the three statuses.
+  static const optimal = Color(0xFF3BD16F);
+  static const sufficient = Color(0xFF3FB5B0);
+  static const outOfRange = Color(0xFFFF8A3D);
+  static const pending = Color(0xFF4F555A);
+  static const beta = Color(0xFF3A3F44);
+  // ── type ──
+  static final h1 = F.t2.copyWith(
+      fontSize: 20, fontWeight: FontWeight.w500, letterSpacing: -.2);
+  static final q = F.t2.copyWith(
+      fontSize: 27, fontWeight: FontWeight.w500, height: 1.3,
+      letterSpacing: -.4);
+  static final body = F.stBody.copyWith(fontSize: 15.2, height: 1.33);
+  static final tour = F.t2.copyWith(
+      fontSize: 24, fontWeight: FontWeight.w500, letterSpacing: -.3);
+  static final big = F.t2.copyWith(
+      fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.4);
+  static final sec = F.caps.copyWith(
+      fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5);
+  static final opt = F.caps.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
+  static final toggle = opt.copyWith(fontSize: 11.2);
+  static final cardHead = tour.copyWith(fontSize: 19);
+  static final chipCaps = opt.copyWith(fontSize: 10.8, letterSpacing: 1.2);
+  static final axis = F.stAxis.copyWith(fontSize: 10.5, fontWeight: FontWeight.w500);
+  static final axisLg = F.stAxis.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600);
+  static final btn = F.caps.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2);
+  static final chip = F.body.copyWith(
+      fontSize: 14, fontWeight: FontWeight.w500, letterSpacing: -.1);
+  static final rowText = F.body.copyWith(
+      fontSize: 14.5, fontWeight: FontWeight.w500, height: 1.25);
+  static final rowSub = F.body.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.3);
+  static final day = F.body.copyWith(
+      fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: -.2);
+  static final tiny = F.body.copyWith(
+      fontSize: 10, fontWeight: FontWeight.w600, height: 1.2);
+  static final value = F.t2.copyWith(
+      fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -.3);
+  static final count = F.t2.copyWith(
+      fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -.5);
+}

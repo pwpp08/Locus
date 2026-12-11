@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/hormonal_store.dart' show HormonalPrefs;
 import '../../../compute/onehz_pipeline.dart'
     show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../../l10n/app_localizations.dart';
@@ -35,6 +36,10 @@ const kDialOrder = [
   var suffix = '';
   double? frac;
   var arc = p.ink3;
+  // Postpartum "Hide metrics": the sleep and recovery dials stay empty.
+  if (r.kind != HomeRingKind.strain && HormonalPrefs.scoresHidden) {
+    return (value, suffix, null, arc);
+  }
   if (r.measured) {
     switch (r.kind) {
       case HomeRingKind.sleep:
@@ -99,7 +104,9 @@ class HomeDials extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final rings = [for (final k in kDialOrder) ringOf(k, d, l)];
-    return Column(children: [
+    return ValueListenableBuilder<bool>(
+      valueListenable: HormonalPrefs.scoresHiddenListenable,
+      builder: (_, _, _) => Column(children: [
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -142,7 +149,8 @@ class HomeDials extends StatelessWidget {
             ),
           ),
       ],
-    ]);
+    ]),
+    );
   }
 }
 

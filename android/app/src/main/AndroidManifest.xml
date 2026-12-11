@@ -131,6 +131,7 @@
          oxygen next to the band's numbers (lib/health/watch_compare.dart). -->
     <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
     <!-- Seeding a SHADOW resting-HR baseline from history the phone already
          holds (lib/health/health_rhr_seed.dart). READ_RESTING_HEART_RATE is

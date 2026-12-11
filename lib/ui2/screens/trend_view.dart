@@ -35,6 +35,7 @@ import 'dial_parts.dart' show kDialGround;
 import 'home/home_dashboard_edit.dart' show DashItem, DashSize, DashboardGrid;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
+import '../hormonal/cycle_overlay.dart' show CyclePhaseStrip, cycleOverlayOn;
 import 'coach_here.dart' show CoachHere, ReviewTopic;
 import 'dash_tile.dart';
 import 'tile_art.dart';
@@ -3407,7 +3408,25 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     );
   }
 
+  /// The chart, with the cycle overlay's phase strip under a daily range.
   Widget _chartFor(
+    TrendMetric m,
+    List<TrendBar> bars,
+    List<List<TrendBar>>? layerBars,
+    double? avg,
+    ({double lo, double hi})? band,
+    AppLocalizations? l,
+  ) {
+    final chart = _chartOnly(m, bars, layerBars, avg, band, l);
+    final daily = _range == TrendRange.week || _range == TrendRange.month;
+    if (!daily || _monthlyStyle(m) || !cycleOverlayOn()) return chart;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      chart,
+      CyclePhaseStrip(days: [for (final b in bars) b.to]),
+    ]);
+  }
+
+  Widget _chartOnly(
     TrendMetric m,
     List<TrendBar> bars,
     List<List<TrendBar>>? layerBars,

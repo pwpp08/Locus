@@ -34,7 +34,7 @@ class SwBar extends StatelessWidget {
         width: double.infinity,
         child: Stack(alignment: Alignment.center, children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: S.x16 + S.x4),
+            padding: const EdgeInsets.symmetric(horizontal: S.x16 + S.x2),
             child: Text(title.toUpperCase(),
                 textAlign: TextAlign.center,
                 maxLines: 2,

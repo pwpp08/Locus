@@ -80,7 +80,24 @@ import 'hc_connect.dart';
 import 'hc_motion.dart';
 import '../onboarding/what_to_expect.dart' show NightWheel;
 import '../ui2.dart';
-import 'devices.dart';
+import '../../data/hormonal_store.dart' show LabTest;
+import '../../data/lab_catalogue.dart' show kLabMarkersByKey;
+import '../../data/lab_status.dart' show LabStatus;
+import '../../hormonal/cycle_model.dart' show CyclePhase;
+import '../hormonal/cycle_insights.dart' show PhaseBoxes, PhaseTolerances;
+import '../hormonal/hi_kit.dart';
+import '../hormonal/cycle_overlay.dart' show CyclePhaseStrip;
+import '../hormonal/health_cards.dart' show HormonalCard;
+import '../hormonal/labs.dart'
+    show
+        LabMarkerCard,
+        LabMarkerList,
+        LabRangeBar,
+        LabRing,
+        LabStatusPill,
+        LabSummaryHeader,
+        LabTestRow;
+import '../hormonal/pregnancy.dart' show HiDateWheel;import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
 import '../../compute/energy_reserve.dart';
@@ -3892,7 +3909,98 @@ Map<String, Widget> _nutritionCases() {
       SizedBox(height: S.x2),
       CalorieCard(eaten: null),
     ]),
-    'nutrition log': Column(children: [
+    'hormonal': Column(children: [
+      const HiSection('Mode'),
+      HiOption('Menstruating', selected: true, onTap: _noop),
+      const SizedBox(height: S.x2),
+      HiOption('Premenopause', selected: true, neutral: true, onTap: _noop),
+      const SizedBox(height: S.x2),
+      HiOption('Goal', chevron: true, onTap: _noop),
+      const SizedBox(height: S.x2),
+      HiCheckRow('Bloating', on: true, onChanged: (_) {}),
+      const Row(children: [
+        HiCheckBox(true),
+        SizedBox(width: S.x2),
+        HiCheckBox(true, white: true),
+        SizedBox(width: S.x2),
+        HiCheckBox(false),
+      ]),
+      const SizedBox(height: S.x2),
+      HiButton('Next', filled: true, onTap: _noop),
+      const SizedBox(height: S.x2),
+      HiButton('Upload external labs',
+          filled: true, fill: HI.row, square: true, onTap: _noop),
+      HiLink('Skip this', onTap: _noop),
+      Wrap(spacing: S.x2, children: [
+        HiChip('Overview', caps: true, on: true, onTap: _noop),
+        HiChip('Cramps', onTap: _noop),
+      ]),
+      const SizedBox(height: S.x2),
+      HiSegments(
+          labels: const ['Current trimester', 'All trimesters'],
+          at: 1,
+          onChanged: (_) {}),
+      HiSwitch(on: true, onChanged: (_) {}, label: 'Hormonal Insights'),
+      HiMonth(month: DateTime(2026, 7), marked: {DateTime(2026, 7, 3)}),
+      const SizedBox(height: 120, child: HiArt(HiArtKind.calendar)),
+      HiTicks(days: 28, marker: 9, tint: (_) => HI.follicular),
+      const SizedBox(height: S.x2),
+      const HiSymptomRows(days: 28, rows: [
+        ('Cramps', {1, 2, 3}),
+        ('Bloating', {20, 21}),
+      ]),
+      const Wrap(spacing: S.x2, children: [
+        HiPill('high'),
+        HiPill('low', kind: HiPillKind.warn),
+        HiPill('normal', kind: HiPillKind.normal),
+      ]),
+      const SizedBox(height: S.x2),
+      const HiCard(child: HiCardTitle('Your Cycles', chevron: true)),
+      const SizedBox(height: S.x2),
+      const SizedBox(
+          height: 200, child: PhaseBoxes(selected: CyclePhase.luteal)),
+      const PhaseTolerances(phase: CyclePhase.follicular),
+      const CyclePhaseStrip(days: ['2026-07-01', '2026-07-02']),
+      HormonalCard(
+          title: 'MENSTRUAL CYCLE INSIGHTS',
+          semantic: 'Menstrual cycle insights',
+          onTap: _noop,
+          child: const Text('Day 7')),
+      HiDateWheel(
+          value: DateTime(2027, 4, 30),
+          first: DateTime(2026, 12, 11),
+          last: DateTime(2027, 9, 17),
+          onChanged: (_) {}),
+    ]),
+    'labs': Column(children: [
+      const Wrap(spacing: S.x2, children: [
+        LabStatusPill(LabStatus.optimal),
+        LabStatusPill(LabStatus.sufficient),
+        LabStatusPill(LabStatus.outOfRange),
+      ]),
+      const SizedBox(height: S.x2),
+      const LabRing(counts: {
+        LabStatus.optimal: 0,
+        LabStatus.sufficient: 2,
+        LabStatus.outOfRange: 1,
+      }),
+      const LabSummaryHeader(counts: {
+        LabStatus.optimal: 0,
+        LabStatus.sufficient: 2,
+        LabStatus.outOfRange: 1,
+      }),
+      LabRangeBar(marker: kLabMarkersByKey['ferritin']!, value: 42),
+      const SizedBox(height: S.x2),
+      LabMarkerCard(marker: kLabMarkersByKey['hematocrit']!, value: 39),
+      const SizedBox(height: S.x2),
+      const LabMarkerList(values: {'ferritin': 42, 'hematocrit': 39}),
+      const LabTestRow(
+          test: LabTest(
+              id: 'g',
+              name: 'Health Check',
+              takenOn: '2026-04-04',
+              status: 'analyzing')),
+    ]),    'nutrition log': Column(children: [
       const MealHeader('lunch', NutrientTally(1248)),
       EntryCard(LogItem([long])),
       const SizedBox(height: S.x2),

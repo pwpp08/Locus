@@ -57,6 +57,7 @@ import 'journal_fields.dart';
 import 'live_coverage_policy.dart';
 import 'step_calibration.dart';
 import 'strength_store.dart';
+import 'hormonal_store.dart';
 import 'med_store.dart';
 import 'models.dart';
 import 'nutrition_store.dart';
@@ -281,6 +282,8 @@ class LocalDb {
     'journal_field_def',
     'lab_result',
     'lab_marker_def',
+    'lab_test',
+    'pregnancy',
     'strength_set',
     'exercise_def',
     'strength_workout',
@@ -5139,6 +5142,8 @@ class LocalDb {
     // The strength trainer's workouts and hand-typed records. Additive and
     // created on every open, so no schema version bump rides on them.
     await StrengthStore.create(db);
+    // Lab tests (uploaded reports) and pregnancies: additive, every open.
+    await HormonalStore.create(db);
     // Nutrition (food_entry + food_def) and medication (med_def + med_dose).
     // Both live in their own files with their models and rollup logic — the
     // DDL belongs next to the code that reads it, not two thousand lines away.
@@ -10276,6 +10281,8 @@ class LocalDb {
       'journal_field_def',
       'lab_result',
       'lab_marker_def',
+      'lab_test',
+      'pregnancy',
       'strength_set',
       'exercise_def',
       'strength_workout',

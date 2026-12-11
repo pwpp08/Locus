@@ -334,7 +334,36 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
-  // Home's loading blocks: their light keeps crossing while Home loads, so a
+  // Hormonal Insights, the cycle, pregnancy and the lab pages: whole pages
+  // (hormonal_shots_test photographs them against the references); HiPage
+  // is the frame those pages share, drawn by every one of them
+  'HiPage',
+  // The Health tab's hormonal and lab cards, read from the database
+  // (HormonalCard, their shell, is in the gallery)
+  'HormonalHealthCards',
+  'CycleInsightsScreen',
+  'PhaseGuidanceScreen',
+  'CycleSymptomsScreen',
+  'YourCyclesScreen',
+  'EditCycleScreen',
+  'SymptomPatternsScreen',
+  'CycleInfoScreen',
+  'HormonalSettingsScreen',
+  'HormonalSetupScreen',
+  'LabAgreementScreen',
+  'LabDetailsScreen',
+  'LabChooseScreen',
+  'LabEditBiomarkersScreen',
+  'LabHormonalScreen',
+  'LabsSummaryScreen',
+  'LabHistoryScreen',
+  'LabTestResultsScreen',
+  'BiomarkerDetailsScreen',
+  'PregnancySetupScreen',
+  'PregnancyInsightsScreen',
+  'PostpartumOnboardingScreen',
+  'PreviousPregnanciesScreen',
+  'PregnancyEditScreen',  // Home's loading blocks: their light keeps crossing while Home loads, so a
   // gallery that settles on quiet cannot hold them; home_skeleton_test draws it
   'HomeSkeleton',
   // Draws nothing of its own: marks a floating coach button for the coach

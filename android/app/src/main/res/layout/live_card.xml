@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The live workout card, expanded: heart rate and the session timer, the
      zone track with its marker and label, then two figures either side of
-     the wordmark. Measured off the reference lock-screen card. -->
+     the wordmark. Measured off the reference lock-screen card.
+
+     A notification layout may hold only RemoteViews' allowed views: a plain
+     <View> is refused, and a refused notification crashes the app that posted
+     it on every relaunch while the workout lives. Spacers and rules here are
+     FrameLayouts (test/live_card_layout_test.dart). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
@@ -53,7 +58,7 @@
                 android:textColor="#E6FFFFFF"
                 android:textSize="15sp" />
 
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />
@@ -127,7 +132,7 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
-            <View
+            <FrameLayout
                 android:layout_width="1dp"
                 android:layout_height="34dp"
                 android:background="#33FFFFFF" />
@@ -140,7 +145,7 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter" />
 
-            <View
+            <FrameLayout
                 android:layout_width="1dp"
                 android:layout_height="34dp"
                 android:background="#33FFFFFF" />

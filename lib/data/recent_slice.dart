@@ -107,6 +107,8 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
   'cycle_log': (SliceKeep.all, null, 'cycle log'),
   'cycle_symptom': (SliceKeep.all, null, 'cycle symptoms'),
   'lab_result': (SliceKeep.all, null, 'lab results'),
+  'lab_test': (SliceKeep.all, null, 'lab reports: name, date, status, unconfirmed values'),
+  'pregnancy': (SliceKeep.all, null, 'pregnancies: due date, delivery, settings'),
   'lab_marker_def': (SliceKeep.all, null, 'lab markers'),
   'med_def': (SliceKeep.all, null, 'medications'),
   'med_dose': (SliceKeep.all, null, 'medication doses'),
