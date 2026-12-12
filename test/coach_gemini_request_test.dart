@@ -59,4 +59,47 @@ void main() {
         'https://generativelanguage.googleapis.com/v1beta/openai'), isTrue);
     expect(CoachChatCompletions.isGemini('https://api.openai.com/v1'), isFalse);
   });
+  test('second turn: signatures on the tool call, no stray message fields', () {
+    final body = CoachChatCompletions.forGemini({
+      'model': 'gemini-4-hydrogen',
+      'messages': [
+        {'role': 'user', 'content': 'hi'},
+        {
+          'role': 'assistant',
+          'content': '',
+          'thought_signature': 'SIG',
+          'extra_content': {'x': 1},
+          'tool_calls': [
+            {
+              'id': 'c1',
+              'type': 'function',
+              'function': {'name': 'today', 'arguments': '{}'},
+            },
+          ],
+        },
+        {'role': 'tool', 'tool_call_id': 'c1', 'name': 'today', 'content': 'ok'},
+        {'role': 'assistant', 'content': 'Hello!', 'thoughtSignature': 'S2'},
+        {'role': 'user', 'content': 'how did I sleep?'},
+      ],
+    });
+    final m = (body['messages'] as List).cast<Map>();
+    expect(m[1].containsKey('thought_signature'), isFalse);
+    expect(m[1].containsKey('extra_content'), isFalse);
+    expect(m[1]['content'], isNull);
+    expect((m[1]['tool_calls'] as List).first['extra_content'], {
+      'google': {'thought_signature': 'SIG'},
+    });
+    expect(m[3].keys.toSet(), {'role', 'content'});
+    expect(body['reasoning_effort'], 'low');
+  });
+
+  test('older Gemini models get no reasoning_effort', () {
+    final body = CoachChatCompletions.forGemini({
+      'model': 'gemini-2.0-flash',
+      'messages': [
+        {'role': 'user', 'content': 'hi'},
+      ],
+    });
+    expect(body.containsKey('reasoning_effort'), isFalse);
+  });
 }

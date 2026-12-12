@@ -1168,6 +1168,20 @@ class CoachEngine {
               'thought_signature': ?thoughtSignature,
             };
           }
+          // A refusal (400, 401, 404 …) is the same refusal without streaming:
+          // say it now instead of sending the whole request a second time.
+          if (!transientStatuses.contains(streamedResponse.statusCode)) {
+            final text = await streamedResponse.stream.bytesToString();
+            throw CoachException(providerErrorText(
+              status: streamedResponse.statusCode,
+              body: text,
+              reason: streamedResponse.reasonPhrase,
+              uri: uri,
+              model: model,
+            ));
+          }
+        } on CoachException {
+          rethrow;
         } catch (_) {
           // Fall back to non-streaming POST
         }

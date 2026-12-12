@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ui2/hormonal/health_cards.dart';
+import 'package:openstrap_edge/data/lab_status.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/hormonal_store.dart';
 import 'package:openstrap_edge/hormonal/cycle_model.dart';
@@ -165,6 +167,22 @@ void main() {
     'labs_hormonal': () => LabHormonalScreen(
         test: HormonalStore.newLabTest(name: 'Annual panel', takenOn: '2026-11-02')),
     'labs_summary': () => const LabsSummaryScreen(),
+    'health_labs': () => Scaffold(
+          backgroundColor: const Color(0xFF16191D),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 70, 16, 16), children: [
+            HormonalCard(
+              title: 'LABS',
+              semantic: 'Labs',
+              child: const LabsCardBody(
+                  counts: {LabStatus.optimal: 20, LabStatus.sufficient: 3, LabStatus.outOfRange: 2},
+                  tested: 25,
+                  total: 25,
+                  updated: 'Sep 15, 2025'),
+            ),
+            const SizedBox(height: 16),
+            const LabsEmptyCard(),
+          ]),
+        ),
     'labs_history': () => const LabHistoryScreen(),
     'biomarker': () => const BiomarkerDetailsScreen(markerKey: 'ferritin'),
   };

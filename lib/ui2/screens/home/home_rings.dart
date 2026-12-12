@@ -10,6 +10,7 @@ import '../../grammar.dart' show Pressable, Surface;
 import '../../theme.dart' show C, F, I, P, S, animate, bigText;
 import '../../ui2.dart' show LucideIcons;
 import 'home_data.dart';
+import 'home_dials.dart' show strainArc;
 
 /// Which ring. The three the app can stand behind on a home screen.
 enum HomeRingKind { recovery, strain, sleep }
@@ -101,7 +102,7 @@ RingState ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
           ? _gap(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.dialStrain,
               d.strain, l?.homeRingNoStrain ?? 'No strain', l, unit: 'days')
           : RingState(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.dialStrain,
-              value: v.toStringAsFixed(1), sub: l?.homeStrainOf21 ?? 'of 21', frac: v / 21);
+              value: v.toStringAsFixed(1), sub: l?.homeStrainOf21 ?? 'of 21', frac: strainArc(v));
     case HomeRingKind.sleep:
       final v = d.sleepMin.value;
       final perf = d.sleepPerformance.value;

@@ -4453,6 +4453,13 @@ class HI {
       fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
   static final toggle = opt.copyWith(fontSize: 11.2);
   static final cardHead = tour.copyWith(fontSize: 19);
+  // The Health tab labs card: bold status chips, condensed counts and ring.
+  static final pill = F.body.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2);
+  static final labCount = HM.value.copyWith(fontSize: 22);
+  static final labRing = HM.value.copyWith(fontSize: 30);
+  static final labRingCaps = F.caps.copyWith(
+      fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.4);
   static final chipCaps = opt.copyWith(fontSize: 10.8, letterSpacing: 1.2);
   static final axis = F.stAxis.copyWith(fontSize: 10.5, fontWeight: FontWeight.w500);
   static final axisLg = F.stAxis.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600);

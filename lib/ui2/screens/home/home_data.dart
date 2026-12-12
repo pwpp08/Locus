@@ -364,6 +364,10 @@ class HomeData {
   final Map<String, dynamic>? absentDiag;
   final String? recoveryState;
 
+  /// Today before its night is in: the day whose sleep and recovery are
+  /// shown instead (see [withLastNight]).
+  final String? lastNight;
+
   const HomeData({
     this.name,
     this.dayId,
@@ -390,7 +394,51 @@ class HomeData {
     this.illnessZ,
     this.absentDiag,
     this.recoveryState,
+    this.lastNight,
   });
+
+  /// Whether a day just begun should keep showing the night before: after
+  /// midnight and before noon, with no sleep or recovery of its own yet and
+  /// none being scored. Midnight used to empty every dial at once, which read
+  /// as lost data; the day now turns over when its night is in, as a cycle
+  /// does.
+  static bool carriesLastNight(HomeData today, DateTime now) =>
+      now.hour < 12 &&
+      today.sleepMin.value == null &&
+      today.readiness.value == null &&
+      today.sleepPerformance.value == null &&
+      today.recoveryState != 'night_in_progress';
+
+  /// Today with [y]'s (the day before) sleep and recovery in place of its own
+  /// empty ones; strain, steps and the rest stay today's.
+  HomeData withLastNight(HomeData y, String yDay) => HomeData(
+        name: name,
+        dayId: dayId,
+        readiness: y.readiness,
+        drivers: y.drivers,
+        sleepMin: y.sleepMin,
+        sleepEfficiency: y.sleepEfficiency,
+        remMin: y.remMin,
+        deepMin: y.deepMin,
+        rhr: rhr.value == null ? y.rhr : rhr,
+        steps: steps,
+        calories: calories,
+        caloriesTotal: caloriesTotal,
+        strain: strain,
+        stepGoal: stepGoal,
+        sleepNeedMin: sleepNeedMin,
+        sleepPerformance: y.sleepPerformance,
+        bedtime: bedtime,
+        plan: plan,
+        strainTarget: strainTarget,
+        heldOverNight: heldOverNight,
+        illnessState: illnessState,
+        illnessDay: illnessDay,
+        illnessZ: illnessZ,
+        absentDiag: absentDiag,
+        recoveryState: y.recoveryState,
+        lastNight: yDay,
+      );
 
   HomeData copyOrIllness(String? state, String? day, double? z) => HomeData(
         name: name,
@@ -418,6 +466,7 @@ class HomeData {
         illnessZ: z,
         absentDiag: absentDiag,
         recoveryState: recoveryState,
+        lastNight: lastNight,
       );
 
   /// [key]'s stored value on [date], or null: none stored, or no database to

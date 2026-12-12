@@ -558,13 +558,21 @@ class _ChartPainter extends CustomPainter {
 
     final pts = d.points;
     if (pts.length < 2) return;
-    final fill = Path()..moveTo(x(pts.first.$1), h);
+    // The run is carried over from yesterday, so just past midnight its first
+    // points are before the day starts: they drew over the axis labels and
+    // off the card. Everything plotted stays inside the plot, the end dot's
+    // ring included.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(left - S.x1 - S.half, 0, size.width, size.height));
+    final fill = Path()..moveTo(math.max(left, x(pts.first.$1)), h);
     for (final (t, v) in pts) {
       fill.lineTo(x(t), y(v));
     }
     fill
       ..lineTo(x(pts.last.$1), h)
       ..close();
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(left, 0, size.width, size.height));
     final tone = _tone(d.level);
     canvas.drawPath(
       fill,
@@ -575,10 +583,13 @@ class _ChartPainter extends CustomPainter {
           colors: [tone.withValues(alpha: .28), tone.withValues(alpha: 0)],
         ).createShader(Offset.zero & size),
     );
+    canvas.restore();
     final line = Paint()
       ..strokeWidth = S.half
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(left, 0, size.width, size.height));
     for (var i = 1; i < pts.length; i++) {
       line.color = _tone((pts[i - 1].$2 + pts[i].$2) / 2);
       canvas.drawLine(
@@ -587,6 +598,7 @@ class _ChartPainter extends CustomPainter {
         line,
       );
     }
+    canvas.restore();
     double levelAt(int t) {
       for (var i = 1; i < pts.length; i++) {
         if (pts[i].$1 >= t) return pts[i].$2;
@@ -635,6 +647,7 @@ class _ChartPainter extends CustomPainter {
       canvas.drawCircle(dot, S.x1 + S.half, Paint()..color = dotRing);
       canvas.drawCircle(dot, S.x1, Paint()..color = _tone(sl));
     }
+    canvas.restore();
   }
 
   @override

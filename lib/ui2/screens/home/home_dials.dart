@@ -61,7 +61,7 @@ const kDialOrder = [
       case HomeRingKind.strain:
         final v = d.strain.value!;
         value = v.toStringAsFixed(1);
-        frac = v / 21;
+        frac = strainArc(v);
         arc = C.dialStrain;
     }
   } else if (r.calibrating) {
@@ -69,6 +69,10 @@ const kDialOrder = [
   }
   return (value, suffix, frac, arc);
 }
+
+/// The strain dial's filled share: [v] of 21, but never so short it vanishes
+/// (0.2 is 1 % of the circle, which drew nothing beside a "0.2").
+double strainArc(num v) => v <= 0 ? 0 : (v / 21 < .035 ? .035 : v / 21);
 
 String dialName(HomeRingKind k, AppLocalizations? l) => switch (k) {
       HomeRingKind.sleep => l?.homeRingSleep ?? 'Sleep',

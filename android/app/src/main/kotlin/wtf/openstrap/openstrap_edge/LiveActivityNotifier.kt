@@ -364,15 +364,31 @@ object LiveActivityNotifier {
         }
     }
 
+    /**
+     * Takes the workout card down. Android sheds notification updates posted
+     * faster than about five a second, and the end lands right after the last
+     * frame and the tracking service's own restart: the take-down could be the
+     * one shed, leaving the card in the shade with its timer still counting.
+     * So it is said again once that burst is over.
+     */
     private fun restore(ctx: Context) {
+        restoreNow(ctx)
+        main.postDelayed({ if (session == null) restoreNow(ctx) }, 1500)
+        main.postDelayed({ if (session == null) restoreNow(ctx) }, 5000)
+    }
+
+    private fun restoreNow(ctx: Context) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(OWN_ID)
-        if (EdgeTrackingService.running) {
-            try {
+        try {
+            if (EdgeTrackingService.running) {
                 nm.notify(EdgeTrackingService.NOTIF_ID, EdgeTrackingService.baseNotification(ctx))
-            } catch (e: SecurityException) {
-                Log.w(TAG, "restore refused: $e")
+            } else {
+                // The service went away while the card stood on its id.
+                nm.cancel(EdgeTrackingService.NOTIF_ID)
             }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "restore refused: $e")
         }
     }
 

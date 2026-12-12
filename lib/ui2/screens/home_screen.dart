@@ -406,7 +406,21 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       final daysRead = reuse ? Future.value(_days) : repo.availableDays();
       // If the first read throws, the second's failure has no one waiting.
       daysRead.ignore();
-      final d = await loading;
+      var d = await loading;
+      // Just past midnight, before the new night is in: last night's sleep
+      // and recovery stay on the dials instead of every dial going empty.
+      if ((day == null || day == todayLabel()) &&
+          HomeData.carriesLastNight(d, DateTime.now())) {
+        final yDay = dayLabelBefore(todayLabel(), 1);
+        if (yDay != null) {
+          try {
+            final y = await HomeData.loadForDay(repo, yDay, l);
+            if (y.sleepMin.value != null || y.readiness.value != null) {
+              d = d.withLastNight(y, yDay);
+            }
+          } catch (_) {}
+        }
+      }
       final days = await daysRead;
       // The very first read of a cold start: the three dials (and what sits
       // above them) are all that is on screen, so they are shown the moment
@@ -1011,9 +1025,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     void openDial(HomeRingKind k) => go(
         c,
         switch (k) {
-          HomeRingKind.recovery => ReadinessDetail(day: isToday ? null : _day),
+          // Last night's scores open last night's day.
+          HomeRingKind.recovery =>
+            ReadinessDetail(day: isToday ? d.lastNight : _day),
           HomeRingKind.strain => DayStrainDetail(day: isToday ? null : _day),
-          HomeRingKind.sleep => SleepDetail(day: isToday ? null : _day),
+          HomeRingKind.sleep => SleepDetail(day: isToday ? d.lastNight : _day),
         });
     final dialsShown = !showBare;
 
@@ -1071,8 +1087,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             onOpen: openDial,
             keys: _dialKeys,
             scroll: _scroll,
-            note: quietDay ? 'No sleep yet today.' : noScoreNote(d, l),
-            onNote: quietDay || noScoreNote(d, l) == null
+            note: quietDay
+                ? 'No sleep yet today.'
+                : d.lastNight != null
+                    ? 'Sleep and recovery are from last night until you sleep again.'
+                    : noScoreNote(d, l),
+            onNote: quietDay || d.lastNight != null || noScoreNote(d, l) == null
                 ? null
                 : () => go(c, ReadinessDetail(day: isToday ? null : _day))),
         if (isToday && !_extrasPending) ...[

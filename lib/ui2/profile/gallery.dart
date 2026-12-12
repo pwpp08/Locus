@@ -87,7 +87,8 @@ import '../../hormonal/cycle_model.dart' show CyclePhase;
 import '../hormonal/cycle_insights.dart' show PhaseBoxes, PhaseTolerances;
 import '../hormonal/hi_kit.dart';
 import '../hormonal/cycle_overlay.dart' show CyclePhaseStrip;
-import '../hormonal/health_cards.dart' show HormonalCard;
+import '../hormonal/health_cards.dart'
+    show HormonalCard, LabsArt, LabsCardBody, LabsEmptyCard, LabTickRing;
 import '../hormonal/labs.dart'
     show
         LabMarkerCard,
@@ -3966,6 +3967,19 @@ Map<String, Widget> _nutritionCases() {
           semantic: 'Menstrual cycle insights',
           onTap: _noop,
           child: const Text('Day 7')),
+      const LabsEmptyCard(),
+      const LabsArt(),
+      const LabTickRing(
+          counts: {LabStatus.optimal: 5}, tested: 5, total: 25),
+      const LabsCardBody(
+          counts: {
+            LabStatus.optimal: 20,
+            LabStatus.sufficient: 3,
+            LabStatus.outOfRange: 2,
+          },
+          tested: 25,
+          total: 25,
+          updated: 'Sep 15, 2025'),
       HiDateWheel(
           value: DateTime(2027, 4, 30),
           first: DateTime(2026, 12, 11),

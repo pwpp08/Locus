@@ -66,7 +66,10 @@ Color labColor(LabStatus s) => switch (s) {
 /// "✓ Optimal", "• Sufficient", "! Out of Range".
 class LabStatusPill extends StatelessWidget {
   final LabStatus status;
-  const LabStatusPill(this.status, {super.key});
+
+  /// The Health tab card's larger chip.
+  final bool large;
+  const LabStatusPill(this.status, {super.key, this.large = false});
 
   @override
   Widget build(BuildContext c) {
@@ -76,9 +79,9 @@ class LabStatusPill extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: S.x1 + S.half,
-          vertical: S.half,
+        padding: EdgeInsets.symmetric(
+          horizontal: large ? S.x2 : S.x1 + S.half,
+          vertical: large ? S.x1 : S.half,
         ),
         decoration: BoxDecoration(
           color: color.withValues(alpha: .16),
@@ -95,7 +98,7 @@ class LabStatusPill extends StatelessWidget {
               ),
               LabStatus.outOfRange => Text(
                 '!',
-                style: HI.tiny.copyWith(color: color),
+                style: (large ? HI.pill : HI.tiny).copyWith(color: color),
               ),
               _ => Container(
                 width: S.x1 + S.half,
@@ -104,7 +107,10 @@ class LabStatusPill extends StatelessWidget {
               ),
             },
             const SizedBox(width: S.x1),
-            Text(status.label, style: HI.tiny.copyWith(color: color)),
+            Text(
+              status.label,
+              style: (large ? HI.pill : HI.tiny).copyWith(color: color),
+            ),
           ],
         ),
       ),
@@ -1157,7 +1163,16 @@ class LabRing extends StatelessWidget {
   final Map<LabStatus, int> counts;
   final double size;
   final VoidCallback? onTap;
-  const LabRing({super.key, required this.counts, this.size = 190, this.onTap});
+
+  /// The figure in the middle, e.g. "25/25"; the count with results when null.
+  final String? value;
+  const LabRing({
+    super.key,
+    required this.counts,
+    this.size = 190,
+    this.onTap,
+    this.value,
+  });
 
   @override
   Widget build(BuildContext c) {
@@ -1177,7 +1192,7 @@ class LabRing extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  total == 0 ? '--' : '$total',
+                  value ?? (total == 0 ? '--' : '$total'),
                   style: HI.count.copyWith(color: p.ink),
                 ),
                 const SizedBox(height: S.x2),
@@ -1570,6 +1585,49 @@ Future<(LabSort, Set<LabStatus>)?> showLabFilter(
 );
 
 /// Search, FILTER & SORT and the biomarker cards grouped by status.
+/// The list's sections: one "Results" while searching; by first letter for
+/// A to Z; otherwise by status, worst first.
+List<(String, List<LabMarker>)> labGroups(
+  List<LabMarker> shown,
+  LabSort sort, {
+  required bool searching,
+  required LabStatus Function(LabMarker) statusOf,
+}) {
+  final groups = <(String, List<LabMarker>)>[];
+  if (searching) {
+    if (shown.isNotEmpty) groups.add(('Results', shown));
+  } else if (sort == LabSort.az) {
+    // A to Z: by first letter, whatever the status, so it never reads like
+    // the status order (with no results yet both were one list).
+    for (final m in shown) {
+      final letter = m.label.characters.first.toUpperCase();
+      if (groups.isEmpty || groups.last.$1 != letter) {
+        groups.add((letter, <LabMarker>[]));
+      }
+      groups.last.$2.add(m);
+    }
+  } else {
+    for (final s in const [
+      LabStatus.outOfRange,
+      LabStatus.sufficient,
+      LabStatus.optimal,
+      LabStatus.noData,
+    ]) {
+      final l = [
+        for (final m in shown)
+          if (statusOf(m) == s) m,
+      ];
+      if (l.isNotEmpty) {
+        groups.add((
+          s == LabStatus.noData ? 'No Data Available' : s.label,
+          l,
+        ));
+      }
+    }
+  }
+  return groups;
+}
+
 class LabMarkerList extends StatefulWidget {
   /// marker → value; markers absent read No Data.
   final Map<String, double> values;
@@ -1604,28 +1662,7 @@ class _LabMarkerListState extends State<LabMarkerList> {
       for (final m in markers)
         if (_filter.isEmpty || _filter.contains(st(m))) m,
     ];
-    final groups = <(String, List<LabMarker>)>[];
-    if (_sort == LabSort.az || q.isNotEmpty) {
-      groups.add(('All Biomarkers', shown));
-    } else {
-      for (final s in const [
-        LabStatus.outOfRange,
-        LabStatus.sufficient,
-        LabStatus.optimal,
-        LabStatus.noData,
-      ]) {
-        final l = [
-          for (final m in shown)
-            if (st(m) == s) m,
-        ];
-        if (l.isNotEmpty) {
-          groups.add((
-            s == LabStatus.noData ? 'No Data Available' : s.label,
-            l,
-          ));
-        }
-      }
-    }
+    final groups = labGroups(shown, _sort, searching: q.isNotEmpty, statusOf: st);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

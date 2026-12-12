@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/coach/coach_config.dart';
-import 'package:openstrap_edge/ui2/profile/profile.dart' show SetDropdown;
 import 'package:openstrap_edge/ui2/screens/coach.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -58,12 +57,11 @@ Future<void> _preset(WidgetTester tester, String name) async {
   );
   scrollable.position.jumpTo(0);
   await tester.pumpAndSettle();
-  // The providers are a dropdown: open it, then pick from the menu.
-  await tester.tap(find.byType(SetDropdown));
+  // The providers are a grid of tiles: tap the one by its name.
+  final tile = find.text(name).first;
+  await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(name.toUpperCase()).last);
-  await tester.pump();
-  await tester.tap(find.text('CONFIRM'));
+  await tester.tap(tile);
   await tester.pumpAndSettle();
 }
 
@@ -72,8 +70,10 @@ Future<void> _preset(WidgetTester tester, String name) async {
 /// bottom, and only then bring it fully into view.
 Future<void> _reveal(WidgetTester tester, Finder f) async {
   final s = tester.state<ScrollableState>(find.byType(Scrollable).first);
-  for (final to in [s.position.pixels, 0.0, s.position.maxScrollExtent]) {
-    s.position.jumpTo(to);
+  // Where it is, then down the page a screen at a time.
+  final tries = [s.position.pixels, for (var y = 0.0; y <= s.position.maxScrollExtent + 300; y += 300) y];
+  for (final to in tries) {
+    s.position.jumpTo(to.clamp(0.0, s.position.maxScrollExtent));
     await tester.pumpAndSettle();
     if (f.evaluate().isNotEmpty) break;
   }
@@ -105,7 +105,7 @@ void main() {
     final config = CoachConfig();
     addTearDown(config.dispose);
     await _mount(tester, config);
-    expect(find.text('Get a free API key'), findsOneWidget);
+    expect(find.text('Get a free key in Google AI Studio'), findsOneWidget);
     expect(_apiField, findsNothing);
 
     await _enter(tester, 'API key', 'placeholder-key');

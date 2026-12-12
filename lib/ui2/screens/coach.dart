@@ -48,10 +48,8 @@ import 'coach_history_sheet.dart';
 import 'coach_memory_screen.dart';
 import 'coach_parts.dart';
 import 'coach_panel.dart';
-import '../profile/profile.dart'
-    show SetDropdown, goto, moreCard, settingsGroup;
+import '../profile/profile.dart' show goto;
 import '../profile/settings.dart' show settingsPage;
-import '../profile/settings_tree.dart' show InfoCard;
 import 'ai_sent_screen.dart' show openAiSent;
 import 'coach_workout.dart';
 import '../../coach/workout_plan.dart';
@@ -1514,9 +1512,10 @@ const _geminiUrl = 'https://generativelanguage.googleapis.com/v1beta/openai';
 const _geminiKeyUrl = 'https://aistudio.google.com/apikey';
 
 /// Offered before the endpoint has been asked; the first is the default. All
-/// three are on Google's free tier (checked 2026-11-28).
+/// are on Google's free tier (checked 2026-11-28; Hydrogen 2026-12-12).
 const kGeminiModels = [
   'gemini-3.8-flash',
+  'gemini-4-hydrogen',
   'gemini-3.6-flash',
   'gemini-3.5-flash-lite',
 ];
@@ -1763,33 +1762,36 @@ class _CoachSetupState extends State<CoachSetup> {
         : presets.indexWhere((x) => x.baseUrl == _base.text.trim());
     final preset = presetAt < 0 ? null : presets[presetAt];
     final note = F.cap.copyWith(color: p.ink3, height: 1.5);
-    return settingsPage(c, 'Provider', [
-      settingsGroup(c, '', [
-        SetDropdown(
-          LucideIcons.server,
-          uiText(c, 'Provider'),
-          [for (final x in presets) x.label, uiText(c, 'Custom')],
-          presetAt < 0 ? presets.length : presetAt,
-          sub: preset?.sub ?? uiText(c, 'Your own address'),
-          onChanged: (i) => setState(() {
-            // BEFORE assigning _base.text: that assignment fires
-            // _onBaseChanged synchronously, which may set _msg to explain a
-            // cleared key — clearing _msg after it runs would silently
-            // discard that explanation.
-            _msg = null;
-            if (i == presets.length) {
-              _custom = true;
-              return;
-            }
-            final url = presets[i].baseUrl;
-            _base.text = url;
-            _custom = false;
-            _api = CoachApi.defaultFor(url);
-            _models = _isGemini ? kGeminiModels : const [];
-            _model = _isGemini ? kGeminiModels.first : '';
-          }),
-        ),
-      ]),
+    final selectedModel = _auto ? null : _model;
+    return settingsPage(c, 'AI provider', [
+      _SetupHead(uiText(c, 'PROVIDER')),
+      _ProviderGrid(
+        tiles: [
+          for (final x in presets)
+            _ProviderTile(x.label, x.local ? uiText(c, 'On your computer') : x.sub,
+                local: x.local),
+          _ProviderTile(uiText(c, 'Custom'), uiText(c, 'Your own address'),
+              custom: true),
+        ],
+        selected: presetAt < 0 ? presets.length : presetAt,
+        onPick: (i) => setState(() {
+          // BEFORE assigning _base.text: that assignment fires
+          // _onBaseChanged synchronously, which may set _msg to explain a
+          // cleared key — clearing _msg after it runs would silently
+          // discard that explanation.
+          _msg = null;
+          if (i == presets.length) {
+            _custom = true;
+            return;
+          }
+          final url = presets[i].baseUrl;
+          _base.text = url;
+          _custom = false;
+          _api = CoachApi.defaultFor(url);
+          _models = _isGemini ? kGeminiModels : const [];
+          _model = _isGemini ? kGeminiModels.first : '';
+        }),
+      ),
       if (preset == null || preset.local) ...[
         const SizedBox(height: S.x4),
         OsTextField(
@@ -1816,24 +1818,18 @@ class _CoachSetupState extends State<CoachSetup> {
           style: note,
         ),
       ],
-      if (_isGemini && !context.read<CoachConfig>().hasKey) ...[
-        const SizedBox(height: S.x4),
-        InfoCard(
-          uiText(c, 'Get a free API key'),
-          uiText(c,
-              '1.  Sign in to Google AI Studio.\n'
-              '2.  Press "Create API key".\n'
-              '3.  Copy the key and paste it below.\n'
-              '4.  Press Save.\n\n'
-              'No card needed. The free tier has daily limits.'),
-          icon: LucideIcons.keyRound,
-          link: uiText(c, 'Open Google AI Studio'),
-          onLink: () => launchUrl(Uri.parse(_geminiKeyUrl),
-              mode: LaunchMode.externalApplication),
-        ),
-      ],
-      const SizedBox(height: S.x4),
       if (!(preset?.local ?? false)) ...[
+        _SetupHead(uiText(c, 'CONNECTION')),
+        if (_isGemini && !context.read<CoachConfig>().hasKey) ...[
+          _KeyLinkRow(
+            title: uiText(c, 'Get a free key in Google AI Studio'),
+            sub: uiText(c,
+                'Press "Create API key", copy it and paste it below. No card needed; the free tier has daily limits.'),
+            onTap: () => launchUrl(Uri.parse(_geminiKeyUrl),
+                mode: LaunchMode.externalApplication),
+          ),
+          const SizedBox(height: S.x3),
+        ],
         OsTextField(
           controller: _key,
           label: _isLocal
@@ -1841,31 +1837,36 @@ class _CoachSetupState extends State<CoachSetup> {
               : (l?.coachApiKeyLabel ?? 'API key'),
           hint: _isGemini ? uiText(c, 'Paste your key') : 'sk-…',
         ),
-        const SizedBox(height: S.x2),
       ],
+      const SizedBox(height: S.x3),
       // The one sentence that decides whether a cloud key is a reasonable
       // choice. It is here, next to the field, and not in a settings page
       // nobody opens. Private hosts only: a 100.64.0.0/10 address needs no key
       // but may not be yours.
-      Text(
-        isPrivateCoachHost(_base.text.trim())
-            ? (l?.coachLocalDataNote ??
-                'Your questions and the rows the coach reads stay on your own '
-                    'machine.')
-            : (l?.coachCloudDataNote ??
-                'Your questions and the rows the coach reads are sent to this '
-                    'endpoint. See exactly what that is on "What was sent".'),
-        style: note,
+      _PrivacyNote(
+        local: isPrivateCoachHost(_base.text.trim()),
+        lines: [
+          isPrivateCoachHost(_base.text.trim())
+              ? (l?.coachLocalDataNote ??
+                  'Your questions and the rows the coach reads stay on your own '
+                      'machine.')
+              : (l?.coachCloudDataNote ??
+                  'Your questions and the rows the coach reads are sent to this '
+                      'endpoint. See exactly what that is on "What was sent".'),
+          if (_isGemini)
+            uiText(c,
+                'On the free tier Google may use what you send to improve its products, and people may read it. In the EEA, Switzerland and the UK its paid data terms apply to free use too.'),
+        ],
       ),
-      if (_isGemini) ...[
-        const SizedBox(height: S.x2),
-        Text(
-          uiText(c,
-              'On the free tier Google may use what you send to improve its products, and people may read it. In the EEA, Switzerland and the UK its paid data terms apply to free use too.'),
-          style: note,
+      _SetupHead(
+        uiText(c, 'MODEL'),
+        action: _RefreshPill(
+          label: _loading
+              ? (l?.coachAsking ?? 'Asking…')
+              : (l?.coachListModels ?? 'List models'),
+          onTap: _loading ? null : _fetch,
         ),
-      ],
-      const SizedBox(height: S.x6),
+      ),
       if (!_isGemini || _models.length > kGeminiModels.length) ...[
         OsTextField(
           controller: _search,
@@ -1880,78 +1881,36 @@ class _CoachSetupState extends State<CoachSetup> {
             style: note,
           ),
         ],
-      ] else
-        Text(uiText(c, 'MODEL'), style: F.over.copyWith(color: p.ink3)),
-      if (shown.isNotEmpty) ...[
         const SizedBox(height: S.x2),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: ST.inset),
-          decoration: moreCard(p),
-          child: Column(children: [
-            if (_pair case final pair?)
-              AutoModelRow(
-                pair: pair,
-                selected: _auto,
-                onTap: () => setState(() {
-                  _auto = true;
-                  _model = pair.lite;
-                }),
-              ),
-            for (final m in shown.take(60))
-              Pressable(
-                onTap: () => setState(() {
-                  _model = m;
-                  _auto = false;
-                }),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: S.tap),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(
-                        m,
-                        style: F.cap.copyWith(
-                            color: m == _model && !_auto ? p.ink : p.ink2),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: S.x3),
-                    Icon(
-                      m == _model && !_auto
-                          ? LucideIcons.circleCheck
-                          : LucideIcons.circle,
-                      size: I.sm,
-                      color: m == _model && !_auto
-                          ? p.on(kCoachAccent)
-                          : p.ink3,
-                    ),
-                  ]),
-                ),
-              ),
-          ]),
-        ),
       ],
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Pressable(
-          onTap: _loading ? null : _fetch,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: S.tap),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(LucideIcons.refreshCw, size: I.sm, color: p.ink2),
-              const SizedBox(width: S.x2),
-              Text(
-                _loading
-                    ? (l?.coachAsking ?? 'Asking…')
-                    : (l?.coachListModels ?? 'List models'),
-                style: F.cap.copyWith(color: p.ink),
-              ),
-            ]),
-          ),
-        ),
-      ),
-      if (_msg != null)
+      if (shown.isNotEmpty || _pair != null)
+        Column(children: [
+          if (_pair case final pair?)
+            _ModelRow(
+              title: uiText(c, 'Auto'),
+              sub: '${modelLabel(pair.strong)} for files and harder questions, '
+                  '${modelLabel(pair.lite)} for the rest',
+              icon: LucideIcons.sparkles,
+              selected: _auto,
+              onTap: () => setState(() {
+                _auto = true;
+                _model = pair.lite;
+              }),
+            ),
+          for (final m in shown.take(60))
+            _ModelRow(
+              title: m,
+              selected: m == selectedModel,
+              onTap: () => setState(() {
+                _model = m;
+                _auto = false;
+              }),
+            ),
+        ]),
+      if (_msg != null) ...[
+        const SizedBox(height: S.x2),
         Text(coachPresentationText(l, _msg!), style: note),
+      ],
       if (_isLocal) ...[
         const SizedBox(height: S.x4),
         OsTextField(
@@ -1969,7 +1928,7 @@ class _CoachSetupState extends State<CoachSetup> {
           style: note,
         ),
       ],
-      const SizedBox(height: S.x6),
+      const SizedBox(height: S.x8),
       BigButton(
         l?.actionSave ?? 'Save',
         icon: LucideIcons.check,
@@ -1977,5 +1936,332 @@ class _CoachSetupState extends State<CoachSetup> {
         onTap: _save,
       ),
     ]);
+  }
+}
+
+/// A section's caps heading, with an action at its right end.
+class _SetupHead extends StatelessWidget {
+  final String text;
+  final Widget? action;
+  const _SetupHead(this.text, {this.action});
+
+  @override
+  Widget build(BuildContext c) => Padding(
+        padding: const EdgeInsets.only(top: S.x6, bottom: S.x3),
+        child: Row(children: [
+          Expanded(
+            child: Text(text, style: F.over.copyWith(color: P.of(c).ink3)),
+          ),
+          ?action,
+        ]),
+      );
+}
+
+class _ProviderTile {
+  final String label, sub;
+  final bool local, custom;
+  const _ProviderTile(this.label, this.sub,
+      {this.local = false, this.custom = false});
+}
+
+/// The providers as a two-column grid of tiles: a monogram, the name and
+/// one line under it; the chosen one ringed in the coach's colour.
+class _ProviderGrid extends StatelessWidget {
+  final List<_ProviderTile> tiles;
+  final int selected;
+  final ValueChanged<int> onPick;
+  const _ProviderGrid(
+      {required this.tiles, required this.selected, required this.onPick});
+
+  @override
+  Widget build(BuildContext c) => LayoutBuilder(builder: (c, box) {
+        final w = (box.maxWidth - S.x3) / 2;
+        return Wrap(
+          spacing: S.x3,
+          runSpacing: S.x3,
+          children: [
+            for (var i = 0; i < tiles.length; i++)
+              SizedBox(
+                width: w,
+                child: _ProviderCard(
+                  tile: tiles[i],
+                  selected: i == selected,
+                  onTap: () => onPick(i),
+                ),
+              ),
+          ],
+        );
+      });
+}
+
+class _ProviderCard extends StatelessWidget {
+  final _ProviderTile tile;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ProviderCard(
+      {required this.tile, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final accent = p.on(kCoachAccent);
+    final mono = tile.custom
+        ? null
+        : switch (tile.label) {
+            'Google Gemini' => 'G',
+            'Ollama' => 'Ol',
+            'LM Studio' => 'LM',
+            'OpenAI' => 'AI',
+            'Anthropic' => 'A',
+            'OpenRouter' => 'OR',
+            final l => l.substring(0, 1).toUpperCase(),
+          };
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: '${tile.label}, ${tile.sub}${selected ? ', selected' : ''}',
+      child: AnimatedContainer(
+        duration: motion(c, Motion.fast),
+        constraints: const BoxConstraints(minHeight: S.x16 + S.x4),
+        padding: const EdgeInsets.all(S.x3),
+        decoration: BoxDecoration(
+          color: selected
+              ? kCoachAccent.withValues(alpha: .12)
+              : p.ink.withValues(alpha: .05),
+          borderRadius: R.rLg,
+          border: Border.all(
+            color: selected ? accent : p.ink.withValues(alpha: .08),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Container(
+                width: S.x8,
+                height: S.x8,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? kCoachAccent.withValues(alpha: .22)
+                      : p.ink.withValues(alpha: .08),
+                  borderRadius: R.rMd,
+                ),
+                child: mono == null
+                    ? Icon(LucideIcons.plus, size: I.sm, color: p.ink)
+                    : Text(mono,
+                        textScaler: TextScaler.noScaling,
+                        style: F.over.copyWith(
+                            color: selected ? accent : p.ink)),
+              ),
+              const Spacer(),
+              if (tile.local)
+                Icon(LucideIcons.house, size: I.sm, color: p.ink3),
+              if (selected) ...[
+                const SizedBox(width: S.x1),
+                Icon(LucideIcons.circleCheck, size: I.md, color: accent),
+              ],
+            ]),
+            const SizedBox(height: S.x3),
+            Text(tile.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.dBody.copyWith(
+                    color: p.ink, fontWeight: FontWeight.w600)),
+            const SizedBox(height: S.half),
+            Text(tile.sub,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: F.cap.copyWith(color: p.ink3)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where a free key comes from, as one tappable row.
+class _KeyLinkRow extends StatelessWidget {
+  final String title, sub;
+  final VoidCallback onTap;
+  const _KeyLinkRow(
+      {required this.title, required this.sub, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: title,
+      child: Container(
+        padding: const EdgeInsets.all(S.x4),
+        decoration: BoxDecoration(
+          color: kCoachAccent.withValues(alpha: .08),
+          borderRadius: R.rLg,
+          border: Border.all(color: kCoachAccent.withValues(alpha: .25)),
+        ),
+        child: Row(children: [
+          Icon(LucideIcons.keyRound, size: I.md, color: p.on(kCoachAccent)),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: F.dBody.copyWith(
+                        color: p.ink, fontWeight: FontWeight.w600)),
+                const SizedBox(height: S.half),
+                Text(sub, style: F.cap.copyWith(color: p.ink2, height: 1.4)),
+              ],
+            ),
+          ),
+          const SizedBox(width: S.x2),
+          Icon(LucideIcons.externalLink, size: I.sm, color: p.ink2),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Where what is asked goes, under the key: a lock for your own machine, a
+/// cloud for a provider.
+class _PrivacyNote extends StatelessWidget {
+  final bool local;
+  final List<String> lines;
+  const _PrivacyNote({required this.local, required this.lines});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: S.half),
+        child: Icon(local ? LucideIcons.shieldCheck : LucideIcons.cloud,
+            size: I.sm, color: p.ink3),
+      ),
+      const SizedBox(width: S.x2),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < lines.length; i++) ...[
+              if (i > 0) const SizedBox(height: S.x2),
+              Text(lines[i],
+                  style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+            ],
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+/// "List models": a small pill beside the MODEL heading.
+class _RefreshPill extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  const _RefreshPill({required this.label, this.onTap});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: S.tap),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: S.x3, vertical: S.x1 + S.half),
+            decoration: BoxDecoration(
+              color: p.ink.withValues(alpha: .07),
+              borderRadius: R.rPill,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(LucideIcons.refreshCw, size: I.sm, color: p.ink2),
+              const SizedBox(width: S.x1 + S.half),
+              Text(label, style: F.cap.copyWith(color: p.ink)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One model to pick: its id (or "Auto" and what it does), a radio dot at
+/// the end; the chosen row tinted.
+class _ModelRow extends StatelessWidget {
+  final String title;
+  final String? sub;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ModelRow({
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.sub,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final accent = p.on(kCoachAccent);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x2),
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: selected ? '$title, selected' : title,
+        child: AnimatedContainer(
+          duration: motion(c, Motion.fast),
+          constraints: const BoxConstraints(minHeight: S.tap + S.x1),
+          padding: const EdgeInsets.symmetric(
+              horizontal: S.x4, vertical: S.x3),
+          decoration: BoxDecoration(
+            color: selected
+                ? kCoachAccent.withValues(alpha: .12)
+                : p.ink.withValues(alpha: .05),
+            borderRadius: R.rLg,
+            border: Border.all(
+              color: selected ? accent : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Row(children: [
+            if (icon != null) ...[
+              Icon(icon, size: I.md, color: selected ? accent : p.ink2),
+              const SizedBox(width: S.x3),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: F.dBody.copyWith(
+                          color: selected ? p.ink : p.ink2,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500)),
+                  if (sub != null) ...[
+                    const SizedBox(height: S.half),
+                    Text(sub!, style: F.cap.copyWith(color: p.ink3)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: S.x3),
+            Icon(
+              selected ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: I.md,
+              color: selected ? accent : p.ink3,
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
