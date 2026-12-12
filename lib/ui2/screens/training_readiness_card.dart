@@ -128,12 +128,18 @@ class TrainingReadinessCard extends StatefulWidget {
 }
 
 class _TrainingReadinessCardState extends State<TrainingReadinessCard> {
+  /// The last answer per day. The strain page's list drops this card
+  /// when it scrolls out of sight and builds it again on the way back: with
+  /// nothing to show while it reloaded it came back zero-high, so the card
+  /// vanished and the page jumped. Now it comes back at once, at full height.
+  static final Map<String, TrainingReadiness> _last = {};
+
   Future<TrainingReadiness>? _f;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _f ??= widget.load?.call() ??
+    _f ??= (widget.load?.call() ??
         () {
           LocalRepository? repo;
           try {
@@ -143,12 +149,17 @@ class _TrainingReadinessCardState extends State<TrainingReadinessCard> {
               ? Future.value(
                   const TrainingReadiness(score: null, factors: {}))
               : loadTrainingReadiness(repo, widget.day, DateTime.now());
-        }();
+        }())
+        .then((r) {
+      if (_last.length > 7) _last.clear();
+      return _last[widget.day] = r;
+    });
   }
 
   @override
   Widget build(BuildContext c) => FutureBuilder<TrainingReadiness>(
         future: _f,
+        initialData: _last[widget.day],
         builder: (c, snap) {
           final r = snap.data;
           if (r == null || r.factors.isEmpty) return const SizedBox.shrink();
@@ -183,6 +194,8 @@ class TrainingReadinessView extends StatelessWidget {
     ];
 
     return Surface(
+      color: p.card,
+      elevation: 0,
       pad: const EdgeInsets.fromLTRB(S.x5, S.x2 + S.hair, S.x5, S.x4 + S.hair),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

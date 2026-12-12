@@ -137,11 +137,10 @@ class _UpdateDialogState extends State<UpdateDialog> {
                             color: DC.ink, fontWeight: FontWeight.w600)),
                     const SizedBox(height: S.x3),
                     Container(
-                      padding: const EdgeInsets.all(kDialPad),
+                      padding: const EdgeInsets.fromLTRB(
+                          kDialPad, kDialPad + S.x1, kDialPad, kDialPad + S.x1),
                       decoration: dialCard(DC.well),
-                      child: Text(notes,
-                          style:
-                              F.dText.copyWith(color: DC.body, height: 1.45)),
+                      child: ReleaseNotesView(notes),
                     ),
                   ],
                 ],
@@ -337,4 +336,121 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WavePainter o) => o.value != value || o.phase != phase;
+}
+
+
+/// Release notes as the sheet lays them out: the headline, then one item per
+/// change. Read from the commit message the build was made from.
+typedef ReleaseNotes = ({String? title, List<String> items});
+
+final _emoji = RegExp(
+  r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}'
+  r'\u{2300}-\u{23FF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]',
+  unicode: true,
+);
+final _itemMark = RegExp(r'^\s*(?:\d+[.)]|[-*•])\s+');
+
+/// Splits [notes] into a headline and items. Numbered or bulleted lines each
+/// start an item, a plain line after an item carries on that item, and
+/// emoji are dropped wherever they are. A first line that is not an item is
+/// the headline.
+ReleaseNotes parseReleaseNotes(String notes) {
+  String? title;
+  final items = <String>[];
+  var inItems = false;
+  for (final raw in notes.split('\n')) {
+    final line = raw.replaceAll(_emoji, '').replaceAll(RegExp(r'\s{2,}'), ' ');
+    if (line.trim().isEmpty) continue;
+    if (_itemMark.hasMatch(line)) {
+      items.add(line.replaceFirst(_itemMark, '').trim());
+      inItems = true;
+    } else if (!inItems && title == null && items.isEmpty) {
+      title = line.trim();
+    } else if (inItems) {
+      items[items.length - 1] = '${items.last} ${line.trim()}';
+    } else {
+      items.add(line.trim());
+    }
+  }
+  return (title: title, items: items);
+}
+
+/// One item's text in spans: `**bold**` where the notes mark it, and
+/// otherwise the lead phrase before a colon (a short one, up to six words)
+/// in bold as the item's keyword.
+List<TextSpan> releaseItemSpans(String item, TextStyle bold) {
+  if (item.contains('**')) {
+    final parts = item.split('**');
+    return [
+      for (var i = 0; i < parts.length; i++)
+        if (parts[i].isNotEmpty)
+          TextSpan(text: parts[i], style: i.isOdd ? bold : null),
+    ];
+  }
+  final colon = item.indexOf(': ');
+  if (colon > 0) {
+    final lead = item.substring(0, colon + 1);
+    if (lead.split(' ').length <= 6) {
+      return [
+        TextSpan(text: lead, style: bold),
+        TextSpan(text: item.substring(colon + 1)),
+      ];
+    }
+  }
+  return [TextSpan(text: item)];
+}
+
+class ReleaseNotesView extends StatelessWidget {
+  final String notes;
+  const ReleaseNotesView(this.notes, {super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final n = parseReleaseNotes(notes);
+    final text = F.dText.copyWith(color: DC.body, height: 1.5);
+    final bold = text.copyWith(color: DC.ink, fontWeight: FontWeight.w700);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (n.title != null) ...[
+          Text(
+            n.title!,
+            style: F.dTextHead.copyWith(color: DC.ink),
+          ),
+          if (n.items.isNotEmpty) const SizedBox(height: S.x4),
+        ],
+        for (var i = 0; i < n.items.length; i++) ...[
+          if (i > 0) const SizedBox(height: S.x4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The dot sits on the first line's middle.
+              Padding(
+                padding: EdgeInsets.only(
+                  top: (text.fontSize ?? 15) * (text.height ?? 1.5) / 2 - 4,
+                  right: S.x3,
+                ),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: DC.ink,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    style: text,
+                    children: releaseItemSpans(n.items[i], bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 }

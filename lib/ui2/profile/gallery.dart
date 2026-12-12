@@ -19,6 +19,7 @@
 // Nothing here reads the database, the band or the repository: a gallery that
 // needs data is a gallery nobody opens on a fresh install.
 
+import '../components/update_dialog.dart' show ReleaseNotesView;
 import '../community/community.dart' show CommunityAvatar, TeamBanner, TeamLogo;
 import 'dart:convert';
 import 'dart:math';
@@ -947,6 +948,10 @@ Map<String, Widget> _chartCases() {
     'hc_setup_motion':
         const HcSetupMotion(app: 'Oura', device: DeviceKind.ring),
     'hc_setup_frame': const HcSetupFrame(app: 'Oura', t: .5),
+    'release_notes': const ReleaseNotesView(
+        'Faster coach, new labs card\n\n'
+        '1. Faster answers: the coach thinks less before replying.\n'
+        '2. **Labs** card on the Health tab with a ring of every biomarker.'),
     'import_hub': SizedBox(
       height: 560,
       child: ImportHubView(

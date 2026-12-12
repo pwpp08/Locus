@@ -45,6 +45,7 @@ import '../compute/quiet_level.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/local_repository.dart';
+import '../import/strava_share.dart' show StravaShare;
 import '../gps/gps_source.dart';
 import '../gps/route_tracker.dart';
 import '../gps/route_types.dart';
@@ -1064,6 +1065,10 @@ class WorkoutController {
     if (_healthSyncEnabled()) {
       unawaited(_exportToHealth(sessionRow));
     }
+    // Shared to Strava when the person turned that on for this kind; a no-op
+    // otherwise, and never in the way of the save.
+    unawaited(StravaShare.shareSessionId(id,
+        route: (sid) async => _repo()?.getWorkoutRoute(sid)));
     activeWorkout = null;
     // The draft (and its pause) belongs to this session. Ended from the Live
     // Activity or a double-tap, a paused draft used to outlive it and freeze

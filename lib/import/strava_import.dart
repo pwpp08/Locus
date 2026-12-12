@@ -26,6 +26,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/db.dart';
@@ -46,6 +47,11 @@ const int kStravaWindowDays = 90;
 
 /// What the person has to grant: reading their activities.
 const String kStravaScope = 'activity:read';
+
+/// What sharing needs on top: uploading activities. Asked for together with
+/// [kStravaScope]; the person can untick it on Strava's page, and then only
+/// the import works.
+const String kStravaWriteScope = 'activity:write';
 
 /// Small storage seam, so the account is tested without a keystore.
 abstract interface class TokenStore {
@@ -73,12 +79,12 @@ Uri stravaAuthorizeUrl(String clientId, String state) =>
       'redirect_uri': kStravaRedirect,
       'response_type': 'code',
       'approval_prompt': 'auto',
-      'scope': kStravaScope,
+      'scope': '$kStravaScope,$kStravaWriteScope',
       'state': state,
     });
 
-/// What a callback link carried.
-typedef StravaCallback = ({String? code, String? error});
+/// What a callback link carried: the code, the scopes granted, or why not.
+typedef StravaCallback = ({String? code, String? error, String scope});
 
 /// The code in a callback link, or the reason there is none. Null when the link
 /// is not ours or its state is not the one this sign-in made (a stale or forged
@@ -87,18 +93,21 @@ StravaCallback? parseStravaCallback(Uri uri, String state) {
   if (uri.host != kStravaHost) return null;
   if (uri.queryParameters['state'] != state) return null;
   final err = uri.queryParameters['error'];
-  if (err != null) return (code: null, error: 'Strava said: $err');
+  if (err != null) return (code: null, error: 'Strava said: $err', scope: '');
   final code = uri.queryParameters['code'];
-  if (code == null || code.isEmpty) return (code: null, error: 'No code came back.');
+  if (code == null || code.isEmpty) {
+    return (code: null, error: 'No code came back.', scope: '');
+  }
   // The person can untick the activity permission on Strava's page.
   final scope = uri.queryParameters['scope'] ?? '';
   if (!scope.split(',').contains(kStravaScope)) {
     return (
       code: null,
-      error: 'Allow Locus to view your activities, then try again.'
+      error: 'Allow Locus to view your activities, then try again.',
+      scope: scope,
     );
   }
-  return (code: code, error: null);
+  return (code: code, error: null, scope: scope);
 }
 
 /// "Run" → "RUN", "TrailRun" → "TRAIL_RUN": the shape a health store's
@@ -112,12 +121,16 @@ String stravaKind(String sport) => sport
 /// kept only when Strava gave a figure above zero. Energy is left out: the list carries
 /// kilojoules of work, which is not calories burned.
 @visibleForTesting
-List<ImportedWorkoutRow> stravaRowsFrom(Object? json) {
+List<ImportedWorkoutRow> stravaRowsFrom(Object? json,
+    {Set<String> ours = const {}}) {
   if (json is! List) return const [];
   final out = <ImportedWorkoutRow>[];
   for (final a in json) {
     if (a is! Map) continue;
     final id = a['id'];
+    // Our own workouts, shared to Strava, are not brought back as Strava's.
+    if (ours.contains('$id')) continue;
+    if ('${a['external_id'] ?? ''}'.startsWith('locus-')) continue;
     final start = DateTime.tryParse('${a['start_date'] ?? ''}');
     final secs = (a['elapsed_time'] as num?)?.toInt();
     if (id == null || start == null || secs == null) continue;
@@ -172,6 +185,7 @@ class StravaAccount {
   static const _kAccess = 'strava_access';
   static const _kRefresh = 'strava_refresh';
   static const _kExpires = 'strava_expires';
+  static const _kScope = 'strava_scope';
 
   /// The client in use: the build's, else the one the person pasted.
   Future<({String id, String secret})?> credentials() async {
@@ -193,6 +207,14 @@ class StravaAccount {
   Future<bool> connected() async =>
       (await _store.read(_kRefresh))?.isNotEmpty ?? false;
 
+  /// Whether the sign-in granted uploading (a connection made before sharing
+  /// existed did not).
+  Future<bool> canWrite() async =>
+      ((await _store.read(_kScope)) ?? '').split(',').contains(kStravaWriteScope);
+
+  /// A valid access token, refreshed when needed; null when not signed in.
+  Future<String?> accessToken() => _token();
+
   /// Opens Strava's sign-in and waits for the code to come back, then trades it
   /// for tokens. Returns null on success, else a sentence for the person.
   Future<String?> signIn({Duration wait = const Duration(minutes: 5)}) async {
@@ -213,6 +235,7 @@ class StravaAccount {
       }
       final got = (await cb)!;
       if (got.code == null) return got.error;
+      await _store.write(_kScope, got.scope);
       return await _tokens({
         'client_id': cred.id,
         'client_secret': cred.secret,
@@ -235,7 +258,7 @@ class StravaAccount {
             headers: {'Authorization': 'Bearer $token'});
       } catch (_) {/* local sign-out is what matters */}
     }
-    for (final k in [_kAccess, _kRefresh, _kExpires]) {
+    for (final k in [_kAccess, _kRefresh, _kExpires, _kScope]) {
       await _store.delete(k);
     }
   }
@@ -294,6 +317,7 @@ class StravaAccount {
               .millisecondsSinceEpoch ~/
           1000;
       final rows = <ImportedWorkoutRow>[];
+      final ours = await _ours();
       for (var page = 1; page <= 10; page++) {
         final r = await _http.get(
             Uri.https('www.strava.com', '/api/v3/athlete/activities', {
@@ -313,7 +337,7 @@ class StravaAccount {
           return StravaResult(error: 'Strava answered ${r.statusCode}.');
         }
         final list = jsonDecode(r.body);
-        final got = stravaRowsFrom(list);
+        final got = stravaRowsFrom(list, ours: ours);
         rows.addAll(got);
         if (list is! List || list.length < 100) break;
       }
@@ -329,6 +353,16 @@ class StravaAccount {
     } catch (e) {
       debugPrint('[strava] sync: $e');
       return const StravaResult(error: 'Could not reach Strava.');
+    }
+  }
+
+  /// Strava ids of our own uploads (strava_share.dart keeps them).
+  static Future<Set<String>> _ours() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return (p.getStringList('strava_uploaded_ids') ?? const []).toSet();
+    } catch (_) {
+      return const {};
     }
   }
 

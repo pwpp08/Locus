@@ -543,12 +543,14 @@ class BandMotionStepsRow extends StatelessWidget {
       LucideIcons.watch,
       'From $bandLabel’s motion',
       sub,
-      () => _explain(c, value),
+      () => explain(c, estimate),
     );
   }
 
-  void _explain(BuildContext c, int? value) {
+  /// How the estimate is made, with its figure when there is one.
+  static void explain(BuildContext c, Map<String, dynamic> estimate) {
     final p = P.of(c);
+    final value = (estimate['value'] as num?)?.toInt();
     final walking = (estimate['walking_min'] as num?)?.toInt();
     final cadence = (estimate['cadence_spm'] as num?)?.toInt();
     final learned = (estimate['calibration_min'] as num?)?.toInt();

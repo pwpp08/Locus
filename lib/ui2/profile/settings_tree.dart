@@ -31,6 +31,7 @@ import '../../state/units_controller.dart';
 import '../community/community.dart' show CommunityScreen;
 import 'privacy_parts.dart';
 import 'import_hub.dart' show ImportHubScreen;
+import 'strava_screens.dart' show IntegrationsScreen;
 import '../screens/coach.dart'
     show CoachSetup, foodModelOptions, kGeminiModels, openCoachSheet;
 import '../screens/ai_sent_screen.dart' show openAiSent;
@@ -732,28 +733,40 @@ class IntegrationsSettings extends StatelessWidget {
     final app = c.watch<AppState>();
     final l = AppLocalizations.of(c);
     final store = app.healthStoreName;
-    return settingsPage(c, 'Integrations', [
-      settingsGroup(c, 'Health store', [
+    return IntegrationsScreen(
+      storeName: store,
+      healthStore: const HealthStoreSettings(),
+      more: [
+        MoreRow(LucideIcons.upload, 'Import WHOOP data',
+            onTap: () => goto(c, const WhoopImportScreen())),
+        MoreRow(LucideIcons.workflow,
+            l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
+            onTap: () => goto(c, const AutomationSettings())),
+      ],
+    );
+  }
+}
+
+/// The phone's health store, opened from the card at the top of
+/// Integrations: writing to it, and reading its history in.
+class HealthStoreSettings extends StatelessWidget {
+  const HealthStoreSettings({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final app = c.watch<AppState>();
+    final l = AppLocalizations.of(c);
+    final store = app.healthStoreName;
+    return settingsPage(c, store, [
+      settingsGroup(c, '', [
         SetRow(LucideIcons.heartPulse, C.dialStrain,
             l?.settingsWriteToHealthStoreRowTitle(store) ?? 'Write to $store',
             sub: healthSyncSub(c, app.healthSyncEnabled, app.healthState, store),
             switchValue: app.healthSyncEnabled,
             onTap: () => toggleHealthSync(app)),
-      ]),
-      settingsGroup(c, 'Other apps', [
         SetRow(LucideIcons.download, C.dialStrain, 'Import your history',
-            sub: '$store and Strava: workouts, sleep, steps and heart rate',
+            sub: 'Workouts, sleep, steps and heart rate from $store',
             onTap: () => goto(c, const ImportHubScreen())),
-        SetRow(LucideIcons.upload, C.dialStrain, 'Import WHOOP data',
-            sub: 'Your recovery, sleep, strain and workouts from a WHOOP '
-                'export',
-            onTap: () => goto(c, const WhoopImportScreen())),
-        SetRow(LucideIcons.workflow, C.dialStrain,
-            l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
-            sub: l?.settingsTaskerShortcutsRowSub ??
-                'Android only for events out. iOS can buzz the band '
-                    'but cannot be triggered by it',
-            onTap: () => goto(c, const AutomationSettings())),
       ]),
     ]);
   }

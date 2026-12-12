@@ -503,6 +503,12 @@ class ProfileHeaderView extends StatelessWidget {
         ],
         if (levelCard != null || ageCard != null) ...[
           const SizedBox(height: PF.toCards),
+          if (ageCard == null && stand != null)
+            _LevelRowCard(
+              stand: stand,
+              onTap: onLevel,
+            )
+          else
           IntrinsicHeight(
             child:
                 Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -721,6 +727,62 @@ class _SquareCard extends StatelessWidget {
               ),
             ),
           ]),
+        ),
+      );
+}
+
+/// The level on its own, as a member page shows it: the badge on the left,
+/// LEVEL n and the recoveries beside it.
+class _LevelRowCard extends StatelessWidget {
+  final LevelStanding stand;
+  final VoidCallback? onTap;
+  const _LevelRowCard({required this.stand, required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: 'Level ${stand.level}, ${stand.recoveries} recoveries',
+        child: Container(
+          constraints: const BoxConstraints(minHeight: PF.levelRowH),
+          padding: const EdgeInsets.symmetric(horizontal: PF.cardPadX),
+          decoration: _cardGround(),
+          child: ExcludeSemantics(
+            child: Row(children: [
+              SizedBox(
+                width: PF.levelRowBadge,
+                height: PF.levelRowBadge,
+                child: OverflowBox(
+                  maxWidth: PF.levelRowBadge * LV.box,
+                  maxHeight: PF.levelRowBadge * LV.box,
+                  child: LevelBadge(
+                    level: stand.level,
+                    unlocked: true,
+                    current: true,
+                    size: PF.levelRowBadge * .64,
+                  ),
+                ),
+              ),
+              const SizedBox(width: PF.editGap),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('LEVEL ${stand.level}',
+                        maxLines: 1,
+                        style: PF.cardTitle.copyWith(color: DC.pure)),
+                    const SizedBox(height: PF.titleToSub),
+                    Text(
+                        '${stand.recoveries} '
+                        '${stand.recoveries == 1 ? 'Recovery' : 'Recoveries'}',
+                        maxLines: 1,
+                        style: PF.cardSub.copyWith(color: PF.soft)),
+                  ],
+                ),
+              ),
+              if (onTap != null) _chevron,
+            ]),
+          ),
         ),
       );
 }

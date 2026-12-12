@@ -120,27 +120,31 @@ class _TeamScreenState extends State<TeamScreen> {
     if (done == true && mounted) Navigator.of(context).maybePop();
   }
 
+  /// The board tab's colour, for the underline under it.
+  Color _boardInk = C.dialStrain;
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final tabs = _tabs;
-    // The banner sits behind the header and the tabs, as on the reference;
-    // INFO lets it run on down the page under the logo.
+    // On a board the bar is solid and the banner sits under it with the
+    // filter over its foot (refs/team_board_hu); INFO keeps the banner
+    // running behind the bar and on down the page under the logo.
     final top = MediaQuery.paddingOf(c).top;
-    const headH = S.x12 + S.x2;
-    const tabsH = S.x10;
+    const headH = TB.headH;
+    const tabsH = TB.tabsH;
     final chrome = top + headH + tabsH;
     final info = _tab == _Tab.info;
+    void ink(Color k) {
+      if (mounted && k != _boardInk) setState(() => _boardInk = k);
+    }
+    final lineInk = switch (_tab) {
+      _Tab.strain || _Tab.recovery || _Tab.sleep => _boardInk,
+      _ => p.ink,
+    };
     return Scaffold(
+      backgroundColor: info ? null : TB.page,
       body: Stack(children: [
-        if (!info)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: _Backdrop(TeamBanner(_team.banner),
-                height: chrome + S.x4, strength: .45),
-          ),
         Positioned.fill(
           child: info
               ? _InfoTab(
@@ -156,76 +160,108 @@ class _TeamScreenState extends State<TeamScreen> {
                         key: const ValueKey('strain'),
                         team: _team,
                         people: _people,
-                        metric: BoardMetric.strain),
+                        metric: BoardMetric.strain,
+                        onInk: ink),
                     _Tab.recovery => _BoardTab(
                         key: const ValueKey('recovery'),
                         team: _team,
                         people: _people,
-                        metric: BoardMetric.recovery),
+                        metric: BoardMetric.recovery,
+                        onInk: ink),
                     _ => _BoardTab(
                         key: const ValueKey('sleep'),
                         team: _team,
                         people: _people,
-                        metric: BoardMetric.sleep),
+                        metric: BoardMetric.sleep,
+                        onInk: ink),
                   },
                 ),
         ),
         Positioned(
-          top: top,
+          top: 0,
           left: 0,
           right: 0,
-          child: Column(children: [
-            SizedBox(
-              height: headH,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: S.x2),
+          child: Container(
+            color: info ? null : TB.bar,
+            padding: EdgeInsets.only(top: top),
+            child: Column(children: [
+              SizedBox(
+                height: headH,
                 child: Row(children: [
-                  _RingButton(LucideIcons.chevronLeft, 'Back',
+                  const SizedBox(width: TB.backLeft - (S.tap - TB.icon) / 2),
+                  _BarIcon(LucideIcons.arrowLeft, 'Back',
                       () => Navigator.maybePop(c)),
                   Expanded(
                     child: Text(_team.name.toUpperCase(),
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: CM.head.copyWith(color: p.ink)),
+                        style: TB.title.copyWith(color: DC.pure)),
                   ),
-                  _RingButton(LucideIcons.ellipsis, 'Team options', _menu),
+                  _BarIcon(LucideIcons.ellipsisVertical, 'Team options', _menu),
+                  const SizedBox(width: TB.dotsRight - (S.tap - TB.icon) / 2),
                 ]),
               ),
-            ),
-            SizedBox(
-              height: tabsH,
-              child: Row(children: [
-                for (final t in tabs)
-                  Expanded(
-                    child: Pressable(
-                      onTap: () => setState(() => _tab = t),
-                      semanticLabel: t.name,
-                      child: Center(
-                        child: IntrinsicWidth(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(t.name.toUpperCase(),
-                                  style: CM.tab.copyWith(
-                                      color: t == _tab ? p.ink : p.ink3)),
-                              const SizedBox(height: S.x1),
+              SizedBox(
+                height: tabsH,
+                child: LayoutBuilder(builder: (c, box) {
+                  final w = (box.maxWidth / tabs.length).clamp(0.0, TB.tabW);
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final t in tabs)
+                        SizedBox(
+                          width: w,
+                          child: Pressable(
+                            onTap: () => setState(() => _tab = t),
+                            semanticLabel: t.name,
+                            child: Column(children: [
+                              Expanded(
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(t.name.toUpperCase(),
+                                        maxLines: 1,
+                                        style: TB.tab.copyWith(
+                                            color: t == _tab
+                                                ? DC.pure
+                                                : TB.tabInk)),
+                                  ),
+                                ),
+                              ),
                               Container(
-                                  height: S.half,
-                                  color: t == _tab ? p.ink : null),
-                            ],
+                                  height: TB.underline,
+                                  color: t == _tab ? lineInk : null),
+                            ]),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-          ]),
+                    ],
+                  );
+                }),
+              ),
+            ]),
+          ),
         ),
       ]),
     );
   }
+}
+
+/// A bare icon in the team bar (back, ⋮), tap-sized.
+class _BarIcon extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _BarIcon(this.icon, this.label, this.onTap);
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: SizedBox.square(
+            dimension: S.tap,
+            child: Icon(icon, size: TB.icon, color: DC.pure)),
+      );
 }
 
 /// INFO: the banner under the header, logo and name over its foot, about,

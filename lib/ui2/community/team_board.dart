@@ -9,8 +9,15 @@ class _BoardTab extends StatefulWidget {
   final CommunityTeam team;
   final List<TeamPerson> people;
   final BoardMetric metric;
+
+  /// Told the board's colour, for the bar's underline.
+  final ValueChanged<Color>? onInk;
   const _BoardTab(
-      {super.key, required this.team, required this.people, required this.metric});
+      {super.key,
+      required this.team,
+      required this.people,
+      required this.metric,
+      this.onInk});
 
   @override
   State<_BoardTab> createState() => _BoardTabState();
@@ -62,19 +69,13 @@ class _BoardTabState extends State<_BoardTab> {
     }
   }
 
-  Color get _ink => switch (widget.metric) {
-        BoardMetric.strain => C.dialStrain,
-        BoardMetric.recovery => C.recGreen,
-        BoardMetric.sleep => C.dialSleep,
-      };
-
   String get _metricName => switch (widget.metric) {
         BoardMetric.strain => 'Day Strain',
         BoardMetric.recovery => 'Recovery',
         BoardMetric.sleep => 'Sleep Performance',
       };
 
-  static const _wd = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+  static const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = [
     'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
     'September', 'October', 'November', 'December',
@@ -84,19 +85,19 @@ class _BoardTabState extends State<_BoardTab> {
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 
   String get _windowText {
-    if (_isToday && _period == BoardPeriod.day) return 'TODAY';
+    if (_isToday && _period == BoardPeriod.day) return 'Today';
     final (f, t) = _period.window(_anchor);
     return switch (_period) {
       BoardPeriod.day => '${_wd[f.weekday - 1]}, ${_dm(f)}',
       BoardPeriod.week =>
         '${_wd[f.weekday - 1]}, ${_dm(f)} - ${_wd[t.weekday - 1]}, ${_dm(t)}',
-      BoardPeriod.month => '${_months[f.month - 1]} ${f.year}'.toUpperCase(),
+      BoardPeriod.month => '${_months[f.month - 1]} ${f.year}',
     };
   }
 
   String _clock(DateTime t) {
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    return '$h:${t.minute.toString().padLeft(2, '0')}${t.hour < 12 ? 'AM' : 'PM'}';
+    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
   }
 
   Future<void> _filter() async {
@@ -115,6 +116,96 @@ class _BoardTabState extends State<_BoardTab> {
     await _load();
   }
 
+  /// The board's colour: the bar's underline, its name and average, and
+  /// the rows' rings and figures. Recovery takes its average's colour.
+  Color _inkFor(double? avg) => switch (widget.metric) {
+        BoardMetric.strain => C.dialStrain,
+        BoardMetric.recovery => avg == null ? C.recYellow : _recoveryInk(avg),
+        BoardMetric.sleep => TB.sleep,
+      };
+
+  Color? _told;
+  void _tell(Color ink) {
+    if (_told == ink) return;
+    _told = ink;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onInk?.call(ink);
+    });
+  }
+
+  /// The banner with the filter, the window pills and the board's name and
+  /// average over its foot.
+  Widget _top(BuildContext c, double? avg, DateTime? updated, Color ink) {
+    return Stack(children: [
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        height: TB.banner,
+        child: Stack(fit: StackFit.expand, children: [
+          TeamBanner(widget.team.banner),
+          const ColoredBox(color: TB.bannerDim),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [TB.barShade, TB.pageClear, TB.pageClear, TB.page],
+                stops: [0, .08, .55, 1],
+              ),
+            ),
+          ),
+        ]),
+      ),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: TB.toFilter),
+        Padding(
+          padding: const EdgeInsets.only(left: TB.filterLeft, right: TB.pillsRight),
+          child: Row(children: [
+            _FilterRing(onTap: _filter),
+            const SizedBox(width: TB.filterGap),
+            Expanded(
+              child: _isToday
+                  ? _BoardPills(
+                      [for (final x in BoardPeriod.values) x.label],
+                      _period.index,
+                      (i) {
+                        setState(() => _period = BoardPeriod.values[i]);
+                        _load();
+                      },
+                    )
+                  : _BoardPills(const ['BACK TO TODAY'], 0, (_) {
+                      setState(() => _anchor = DateTime.now());
+                      _load();
+                    }),
+            ),
+          ]),
+        ),
+        const SizedBox(height: TB.toHead),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: TB.headX),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_metricName, style: TB.head.copyWith(color: ink)),
+                if (avg != null)
+                  Text('${boardValue(widget.metric, avg)} avg',
+                      style: TB.sub.copyWith(color: ink.withValues(alpha: .72))),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(_windowText, style: TB.head.copyWith(color: DC.pure)),
+              if (updated != null)
+                Text('Last updated: ${_clock(updated)}',
+                    style: TB.sub.copyWith(color: TB.updatedInk)),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: TB.toRows),
+      ]),
+    ]);
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -126,6 +217,8 @@ class _BoardTabState extends State<_BoardTab> {
             BoardActivity(a.userId, a.day, a.kind, strain: a.strain, calories: a.calories),
         ]);
     final avg = boardAverage(rows);
+    final ink = _inkFor(avg);
+    _tell(ink);
     final updated = _scores
         .map((s) => s.updatedAt)
         .whereType<DateTime>()
@@ -133,159 +226,98 @@ class _BoardTabState extends State<_BoardTab> {
     final people = {for (final m in widget.people) m.id: m};
     final me = _svc.myId;
     final myIndex = rows.indexWhere((r) => r.userId == me);
-    return Column(children: [
-      // The filter, and DAILY / MON - SUN / MONTHLY or BACK TO TODAY.
-      Padding(
-        padding: const EdgeInsets.fromLTRB(S.gutter, S.x8, S.gutter, 0),
-        child: Row(children: [
-          _RingButton(LucideIcons.listFilter, 'Filter', _filter),
-          const SizedBox(width: S.x2),
-          Expanded(
-            child: _isToday
-                ? _OutlineSegments(
-                    [for (final x in BoardPeriod.values) x.label],
-                    _period.index,
-                    (i) {
-                      setState(() => _period = BoardPeriod.values[i]);
-                      _load();
-                    },
-                  )
-                : Pressable(
-                    onTap: () {
-                      setState(() => _anchor = DateTime.now());
-                      _load();
-                    },
-                    semanticLabel: 'Back to today',
-                    child: SizedBox(
-                      height: S.tap,
-                      child: Center(
-                        child: Container(
-                          height: CM.back,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: R.rPill,
-                            border: Border.all(color: p.ink, width: S.hair),
-                          ),
-                          child: Text('BACK TO TODAY',
-                              style: CM.caps.copyWith(color: p.ink)),
-                        ),
-                      ),
+    final top = _top(c, avg, updated, ink);
+    final Widget? note = _loading
+        ? const Padding(
+            padding: EdgeInsets.only(top: S.x8),
+            child: Center(child: CircularProgressIndicator.adaptive()))
+        : _error != null
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: S.gutter),
+                child: StatusCard('The board did not load', _error!,
+                    fix: 'Try again', icon: LucideIcons.cloudOff, onFix: _load),
+              )
+            : rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(S.gutter, S.x8, S.gutter, 0),
+                    child: Text(
+                      'Nobody has a ${_metricName.toLowerCase()} figure for '
+                      '${_isToday && _period == BoardPeriod.day ? 'today' : 'this window'} yet.',
+                      textAlign: TextAlign.center,
+                      style: F.body.copyWith(color: p.ink3),
                     ),
-                  ),
+                  )
+                : null;
+    final pinned = note == null && myIndex >= 5;
+    return ColoredBox(
+      color: TB.page,
+      child: Stack(children: [
+        RefreshIndicator.adaptive(
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: EdgeInsets.only(
+                bottom: (pinned ? TB.row : 0) + S.x10 + MediaQuery.paddingOf(c).bottom),
+            itemCount: 1 + (note != null ? 1 : rows.length),
+            itemBuilder: (c, i) {
+              if (i == 0) return top;
+              if (note != null) return note;
+              final r = rows[i - 1];
+              return _BoardRowView(
+                rank: i,
+                row: r,
+                person: people[r.userId],
+                metric: widget.metric,
+                period: _period,
+                ink: ink,
+              );
+            },
           ),
-        ]),
-      ),
-      const SizedBox(height: S.x2),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: S.gutter),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_metricName.toUpperCase(),
-                  style: CM.caps.copyWith(color: p.on(_ink))),
-              if (avg != null)
-                Text('${boardValue(widget.metric, avg)} avg',
-                    style: CM.line.copyWith(color: p.on(_ink).withValues(alpha: .8))),
-            ]),
+        ),
+        if (pinned)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              color: TB.bar,
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(c).bottom),
+              child: _BoardRowView(
+                rank: myIndex + 1,
+                row: rows[myIndex],
+                person: people[me],
+                metric: widget.metric,
+                period: _period,
+                ink: ink,
+              ),
+            ),
           ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(_windowText, style: CM.caps.copyWith(color: p.ink)),
-            if (updated != null)
-              Text('Last Updated: ${_clock(updated)}',
-                  style: CM.line.copyWith(color: p.ink3)),
-          ]),
-        ]),
-      ),
-      const SizedBox(height: S.x2),
-      Expanded(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator.adaptive())
-            : _error != null
-                ? ListView(padding: const EdgeInsets.all(S.gutter), children: [
-                    StatusCard('The board did not load', _error!,
-                        fix: 'Try again', icon: LucideIcons.cloudOff, onFix: _load),
-                  ])
-                : rows.isEmpty
-                    ? ListView(padding: const EdgeInsets.all(S.gutter), children: [
-                        const SizedBox(height: S.x8),
-                        Text(
-                          'Nobody has a ${_metricName.toLowerCase()} figure for '
-                          '${_isToday && _period == BoardPeriod.day ? 'today' : 'this window'} yet.',
-                          textAlign: TextAlign.center,
-                          style: F.body.copyWith(color: p.ink3),
-                        ),
-                      ])
-                    : Stack(children: [
-                        RefreshIndicator.adaptive(
-                          onRefresh: _load,
-                          child: ListView.builder(
-                            padding: EdgeInsets.fromLTRB(S.gutter, S.x2, S.gutter,
-                                myIndex >= 5 ? S.x16 * 2 : S.x10),
-                            itemCount: rows.length,
-                            itemBuilder: (c, i) => _BoardRowView(
-                              rank: i + 1,
-                              row: rows[i],
-                              person: people[rows[i].userId],
-                              metric: widget.metric,
-                              period: _period,
-                            ),
-                          ),
-                        ),
-                        if (myIndex >= 5)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              color: C.char,
-                              padding: EdgeInsets.fromLTRB(S.gutter, S.x2, S.gutter,
-                                  S.x2 + MediaQuery.paddingOf(c).bottom),
-                              child: _BoardRowView(
-                                rank: myIndex + 1,
-                                row: rows[myIndex],
-                                person: people[me],
-                                metric: widget.metric,
-                                period: _period,
-                                compact: true,
-                              ),
-                            ),
-                          ),
-                      ]),
-      ),
-    ]);
+      ]),
+    );
   }
 }
 
-/// "1. Josh Atkins 20.6 / Running 20.6 / 3,720 Calories".
+/// "1. JOSH ATKINS 20.6 / Running 20.6 / 3,720 Calories": a fixed-height row,
+/// the ringed picture on the left.
 class _BoardRowView extends StatelessWidget {
   final int rank;
   final BoardRow row;
   final TeamPerson? person;
   final BoardMetric metric;
   final BoardPeriod period;
-  final bool compact;
+
+  /// The board's colour; recovery rows take their own score's.
+  final Color ink;
   const _BoardRowView({
     required this.rank,
     required this.row,
     required this.person,
     required this.metric,
     required this.period,
-    this.compact = false,
+    required this.ink,
   });
-
-  Color _valueInk(P p) => switch (metric) {
-        BoardMetric.strain => C.dialStrain,
-        BoardMetric.sleep => C.dialSleep,
-        BoardMetric.recovery => row.headline >= 67
-            ? C.recGreen
-            : row.headline >= 34
-                ? C.recYellow
-                : C.recRed,
-      };
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
     final name = person?.name ?? 'Member';
     String actName(String kind) =>
         activityByName(kind)?.displayName(c) ?? kind;
@@ -322,42 +354,161 @@ class _BoardRowView extends StatelessWidget {
       BoardMetric.strain => row.headline / 21,
       _ => row.headline / 100,
     };
-    final ink = _valueInk(p);
+    final rowInk =
+        metric == BoardMetric.recovery ? _recoveryInk(row.headline) : ink;
     return Pressable(
       onTap: person == null
           ? null
           : () => go(c, MemberProfile(userId: row.userId, name: name, hue: person!.hue)),
       semanticLabel: '$rank. $name ${boardValue(metric, row.headline)}',
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: compact ? S.x1 : S.x3),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CommunityAvatar(name, person?.hue ?? 0,
-              size: CM.board, photo: person?.avatarPath, ring: ink, fill: fill),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: S.half),
+      child: SizedBox(
+        height: TB.row,
+        child: Stack(children: [
+          Positioned(
+            left: TB.avatarLeft,
+            top: 0,
+            child: CommunityAvatar(name, person?.hue ?? 0,
+                size: TB.avatar,
+                photo: person?.avatarPath,
+                ring: rowInk,
+                fill: fill),
+          ),
+          Positioned(
+            left: TB.textLeft,
+            right: S.x4,
+            top: 0,
+            height: TB.avatar,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               Text.rich(
                 TextSpan(children: [
                   TextSpan(
-                      text: '$rank. $name  ',
-                      style: CM.boardName.copyWith(color: p.ink)),
+                      text: '$rank. ${name.toUpperCase()}    ',
+                      style: TB.name.copyWith(color: DC.pure)),
                   TextSpan(
                       text: boardValue(metric, row.headline),
-                      style: CM.boardName.copyWith(color: p.on(ink))),
+                      style: TB.name.copyWith(color: rowInk, letterSpacing: .4)),
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              for (final l in lines)
+              for (final l in lines.take(2))
                 Text(l,
-                    maxLines: compact ? 1 : 3,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: CM.boardLine.copyWith(color: p.ink3)),
-            ]),
+                    style: TB.line.copyWith(color: TB.lineInk)),
+              ]),
+            ),
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// The ringed filter button over the banner.
+class _FilterRing extends StatelessWidget {
+  final VoidCallback onTap;
+  const _FilterRing({required this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: 'Filter',
+        child: Container(
+          width: TB.filter,
+          height: TB.filter,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: TB.ringInk, width: TB.ringW),
+          ),
+          child: const CustomPaint(
+              size: Size(TB.icon, TB.icon), painter: _FilterBars()),
+        ),
+      );
+}
+
+/// The filter's three round-ended bars, long to short, as the reference
+/// draws them (thicker than any icon font's stroke).
+class _FilterBars extends CustomPainter {
+  const _FilterBars();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = DC.pure
+      ..strokeWidth = TB.filterBar
+      ..strokeCap = StrokeCap.round;
+    final cx = size.width / 2;
+    for (final (i, w) in TB.filterBars.indexed) {
+      final y = size.height / 2 + (i - 1) * TB.filterBarGap;
+      final half = (w - TB.filterBar) / 2;
+      canvas.drawLine(Offset(cx - half, y), Offset(cx + half, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FilterBars old) => false;
+}
+
+/// DAILY / MON - SUN / MONTHLY over the banner: a grey rim with the chosen
+/// one ringed in white.
+class _BoardPills extends StatelessWidget {
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  const _BoardPills(this.labels, this.index, this.onChanged);
+
+  @override
+  Widget build(BuildContext c) {
+    final one = labels.length == 1;
+    return SizedBox(
+      height: TB.filter,
+      child: LayoutBuilder(builder: (c, box) {
+        final w = one ? box.maxWidth : box.maxWidth / labels.length;
+        return Stack(children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: R.rPill,
+                border: Border.all(color: TB.pillEdge, width: TB.pillEdgeW),
+              ),
+            ),
+          ),
+          Row(children: [
+            for (final (i, l) in labels.indexed)
+              SizedBox(
+                width: w,
+                child: Pressable(
+                  onTap: () => onChanged(i),
+                  semanticLabel: l,
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: i == index
+                        ? BoxDecoration(
+                            borderRadius: R.rPill,
+                            border: Border.all(
+                                color: DC.pure, width: TB.ringW))
+                        : null,
+                    padding: const EdgeInsets.symmetric(horizontal: TB.pillPad),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l,
+                          maxLines: 1,
+                          style: TB.pill.copyWith(
+                              color: i == index ? DC.pure : TB.pillOff)),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+      }),
     );
   }
 }
@@ -517,55 +668,4 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 
   static const _monthNames = _BoardTabState._months;
-}
-
-/// The board's DAILY / MON - SUN / MONTHLY: a hairline pill with the chosen
-/// one drawn in white, as on the reference.
-class _OutlineSegments extends StatelessWidget {
-  final List<String> labels;
-  final int index;
-  final ValueChanged<int> onChanged;
-  const _OutlineSegments(this.labels, this.index, this.onChanged);
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return SizedBox(
-      height: S.tap,
-      child: Stack(children: [
-        Center(
-          child: Container(
-            height: CM.back,
-            decoration: BoxDecoration(
-              borderRadius: R.rPill,
-              border: Border.all(color: _rim(c), width: S.hair),
-            ),
-          ),
-        ),
-        Row(children: [
-          for (final (i, l) in labels.indexed)
-            Expanded(
-              child: Pressable(
-                onTap: () => onChanged(i),
-                semanticLabel: l,
-                child: Center(
-                  child: Container(
-                    height: CM.back,
-                    alignment: Alignment.center,
-                    decoration: i == index
-                        ? BoxDecoration(
-                            borderRadius: R.rPill,
-                            border: Border.all(color: p.ink, width: S.hair))
-                        : null,
-                    child: Text(l,
-                        maxLines: 1,
-                        style: CM.caps.copyWith(color: i == index ? p.ink : p.ink3)),
-                  ),
-                ),
-              ),
-            ),
-        ]),
-      ]),
-    );
-  }
 }

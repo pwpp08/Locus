@@ -4,10 +4,16 @@
 // redraws when a hormonal setting, a log, a pregnancy or a lab test changes.
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../data/hormonal_store.dart';
+import '../../state/app_state.dart';
 import '../../hormonal/cycle_model.dart';
 import '../../hormonal/pregnancy_model.dart';
 import '../screens/home_screen.dart' show go;
@@ -98,8 +104,12 @@ class _HormonalHealthCardsState extends State<HormonalHealthCards> {
   Widget build(BuildContext c) {
     final s = _s;
     if (s == null) return const SizedBox.shrink();
+    // A man's profile gets no cycle or pregnancy card at all, only labs.
+    final man = _isMan(c);
     final cards = <Widget>[
-      if (!s.settings.on)
+      if (man)
+        ...const <Widget>[]
+      else if (!s.settings.on)
         HormonalCard(
           title: 'HORMONAL INSIGHTS',
           semantic: 'Set up Hormonal Insights',
@@ -124,6 +134,17 @@ class _HormonalHealthCardsState extends State<HormonalHealthCards> {
         for (final w in cards) ...[w, const SizedBox(height: S.x4)],
       ],
     );
+  }
+
+  /// Whether the profile says man ('m' or 'male'); false with no profile or
+  /// no AppState above (the renders).
+  static bool _isMan(BuildContext c) {
+    try {
+      final sex = '${c.watch<AppState>().user?['sex'] ?? ''}'.toLowerCase();
+      return sex == 'm' || sex == 'male';
+    } catch (_) {
+      return false;
+    }
   }
 
   Widget _cycleCard(BuildContext c, CycleModel? m) {
@@ -258,6 +279,7 @@ String _usDate(String key) {
 
 /// The labs card's inside: the three statuses with their counts and the
 /// last test's date on the left, the ring with "tested/total" on the right.
+/// Measured off the reference card (Whoop/refs/labs).
 class LabsCardBody extends StatelessWidget {
   final Map<LabStatus, int> counts;
   final int tested, total;
@@ -271,46 +293,55 @@ class LabsCardBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) => Row(
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final st in const [
-              LabStatus.optimal,
-              LabStatus.sufficient,
-              LabStatus.outOfRange,
-            ]) ...[
-              Row(
-                children: [
-                  Expanded(child: LabStatusPill(st, large: true)),
-                  const SizedBox(width: S.x2),
-                  Text(
-                    '${counts[st] ?? 0}',
-                    textScaler: TextScaler.noScaling,
-                    style: HI.labCount.copyWith(color: DC.pure),
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.only(top: S.x1),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final st in const [
+                LabStatus.optimal,
+                LabStatus.sufficient,
+                LabStatus.outOfRange,
+              ]) ...[
+                SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: [
+                      Expanded(child: LabStatusPill(st, large: true)),
+                      const SizedBox(width: S.x2),
+                      Text(
+                        '${counts[st] ?? 0}',
+                        textScaler: TextScaler.noScaling,
+                        style: HI.labCount.copyWith(color: DC.pure),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: S.x4),
+                ),
+              ],
+              if (updated != null) ...[
+                const SizedBox(height: S.x1),
+                Text(
+                  'Last updated: $updated',
+                  style: HI.cardBody.copyWith(color: DC.ink2),
+                ),
+              ],
             ],
-            if (updated != null)
-              Text(
-                'Last updated: $updated',
-                style: F.dBody.copyWith(color: DC.ink2),
-              ),
-          ],
+          ),
         ),
-      ),
-      const SizedBox(width: S.x6),
-      LabTickRing(counts: counts, tested: tested, total: total),
-    ],
+        const SizedBox(width: S.x8),
+        LabTickRing(counts: counts, tested: tested, total: total),
+      ],
+    ),
   );
 }
 
-/// The labs card's ring: a circle of ticks, each status's share in its
-/// colour (optimal from the top, clockwise), "tested/total" inside.
+/// The labs card's ring: a circle of square-ended ticks, each status's share
+/// in its colour (optimal from the top, clockwise, then sufficient, then out
+/// of range closing on the top), each tick fading inward, "tested/total"
+/// inside.
 class LabTickRing extends StatelessWidget {
   final Map<LabStatus, int> counts;
   final int tested, total;
@@ -320,7 +351,7 @@ class LabTickRing extends StatelessWidget {
     required this.counts,
     required this.tested,
     required this.total,
-    this.size = 136,
+    this.size = 142,
   });
 
   @override
@@ -329,7 +360,7 @@ class LabTickRing extends StatelessWidget {
     child: CustomPaint(
       painter: _TickRingPainter(counts, tested),
       child: Padding(
-        padding: const EdgeInsets.all(S.x6),
+        padding: const EdgeInsets.all(S.x6 + S.x1),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(
@@ -337,11 +368,12 @@ class LabTickRing extends StatelessWidget {
             children: [
               Text(
                 '$tested/$total',
-                style: HI.labRing.copyWith(color: DC.pure),
+                textScaler: TextScaler.noScaling,
+                style: HI.labRing.copyWith(color: DC.pure, height: 1.05),
               ),
-              const SizedBox(height: S.x1),
               Text(
                 'BIOMARKERS',
+                textScaler: TextScaler.noScaling,
                 style: HI.labRingCaps.copyWith(color: DC.ink2),
               ),
             ],
@@ -352,6 +384,47 @@ class LabTickRing extends StatelessWidget {
   );
 }
 
+/// The ticks' colours, [n] of them clockwise from the top.
+List<Color> _tickColors(Map<LabStatus, int> counts, int tested, int n) {
+  final colors = <Color>[];
+  if (tested > 0) {
+    for (final st in const [
+      LabStatus.optimal,
+      LabStatus.sufficient,
+      LabStatus.outOfRange,
+    ]) {
+      final k = ((counts[st] ?? 0) / tested * n).round();
+      for (var i = 0; i < k && colors.length < n; i++) {
+        colors.add(labColor(st));
+      }
+    }
+  }
+  while (colors.length < n) {
+    colors.add(colors.isEmpty ? HI.art : colors.last);
+  }
+  return colors;
+}
+
+/// One square-ended tick from radius [r0] to [r1] at angle [a], bright at
+/// the rim and fading toward the centre.
+void _tick(Canvas canvas, Offset o, double a, double r0, double r1,
+    double w, Color color) {
+  final p0 = o + Offset(math.cos(a) * r0, math.sin(a) * r0);
+  final p1 = o + Offset(math.cos(a) * r1, math.sin(a) * r1);
+  canvas.drawLine(
+    p0,
+    p1,
+    Paint()
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.butt
+      ..shader = ui.Gradient.linear(p0, p1, [
+        color.withValues(alpha: .28),
+        color.withValues(alpha: .85),
+        color,
+      ], const [0, .45, 1]),
+  );
+}
+
 class _TickRingPainter extends CustomPainter {
   final Map<LabStatus, int> counts;
   final int tested;
@@ -359,47 +432,36 @@ class _TickRingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    const n = 72;
+    const n = 90;
     final o = s.center(Offset.zero);
-    final r0 = s.width / 2 - 11, r1 = s.width / 2 - 2;
-    // Clockwise from the top: optimal, then out of range, then sufficient
-    // closing the circle, as the reference draws it.
-    final order = [
-      LabStatus.optimal,
-      LabStatus.outOfRange,
-      LabStatus.sufficient,
-    ];
-    final colors = <Color>[];
-    if (tested > 0) {
-      for (final st in order) {
-        final k = ((counts[st] ?? 0) / tested * n).round();
-        for (var i = 0; i < k && colors.length < n; i++) {
-          colors.add(labColor(st));
-        }
-      }
-    }
-    while (colors.length < n) {
-      colors.add(colors.isEmpty ? HI.art : colors.last);
-    }
+    final r1 = s.width / 2, r0 = r1 - s.width * .105;
+    // The dark well the ticks fade into.
+    canvas.drawCircle(
+      o,
+      r0,
+      Paint()
+        ..shader = ui.Gradient.radial(o, r0, [
+          Colors.transparent,
+          HI.labWell,
+        ], const [.7, 1]),
+    );
+    final colors = _tickColors(counts, tested, n);
+    final w = 2 * math.pi * r1 / n * .52;
     for (var i = 0; i < n; i++) {
-      final a = -math.pi / 2 + i * 2 * math.pi / n;
-      canvas.drawLine(
-        o + Offset(math.cos(a) * r0, math.sin(a) * r0),
-        o + Offset(math.cos(a) * r1, math.sin(a) * r1),
-        Paint()
-          ..color = colors[i]
-          ..strokeWidth = 3.4
-          ..strokeCap = StrokeCap.round,
-      );
+      final a = -math.pi / 2 + (i + .5) * 2 * math.pi / n;
+      _tick(canvas, o, a, r0, r1, w, colors[i]);
     }
   }
 
   @override
-  bool shouldRepaint(_TickRingPainter o) => true;
+  bool shouldRepaint(_TickRingPainter o) =>
+      o.tested != tested || !mapEquals(o.counts, counts);
 }
 
 /// No results yet: a heading, then a card that says what labs do here and
-/// opens the upload.
+/// opens the upload. Measured off the reference (Whoop/refs/labs): a one-line
+/// title, three lines of body beside the ring picture, and a low square
+/// button across the card.
 class LabsEmptyCard extends StatelessWidget {
   const LabsEmptyCard({super.key});
 
@@ -412,12 +474,7 @@ class LabsEmptyCard extends StatelessWidget {
         child: Text('Labs', style: HI.big.copyWith(color: DC.pure)),
       ),
       Container(
-        padding: const EdgeInsets.fromLTRB(
-          HT.padX,
-          HT.padTop,
-          HT.padX,
-          HT.padBottom,
-        ),
+        padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x4),
         decoration: const BoxDecoration(
           color: HM.card,
           borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
@@ -425,37 +482,53 @@ class LabsEmptyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Stack(
               children: [
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.only(top: S.x3, right: HI.labsArtRoom),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Track Your Health Over Time',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
                         style: HI.cardHead.copyWith(color: DC.pure),
                       ),
                       const SizedBox(height: S.x2),
                       Text(
-                        'Add results from your blood tests to follow your '
-                        'biomarkers next to your sleep, recovery and strain.',
-                        style: F.dBody.copyWith(color: DC.ink2),
+                        'Add your blood test results and follow them next '
+                        'to your sleep and recovery.',
+                        style: HI.cardBody.copyWith(color: DC.ink2),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: S.x4),
-                const ExcludeSemantics(child: LabsArt(size: 120)),
+                const Positioned(
+                  top: 0,
+                  right: 0,
+                  child: ExcludeSemantics(child: LabsArt(size: 100)),
+                ),
               ],
             ),
-            const SizedBox(height: S.x6),
-            HiButton(
-              'Upload lab results',
-              filled: true,
-              fill: HI.post,
-              square: true,
+            const SizedBox(height: S.x5),
+            Pressable(
+              semanticLabel: 'Upload lab results',
               onTap: () => openLabUpload(c),
+              child: Container(
+                height: 40,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: HI.post,
+                  borderRadius: BorderRadius.all(Radius.circular(7)),
+                ),
+                child: Text(
+                  'UPLOAD LAB RESULTS',
+                  maxLines: 1,
+                  style: HI.cardBtn.copyWith(color: DC.pure),
+                ),
+              ),
             ),
           ],
         ),
@@ -464,47 +537,104 @@ class LabsEmptyCard extends StatelessWidget {
   );
 }
 
-/// A ring of ticks, mostly optimal with a few sufficient and out-of-range,
-/// around a test tube: the labs empty state's picture.
+/// The labs empty state's picture: a ring of ticks seen at a slant, mostly
+/// optimal with a few sufficient and out of range at the top left, around a
+/// tilted test tube with flecks floating beside it.
 class LabsArt extends StatelessWidget {
   final double size;
-  const LabsArt({super.key, this.size = 120});
+  const LabsArt({super.key, this.size = 88});
 
   @override
-  Widget build(BuildContext c) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(
-      painter: _LabsArtPainter(),
-      child: Center(
-        child: Transform.rotate(
-          angle: .5,
-          child: Icon(LucideIcons.testTube, size: size * .42, color: DC.ink2),
-        ),
-      ),
-    ),
+  Widget build(BuildContext c) => SizedBox(
+    width: size * .86,
+    height: size,
+    child: CustomPaint(painter: _LabsArtPainter()),
   );
 }
 
 class _LabsArtPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    const n = 64;
     final o = s.center(Offset.zero);
-    final r0 = s.width / 2 - 12, r1 = s.width / 2 - 2;
+    final rx = s.width / 2, ry = s.height / 2;
+    const n = 64;
     for (var i = 0; i < n; i++) {
-      final a = -math.pi / 2 + i * 2 * math.pi / n;
-      final color = i >= n - 10 && i < n - 6
+      final t = -math.pi / 2 + (i + .5) * 2 * math.pi / n;
+      // Out of range just left of the top, sufficient below it.
+      final k = (i + n) % n;
+      final color = k >= n - 5
           ? labColor(LabStatus.outOfRange)
-          : i >= n - 18 && i < n - 10
+          : k >= n - 15
           ? labColor(LabStatus.sufficient)
           : labColor(LabStatus.optimal);
+      final dir = Offset(math.cos(t), math.sin(t));
+      final p1 = o + Offset(dir.dx * rx, dir.dy * ry);
+      final p0 = o + Offset(dir.dx * (rx - 7), dir.dy * (ry - 8));
       canvas.drawLine(
-        o + Offset(math.cos(a) * r0, math.sin(a) * r0),
-        o + Offset(math.cos(a) * r1, math.sin(a) * r1),
+        p0,
+        p1,
         Paint()
           ..color = color
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round,
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.butt,
+      );
+    }
+    // The tube: top to the upper right, its dark cap, the glass and a
+    // highlight down one side.
+    canvas.save();
+    canvas.translate(o.dx + s.width * .02, o.dy + s.height * .02);
+    canvas.rotate(.48);
+    final len = s.height * .56, w = s.width * .15;
+    final glass = RRect.fromRectAndCorners(
+      Rect.fromLTWH(-w / 2, -len / 2 + w * .5, w, len - w * .5),
+      bottomLeft: Radius.circular(w / 2),
+      bottomRight: Radius.circular(w / 2),
+    );
+    canvas.drawRRect(
+      glass,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(-w / 2, 0),
+          Offset(w / 2, 0),
+          HI.tubeGlass,
+          const [0, .45, 1],
+        ),
+    );
+    canvas.drawLine(
+      Offset(-w * .18, -len / 2 + w * 1.1),
+      Offset(-w * .18, len / 2 - w * .7),
+      Paint()
+        ..color = HI.tubeShine
+        ..strokeWidth = w * .14
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(-w * .62, -len / 2 - w * .1, w * 1.24, w * .75),
+        Radius.circular(w * .3),
+      ),
+      Paint()..color = HI.tubeCap,
+    );
+    canvas.restore();
+    // The flecks, left of the tube.
+    final flecks = <(double, double, double, Color)>[
+      (.30, .30, 1.6, labColor(LabStatus.sufficient)),
+      (.24, .48, 1.3, HI.fleckPale),
+      (.38, .40, 1.1, labColor(LabStatus.optimal)),
+      (.70, .36, 1.2, HI.fleckPale),
+      (.62, .62, 1.6, labColor(LabStatus.optimal)),
+      (.34, .62, 1.0, labColor(LabStatus.sufficient)),
+      (.74, .54, 1.0, HI.fleckWhite),
+      (.46, .24, 1.0, HI.fleckWhite),
+    ];
+    for (final (x, y, r, c) in flecks) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(s.width * x, s.height * y),
+          width: r * 2.4,
+          height: r * 1.6,
+        ),
+        Paint()..color = c,
       );
     }
   }

@@ -38,6 +38,7 @@ import '../ui2.dart';
 import '../hormonal/cycle_overlay.dart' show CyclePhaseStrip, cycleOverlayOn;
 import 'coach_here.dart' show CoachHere, ReviewTopic;
 import 'dash_tile.dart';
+import 'day_steps.dart' show BandMotionStepsRow;
 import 'tile_art.dart';
 import 'home_screen.dart'
     show
@@ -3072,6 +3073,15 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   const SizedBox(height: S.x3),
                   _Vo2Panel(loader: _loader!, onLab: _vo2Changed),
                 ],
+                // The band's own motion estimate, behind a small button: a
+                // second opinion on the count, never mixed into it.
+                if (m.id == 'steps') ...[
+                  const SizedBox(height: S.x5),
+                  BandMotionSteps(
+                    day: _dayShown,
+                    dayName: _dayName(_dayShown, l),
+                  ),
+                ],
                 // What the figure is, in a few plain sentences.
                 if (trendAbout(m.id) != null) ...[
                   const SizedBox(height: S.x8),
@@ -5518,5 +5528,176 @@ class _LabFormState extends State<_LabForm> {
         ),
       ],
     );
+  }
+}
+
+
+/// Steps from the band's own motion, behind a small BAND MOTION button under
+/// the Steps chart. Open, it reads the day's estimate (`steps.band_motion`)
+/// and shows the figure, or why there is none; the ⓘ says how it is made.
+class BandMotionSteps extends StatefulWidget {
+  final String day, dayName;
+  const BandMotionSteps({super.key, required this.day, required this.dayName});
+
+  @override
+  State<BandMotionSteps> createState() => _BandMotionStepsState();
+}
+
+class _BandMotionStepsState extends State<BandMotionSteps> {
+  bool _open = false;
+  bool _loading = false;
+  Map<String, dynamic>? _est;
+  String? _read;
+
+  @override
+  void didUpdateWidget(BandMotionSteps old) {
+    super.didUpdateWidget(old);
+    if (_open && old.day != widget.day) _load();
+  }
+
+  Future<void> _load() async {
+    final day = widget.day;
+    setState(() => _loading = true);
+    Map<String, dynamic>? est;
+    try {
+      final repo = repoOf(context);
+      final d = repo == null ? null : await repo.getDaySteps(day);
+      if (d?['band_motion'] case final Map m) est = m.cast<String, dynamic>();
+    } catch (_) {}
+    if (!mounted || day != widget.day) return;
+    setState(() {
+      _est = est;
+      _read = day;
+      _loading = false;
+    });
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    if (_open && _read != widget.day) _load();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Pressable(
+          semanticLabel: _open
+              ? 'Hide steps from band motion'
+              : 'Show steps from band motion',
+          onTap: _toggle,
+          child: Container(
+            height: S.x8,
+            padding: const EdgeInsets.symmetric(horizontal: S.x3),
+            decoration: BoxDecoration(
+              color: _open ? p.ink.withValues(alpha: .1) : null,
+              border: Border.all(color: p.ink.withValues(alpha: .22)),
+              borderRadius: R.rSm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.watch, size: I.sm, color: p.ink2),
+                const SizedBox(width: S.x2),
+                Text(
+                  'BAND MOTION',
+                  style: F.trendChip.copyWith(color: p.ink),
+                ),
+                const SizedBox(width: S.x1),
+                Icon(
+                  _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: I.sm,
+                  color: p.ink3,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) ...[
+          const SizedBox(height: S.x3),
+          _card(c, p),
+        ],
+      ],
+    );
+  }
+
+  Widget _card(BuildContext c, P p) {
+    final est = _est;
+    final value = (est?['value'] as num?)?.toInt();
+    final Widget body;
+    if (_loading && _read != widget.day) {
+      body = const SizedBox(
+        height: S.x12,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    } else if (value != null) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text('≈ ${_thousands(value)}',
+                  style: F.t1.copyWith(color: p.ink)),
+              const SizedBox(width: S.x1),
+              Text('steps', style: F.trendUnit.copyWith(color: p.ink2)),
+            ],
+          ),
+          const SizedBox(height: S.x1),
+          Text(
+            'Estimated from your band’s wrist motion $_when. '
+            'Your step count above stays as counted.',
+            style: F.cap.copyWith(color: p.ink2, height: 1.4),
+          ),
+        ],
+      );
+    } else {
+      body = Text(
+        est == null
+            ? 'No band motion estimate $_when.'
+            : BandMotionStepsRow.reasonText(est['reason'] as String?),
+        style: F.cap.copyWith(color: p.ink2, height: 1.4),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x2, S.x3),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(p.ink.withValues(alpha: .035), p.card),
+        borderRadius: R.rLg,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: body),
+          if (est != null)
+            Pressable(
+              semanticLabel: 'How steps from band motion are made',
+              onTap: () => BandMotionStepsRow.explain(c, est),
+              child: Padding(
+                padding: const EdgeInsets.all(S.x2),
+                child: Icon(LucideIcons.info, size: I.sm, color: p.ink3),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String get _when => widget.dayName.toLowerCase() == 'today'
+      ? 'today'
+      : 'on ${widget.dayName}';
+
+  static String _thousands(int v) {
+    final s = '$v';
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+      b.write(s[i]);
+    }
+    return b.toString();
   }
 }

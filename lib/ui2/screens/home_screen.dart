@@ -76,6 +76,7 @@ import 'home/home_header.dart';
 import 'home/home_my_day.dart';
 import 'home/home_rings.dart';
 import 'home/home_skeleton.dart' show HomeSkeleton;
+import '../../import/strava_share.dart' show StravaShare;
 import 'home/home_tonights_sleep.dart';
 import 'journal_compose.dart';
 import 'nap_detail.dart' show NapDetailScreen;
@@ -235,6 +236,56 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+/// Today's Home as last read, kept for the life of the process: a Home built
+/// again (a tab switch re-keys the shell) opens drawn from it and refreshes
+/// in place, instead of starting from a skeleton and re-reading every series.
+class _HomeSnap {
+  /// The store it was read from: another store (a test, a restored backup)
+  /// never opens on it.
+  final Object repo;
+  final String day;
+  final HomeData d;
+  final List<String> days;
+  final Map<String, dynamic> night;
+  final List<Map<String, dynamic>> sessions, naps;
+  final List<ActivitySuggestion> detected;
+  final Map<String, Map<String, double>> daily;
+  final Map<String, List<Map<String, double>>> layers;
+  final Map<String, ({double bed, double wake})>? spans;
+  final TrendLoader? loader;
+  final List<DailyCard> cards;
+  final EnergyReserve? energy;
+  final int energyMidnight;
+  final double? vo2Target;
+  final String? firstDay;
+  final HealthGlance? health;
+  final StressMonitorData? stress;
+  final List<String> insightTitles;
+  const _HomeSnap(
+      this.repo,
+      this.day,
+      this.d,
+      this.days,
+      this.night,
+      this.sessions,
+      this.naps,
+      this.detected,
+      this.daily,
+      this.layers,
+      this.spans,
+      this.loader,
+      this.cards,
+      this.energy,
+      this.energyMidnight,
+      this.vo2Target,
+      this.firstDay,
+      this.health,
+      this.stress,
+      this.insightTitles);
+
+  static _HomeSnap? last;
+}
+
 class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   HomeData? _d;
   bool _loading = true;
@@ -351,8 +402,73 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       return;
     }
     _day = _takeAsked();
+    _restoreSnap();
     homeDayRequest.addListener(_dayAsked);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Opens on today's last read, when there is one from today.
+  void _restoreSnap() {
+    final snap = _HomeSnap.last;
+    if (snap == null || _day != null || snap.day != todayLabel()) return;
+    Object? repo;
+    try {
+      repo = repoOf(context);
+    } catch (_) {}
+    if (repo == null || !identical(repo, snap.repo)) return;
+    _d = snap.d;
+    _days = snap.days;
+    _night = snap.night;
+    _sessions = snap.sessions;
+    _naps = snap.naps;
+    _detected = snap.detected;
+    _daily = snap.daily;
+    _layers = snap.layers;
+    _spans = snap.spans;
+    _loader = snap.loader;
+    _cards = snap.cards;
+    _energy = snap.energy;
+    _energyMidnight = snap.energyMidnight;
+    _vo2Target = snap.vo2Target;
+    _firstDay = snap.firstDay;
+    _health = snap.health;
+    _stress = snap.stress;
+    _insightTitles = snap.insightTitles;
+    _loading = false;
+    _extrasPending = false;
+  }
+
+  void _keepSnap() {
+    final d = _d;
+    final today = todayLabel();
+    if (d == null || (_day != null && _day != today)) return;
+    if ((d.dayId ?? today) != today) return;
+    Object? repo;
+    try {
+      repo = repoOf(context);
+    } catch (_) {}
+    if (repo == null) return;
+    _HomeSnap.last = _HomeSnap(
+        repo,
+        today,
+        d,
+        _days,
+        _night,
+        _sessions,
+        _naps,
+        _detected,
+        _daily,
+        _layers,
+        _spans,
+        _loader,
+        _cards,
+        _energy,
+        _energyMidnight,
+        _vo2Target,
+        _firstDay,
+        _health,
+        _stress,
+        _insightTitles);
   }
 
   @override
@@ -441,8 +557,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               _failed = false,
               _extrasPending = false
             ));
+        _keepSnap();
         // The Health tab, loaded while Home is read, so it opens filled.
         unawaited(HealthTabData.prefetch(repo));
+        // Strava's new activities, when import is on (at most every 6 h).
+        unawaited(StravaShare.autoImport());
       }
     } catch (_) {
       if (stillNewest(#home, t)) {
@@ -557,7 +676,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           'baseline ${d.baseline != null}, ${clock.elapsedMilliseconds} ms');
       // Only the latest ask lands: Home reloads as a sync lands, and an older,
       // slower read must not replace a newer one.
-      if (mounted && ask == _stressAsk) setState(() => _stress = d);
+      if (mounted && ask == _stressAsk) {
+        setState(() => _stress = d);
+        _keepSnap();
+      }
     } catch (e, st) {
       // Not swallowed silently: an empty Stress Monitor on Home has no other
       // trace of why.
@@ -648,25 +770,24 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     } catch (_) {}
     }
 
-    await Future.wait([readNight(), readSessions(), readDetected(), readNaps()]);
     // Every day's figures for every card come in one read each, and none of it
     // depends on which day is open: a day switch keeps what it has.
     final loader = reuse ? _loader! : TrendLoader(repo);
     final daily = reuse ? _daily : <String, Map<String, double>>{};
     final layers = reuse ? _layers : <String, List<Map<String, double>>>{};
     Map<String, ({double bed, double wake})>? spans = reuse ? _spans : null;
-    if (!reuse) {
+    Future<void> readSeries() async {
+      if (reuse) return;
       // Asked together: the loader keeps each series once however many cards
       // want it, and one after another they were a queue of reads, each
       // waiting for the one before (a card per tile, a second or more in all).
-      await Future.wait([
+      final reads = <Future<void>>[
         for (final k in {..._tiles, 'strain', 'recovery'})
           if (trendMetricOf(k) case final m?)
             loader.daily(m).then((v) => daily[k] = v),
-      ]);
+      ];
       // What the expanded cards draw besides the daily figure: the layers of a
       // stacked or paired metric, and bed and wake for nights on a clock.
-      final reads = <Future<void>>[];
       var spansAsked = spans != null;
       for (final k in _tiles) {
         final m = trendMetricOf(k);
@@ -680,45 +801,75 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       }
       await Future.wait(reads);
     }
-    final first = reuse ? _firstDay : await loader.firstDay();
+
+    String? first = reuse ? _firstDay : null;
     double? vo2Target;
-    try {
-      final pr = Profile.fromMap(await repo.getProfile());
-      if (pr.ageYears != null) {
-        vo2Target = whoopVo2Target(pr.ageYears!, pr.sex);
-      }
-    } catch (_) {}
-    // Today's cards only: a past day has nothing left to act on.
-    var cards = const <DailyCard>[];
-    if (day == todayLabel()) {
+    Future<void> readFirst() async {
+      if (!reuse) first = await loader.firstDay();
+    }
+
+    Future<void> readProfile() async {
       try {
-        cards = await loadDailyCards(d, loader.series);
-      } catch (_) {}
-      // A new Locus Age week leads the deck until it is opened.
-      try {
-        final hs = await healthspanCard(loader, day);
-        if (hs != null) cards = [hs, ...cards];
-      } catch (_) {}
-      // Last week's story, from Monday until it is opened or put away.
-      try {
-        final story = await weeklyStoryCard(repo, day);
-        if (story != null) cards = [...cards.take(1), story, ...cards.skip(1)];
+        final pr = Profile.fromMap(await repo.getProfile());
+        if (pr.ageYears != null) {
+          vo2Target = whoopVo2Target(pr.ageYears!, pr.sex);
+        }
       } catch (_) {}
     }
+
+    // The day's four reads, every series, the first day and the profile are
+    // all independent: asked together rather than one wave after another
+    // (Home used to wait for the day's reads before asking for any series).
+    await Future.wait([
+      readNight(),
+      readSessions(),
+      readDetected(),
+      readNaps(),
+      readSeries(),
+      readFirst(),
+      readProfile(),
+    ]);
+    // Today's cards only: a past day has nothing left to act on.
+    var cards = const <DailyCard>[];
+    Future<void> readCards() async {
+      final got = await Future.wait<Object?>([
+        loadDailyCards(d, loader.series)
+            .then<Object?>((v) => v)
+            .catchError((Object _) => null),
+        // A new Locus Age week leads the deck until it is opened.
+        healthspanCard(loader, day)
+            .then<Object?>((v) => v)
+            .catchError((Object _) => null),
+        // Last week's story, from Monday until it is opened or put away.
+        weeklyStoryCard(repo, day)
+            .then<Object?>((v) => v)
+            .catchError((Object _) => null),
+      ]);
+      var c = (got[0] as List<DailyCard>?) ?? const <DailyCard>[];
+      if (got[1] case final DailyCard hs) c = [hs, ...c];
+      if (got[2] case final DailyCard story) {
+        c = [...c.take(1), story, ...c.skip(1)];
+      }
+      cards = c;
+    }
+
     EnergyReserve? energy;
     final midnightAt = DateTime.parse(day);
     final midnight = midnightAt.millisecondsSinceEpoch ~/ 1000;
-    if (day == todayLabel()) {
+    Future<void> readEnergy() async {
       try {
         energy = await _energyFor(repo, day, daily, naps, midnight);
       } catch (_) {}
     }
+
+    // The deck and the energy reserve need the series but not each other.
+    if (day == todayLabel()) await Future.wait([readCards(), readEnergy()]);
     if (!mounted) return;
     unawaited(_refreshInsights(repo, day));
     // Each stretch of effort says which activity it was, where one was logged.
-    if (energy != null) {
-      energy = energy.withActivities(
-          nameEnergyEvents(energy.activities, sessions, detected));
+    if (energy case final e?) {
+      energy = e.withActivities(
+          nameEnergyEvents(e.activities, sessions, detected));
     }
     _energy = energy;
     _energyMidnight = midnight;
@@ -734,7 +885,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     _vo2Target = vo2Target;
     _firstDay = first;
     unawaited(healthGlanceOf(context).then((h) {
-      if (mounted) setState(() => _health = h);
+      if (mounted) {
+        setState(() => _health = h);
+        _keepSnap();
+      }
     }).catchError((Object _) {}));
   }
 
@@ -772,10 +926,18 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       }
     }
 
-    final timeline = await repo.getDayTimeline(day);
-    final strain = await repo.getDayStrain(day);
-    final overview = await repo.getDayOverview(day);
-    final sleep = await repo.getDaySleepV2(day);
+    // Independent reads, asked together.
+    final today = await Future.wait<Object>([
+      repo.getDayTimeline(day),
+      repo.getDayStrain(day),
+      repo.getDayOverview(day),
+      repo.getDaySleepV2(day),
+      scoresOf(day),
+    ]);
+    final timeline = today[0] as Map<String, dynamic>;
+    final strain = today[1] as Map<String, dynamic>;
+    final overview = today[2] as Map<String, dynamic>;
+    final sleep = today[3] as Map<String, dynamic>;
     final hasNight = sleep['has_sleep'] == true;
     final onset = hasNight ? (sleep['onset_ts'] as num?)?.round() : null;
     final wake = hasNight ? (sleep['wake_ts'] as num?)?.round() : null;
@@ -784,7 +946,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         ? custom.toDouble()
         : (strain['max_hr_used'] as num?)?.toDouble();
     final todayHr = hrOf(timeline);
-    final todayScores = await scoresOf(day);
+    final todayScores = today[4] as List<(int, double)>;
 
     // Yesterday, run up to last night's onset. What it covers from midnight
     // on is drawn too: a night shift's early sleep and morning lie there.
@@ -793,12 +955,20 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final yday = dayLabelBefore(day, 1);
     if (onset != null && yday != null) {
       try {
-        final ySleep = await repo.getDaySleepV2(yday);
-        final yOverview = await repo.getDayOverview(yday);
-        final yStrain = await repo.getDayStrain(yday);
+        final y = await Future.wait<Object>([
+          repo.getDaySleepV2(yday),
+          repo.getDayOverview(yday),
+          repo.getDayStrain(yday),
+          repo.getDayTimeline(yday),
+          scoresOf(yday),
+          dayNapsOf(repo, yday),
+        ]);
+        final ySleep = y[0] as Map<String, dynamic>;
+        final yOverview = y[1] as Map<String, dynamic>;
+        final yStrain = y[2] as Map<String, dynamic>;
         final yHasNight = ySleep['has_sleep'] == true;
         final yRun = energyReserve(
-          hr: [...hrOf(await repo.getDayTimeline(yday)), ...todayHr],
+          hr: [...hrOf(y[3] as Map<String, dynamic>), ...todayHr],
           onsetTs: yHasNight ? (ySleep['onset_ts'] as num?)?.round() : null,
           wakeTs: yHasNight ? (ySleep['wake_ts'] as num?)?.round() : null,
           recovery: daily['recovery']?[yday],
@@ -807,10 +977,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               ? custom.toDouble()
               : (yStrain['max_hr_used'] as num?)?.toDouble() ?? maxHr,
           midnight: localDayStartSec(yday) ?? midnight,
-          stress: [...await scoresOf(yday), ...todayScores],
+          stress: [...y[4] as List<(int, double)>, ...todayScores],
           naps: [
             for (final n in [
-              ...await dayNapsOf(repo, yday),
+              ...y[5] as List<Map<String, dynamic>>,
               ...naps,
             ])
               if (n['start'] is num && n['end'] is num)

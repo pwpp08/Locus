@@ -179,7 +179,7 @@ class _MemberProfileState extends State<MemberProfile> {
       header: [
         ProfileHeaderView(
           avatar: PfAvatar(
-            size: PF.photo,
+            size: PF.memberPhoto,
             mine: false,
             user: {'name': name},
             photo: photo == null ? null : _RemoteImage('avatars', photo),

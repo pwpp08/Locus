@@ -334,6 +334,14 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Integrations and the Strava pages: whole screens (strava_shots_test
+  // photographs them against the reference flow); the health store's page
+  'IntegrationsScreen',
+  'StravaScreen',
+  'StravaActivitiesScreen',
+  'HealthStoreSettings',
+  // The Steps trend's band-motion button: reads the day from the repo
+  'BandMotionSteps',
   // Hormonal Insights, the cycle, pregnancy and the lab pages: whole pages
   // (hormonal_shots_test photographs them against the references); HiPage
   // is the frame those pages share, drawn by every one of them

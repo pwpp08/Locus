@@ -621,9 +621,8 @@ class _BestRing extends StatelessWidget {
     this.pct = false,
   });
 
-  /// Drawn as Home's dials are: the same ring at the same share of the
-  /// column, the same stroke, the figure in the same weight, and the name in
-  /// caps under it.
+  /// A small thin ring with the figure inside and the name under it in
+  /// plain words, as the reference member page draws them.
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -635,13 +634,13 @@ class _BestRing extends StatelessWidget {
         child: Column(
           children: [
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: S.x16 * 2 + S.x4),
+              constraints: const BoxConstraints(maxWidth: PH.ring),
               child: FractionallySizedBox(
                 widthFactor: 0.85,
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: LayoutBuilder(builder: (c, box) {
-                    final stroke = box.maxWidth * .058;
+                    const stroke = PH.ringStroke;
                     return Stack(alignment: Alignment.center, children: [
                       CustomPaint(
                         size: Size.infinite,
@@ -663,15 +662,12 @@ class _BestRing extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.baseline,
                             textBaseline: TextBaseline.alphabetic,
                             children: [
-                              Text(text ?? '--',
-                                  style: F.n34.copyWith(
+                              Text(
+                                  '${text ?? '--'}'
+                                  '${pct && v != null ? '%' : ''}',
+                                  style: F.n24.copyWith(
                                       color: p.ink,
-                                      fontWeight: FontWeight.w700)),
-                              if (pct && v != null)
-                                Text('%',
-                                    style: F.n17.copyWith(
-                                        color: p.ink,
-                                        fontWeight: FontWeight.w700)),
+                                      fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -681,13 +677,13 @@ class _BestRing extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: S.x3),
+            const SizedBox(height: PH.ringToLabel),
             Text(
-              label.toUpperCase(),
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: F.caps.copyWith(color: p.ink),
+              style: F.body.copyWith(color: p.ink),
             ),
           ],
         ),

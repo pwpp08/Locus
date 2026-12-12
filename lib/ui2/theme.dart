@@ -648,6 +648,17 @@ class F {
 
   /// The unit after the readout's figure.
   static final trendUnit = head.copyWith(fontSize: 15);
+  /// A small caps chip under a trend chart (the Steps BAND MOTION button).
+  static final trendChip = caps.copyWith(
+      fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.2);
+  /// The release notes' headline on the update sheet.
+  static const dTextHead = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 14,
+      height: 1.35,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0);
 
   /// The range switch's labels.
   static final trendSwitch = caps.copyWith(fontSize: 10.5);
@@ -936,6 +947,106 @@ class F {
 /// Community's sizes, measured off its reference (a 402 pt wide phone): the
 /// page title, the section title, the spaced caps on its doors, rows and
 /// pills, and the boxes themselves.
+/// A team's boards (STRAIN / RECOVERY / SLEEP), measured off the user's
+/// own phone screenshots (refs/team_board_hu): the solid bar with the back
+/// arrow, the name and the tabs, the banner under it with the filter and the
+/// window pills over its foot, the board's name and average, then the rows.
+class TB {
+  TB._();
+
+  static const page = Color(0xFF0D1114);
+  static const pageClear = Color(0x000D1114);
+  static const bar = Color(0xFF111619);
+  static const barShade = Color(0x59000000);
+  /// Laid over the whole banner: the reference's picture sits dim.
+  static const bannerDim = Color(0x400D1114);
+  static const tabInk = Color(0xFFB8B9BB);
+  static const lineInk = Color(0xFF969696);
+  static const updatedInk = Color(0xFFB4B6B8);
+  static const ringInk = Color(0x8CFFFFFF);
+  static const pillEdge = Color(0x66FFFFFF);
+  static const pillOff = Color(0x73FFFFFF);
+  static const sleep = Color(0xFF6A899B);
+
+  // ── the bar ──
+  static const headH = 44.0;
+  static const tabsH = 62.0;
+  static const tabW = 90.0;
+  static const underline = 4.0;
+  static const backLeft = 22.0;
+  static const dotsRight = 33.0;
+  static const icon = 24.0;
+
+  // ── the banner and what sits over its foot ──
+  static const banner = 330.0;
+  static const toFilter = 212.0;
+  static const filter = 44.0;
+  static const filterLeft = 12.0;
+  static const filterGap = 14.0;
+  static const pillsRight = 24.0;
+  static const pillPad = 6.0;
+  static const pillEdgeW = 2.0;
+  /// The white ring round the chosen pill, and the filter's ring.
+  static const ringW = 2.5;
+  /// The filter's three bars: widths, thickness, the gap between centres.
+  static const filterBars = [21.0, 15.0, 8.0];
+  static const filterBar = 2.7;
+  static const filterBarGap = 6.7;
+  static const pillOn = 108.0;
+  static const toHead = 20.0;
+  static const headX = 30.0;
+  static const toRows = 42.0;
+
+  // ── a row ──
+  static const row = 101.5;
+  static const avatar = 71.0;
+  static const avatarLeft = 10.0;
+  static const textLeft = 91.5;
+
+  static const title = TextStyle(
+      fontFamily: F.family,
+      fontSize: 15,
+      height: 1.2,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 2.2);
+  static const tab = TextStyle(
+      fontFamily: F.family,
+      fontSize: 10.5,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 1.0);
+  static const pill = TextStyle(
+      fontFamily: F.family,
+      fontSize: 13.5,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.3);
+  static const head = TextStyle(
+      fontFamily: F.family,
+      fontSize: 15.5,
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0);
+  static const sub = TextStyle(
+      fontFamily: F.family,
+      fontSize: 14.5,
+      height: 1.4,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0);
+  static const name = TextStyle(
+      fontFamily: F.family,
+      fontSize: 16,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.2);
+  static const line = TextStyle(
+      fontFamily: F.family,
+      fontSize: 16,
+      height: 1.32,
+      fontWeight: FontWeight.w400,
+      letterSpacing: 0.7);
+}
+
 class CM {
   static const title = TextStyle(
       fontFamily: F.family,
@@ -967,15 +1078,15 @@ class CM {
   /// A board row: "1. Josh Atkins 20.6", then its lines.
   static const boardName = TextStyle(
       fontFamily: F.family,
-      fontSize: 14.5,
+      fontSize: 16,
       height: 1.3,
       fontWeight: FontWeight.w700,
       letterSpacing: -.2);
   static const boardLine = TextStyle(
       fontFamily: F.family,
-      fontSize: 13,
-      height: 1.35,
-      fontWeight: FontWeight.w500,
+      fontSize: 15,
+      height: 1.4,
+      fontWeight: FontWeight.w400,
       letterSpacing: -.1);
 
   /// A team page's tabs (INFO, CHAT, STRAIN) and its heading.
@@ -1472,6 +1583,13 @@ class ST {
   /// Advanced tab does ("Pair a device" over its line).
   static const noteInk = Color(0xFF909799);
   static final note = F.cap.copyWith(color: noteInk, height: 1.4);
+
+  /// A connection page's paragraphs (Strava): a size under body.
+  static final prose = F.body.copyWith(fontSize: 14, height: 1.45);
+
+  /// The Strava page's ground: slate falling to the foot (no photo).
+  static const connectTop = Color(0xFF2C3439);
+  static const connectMid = Color(0xFF1A2024);
 }
 
 /// The reference's info strip: a blue-tinted ground, an "i" and the words in
@@ -2781,6 +2899,10 @@ class PF {
 
   // ── the profile page (dp) ──
   static const photo = 118.0;
+  /// Someone else's picture on their member page.
+  static const memberPhoto = 98.0;
+  static const levelRowH = 102.0;
+  static const levelRowBadge = 70.0;
   static const toPhoto = 30.0;
   static const photoToName = 20.0;
   static const nameToSub = 3.0;
@@ -4431,9 +4553,23 @@ class HI {
   static const purple = Color(0xFFB45FE6);
 
   /// Labs: the three statuses.
-  static const optimal = Color(0xFF3BD16F);
-  static const sufficient = Color(0xFF3FB5B0);
-  static const outOfRange = Color(0xFFFF8A3D);
+  // Measured off the reference's labs card: a bright mint, a steel teal
+  // and an amber.
+  static const optimal = Color(0xFF22E19A);
+  static const sufficient = Color(0xFF6FB3C5);
+  static const outOfRange = Color(0xFFF2A83A);
+  /// The labs empty card's picture: the tube's glass across its width, its
+  /// cap, its shine, the dark well inside the ring, and the pale flecks.
+  static const tubeGlass = [
+    Color(0xFF4C5155), Color(0xFF6A6F73), Color(0xFF3E4246),
+  ];
+  static const tubeCap = Color(0xFF26292C);
+  static const tubeShine = Color(0x38FFFFFF);
+  static const labWell = Color(0x38000000);
+  static const fleckPale = Color(0xFFB9D9E6);
+  static const fleckWhite = Color(0xFFDDE7EC);
+  /// Room the empty card's words leave for its picture.
+  static const labsArtRoom = 108.0;
   static const pending = Color(0xFF4F555A);
   static const beta = Color(0xFF3A3F44);
   // ── type ──
@@ -4452,14 +4588,18 @@ class HI {
   static final opt = F.caps.copyWith(
       fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
   static final toggle = opt.copyWith(fontSize: 11.2);
-  static final cardHead = tour.copyWith(fontSize: 19);
+  static final cardHead = tour.copyWith(fontSize: 17, letterSpacing: -.2);
+  /// The labs empty card's body and its small square button's label.
+  static final cardBody = F.dBody.copyWith(fontSize: 14.5, height: 1.25);
+  static final cardBtn = F.caps.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.8);
   // The Health tab labs card: bold status chips, condensed counts and ring.
   static final pill = F.body.copyWith(
-      fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2);
-  static final labCount = HM.value.copyWith(fontSize: 22);
-  static final labRing = HM.value.copyWith(fontSize: 30);
+      fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.2);
+  static final labCount = HM.value.copyWith(fontSize: 28);
+  static final labRing = HM.value.copyWith(fontSize: 36);
   static final labRingCaps = F.caps.copyWith(
-      fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4);
   static final chipCaps = opt.copyWith(fontSize: 10.8, letterSpacing: 1.2);
   static final axis = F.stAxis.copyWith(fontSize: 10.5, fontWeight: FontWeight.w500);
   static final axisLg = F.stAxis.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600);
