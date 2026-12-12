@@ -12,6 +12,8 @@ means a WHOOP number moved. Fix the change, not the golden.
 
 ## History
 
+- v124, 2026-12-12: regenerated with the owner's approval, covering 122 to 124. 122 learns from the person's own answers (no answers in the fixtures). 123 looks further back for a detected workout's start, so each `activity_suggestions` entry's `start_ts` and `detection_start` moved 60 s earlier (ids still key on the detector's start). 124 adds `steps.band_motion`, null here (`too_little_counted_walking`). The two-device golden did not move. Generated on CI under UTC, +05:30 and -04:00 (temporary `golden-regen-v124` branch).
+
 - v121, 2026-12-03: regenerated with the owner's approval. Data sources: the day, night and workout come from the first device on each list that recorded it, and every score is Locus's own. The fixtures are one WHOOP band, so only `algo_version` moves. Generated on CI under UTC, +05:30 and -04:00 (temporary `golden-regen-v121` branch).
 
 - 2026-11-17 (algo stays 118): regenerated at the owner's request to repair

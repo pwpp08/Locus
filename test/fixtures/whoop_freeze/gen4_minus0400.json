@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -24335,7 +24335,12 @@
      "confidence": 0.0,
      "tier": null,
      "inputs_used": [],
-     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one"
+     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 89,
@@ -24972,11 +24977,11 @@
    "readiness": 59.75167105502191,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "78641a2112a44b8a10af8ee759f6f7916bc94dc281cb794bcb254614f9d3e2b6"
+   "payload_sha256": "db59473b9b49397083880310fe826b993d9791a6837a8a56be4e3c572b9ab661"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -49130,7 +49135,12 @@
      "confidence": 0.0,
      "tier": null,
      "inputs_used": [],
-     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one"
+     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 239,
@@ -49765,11 +49775,11 @@
    "readiness": 59.400882773514766,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "d11f82f150664634330f399c1bc2c187a97f3c4db8aa3b96357e122d11bfaa61"
+   "payload_sha256": "d5a19bfa6357d255c62c91044c589bbd93f6eee8e4a2090bb566b24f0a3c5433"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -72442,7 +72452,12 @@
      "confidence": 0.0,
      "tier": null,
      "inputs_used": [],
-     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one"
+     "note": "no step count: nothing that can resolve gait measured this day. A 1 Hz wrist stream cannot count steps, so no number is shown instead of an invented one",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 40,
@@ -72959,7 +72974,7 @@
    "readiness": 60.227462631222465,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a99162411b03cbe60b582f2fa858a8837f92f090a6d0a805d354c5c0a26a6245"
+   "payload_sha256": "a52ae42d4c23d93052281a0c9f43e8dbccc7acd8789d7e50921948546091852a"
   }
  ],
  "metric_series": [
@@ -73597,7 +73612,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -73605,7 +73620,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -73613,7 +73628,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -73623,7 +73638,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -74831,7 +74846,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -76039,7 +76054,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -77155,11 +77170,11 @@
    "id": "2026-07-13:1783978328",
    "kind": "workout",
    "day_id": "2026-07-13",
-   "start_ts": 1783978341,
+   "start_ts": 1783978281,
    "end_ts": 1783980763,
-   "detection_start": 1783978341,
+   "detection_start": 1783978281,
    "detection_end": 1783980763,
-   "details_json": "{\"id\":\"2026-07-13:1783978328\",\"date\":\"2026-07-13\",\"start_ts\":1783978341,\"end_ts\":1783980763,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":40,\"sport\":\"detected\",\"dismissed\":0}",
+   "details_json": "{\"id\":\"2026-07-13:1783978328\",\"date\":\"2026-07-13\",\"start_ts\":1783978281,\"end_ts\":1783980763,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":41,\"sport\":\"detected\",\"dismissed\":0}",
    "status": "pending",
    "revision": 0,
    "linked_id": null
@@ -77181,11 +77196,11 @@
    "id": "2026-07-15:1784151128",
    "kind": "workout",
    "day_id": "2026-07-15",
-   "start_ts": 1784151141,
+   "start_ts": 1784151081,
    "end_ts": 1784153563,
-   "detection_start": 1784151141,
+   "detection_start": 1784151081,
    "detection_end": 1784153563,
-   "details_json": "{\"id\":\"2026-07-15:1784151128\",\"date\":\"2026-07-15\",\"start_ts\":1784151141,\"end_ts\":1784153563,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":40,\"sport\":\"detected\",\"dismissed\":0}",
+   "details_json": "{\"id\":\"2026-07-15:1784151128\",\"date\":\"2026-07-15\",\"start_ts\":1784151081,\"end_ts\":1784153563,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":41,\"sport\":\"detected\",\"dismissed\":0}",
    "status": "pending",
    "revision": 0,
    "linked_id": null

@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -24513,7 +24513,12 @@
      "inputs_used": [
       "band_step_counter"
      ],
-     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess"
+     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 89,
@@ -25150,11 +25155,11 @@
    "readiness": 58.99218718525535,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "02ff083779e07213a857eb8923280fe078eea35acf5b89f8cbb2b529e86f68d2"
+   "payload_sha256": "4ebb0518ee3fe5e6ae86a5cd040314a4955631c658b53f04140da35f1abeb9cc"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -49481,7 +49486,12 @@
      "inputs_used": [
       "band_step_counter"
      ],
-     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess"
+     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 239,
@@ -50116,11 +50126,11 @@
    "readiness": 59.51407073830209,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a02ea4c75397a3986df495947e093f062d1efb18071ce34c81d85c27a8399e17"
+   "payload_sha256": "67d941c8835ce4d35e152cca1565de2772a58bf131344949cacc604a6c27937f"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -72961,7 +72971,12 @@
      "inputs_used": [
       "band_step_counter"
      ],
-     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess"
+     "note": "the strap's own on-chip pedometer, summed from its cumulative counter; wrapped and reset boundaries contribute nothing rather than a guess",
+     "band_motion": {
+      "value": null,
+      "reason": "too_little_counted_walking",
+      "method": "band_motion_v1"
+     }
     },
     "movement": {
      "active_min": 40,
@@ -73478,7 +73493,7 @@
    "readiness": 60.227462631222465,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "9b2b145021158e53757606aedfc37fc1ffe7bbdb1b010d7ab2fa2b457e329862"
+   "payload_sha256": "cc94c1b73504171567f02429874db4e9fc3583ddb48c194ef3bf9b1d14d4847c"
   }
  ],
  "metric_series": [
@@ -74116,7 +74131,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -74124,7 +74139,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -74132,7 +74147,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -74142,7 +74157,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -75350,7 +75365,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -76558,7 +76573,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 121,
+   "algo_version": 124,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -77674,11 +77689,11 @@
    "id": "2026-07-13:1783978334",
    "kind": "workout",
    "day_id": "2026-07-13",
-   "start_ts": 1783978341,
+   "start_ts": 1783978281,
    "end_ts": 1783980763,
-   "detection_start": 1783978341,
+   "detection_start": 1783978281,
    "detection_end": 1783980763,
-   "details_json": "{\"id\":\"2026-07-13:1783978334\",\"date\":\"2026-07-13\",\"start_ts\":1783978341,\"end_ts\":1783980763,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":40,\"sport\":\"running\",\"dismissed\":0}",
+   "details_json": "{\"id\":\"2026-07-13:1783978334\",\"date\":\"2026-07-13\",\"start_ts\":1783978281,\"end_ts\":1783980763,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":41,\"sport\":\"running\",\"dismissed\":0}",
    "status": "pending",
    "revision": 0,
    "linked_id": null
@@ -77700,11 +77715,11 @@
    "id": "2026-07-15:1784151134",
    "kind": "workout",
    "day_id": "2026-07-15",
-   "start_ts": 1784151141,
+   "start_ts": 1784151081,
    "end_ts": 1784153563,
-   "detection_start": 1784151141,
+   "detection_start": 1784151081,
    "detection_end": 1784153563,
-   "details_json": "{\"id\":\"2026-07-15:1784151134\",\"date\":\"2026-07-15\",\"start_ts\":1784151141,\"end_ts\":1784153563,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":40,\"sport\":\"running\",\"dismissed\":0}",
+   "details_json": "{\"id\":\"2026-07-15:1784151134\",\"date\":\"2026-07-15\",\"start_ts\":1784151081,\"end_ts\":1784153563,\"avg_bpm\":147,\"peak_bpm\":158,\"duration_min\":41,\"sport\":\"running\",\"dismissed\":0}",
    "status": "pending",
    "revision": 0,
    "linked_id": null
