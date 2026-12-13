@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../profile/device_settings.dart' show BandArt;
+import '../profile/hc_connect.dart' show hcDeviceKind;
 import '../ui2.dart';
 import 'flow_art.dart';
 import 'flow_parts.dart';
@@ -572,8 +573,16 @@ class FlowHealthView extends StatelessWidget {
   final bool apple;
   final bool busy;
   final VoidCallback? onContinue, onBack;
+
+  /// "Health Connect not set up yet?": its own page (Android only).
+  final VoidCallback? onNotSetUp;
   const FlowHealthView(
-      {super.key, this.apple = false, this.busy = false, this.onContinue, this.onBack});
+      {super.key,
+      this.apple = false,
+      this.busy = false,
+      this.onContinue,
+      this.onBack,
+      this.onNotSetUp});
 
   @override
   Widget build(BuildContext c) {
@@ -597,14 +606,122 @@ class FlowHealthView extends StatelessWidget {
         const SizedBox(height: S.x6),
         FlowNote(
           child: Text(
-              'You can turn any of these off now or later in '
+              '${apple ? '$store asks for all of these at once.' : '$store asks for all of these at once, then once more for older history.'} '
+              'You can turn any of them off now or later in '
               '${apple ? 'the Health app' : 'Android settings'}.',
               style: OV.small),
         ),
       ],
-      foot: FlowPill('Continue', busy: busy, onTap: onContinue),
+      foot: Column(mainAxisSize: MainAxisSize.min, children: [
+        FlowPill('Continue', busy: busy, onTap: onContinue),
+        if (onNotSetUp != null)
+          FlowLink('Health Connect not set up yet?',
+              caps: false, onTap: busy ? null : onNotSetUp),
+      ]),
     );
   }
+}
+
+/// Health Connect isn't on the phone, or no app writes to it yet: what to
+/// do, with the one button that does the first step, and a way on without it.
+class FlowHcSetupView extends StatelessWidget {
+  /// The phone has no Health Connect (Android 13 and older without the app),
+  /// or it needs an update: the button gets it from the Play Store.
+  final bool missing;
+  final bool busy;
+  final VoidCallback? onGet, onOpen, onContinue, onLater, onBack;
+  const FlowHcSetupView({
+    super.key,
+    this.missing = false,
+    this.busy = false,
+    this.onGet,
+    this.onOpen,
+    this.onContinue,
+    this.onLater,
+    this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    Widget step(int n, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: S.x4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: I.lg,
+              height: I.lg,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: OV.faint, width: S.hair)),
+              child: Text('$n', style: OV.small.copyWith(color: C.white)),
+            ),
+            const SizedBox(width: S.x4),
+            Expanded(child: Text(text, style: OV.row.copyWith(height: 1.4))),
+          ]),
+        );
+    return FlowPage(
+      onBack: onBack,
+      corner: FlowCorner('Later', onTap: onLater),
+      title: 'Set up Health Connect',
+      body: 'Health Connect is Android’s shared health store. Your watch or '
+          'ring app saves into it, and Locus reads from it.',
+      content: [
+        const SizedBox(height: S.x6),
+        step(
+            1,
+            missing
+                ? 'Get Health Connect from the Play Store. On Android 14 and '
+                    'newer it is already part of the phone.'
+                : 'Open Health Connect once, so it is ready. On Android 14 '
+                    'and newer it lives in Settings, under Security and '
+                    'privacy.'),
+        step(
+            2,
+            'In your watch or ring’s own app (Samsung Health, Fitbit, Garmin '
+            'Connect, Oura…), turn on sharing with Health Connect, usually '
+            'under Connected apps.'),
+        step(3, 'Let that app sync once, then come back and tap Continue.'),
+        const SizedBox(height: S.x2),
+        FlowNote(
+          child: Text(
+              'Not now? Tap Later. You can connect it any time in More → '
+              'Devices → Add a device → Health Connect.',
+              style: OV.small),
+        ),
+      ],
+      foot: Column(mainAxisSize: MainAxisSize.min, children: [
+        FlowPill(missing ? 'Get Health Connect' : 'Open Health Connect',
+            onTap: missing ? onGet : onOpen),
+        FlowLink('I’ve done this, continue',
+            caps: false, onTap: busy ? null : onContinue),
+      ]),
+    );
+  }
+}
+
+/// An app Health Connect holds heart rate from: a device of its own.
+typedef FoundDevice = ({String pkg, String name, int readings});
+
+/// One found device: its glyph, its app's name, and whether it leads.
+class FlowSourceRow extends StatelessWidget {
+  final FoundDevice device;
+  final bool main;
+  final VoidCallback? onTap;
+  const FlowSourceRow(this.device,
+      {super.key, this.main = false, this.onTap});
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: main ? null : onTap,
+        semanticLabel: main
+            ? '${device.name}, main'
+            : '${device.name}, backup. Make it main',
+        child: FlowRow(device.name,
+            leading: DeviceIcon(hcDeviceKind(device.pkg),
+                size: I.md, color: main ? C.white : OV.sub),
+            trailing: Text(main ? 'Main' : 'Make main',
+                style: OV.small.copyWith(color: main ? C.white : OV.faint))),
+      );
 }
 
 /// A list row: the words, something at the right end, a rule under it.
@@ -634,8 +751,18 @@ class FlowRow extends StatelessWidget {
 /// What this phone can do now, what it found, and the import.
 class FlowCapabilitiesView extends StatelessWidget {
   final String phone;
-  final List<String> sources;
+
+  /// The apps Health Connect holds heart rate from, main first: each one is
+  /// a device, and the ones under the first fill in when it was off.
+  final List<FoundDevice> devices;
+
+  /// Apps that wrote only steps or workouts (a phone's own counter).
+  final List<String> others;
   final bool apple;
+
+  /// Health Connect was left for later.
+  final bool later;
+  final ValueChanged<String>? onMain;
 
   /// Null before the import starts; 0–1 while it runs; 1 when done.
   final double? importing;
@@ -644,8 +771,11 @@ class FlowCapabilitiesView extends StatelessWidget {
   const FlowCapabilitiesView({
     super.key,
     required this.phone,
-    this.sources = const [],
+    this.devices = const [],
+    this.others = const [],
     this.apple = false,
+    this.later = false,
+    this.onMain,
     this.importing,
     this.onImport,
     this.onContinue,
@@ -668,6 +798,32 @@ class FlowCapabilitiesView extends StatelessWidget {
       step: 2,
       title: 'Here’s what Locus can do with your $phone',
       content: [
+        if (devices.isNotEmpty) ...[
+          const FlowLabel('Your devices'),
+          for (final (i, d) in devices.indexed)
+            FlowSourceRow(d,
+                main: i == 0,
+                onTap: onMain == null ? null : () => onMain!(d.pkg)),
+          const SizedBox(height: S.x3),
+          FlowNote(
+            child: Text(
+                devices.length == 1
+                    ? 'Locus reads ${devices.first.name}’s heart rate, sleep, '
+                        'HRV and steps from $store.'
+                    : 'Each minute comes from the main device. When it was '
+                        'off or charging, the next one fills in; two devices '
+                        'are never averaged. Change the order for sleep, '
+                        'workouts and the rest of the day in More → Devices '
+                        '→ Data sources.',
+                style: OV.small),
+          ),
+          if (others.isNotEmpty) ...[
+            const SizedBox(height: S.x3),
+            Text('Also found steps from ${others.join(', ')}.',
+                style: OV.small),
+          ],
+          const SizedBox(height: S.x4),
+        ],
         const SizedBox(height: S.x4),
         can('Sleep, sleep need and bedtime planning', true),
         can('Recovery, after 7 nights', true),
@@ -675,14 +831,20 @@ class FlowCapabilitiesView extends StatelessWidget {
         can('Locus Age and trends', true),
         can('Live stress and silent wrist alarms need a WHOOP band', false),
         const SizedBox(height: S.x6),
-        FlowNote(
-          child: Text(
-              sources.isEmpty
-                  ? 'Nothing in $store yet. Locus fills in as your watch or '
-                      'ring syncs.'
-                  : 'Found in $store: ${sources.join(', ')}',
-              style: OV.small),
-        ),
+        if (devices.isEmpty)
+          FlowNote(
+            child: Text(
+                later
+                    ? '$store isn’t set up yet. You can connect it later in '
+                        'More → Devices.'
+                    : others.isEmpty
+                        ? 'Nothing in $store yet. Locus fills in as your '
+                            'watch or ring syncs.'
+                        : 'Found steps from ${others.join(', ')}. No watch '
+                            'or ring heart rate yet; Locus fills in as one '
+                            'syncs.',
+                style: OV.small),
+          ),
         AnimatedSize(
           duration: motion(c, Motion.slow),
           curve: Ease.standard,

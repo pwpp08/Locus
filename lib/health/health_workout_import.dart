@@ -286,7 +286,9 @@ class HealthWorkoutImporter {
   /// What the read needs granted. On Health Connect the plugin reads each
   /// session's distance, total calories and steps alongside it, and one
   /// missing read permission makes the whole call come back empty.
-  List<HealthDataType> get _readTypes => _isApple
+  /// What a workout import reads: setup asks for these with the rest, in one
+  /// question.
+  List<HealthDataType> get readTypes => _isApple
       ? types
       : const [
           HealthDataType.WORKOUT,
@@ -310,8 +312,8 @@ class HealthWorkoutImporter {
   Future<bool> hasReadPermission() async {
     try {
       await _health.configure();
-      final ok = await _health.hasPermissions(_readTypes,
-          permissions: [for (final _ in _readTypes) HealthDataAccess.READ]);
+      final ok = await _health.hasPermissions(readTypes,
+          permissions: [for (final _ in readTypes) HealthDataAccess.READ]);
       return ok == true || (_isApple && ok == null);
     } catch (_) {
       return false;
@@ -319,7 +321,7 @@ class HealthWorkoutImporter {
   }
 
   Future<bool> requestPermission() =>
-      requestAnyHealthRead(_health, _readTypes);
+      requestAnyHealthRead(_health, readTypes);
 
   /// Read the window, store the workouts, then fetch each one's route on Apple.
   ///

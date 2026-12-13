@@ -663,6 +663,7 @@ const _notComponents = {
   'EnvelopeArt', 'PhoneNoticeArt', 'FlowWelcomeView', 'FlowEmailView',
   'FlowModeSwitch', 'FlowError', 'FlowCreatePasswordView', 'FlowLogInView',
   'FlowAccountHelp', 'FlowTermsView', 'FlowHealthView', 'FlowRow',
+  'FlowHcSetupView', 'FlowSourceRow',
   'FlowCapabilitiesView', 'FlowDeviceCard', 'FlowHrListView', 'FlowBrandView',
   'FlowChooseBandView', 'FlowConnectingView', 'FlowHistoryView',
   'FlowDoneView', 'FlowPage', 'FlowBar', 'FlowDashes', 'FlowCorner',

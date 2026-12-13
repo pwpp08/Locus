@@ -316,10 +316,22 @@ Future<List<String>> storedSourceOrder(SourceUse use) async {
 Future<List<String>> sourceOrder(SourceUse use) async => sourceOrderOf(
     use, await sourceDevices(use), await storedSourceOrder(use));
 
+/// A device read through Health Connect (`hc:<package>`) shares its adapter
+/// with every other one, so its switch is kept per device: turning the Oura
+/// off must not turn the Galaxy Watch off with it.
+String sourceOnCursor(String id) => 'source_on:$id';
+
+bool _switchedPerDevice(SourceDevice d) => d.id.startsWith('hc:');
+
 /// Whether [d] may supply anything (rule R6): the band always, any other
-/// device with its adapter's flag on.
-Future<bool> sourceOn(SourceDevice d) async =>
-    isPrimarySource(d) || await wearableEnabled(d.adapter);
+/// device with its adapter's flag on, and a Health Connect one with its own
+/// switch on as well.
+Future<bool> sourceOn(SourceDevice d) async {
+  if (isPrimarySource(d)) return true;
+  if (!await wearableEnabled(d.adapter)) return false;
+  if (!_switchedPerDevice(d)) return true;
+  return await LocalDb.getCursor(sourceOnCursor(d.id)) != '0';
+}
 
 /// [use]'s list as the derive walks it: in order, only the devices that may
 /// supply something ([sourceOn]).
@@ -348,7 +360,14 @@ Future<Set<String>> setSourceOrder(SourceUse use, List<String> ids) =>
 /// re-derives what that moves.
 Future<Set<String>> setSourceOn(SourceDevice d, bool on) =>
     _rederiveAround(() async {
-      await LocalDb.setCursor(wearableEnabledCursor(d.adapter), on ? '1' : '0');
+      if (_switchedPerDevice(d)) {
+        await LocalDb.setCursor(sourceOnCursor(d.id), on ? '1' : '0');
+        // The family's flag stays on while any one of them is.
+        if (on) await LocalDb.setCursor(wearableEnabledCursor(d.adapter), '1');
+      } else {
+        await LocalDb.setCursor(
+            wearableEnabledCursor(d.adapter), on ? '1' : '0');
+      }
       await _syncWearableCursors();
       await refreshSessionSensorSources();
     }, sensorDays: isWorkoutSensorSource(d));

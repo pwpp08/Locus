@@ -26,6 +26,7 @@ import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'devices.dart'
     show SignalPriorityScreen, contendedSignalsOf, liveSources;
+import 'hc_connect.dart' show hcDeviceKind;
 import 'profile.dart';
 import 'wearable_numbers.dart' show wearableName;
 
@@ -233,7 +234,10 @@ class _DataSourcesScreenState extends State<DataSourcesScreen> {
     SourceRowData row(SourceDevice d, bool on) => (
           id: d.id,
           label: labels[d.id] ?? wearableName(d.adapter),
-          icon: sourceIcon(d.adapter, primary: isPrimarySource(d)),
+          // A Health Connect device looks like what its app pairs with.
+          icon: d.id.startsWith('hc:')
+              ? DeviceGlyph(hcDeviceKind(d.id.substring(3)))
+              : sourceIcon(d.adapter, primary: isPrimarySource(d)),
           on: on,
         );
     final on = {for (final d in all) d.id: await sourceOn(d)};

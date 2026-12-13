@@ -20,12 +20,18 @@ import '../../ble/adapters/_registry.dart';
 import '../../ble/hrs_link.dart';
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../community/community_service.dart';
-import '../../health/hc_wearable.dart' show HcWearable;
+import '../../compute/inputs/canonical.dart'
+    show setActiveWearable, setSourceOrder, sourceOrder;
+import '../../compute/inputs/source_order.dart' show SourceUse;
+import '../../health/hc_wearable.dart'
+    show HcWearable, hcDeviceId, kHcWearableTypes;
+import '../../health/health_export.dart' show HealthLinkState;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
 import '../../health/health_source.dart' show healthSourceName;
-import '../../health/health_read_access.dart' show readEachHealthType;
+import '../../health/health_read_access.dart'
+    show readEachHealthType, requestAnyHealthRead;
 import '../../health/health_workout_import.dart';
 import '../../notify/notification_service.dart';
 import '../../state/app_state.dart';
@@ -49,6 +55,7 @@ enum SetupStep {
   chooseBand,
   connecting,
   health,
+  hcSetup,
   capabilities,
   hrList,
   brand,
@@ -144,7 +151,14 @@ class _SetupFlowState extends State<SetupFlow> {
   String _pairStatus = 'Searching for your band…';
 
   String _phone = 'phone';
-  List<String> _sources = const [];
+  List<FoundDevice> _devices = const [];
+  List<String> _others = const [];
+
+  /// Health Connect left for later from its set-up page.
+  bool _hcLater = false;
+
+  /// The phone has no Health Connect, or it needs an update.
+  bool _hcMissing = false;
   double? _importing;
 
   HrBrand? _brand;
@@ -381,14 +395,30 @@ class _SetupFlowState extends State<SetupFlow> {
   Future<void> _askHealth() async {
     setState(() => _busy = true);
     final health = Health();
+    if (!_apple) {
+      // No Health Connect on the phone (or too old to use): its set-up page,
+      // not a permission sheet that never opens.
+      await context.read<AppState>().checkHealth();
+      if (!mounted) return;
+      final s = context.read<AppState>().healthState;
+      if (s == HealthLinkState.notInstalled ||
+          s == HealthLinkState.needsUpdate) {
+        setState(() => _hcMissing = true);
+        _go(SetupStep.hcSetup);
+        return;
+      }
+    }
     try {
-      await HealthWorkoutImporter().requestPermission();
-      await HealthHistoryImporter().requestPermission();
-      await ImportedMeasurementImporter().requestPermission();
+      // Everything setup reads, in one question: the store shows one sheet
+      // for the lot instead of one per importer.
+      final types = <HealthDataType>{
+        ...HealthWorkoutImporter().readTypes,
+        ...HealthHistoryImporter.types,
+        ...ImportedMeasurementImporter.types,
+        if (!_apple) ...kHcWearableTypes,
+      }.toList();
+      await requestAnyHealthRead(health, types);
       if (!_apple) {
-        // What a watch or ring needs to count as a device of its own:
-        // heart rate, HRV, steps and sleep.
-        await HcWearable().requestAccess();
         await health.configure();
         if (await health.isHealthDataHistoryAvailable()) {
           if (await health.requestHealthDataHistoryAuthorization()) {
@@ -397,33 +427,76 @@ class _SetupFlowState extends State<SetupFlow> {
         }
       }
     } catch (_) {}
-    final sources = await _readSources(health);
-    if (!_apple) unawaited(_connectWearable());
+    final (devices, others) = await _readSources(health);
+    if (!_apple) await _connectWearables(devices);
     if (!mounted) return;
-    setState(() => _sources = sources);
+    setState(() {
+      _devices = devices;
+      _others = others;
+      _hcLater = false;
+    });
     _go(SetupStep.capabilities);
   }
 
-  /// Makes the app that wrote the most heart rate lately a device of its own
-  /// (Data sources lists it), as Settings' Health Connect page does. Setup
-  /// asked for access and listed the apps but never did this, so a watch's
-  /// days stayed empty.
-  Future<void> _connectWearable() async {
-    try {
-      String own = '';
+  /// Makes every app Health Connect holds heart rate from a device of its
+  /// own (Data sources lists them), most readings first: the first is main
+  /// on every list, the rest fill in when it was off.
+  Future<void> _connectWearables(List<FoundDevice> devices) async {
+    if (devices.isEmpty) return;
+    final w = HcWearable();
+    for (final d in devices) {
       try {
-        own = (await PackageInfo.fromPlatform()).packageName;
-      } catch (_) {}
-      final w = HcWearable();
-      final top = (await w.sources()).where((s) => s.$1 != own).firstOrNull;
-      if (top != null) await w.connect(top.$1);
+        await w.connect(d.pkg);
+      } catch (e) {
+        debugPrint('[setup] health connect ${d.pkg}: $e');
+      }
+    }
+    await _order(devices);
+  }
+
+  /// Puts [devices]' order on all three source lists, the band (if any) kept
+  /// where it was.
+  Future<void> _order(List<FoundDevice> devices) async {
+    try {
+      final mine = [for (final d in devices) hcDeviceId(d.pkg)];
+      await setActiveWearable(mine.first);
+      for (final use in SourceUse.values) {
+        final now = await sourceOrder(use);
+        final rest = [for (final id in now) if (!mine.contains(id)) id];
+        // The band stays first when there is one; these follow it.
+        final band = rest.where((id) => id.isEmpty).toList();
+        await setSourceOrder(use, [
+          ...band,
+          ...mine,
+          ...rest.where((id) => id.isNotEmpty),
+        ]);
+      }
     } catch (e) {
-      debugPrint('[setup] health connect: $e');
+      debugPrint('[setup] source order: $e');
     }
   }
 
-  /// Which apps wrote heart rate into the store over the last fortnight.
-  Future<List<String>> _readSources(Health health) async {
+  /// "Make main" on a found device.
+  void _makeMain(String pkg) {
+    final d = _devices.firstWhere((d) => d.pkg == pkg);
+    final next = [d, ..._devices.where((x) => x.pkg != pkg)];
+    setState(() => _devices = next);
+    unawaited(_order(next));
+  }
+
+  /// Health Connect left for later: on to what the phone can do.
+  void _healthLater() {
+    setState(() {
+      _hcLater = true;
+      _devices = const [];
+      _others = const [];
+    });
+    _go(SetupStep.capabilities);
+  }
+
+  /// The apps that wrote heart rate over the last fortnight (devices, most
+  /// readings first) and the ones that wrote only steps.
+  Future<(List<FoundDevice>, List<String>)> _readSources(Health health) async {
     try {
       String own = '';
       try {
@@ -434,15 +507,29 @@ class _SetupFlowState extends State<SetupFlow> {
           types: const [HealthDataType.HEART_RATE, HealthDataType.STEPS],
           start: DateTime(end.year, end.month, end.day - 14),
           end: end);
-      final names = <String>{};
+      final hr = <String, int>{};
+      final steps = <String>{};
       for (final p in pts) {
         final pkg = p.sourceName;
         if (pkg.isEmpty || pkg == own) continue;
-        names.add(_appNames[pkg] ?? healthSourceName(pkg));
+        if (p.type == HealthDataType.HEART_RATE) {
+          hr[pkg] = (hr[pkg] ?? 0) + 1;
+        } else {
+          steps.add(pkg);
+        }
       }
-      return names.toList()..sort();
+      String name(String pkg) => _appNames[pkg] ?? healthSourceName(pkg);
+      final devices = [
+        for (final e in hr.entries)
+          (pkg: e.key, name: name(e.key), readings: e.value),
+      ]..sort((a, b) => b.readings.compareTo(a.readings));
+      final others = [
+        for (final pkg in steps)
+          if (!hr.containsKey(pkg)) name(pkg),
+      ]..sort();
+      return (devices, others);
     } catch (_) {
-      return const [];
+      return (const <FoundDevice>[], const <String>[]);
     }
   }
 
@@ -669,11 +756,42 @@ class _SetupFlowState extends State<SetupFlow> {
           busy: _busy,
           onBack: _back,
           onContinue: _askHealth,
+          onNotSetUp: _apple
+              ? null
+              : () async {
+                  final app = context.read<AppState>();
+                  await app.checkHealth();
+                  if (!mounted) return;
+                  setState(() => _hcMissing =
+                      app.healthState == HealthLinkState.notInstalled ||
+                          app.healthState == HealthLinkState.needsUpdate);
+                  _go(SetupStep.hcSetup);
+                },
+        ),
+      SetupStep.hcSetup => FlowHcSetupView(
+          missing: _hcMissing,
+          busy: _busy,
+          onBack: _back,
+          onGet: () async {
+            final app = context.read<AppState>();
+            await app.installHealthConnect();
+            await app.checkHealth();
+            if (!mounted) return;
+            setState(() => _hcMissing =
+                app.healthState == HealthLinkState.notInstalled ||
+                    app.healthState == HealthLinkState.needsUpdate);
+          },
+          onOpen: () => context.read<AppState>().openHealthConnect(),
+          onContinue: _askHealth,
+          onLater: _healthLater,
         ),
       SetupStep.capabilities => FlowCapabilitiesView(
           phone: _phone,
           apple: _apple,
-          sources: _sources,
+          devices: _devices,
+          others: _others,
+          later: _hcLater,
+          onMain: _makeMain,
           importing: _importing,
           onBack: _back,
           onImport: _import,

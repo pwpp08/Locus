@@ -140,6 +140,14 @@ void main() {
       await LocalDb.upsertDevice(id: 'g1', adapterId: 'garmin', label: 'watch');
       await LocalDb.upsertDevice(id: 'o1', adapterId: 'oura', label: 'ring');
       await LocalDb.upsertDevice(id: 'h1', adapterId: 'ble_hrs', label: 'strap');
+      await LocalDb.upsertDevice(
+          id: 'hc:com.ouraring.oura',
+          adapterId: 'health_connect',
+          label: 'Oura');
+      await LocalDb.upsertDevice(
+          id: 'hc:com.sec.android.app.shealth',
+          adapterId: 'health_connect',
+          label: 'Samsung Health');
       onWearableDaysChanged = null;
     });
 
@@ -166,6 +174,28 @@ void main() {
       expect(await sleepAheadOfBand(), isEmpty);
       await setSourceOrder(SourceUse.sleep, ['o1', '', 'g1']);
       expect(await sleepAheadOfBand(), {'o1'});
+    });
+
+    test('two Health Connect devices switch on and off one at a time',
+        () async {
+      const oura = (id: 'hc:com.ouraring.oura', adapter: 'health_connect');
+      const galaxy =
+          (id: 'hc:com.sec.android.app.shealth', adapter: 'health_connect');
+      await setSourceOn(oura, true);
+      await setSourceOn(galaxy, true);
+      expect(await sourceOn(oura), isTrue);
+      expect(await sourceOn(galaxy), isTrue);
+      await setSourceOn(oura, false);
+      expect(await sourceOn(oura), isFalse);
+      expect(await sourceOn(galaxy), isTrue,
+          reason: 'they share an adapter, not a switch');
+      final day = [for (final d in await sourceChain(SourceUse.day)) d.id];
+      expect(day, contains(galaxy.id));
+      expect(day, isNot(contains(oura.id)));
+      // Back on, and out of the way of the tests below.
+      await setSourceOn(oura, true);
+      await setSourceOn(oura, false);
+      await setSourceOn(galaxy, false);
     });
 
     test('a strap supplies band-day workouts only while it is ahead of the '
