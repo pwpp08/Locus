@@ -1,35 +1,372 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Locus</title><style>
-:root{--bg:#0f1317;--card:#1c2024;--ink:#ebecef;--ink2:#a6aaae;--accent:#00f09e;--line:#2a2f34}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main{max-width:720px;margin:0 auto;padding:48px 16px 80px}
-a{color:var(--accent)}
-h1{font-size:2rem;line-height:1.2;margin:0 0 8px}
-h2{font-size:1.15rem;margin:32px 0 8px}
-p,li{color:var(--ink2)}
-strong{color:var(--ink)}
-code{background:var(--card);padding:1px 6px;border-radius:6px;font-size:.9em}
-.lead{font-size:1.15rem;color:var(--ink2);margin:0 0 32px}
-.card{background:var(--card);border-radius:14px;padding:20px;margin:16px 0}
-.links a{display:inline-block;margin-right:20px}
-footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px;font-size:.9rem}
-</style></head>
-<body><main><h1>Locus</h1>
-<p class="lead">An open-source health app for your wearable. Sleep, recovery, strain
-and the rest are worked out on your phone, from your band's own data.</p>
-<div class="card"><p><strong>Your data stays on your phone.</strong> Your health
-data is processed and stored on the device, and nothing is uploaded unless you
-switch it on. The optional Community (teams, leaderboards and chat) shares only
-the scores you tick, and only after you sign in.</p></div>
-<div class="card"><p><strong>Open source.</strong> The code is public on
-<a href="https://github.com/pwpp08/Locus">GitHub</a>, and so are the releases.</p></div>
-<p>Locus is an independent project and is not affiliated with, sponsored by or
-endorsed by any wearable maker.</p>
-<p>Read the <a href="/Locus/privacy/">privacy policy</a>. Questions:
-<a href="mailto:pappvince2008@gmail.com">pappvince2008@gmail.com</a>.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locus: your health data, scored on your phone</title>
+<meta name="description" content="Locus is a free, open-source Android app that reads your wearable over Bluetooth or Health Connect and scores recovery, sleep and strain on your phone. No account, no subscription, no cloud.">
+<meta property="og:title" content="Locus: your health data, scored on your phone">
+<meta property="og:description" content="Free and open source. Your band's data, scored on your phone. No account, no subscription, no cloud.">
+<meta property="og:image" content="screens/today.png">
+<meta name="theme-color" content="#0b0d0f">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:Figtree;src:url(fonts/Figtree-400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/Figtree-500.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/Figtree-600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/Figtree-700.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/Figtree-800.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:Bubble;src:url(fonts/SuperBubble-Regular.ttf);font-display:swap}
 
-<footer class="links"><a href="/Locus/">Home</a><a href="/Locus/privacy/">Privacy policy</a><a href="https://github.com/pwpp08/Locus">Source code</a></footer>
-</main></body></html>
+:root{
+  --bg:#0b0d0f; --bg2:#121518; --card:#1a1e22; --edge:#2a2f35;
+  --ink:#fff; --ink2:rgba(255,255,255,.62); --ink3:rgba(255,255,255,.38);
+  --sleep:#7ba1bb; --strain:#0093e7; --rec:#16ec06; --mint:#00f19f;
+  --r:16px; --w:1120px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.55 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+
+/* nav */
+header{position:sticky;top:0;z-index:5;background:rgba(11,13,15,.82);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.06)}
+.nav{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand img{width:30px;height:30px}
+.brand span{font:22px/1 Bubble,Figtree,sans-serif;letter-spacing:.04em}
+.nav nav{margin-left:auto;display:flex;gap:24px;font-size:15px;font-weight:500;color:var(--ink2)}
+.nav nav a{text-decoration:none}
+.nav nav a:hover{color:var(--ink)}
+.gh{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#fff;color:#000;font-weight:600;font-size:14px;text-decoration:none}
+.gh svg{width:16px;height:16px}
+
+/* hero */
+.hero{padding:88px 0 40px;text-align:center}
+h1{font-size:clamp(40px,6.4vw,74px);line-height:1.04;font-weight:800;letter-spacing:-.025em;max-width:900px;margin:0 auto}
+.lead{max-width:640px;margin:22px auto 0;font-size:19px;color:var(--ink2)}
+.ctas{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:34px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;font-size:15px;letter-spacing:.02em;text-decoration:none}
+.btn.primary{background:#fff;color:#000}
+.btn.ghost{border:1px solid var(--edge);color:var(--ink)}
+.btn.ghost:hover{border-color:#4a5058}
+.btn svg{width:18px;height:18px}
+.small{margin-top:16px;font-size:14px;color:var(--ink3)}
+
+.phones{display:flex;justify-content:center;align-items:flex-end;gap:28px;margin:64px auto 0;padding:0 12px}
+.phone{width:280px;flex:none;border-radius:44px;padding:10px;background:#1b1f23;box-shadow:0 0 0 1px #30353b,0 40px 80px -20px rgba(0,0,0,.8)}
+.phone img{border-radius:34px;width:100%}
+.phone.side{width:240px;opacity:.9}
+@media (max-width:860px){.phone.side{display:none}}
+
+/* sections */
+section{padding:96px 0}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+h2{font-size:clamp(30px,4vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.02em;margin-top:10px}
+.sub{color:var(--ink2);max-width:620px;margin-top:14px}
+.center{text-align:center}
+.center .sub{margin-left:auto;margin-right:auto}
+
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.score{background:var(--card);border-radius:var(--r);padding:28px;text-align:left}
+.ring{width:84px;height:84px;margin-bottom:20px}
+.score h3{font-size:21px;font-weight:700}
+.score p{color:var(--ink2);margin-top:6px;font-size:16px}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.feat{background:var(--card);border-radius:var(--r);padding:24px}
+.feat h3{font-size:18px;font-weight:700}
+.feat p{color:var(--ink2);margin-top:6px;font-size:15.5px}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.pill{border:1px solid var(--edge);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--ink2)}
+
+.split{display:grid;grid-template-columns:1fr 300px;gap:64px;align-items:center}
+.split.rev{grid-template-columns:300px 1fr}
+.split.rev .phone{order:-1}
+.list{margin-top:26px;display:grid;gap:18px}
+.list div{border-top:1px solid var(--edge);padding-top:16px}
+.list b{display:block;font-weight:700}
+.list span{color:var(--ink2);font-size:15.5px}
+
+table{width:100%;border-collapse:collapse;margin-top:36px;font-size:16px}
+th,td{text-align:left;padding:16px 12px;border-bottom:1px solid var(--edge);vertical-align:top}
+th{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+td:first-child{font-weight:600;width:38%}
+td{color:var(--ink2)}
+td:first-child{color:var(--ink)}
+
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+.step{background:var(--card);border-radius:var(--r);padding:22px;position:relative}
+.step .n{font-size:13px;font-weight:700;color:var(--ink3);letter-spacing:.1em}
+.step h3{font-size:18px;margin-top:8px}
+.step p{color:var(--ink2);font-size:15px;margin-top:6px}
+
+details{border-bottom:1px solid var(--edge);padding:20px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ink3);font-weight:400;font-size:22px;line-height:1}
+details[open] summary::after{content:"\2212"}
+details p{color:var(--ink2);margin-top:10px;max-width:760px}
+.faq{max-width:820px;margin:36px auto 0}
+
+.about{background:var(--bg2);border-radius:24px;padding:48px;max-width:860px;margin:0 auto}
+.about p{color:var(--ink2);margin-top:14px}
+.about a{text-decoration:underline;text-underline-offset:3px}
+
+.final{text-align:center;padding:120px 0}
+footer{border-top:1px solid var(--edge);padding:32px 0 48px;color:var(--ink3);font-size:14px}
+footer .row{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between}
+footer a{text-decoration:none}
+footer a:hover{color:var(--ink)}
+
+.tag{display:inline-block;border:1px solid var(--edge);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--ink2);margin-bottom:26px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:72px auto 0;max-width:960px;text-align:center}
+.stats b{display:block;font-size:40px;font-weight:800;letter-spacing:-.02em}
+.stats span{color:var(--ink2);font-size:15px}
+.big{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:48px}
+.card{background:var(--card);border-radius:var(--r);padding:30px}
+.card h3{font-size:21px;font-weight:700}
+.card p{color:var(--ink2);margin-top:8px}
+.split + .grid{margin-top:72px}
+@media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:28px}.big{grid-template-columns:1fr}}
+@media (max-width:900px){
+  .three,.grid{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr 1fr}
+  .split,.split.rev{grid-template-columns:1fr;gap:40px}
+  .split .phone,.split.rev .phone{margin:0 auto;order:0}
+  .nav nav a:not(.gh){display:none}
+}
+@media (max-width:600px){
+  .three,.grid,.flow{grid-template-columns:1fr}
+  section{padding:72px 0}
+  .about{padding:28px}
+  .phone{width:250px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Locus home"><img src="mark.svg" alt=""><span>LOCUS</span></a>
+    <nav aria-label="Main">
+      <a href="#local">Local only</a>
+      <a href="#different">Why Locus</a>
+      <a href="#features">Features</a>
+      <a href="#devices">Devices</a>
+      <a href="#faq">FAQ</a>
+      <a class="gh" href="https://github.com/pwpp08/Locus">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<div class="wrap hero">
+  <div class="tag">Local only · Free · Open source</div>
+  <h1>Your health data, scored on your phone. Nothing in the cloud.</h1>
+  <p class="lead">Locus talks to your band over Bluetooth, decodes its raw data on the phone and works out your recovery, sleep and strain right there. No account, no subscription, no server.</p>
+  <div class="ctas">
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/latest">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.5.5 0 10-.87-.5l-1.87 3.23A11.4 11.4 0 0012 8.08c-1.7 0-3.3.36-4.7.95L5.43 5.8a.5.5 0 10-.87.5L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+      Download for Android</a>
+    <a class="btn ghost" href="https://github.com/pwpp08/Locus">View the source</a>
+  </div>
+
+  <div class="phones">
+    <div class="phone side"><img src="screens/sleep.png" alt="Locus sleep screen: last night's sleep performance, stages and sleep need"></div>
+    <div class="phone"><img src="screens/today.png" alt="Locus home screen: the Sleep, Recovery and Strain dials with today's cards"></div>
+    <div class="phone side"><img src="screens/recovery.png" alt="Locus recovery screen: HRV, resting heart rate and breathing against your baseline"></div>
+  </div>
+
+  <div class="stats">
+    <div><b>0</b><span>servers holding your health data</span></div>
+    <div><b>100%</b><span>of scores computed on the phone</span></div>
+    <div><b>7,000+</b><span>automated tests on every change</span></div>
+    <div><b>€0</b><span>no subscription, ever</span></div>
+  </div>
+</div>
+
+<section id="local">
+  <div class="wrap">
+    <div class="kicker">Local only</div>
+    <h2>Your data never has to leave the phone.</h2>
+    <p class="sub">Locus has no cloud to sync to. The band's data goes straight to a database on your phone, and every number is worked out there. Put the phone in airplane mode and everything still works.</p>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><h3>Your band</h3><p>Records heart rate, motion, sleep and nightly vitals.</p></div>
+      <div class="step"><div class="n">2</div><h3>Bluetooth</h3><p>The raw records come straight to the phone. No vendor app or account in between.</p></div>
+      <div class="step"><div class="n">3</div><h3>On the phone</h3><p>Decoded, scored and stored in a local database.</p></div>
+      <div class="step"><div class="n">4</div><h3>Nowhere else</h3><p>Unless you turn something on yourself.</p></div>
+    </div>
+    <div class="grid">
+      <div class="feat"><h3>No account</h3><p>Open the app and pair. You only sign in if you join the optional community.</p></div>
+      <div class="feat"><h3>Works offline</h3><p>Scores, trends, alarms and workouts need no internet connection.</p></div>
+      <div class="feat"><h3>Your file, your backups</h3><p>Export the whole database whenever you like, with scheduled backups to a folder you pick.</p></div>
+      <div class="feat"><h3>AI straight from the phone</h3><p>The optional coach sends questions straight to the provider you choose, with your own key. No Locus server in between.</p></div>
+      <div class="feat"><h3>No tracking by default</h3><p>No ads. Crash reports are off unless you turn them on, and never include health data.</p></div>
+      <div class="feat"><h3>One tap to erase</h3><p>Reset all data in Settings, or uninstall, and it is gone from the phone.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="different">
+  <div class="wrap">
+    <div class="kicker">What makes it different</div>
+    <h2>Built the hard way, so you can trust the numbers.</h2>
+    <div class="big">
+      <div class="card"><h3>Raw data, decoded on the phone</h3><p>Locus reads the band's own second-by-second records over Bluetooth and turns them into heart rate, HRV, sleep stages and motion itself. Nothing is borrowed from anyone's cloud.</p></div>
+      <div class="card"><h3>Scored against you</h3><p>Strain is measured from your own quiet waking heart rate, not a population constant, and Recovery compares each night with your recent baseline. A fit person's workout counts just as fairly as anyone else's.</p></div>
+      <div class="card"><h3>Honest when the data is not</h3><p>A night where the beat detector over-counted is refused rather than scored. A missing number is better than a wrong one.</p></div>
+      <div class="card"><h3>Several devices, one timeline</h3><p>Wear a band at night and a watch for workouts. You set the order, and each minute comes from the first device that recorded it. Two devices are never averaged together.</p></div>
+      <div class="card"><h3>A silent alarm on the band</h3><p>The band buzzes your wrist at a set time, or once you have slept what you need, and catches you in light sleep. No sound to wake anyone else.</p></div>
+      <div class="card"><h3>Open methods</h3><p>Every formula is in the source code under the AGPL-3.0 licence, and over 7,000 tests check the scores on every change.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap center">
+    <div class="kicker">Every morning</div>
+    <h2>Three numbers, and the reasons behind them.</h2>
+    <div class="three">
+      <div class="score">
+        <svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="none" stroke="#2a2f35" stroke-width="7"/><circle cx="42" cy="42" r="36" fill="none" stroke="var(--sleep)" stroke-width="7" stroke-linecap="round" stroke-dasharray="190 227" transform="rotate(-90 42 42)"/></svg>
+        <h3>Sleep</h3>
+        <p>How well last night met your need, with stages, debt, consistency and a planner for tonight.</p>
+      </div>
+      <div class="score">
+        <svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="none" stroke="#2a2f35" stroke-width="7"/><circle cx="42" cy="42" r="36" fill="none" stroke="var(--rec)" stroke-width="7" stroke-linecap="round" stroke-dasharray="160 227" transform="rotate(-90 42 42)"/></svg>
+        <h3>Recovery</h3>
+        <p>How ready your body is today, from HRV, resting heart rate, breathing and sleep.</p>
+      </div>
+      <div class="score">
+        <svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="36" fill="none" stroke="#2a2f35" stroke-width="7"/><circle cx="42" cy="42" r="36" fill="none" stroke="var(--strain)" stroke-width="7" stroke-linecap="round" stroke-dasharray="120 227" transform="rotate(-90 42 42)"/></svg>
+        <h3>Strain</h3>
+        <p>The day's load on your heart, from 0 to 21, with a target range set by how recovered you are.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <div class="kicker">Beyond the basics</div>
+        <h2>Far more than three dials.</h2>
+        <div class="list">
+          <div><b>Locus Age</b><span>How old your body is behaving, and whether that pace is speeding up or slowing down.</span></div>
+          <div><b>Health monitor</b><span>Last night's vitals against your normal range: resting heart rate, HRV, breathing, skin temperature and SpO2 where measured.</span></div>
+          <div><b>Stress and energy</b><span>Stress through the day, and an energy reserve charged by rest and drained by effort.</span></div>
+        </div>
+      </div>
+      <div class="phone"><img src="screens/locus-age.png" alt="Locus Age: your body's age and its pace"></div>
+    </div>
+
+    <div class="grid">
+      <div class="feat"><h3>Workouts</h3><p>Auto-detected sessions, live tracking with GPS maps, heart-rate zones, VO2max and GPX export.</p></div>
+      <div class="feat"><h3>Strength trainer</h3><p>Sets, reps and rest timers with a library of exercises and their photos.</p></div>
+      <div class="feat"><h3>Nutrition</h3><p>Calories and macros for the day, with a food log and photos.</p></div>
+      <div class="feat"><h3>Sleep planner</h3><p>When to go to bed for tomorrow's wake time, plus naps and sleep debt.</p></div>
+      <div class="feat"><h3>Jet-lag plan</h3><p>A day-by-day plan for light, sleep and caffeine before and after a flight.</p></div>
+      <div class="feat"><h3>Journal insights</h3><p>Log habits, and see on the phone which ones actually move your Recovery.</p></div>
+      <div class="feat"><h3>Cycle tracking</h3><p>Cycle phases alongside your recovery and sleep.</p></div>
+      <div class="feat"><h3>Lab results</h3><p>Import blood test results from a CSV and see them next to your trends.</p></div>
+      <div class="feat"><h3>Trends</h3><p>Any metric by week, month, six months or year.</p></div>
+    </div>
+    <div class="pills">
+      <span class="pill">AI coach with your own key</span><span class="pill">Home-screen widgets</span><span class="pill">Tasker buzzes</span><span class="pill">Strava import</span><span class="pill">Health Connect and Apple Health</span><span class="pill">Live heart rate</span><span class="pill">Lock-screen workout</span><span class="pill">Opt-in teams and leaderboard</span><span class="pill">Scheduled backups</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split rev">
+    <div class="phone"><img src="screens/workout.png" alt="Locus live workout: activity strain, heart rate and zones while running"></div>
+    <div>
+      <div class="kicker">Workouts and coach</div>
+      <h2>Train with your own numbers.</h2>
+      <p class="sub">Live strain and heart-rate zones as you go, a buzz on the band when you reach your target, and a coach that plans the next session from your Recovery.</p>
+      <div class="list">
+        <div><b>Live tracking</b><span>Strain, heart rate, zones and a GPS map, also on the lock screen.</span></div>
+        <div><b>A coach with your key</b><span>Gemini, Anthropic, OpenAI or OpenRouter. Requests go from your phone to them, nowhere else, and it is off until you add a key.</span></div>
+        <div><b>Logs only when you say so</b><span>Ask it to log a meal or a workout and it shows the entry first.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="devices">
+  <div class="wrap">
+    <div class="kicker">Devices</div>
+    <h2>Works with what you wear.</h2>
+    <p class="sub">Bands connect straight to the phone over Bluetooth. Watches and rings come in through Health Connect, and when you wear more than one, you choose which leads.</p>
+    <table>
+      <thead><tr><th>Device</th><th>How it connects</th></tr></thead>
+      <tbody>
+        <tr><td>WHOOP 4.0, 5.0 and MG bands</td><td>Bluetooth, directly. Every score is computed from the band's raw data.</td></tr>
+        <tr><td>Galaxy Watch, Pixel Watch, Fitbit, Garmin, Oura and others</td><td>Health Connect: whatever their app shares there. Several at once, in an order you set.</td></tr>
+        <tr><td>Bluetooth heart-rate straps</td><td>Bluetooth, for workouts.</td></tr>
+        <tr><td>Oura, Garmin, Coros, Ultrahuman, Colmi, Mi Band directly</td><td>Experimental Bluetooth pairing; scores are switched on once checked on real hardware.</td></tr>
+      </tbody>
+    </table>
+    <p class="small">The phone's own step counter fills in steps on bands without one.</p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="center"><div class="kicker">Questions</div><h2>Before you install.</h2></div>
+    <div class="faq">
+      <details><summary>Is Locus free?</summary><p>Yes. No subscription and no paid tier. The code is open source under the AGPL-3.0 licence.</p></details>
+      <details><summary>Which phones does it run on?</summary><p>Android. Download the APK from the GitHub releases page and install it. You can also build it from source.</p></details>
+      <details><summary>Can I use it alongside my band's own app?</summary><p>Not at the same time. A band talks to one app, and it clears data from its memory once an app has collected it. You can switch between the apps, but each only sees the data it collected itself.</p></details>
+      <details><summary>How does Health Connect work with several devices?</summary><p>Each app that writes heart rate to Health Connect becomes a device in Locus. You set an order for sleep, workouts and the rest of the day. Each minute comes from the first device on the list that recorded it, and two devices are never averaged.</p></details>
+      <details><summary>How fresh is Health Connect data?</summary><p>Locus reads Health Connect whenever you open it, so data is as fresh as the last time your watch's app synced there. The first read brings in the last two weeks.</p></details>
+      <details><summary>Where does my data go?</summary><p>Nowhere, unless you turn something on: writing to Health Connect or Apple Health, the AI coach with your own key, or the community.</p></details>
+      <details><summary>Does the AI coach cost anything?</summary><p>Locus charges nothing. Your AI provider bills your key, and several have free tiers.</p></details>
+      <details><summary>Are the scores medical advice?</summary><p>No. Locus is not a medical device and its numbers are estimates. Talk to a doctor about anything that worries you.</p></details>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="about">
+      <div class="kicker">About</div>
+      <h2>Made by one developer, for the community.</h2>
+      <p>There is no company behind Locus. It is an independent project that lets people keep using the devices they own, on their own terms.</p>
+      <p>Locus is not affiliated with or endorsed by WHOOP, Oura, Garmin, Samsung, Google or any other company. Their product names are trademarks of their owners and appear here only to say which devices Locus works with. The repository contains no WHOOP source code, firmware or assets.</p>
+      <p>If you represent a company and have a concern, please <a href="https://github.com/pwpp08/Locus/issues/new">open an issue on GitHub</a> and it will be looked at and changed or taken down.</p>
+    </div>
+  </div>
+</section>
+
+<div class="wrap final">
+  <h2>Your band. Your phone. Nothing in between.</h2>
+  <div class="ctas">
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/latest">Download for Android</a>
+    <a class="btn ghost" href="https://github.com/pwpp08/Locus">View the source</a>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>Locus · AGPL-3.0 · not a medical device</span>
+    <span>
+      <a href="https://github.com/pwpp08/Locus">Source</a> ·
+      <a href="https://github.com/pwpp08/Locus/blob/main/PRIVACY.md">Privacy</a> ·
+      <a href="https://github.com/pwpp08/Locus/issues">Issues</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>
