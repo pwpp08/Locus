@@ -1,5 +1,6 @@
 # The website (site/) on GitHub Pages: https://pwpp08.github.io/Locus/
-# Plain static files, deployed as they are; no build step.
+# Pages serves the gh-pages branch, so this copies site/ onto it as it is
+# (no build step). site/privacy/ is the privacy policy the app links to.
 
 name: pages
 
@@ -12,25 +13,28 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Copy site/ onto gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          git worktree add ../pages origin/gh-pages
+          cd ../pages
+          git checkout -B gh-pages
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r "$GITHUB_WORKSPACE/site/." .
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Site from ${GITHUB_SHA::8}"
+          git push origin gh-pages
