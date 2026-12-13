@@ -38,7 +38,6 @@ import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart' show bandLabelFor;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
-import 'step_calibration_screen.dart';
 import 'home_screen.dart' show clockOfTs, prettyDay, repoOf, thousands;
 import 'metric_detail.dart'
     show dayNavLabel, dayNavRow, detailLinkRow, detailScaffold, pickDay;
@@ -320,19 +319,6 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
         _chart(c, p, d),
         Section(l?.dayStepsThroughDay ?? 'Through the day', _rows(c, p, d)),
       ],
-      if (d.bandMotion != null) ...[
-        const SizedBox(height: S.x4),
-        BandMotionStepsRow(d.bandMotion!, bandLabel: d.bandLabel),
-      ],
-      const SizedBox(height: S.x4),
-      detailLinkRow(
-        c,
-        LucideIcons.footprints,
-        'Step counter calibration',
-        'Calibrate the band against a guided 1000-step walk',
-        () => Navigator.of(c).push(
-            MaterialPageRoute(builder: (_) => const StepCalibrationScreen())),
-      ),
     ]);
   }
 

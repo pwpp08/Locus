@@ -17,7 +17,6 @@ import '../../state/alarm_schedule.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock;
 import '../screens/home_screen.dart' show go, weekdayShortName;
-import '../screens/metric_detail.dart' show detailLinkRow;
 import '../ui2.dart';
 import 'alarm_editor.dart' show nextAlarmText, openAlarmEditor;
 
@@ -62,27 +61,7 @@ enum AlarmArmState {
   );
 }
 
-/// Home's door onto the alarm: the next armed day and time plus its state,
-/// or "Set an alarm".
-Widget alarmDoor(BuildContext c, DateTime? at, AlarmArmState state,
-        {DateTime? now}) =>
-    _AlarmTick.wrap(at, now, (n) {
-      final l = AppLocalizations.of(c);
-      final String sub;
-      if (at == null) {
-        sub = l?.alarmSetAnAlarm ?? 'Set an alarm';
-      } else {
-        final what = at.isAfter(n)
-            ? AlarmScreenView._localizedStateLabel(c, state)
-            : (l?.alarmInThePast ??
-                'In the past — it has already fired or been missed');
-        sub = '${AlarmScreenView._dayAndTime(c, at)} · $what';
-      }
-      return detailLinkRow(c, LucideIcons.alarmClock,
-          l?.alarmNavTitle ?? 'Alarm', sub, () => go(c, const AlarmScreen()));
-    });
-
-/// The same facts as [alarmDoor], as an "At a glance" tile.
+/// The next armed alarm and its state, as an "At a glance" tile.
 Widget alarmGlanceCard(BuildContext c, DateTime? at, AlarmArmState state,
         {DateTime? now}) =>
     _AlarmTick.wrap(at, now, (n) {

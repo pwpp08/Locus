@@ -1,5 +1,5 @@
-// The research charts live behind one door from Health, and the zone, lap
-// and strain charts that stay in the main flow read without a key.
+// The research rhythm view, and the zone, lap and strain charts that stay in
+// the main flow, read without a key.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,14 +15,6 @@ Widget _app(Widget home, {double scale = 1, Brightness b = Brightness.light}) =>
     );
 
 void main() {
-  testWidgets('the Advanced screen fits 3.1x text in both themes', (t) async {
-    for (final b in Brightness.values) {
-      await t.pumpWidget(_app(const AdvancedScreen(), scale: 3.1, b: b));
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull, reason: '$b overflowed');
-    }
-  });
-
   testWidgets('the research rhythm view fits 3.1x text in both themes',
       (t) async {
     t.view.physicalSize = const Size(390 * 3, 6000 * 3);

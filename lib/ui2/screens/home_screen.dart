@@ -30,8 +30,7 @@ import '../activity/day_strain.dart' show DayStrainDetail;
 import '../profile/alarm.dart'
     show
         AlarmArmState,
-        alarmArmOf,
-        alarmDoor;
+        alarmArmOf;
 import '../../models/activity_suggestion.dart';
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHomeWearableRows;
@@ -1154,12 +1153,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           const SizedBox(height: S.x3),
           CalibrationCard(Calibration.of(days: _days.length)),
         ],
-        // Not over the mark: a read that failed still reaches the alarm.
-        if (!_loading && (_day == null || _day == todayLabel()))
-          if (alarmArmOfContext(c) case final (DateTime?, AlarmArmState) a) ...[
-            const SizedBox(height: S.x3),
-            alarmDoor(c, a.$1, a.$2),
-          ],
       ]);
     }
 
