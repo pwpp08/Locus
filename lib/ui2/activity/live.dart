@@ -480,7 +480,29 @@ Widget liveFor(
 
 /// Still activities with nothing to log: a countdown and the heart, on the
 /// measured screen rather than the pose logger.
-const kMeasuredStillness = {'sauna', 'cold_plunge', 'meditation', 'breathwork'};
+const kMeasuredStillness = {
+  'sauna', 'cold_plunge', 'meditation', 'breathwork',
+  'foam_rolling',
+  'non-sleep_deep_rest',
+  'sound_healing',
+  'increase_alertness',
+  'increase_relaxation',
+  'vagus_nerve_stimulation',
+  'infrared_sauna',
+  'steam_room',
+  'hot_tub',
+  'warm_bath',
+  'cold_shower',
+  'contrast_therapy',
+  'massage_therapy',
+  'percussive_massage',
+  'acupuncture',
+  'chiropractor',
+  'air_compression',
+  'bright_light_therapy',
+  'red_light_therapy',
+  'other_-_recovery',
+};
 
 /// The host, reachable from the shell's stop without threading it through
 /// every archetype's constructor.

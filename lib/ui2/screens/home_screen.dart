@@ -1830,9 +1830,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           switch (trendMetricOf(k)) {
             final m? => (k, m.title, m.icon),
             null => switch (k) {
-                kCompareTile => (k, 'Compare metrics', LucideIcons.gitCompareArrows),
-                kStressTile => (k, 'Stress Monitor', LucideIcons.brain),
-                _ => (k, 'Strain & Recovery', LucideIcons.chartColumn),
+                kCompareTile => (k, 'Compare metrics', ActIcons.mCompare),
+                kStressTile => (k, 'Stress Monitor', ActIcons.mStress),
+                _ => (k, 'Strain & Recovery', ActIcons.mStrainRecovery),
               },
           },
     ];

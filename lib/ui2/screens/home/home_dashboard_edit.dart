@@ -15,7 +15,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../grammar.dart'
     show HoldDrag, PanelScope, PanelTone, Pressable, TapAway;
-import '../../theme.dart' show C, F, HS, I, Motion, P, R, S, motion;
+import '../../theme.dart' show C, F, HS, I, Motion, P, PH, R, S, motion;
 import '../../ui2.dart' show LucideIcons;
 
 /// How big a metric sits on My Dashboard, smallest first: a slim row, a
@@ -476,7 +476,7 @@ class _SizeBubble extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: I.md, color: p.ink),
+              Icon(icon, size: PH.metricIcon, color: p.ink3),
               const SizedBox(height: S.x1),
               Text(word, style: F.cap.copyWith(color: p.ink)),
             ]),
@@ -646,7 +646,7 @@ class _AddRow extends StatelessWidget {
           border: picked ? Border.all(color: HS.link, width: S.half) : null,
         ),
         child: Row(children: [
-          Icon(icon, size: I.md, color: p.ink),
+          Icon(icon, size: PH.metricIcon, color: p.ink3),
           const SizedBox(width: S.x4),
           Expanded(
             child: Text(title.toUpperCase(),

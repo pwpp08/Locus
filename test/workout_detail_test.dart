@@ -210,8 +210,7 @@ Future<void> _iconFonts() async {
       .whereType<Directory>()
       .firstWhere((d) => d.path.contains('lucide_icons_flutter-'));
   for (final (family, path) in [
-    ('ActivityMS', 'assets/fonts/ActivityIcons/MaterialSymbols-Activity.ttf'),
-    ('ActivityTabler', 'assets/fonts/ActivityIcons/Tabler-Activity.ttf'),
+    ('LocusActivity', 'assets/fonts/ActivityIcons/LocusActivity.ttf'),
     (
       'packages/lucide_icons_flutter/Lucide300',
       '${lucide.path}/assets/build_font/LucideVariable-w300.ttf'

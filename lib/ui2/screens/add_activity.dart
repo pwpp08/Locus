@@ -572,8 +572,8 @@ class _AddActivitySheetState extends State<_AddActivitySheet> {
         ? 'Sleep'
         : (_sleep == WindowKind.nap ? 'Nap' : a?.displayName(c));
     final icon = _sleep == WindowKind.sleep
-        ? LucideIcons.moon
-        : (_sleep == WindowKind.nap ? LucideIcons.sun : a?.icon);
+        ? ActIcons.sleep
+        : (_sleep == WindowKind.nap ? ActIcons.nap : a?.icon);
     return Column(
       children: [
         _sheetHeader(
@@ -600,7 +600,7 @@ class _AddActivitySheetState extends State<_AddActivitySheet> {
                   child: Row(
                     children: [
                       Icon(
-                        icon ?? LucideIcons.personStanding,
+                        icon ?? ActIcons.walking,
                         size: I.md,
                         color: p.ink2,
                       ),
@@ -857,11 +857,11 @@ class _ActivityChooserState extends State<ActivityChooser> {
         child: Row(
           children: [
             SizedBox(
-              width: _detected ? I.md : PH.chooseIcon,
+              width: _detected ? I.lg : PH.chooseIcon,
               child: Icon(
                 icon,
-                size: _detected ? I.md : I.lg,
-                color: p.ink3,
+                size: _detected ? I.lg : PH.chooseIcon,
+                color: p.ink,
               ),
             ),
             SizedBox(width: _detected ? PH.pickPad : PH.chooseIconGap),
@@ -910,8 +910,8 @@ class _ActivityChooserState extends State<ActivityChooser> {
     // they are what most people reach for first.
     final sleeps = [
       for (final (k, icon, name) in const [
-        (WindowKind.sleep, LucideIcons.moon, 'Sleep'),
-        (WindowKind.nap, LucideIcons.sun, 'Nap'),
+        (WindowKind.sleep, ActIcons.sleep, 'Sleep'),
+        (WindowKind.nap, ActIcons.nap, 'Nap'),
       ])
         if (widget.sleep &&
             (sleepTab || _tab == 0) &&

@@ -1423,7 +1423,9 @@ class PH {
   static const chooseMargin = 18.4;
   static const chooseRadius = 16.4;
   static const chooseSearch = 53.0;
-  static const chooseIcon = 26.0;
+  /// A metric's line icon on a row or card.
+  static const metricIcon = 22.0;
+  static const chooseIcon = 34.0;
   static const chooseIconGap = 19.8;
   static const chooseRowFill = Color(0xFF31383E);
   static const chooseTop = Color(0xFF2B3A41);

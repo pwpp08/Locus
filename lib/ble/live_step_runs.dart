@@ -74,6 +74,14 @@ const Set<String> kGaitStepTypeKeys = {
   'dog_walking',
   'treadmill',
   'cross_country',
+  'race_walking',
+  'nordic_walking',
+  'rucking',
+  'stroller_walking',
+  'stroller_jogging',
+  'stadium_steps',
+  'snowshoeing',
+  'mountaineering',
 };
 
 /// True when a session of [type] is locomotion on foot, so the strap's

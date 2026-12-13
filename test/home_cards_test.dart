@@ -72,6 +72,10 @@ void main() {
     expect(find.text('SELECT YOUR ACTIVITY'), findsOneWidget);
     await t.tap(find.text('RECOVERY'));
     await t.pump();
+    // A long list, built as it scrolls: go down to the row.
+    await t.scrollUntilVisible(find.text('MEDITATION'), 400,
+        scrollable: find.byType(Scrollable).last);
+    await t.pump();
     expect(find.text('MEDITATION'), findsOneWidget);
     expect(find.text('RUNNING'), findsNothing);
     await t.tap(find.text('MEDITATION'));

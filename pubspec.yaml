@@ -775,16 +775,11 @@ flutter:
           weight: 600
         - asset: assets/fonts/DDINNums/DDINNums-700.ttf
           weight: 700
-    # The activities' icons (ActIcons): Material Symbols Outlined at weight 300
-    # (Apache 2.0) and Tabler Icons 300 (MIT) for the few Material lacks, each
-    # cut down to the glyphs the catalogue uses. Licences in
-    # assets/fonts/ActivityIcons/.
-    - family: ActivityMS
+    # The activities' pictograms and the dashboard cards' line icons (ActIcons),
+    # drawn for this app: tool/activity_icons/build.py makes the font.
+    - family: LocusActivity
       fonts:
-        - asset: assets/fonts/ActivityIcons/MaterialSymbols-Activity.ttf
-    - family: ActivityTabler
-      fonts:
-        - asset: assets/fonts/ActivityIcons/Tabler-Activity.ttf
+        - asset: assets/fonts/ActivityIcons/LocusActivity.ttf
     # The LOCUS wordmark only (F.wordmark). Super Bubble by fsuarez913, free for
     # personal and commercial use per its dafont page; see
     # assets/fonts/SuperBubble/LICENSE.txt.

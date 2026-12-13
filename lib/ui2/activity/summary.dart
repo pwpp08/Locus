@@ -69,11 +69,16 @@ enum Arch { route, strength, interval, flow, laps, journey, match, basic }
 const _sports = {
   'Football', 'Basketball', 'Cricket', 'Tennis', 'Badminton', 'Table tennis',
   'Squash', 'Padel', 'Volleyball', 'Hockey', 'Baseball', 'Rugby', 'Boxing',
-  'Martial arts', 'Wrestling',
+  'Martial arts', 'Wrestling', 'American football', 'Australian rules football',
+  'Gaelic football', 'Field hockey', 'Ice hockey', 'Roller hockey', 'Lacrosse',
+  'Softball', 'Netball', 'Handball', 'Racquetball', 'Pickleball',
+  'Paddle tennis', 'Water polo', 'Polo', 'Hurling', 'Ultimate frisbee',
+  'Curling', 'Judo', 'Jiu jitsu', 'Kickboxing', 'Muay thai', 'Taekwondo',
 };
 const _laps = {'Swimming', 'Rowing'};
 const _journey = {
   'Hiking', 'Trail running', 'Mountain biking', 'Skiing', 'Snowboarding',
+  'Cross country skiing', 'Ski touring', 'Mountaineering', 'Snowshoeing',
 };
 
 /// MT-08 — deliberate heat and cold. Not an archetype: both are
@@ -83,7 +88,9 @@ const _journey = {
 /// peripheral vasoconstriction, which is exactly when wrist reflectance PPG
 /// has nothing to measure** — so a plunge whose card says the sensor could not
 /// find a pulse is the correct outcome, not a failure state to design around.
-const _thermal = {'Sauna', 'Cold plunge'};
+const _thermal = {
+  'Sauna', 'Cold plunge', 'Infrared sauna', 'Steam room', 'Hot tub'
+};
 
 /// Name first, then track. The named sets are the activities whose defining
 /// object is not what their tracking mode would suggest — a hike is tracked by

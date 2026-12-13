@@ -126,7 +126,7 @@ void main() {
     // session is the one at five. Each has its icon over the middle of it.
     // (The Sleep card's own icon is the second moon.)
     expect(find.byIcon(LucideIcons.moon), findsNWidgets(2));
-    expect(find.byIcon(ActIcons.directionsBike), findsOneWidget);
+    expect(find.byIcon(ActIcons.cycling), findsOneWidget);
   });
 
   testWidgets('with too little history it says it is still calibrating',

@@ -24,7 +24,7 @@ import 'plan_details_screen.dart' show PlanAddBox;
 import 'plan_parts.dart';
 
 IconData _iconOf(String type) => type == kNapGoal
-    ? LucideIcons.bed
+    ? ActIcons.nap
     : (activityByName(type)?.icon ?? kUnknownActivityIcon);
 
 class ActivityGoalsScreen extends StatefulWidget {
@@ -236,7 +236,7 @@ class _SelectActivitiesSheetState extends State<SelectActivitiesSheet> {
 
   static List<_Pick> get _all {
     final out = <_Pick>[
-      (key: kNapGoal, name: 'Nap', group: 'Sleep', icon: LucideIcons.bed),
+      (key: kNapGoal, name: 'Nap', group: 'Sleep', icon: ActIcons.nap),
     ];
     final seen = <String>{};
     for (final g in activityLibrary) {

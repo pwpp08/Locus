@@ -296,7 +296,7 @@ class _PlanDetailsScreenState extends State<PlanDetailsScreen> {
               name: planActivityName(a.type),
               icon:
                   activityByName(a.type)?.icon ??
-                  (a.type == kNapGoal ? LucideIcons.bed : kUnknownActivityIcon),
+                  (a.type == kNapGoal ? ActIcons.nap : kUnknownActivityIcon),
               value: _days(a.days),
               stacked: big,
             ),
