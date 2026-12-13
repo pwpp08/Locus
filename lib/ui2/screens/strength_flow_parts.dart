@@ -262,6 +262,92 @@ class SwRow extends StatelessWidget {
   }
 }
 
+/// An exercise card's head when the lift has alternatives: a sideways swipe
+/// picks which one it is today, and a row of dots under it says how many
+/// there are and which is on. One choice: just [build] for it.
+class SwAltSwipe extends StatefulWidget {
+  /// Every choice, in order; [current] is among them.
+  final List<String> options;
+  final String current;
+  final double height;
+  final Widget Function(String key) build;
+  final ValueChanged<String> onPick;
+
+  /// False while the lift cannot change (a set of it is already logged).
+  final bool enabled;
+  const SwAltSwipe({
+    super.key,
+    required this.options,
+    required this.current,
+    required this.height,
+    required this.build,
+    required this.onPick,
+    this.enabled = true,
+  });
+
+  @override
+  State<SwAltSwipe> createState() => _SwAltSwipeState();
+}
+
+class _SwAltSwipeState extends State<SwAltSwipe> {
+  late final _pages = PageController(
+      initialPage: math.max(0, widget.options.indexOf(widget.current)));
+
+  @override
+  void didUpdateWidget(SwAltSwipe old) {
+    super.didUpdateWidget(old);
+    final i = widget.options.indexOf(widget.current);
+    if (i >= 0 && _pages.hasClients && _pages.page?.round() != i) {
+      _pages.jumpToPage(i);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final o = widget.options;
+    if (o.length < 2) return widget.build(widget.current);
+    final p = P.of(c);
+    final on = math.max(0, o.indexOf(widget.current));
+    return SizedBox(
+      height: widget.height,
+      child: Stack(children: [
+        PageView(
+          controller: _pages,
+          physics: widget.enabled
+              ? const PageScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          onPageChanged: (i) => widget.onPick(o[i]),
+          children: [for (final k in o) widget.build(k)],
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: S.x1,
+          child: IgnorePointer(
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < o.length; i++)
+                Container(
+                  width: 5,
+                  height: 5,
+                  margin: const EdgeInsets.symmetric(horizontal: S.half),
+                  decoration: BoxDecoration(
+                      color: i == on ? p.ink : p.ink.withValues(alpha: .3),
+                      shape: BoxShape.circle),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// The two short bars that say "drag me".
 class SwHandle extends StatelessWidget {
   final Color? color;
@@ -302,8 +388,12 @@ class SwCoachMark extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    // Material: the mark sits over a Stack with no Scaffold text style under
+    // it, and bare Text there gets Flutter's yellow double underline.
     return Positioned.fill(
-      child: Pressable(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Pressable(
         onTap: onDone,
         semanticLabel: button,
         child: LayoutBuilder(builder: (_, box) {
@@ -355,6 +445,7 @@ class SwCoachMark extends StatelessWidget {
             ]),
           );
         }),
+      ),
       ),
     );
   }

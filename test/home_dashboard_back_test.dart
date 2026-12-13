@@ -93,6 +93,8 @@ void main() {
     addTearDown(t.view.reset);
     await _settle(t);
     expect(find.text('My Dashboard'), findsOneWidget);
+    await t.ensureVisible(customize);
+    await _settle(t);
     await t.tap(customize);
     await _settle(t);
     expect(done, findsOneWidget);

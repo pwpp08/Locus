@@ -69,8 +69,23 @@ class _Ex {
   final int id;
   String key;
   final List<_Set> sets;
-  _Ex(this.id, this.key, this.sets);
+
+  /// Every lift this one can be (see [PlannedExercise.options]); [key] among
+  /// them, or empty when it has no alternative.
+  final List<String> options;
+  _Ex(this.id, this.key, this.sets, [List<String>? options])
+      : options = options ?? [];
 }
+
+/// One lift picked to stand in for [ex] on some days: it joins the options
+/// and becomes today's. Null when nothing was picked.
+Future<String?> pickAlternative(BuildContext c, String current) =>
+    Navigator.of(c).push<String>(MaterialPageRoute(
+        builder: (_) => StrengthPickScreen(
+            link: true,
+            marks: false,
+            note: 'Pick a lift to swap in on some days. Swipe the exercise '
+                'sideways to choose which one it is today.')));
 
 class _Set {
   final int id;
@@ -158,7 +173,7 @@ class _StrengthWorkoutScreenState extends State<StrengthWorkoutScreen> {
   final Map<int, int> _groupOf = {};
 
   _Ex _from(PlannedExercise e) => _Ex(_ids++, e.key,
-      [for (final s in e.sets) _Set(_ids++, s.reps, s.kg)]);
+      [for (final s in e.sets) _Set(_ids++, s.reps, s.kg)], [...e.options]);
 
   List<PlannedExercise> get _plan {
     final out = <PlannedExercise>[];
@@ -168,7 +183,7 @@ class _StrengthWorkoutScreenState extends State<StrengthWorkoutScreen> {
       for (final e in b.items) {
         out.add(PlannedExercise(
             e.key, [for (final s in e.sets) PlannedSet(s.reps, s.kg)],
-            group: gid));
+            group: gid, options: e.options.length > 1 ? [...e.options] : const []));
       }
     }
     return out;
@@ -275,6 +290,16 @@ class _StrengthWorkoutScreenState extends State<StrengthWorkoutScreen> {
   }
 
   void _removeEx(_Block b, _Ex e) {
+    if (e.options.length > 1) {
+      setState(() {
+        final i = e.options.indexOf(e.key);
+        e.options.remove(e.key);
+        e.key = e.options[i.clamp(0, e.options.length - 1)];
+        if (e.options.length < 2) e.options.clear();
+        _dirty = true;
+      });
+      return;
+    }
     setState(() {
       b.items.remove(e);
       _open.remove(e.id);
@@ -500,10 +525,10 @@ class _ExerciseCard extends StatelessWidget {
         ? ''
         : (u?.weightField(kg) ??
             (kg == kg.roundToDouble() ? '${kg.round()}' : '$kg'));
-    return ClipRRect(
-      borderRadius: R.rLg,
-      child: Column(children: [
-        Pressable(
+    Widget head(String k) {
+      final def = exerciseByKey(k);
+      final label = def?.label ?? k;
+      return Pressable(
           onTap: onToggle,
           semanticLabel: '$label, $n sets',
           child: Container(
@@ -544,6 +569,21 @@ class _ExerciseCard extends StatelessWidget {
               const SizedBox(width: S.x1 + 1),
             ]),
           ),
+        );
+    }
+
+    return ClipRRect(
+      borderRadius: R.rLg,
+      child: Column(children: [
+        SwAltSwipe(
+          options: ex.options,
+          current: ex.key,
+          height: 63,
+          build: head,
+          onPick: (k) {
+            ex.key = k;
+            onChanged();
+          },
         ),
         if (open)
           Container(
@@ -649,10 +689,33 @@ class _ExerciseCard extends StatelessWidget {
                     ]),
                   ),
                 ),
+                Pressable(
+                  onTap: () async {
+                    final k = await pickAlternative(c, ex.key);
+                    if (k == null || k == ex.key) return;
+                    if (ex.options.isEmpty) ex.options.add(ex.key);
+                    if (!ex.options.contains(k)) ex.options.add(k);
+                    ex.key = k;
+                    onChanged();
+                  },
+                  semanticLabel: 'Add alternative',
+                  child: SizedBox(
+                    height: S.x10,
+                    child: Row(children: [
+                      const SizedBox(width: S.x3),
+                      Text('ALTERNATIVE',
+                          style: F.stCaps.copyWith(color: p.ink, letterSpacing: 1.3)),
+                      const SizedBox(width: S.x2 + S.x1),
+                      Icon(LucideIcons.repeat, size: I.md, color: p.ink),
+                    ]),
+                  ),
+                ),
                 const Spacer(),
                 Pressable(
                   onTap: onRemove,
-                  semanticLabel: 'Remove exercise',
+                  semanticLabel: ex.options.length > 1
+                      ? 'Remove this alternative'
+                      : 'Remove exercise',
                   child: SizedBox(
                       width: S.x10 + S.x2,
                       height: S.x10,

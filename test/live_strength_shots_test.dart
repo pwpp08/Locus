@@ -132,15 +132,12 @@ void main() {
     await _snap(t, 'warmup');
   });
 
-  testWidgets('active, rest, cooldown', (t) async {
+  testWidgets('rest, cooldown', (t) async {
     _begin(plan: ['glute_bridge'], routine: true);
     await _mount(t, _live());
-    await _tapText(t, 'Start first set');
-    await _snap(t, 'active');
-    await _tapText(t, 'End set');
+    await _tapText(t, 'Complete set');
     await _snap(t, 'rest');
-    await _tapText(t, 'Start set');
-    await _tapText(t, 'End set');
+    await _tapText(t, 'Complete set');
     await _snap(t, 'cooldown');
     // END WORKOUT asks how it was.
     await _tapText(t, 'End workout');
@@ -154,20 +151,22 @@ void main() {
     final sem = t.ensureSemantics();
     _begin(plan: ['chair_squat', 'glute_bridge', 'push_up'], groups: true);
     await _mount(t, _live());
-    await _tapText(t, 'Start first set');
     await t.tap(find.text('EXERCISES'));
     await _settle(t);
-    await _snap(t, 'exercises_active');
+    await _snap(t, 'exercises_start');
     await t.tap(find.text('--').first);
     await _settle(t);
     await t.tap(find.text('5'));
     await _snap(t, 'exercises_keypad');
     await t.tap(find.text('Done'));
     await _settle(t);
-    await _tapText(t, 'End set');
-    await _tapText(t, 'Start set');
-    await _tapText(t, 'End set');
+    await _tapText(t, 'Complete set');
     await _snap(t, 'exercises_done');
+    // The last set of the squat: it folds, the superset after it opens.
+    await _tapText(t, 'Complete set');
+    await _snap(t, 'exercises_advance');
+    await t.tap(find.textContaining('Chair').first);
+    await _settle(t);
     // A row swiped left shows its Delete.
     await t.drag(find.bySemanticsLabel(RegExp('^Set 2 done')).first,
         const Offset(-150, 0));
@@ -176,8 +175,8 @@ void main() {
   });
 
   testWidgets('coach mark on the exercises tab', (t) async {
-    SharedPreferences.setMockInitialValues({});
-    await Prefs.ensureLoaded();
+    // Prefs keeps its first store: clear the flag on it, not a new one.
+    Prefs.setBool(kStrengthExercisesMark, false);
     _begin();
     await _mount(t, _live());
     await t.tap(find.text('EXERCISES'));
@@ -188,7 +187,7 @@ void main() {
     final sem = t.ensureSemantics();
     _begin(plan: ['glute_bridge']);
     await _mount(t, _live());
-    await _tapText(t, 'Start first set');
+    await _tapText(t, 'Complete set');
     await t.tap(find.bySemanticsLabel('More'));
     await _snap(t, 'menu');
     await t.tap(find.text('DISCARD WORKOUT'));

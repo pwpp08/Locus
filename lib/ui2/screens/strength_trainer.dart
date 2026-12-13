@@ -65,6 +65,10 @@ Future<bool> startStrengthSession(BuildContext c,
         if (e.group != null) e.key: e.group,
     });
     LiveDraft.current?.put('exercise_plan', [for (final e in plan) e.key]);
+    LiveDraft.current?.put('options', {
+      for (final e in plan)
+        if (e.options.length > 1) e.key: e.options,
+    });
     LiveDraft.current?.put('planned', {
       for (final e in plan)
         e.key: [for (final s in e.sets) {'reps': s.reps, 'kg': s.kg}],

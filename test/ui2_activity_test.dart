@@ -23,6 +23,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/day_strain.dart';
+import 'package:openstrap_edge/ui2/activity/exercise_picker.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/ui2/activity/live_strength_parts.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
@@ -159,14 +160,33 @@ class _StrainRepo extends LocalRepository {
 /// to be chips and rows on the screen itself.
 /// One set on the redesigned logger: START SET opens it, FINISH SET logs the
 /// outlined row.
-/// One set, the way the live screen runs it: START (FIRST) SET, then END SET.
+/// One set, the way the live screen runs it: COMPLETE SET ticks the next one.
 Future<void> _logSet(WidgetTester tester) async {
-  final first = find.text('START FIRST SET');
-  await tester.tap(first.evaluate().isNotEmpty ? first : find.text('START SET'));
-  await tester.pump();
-  await tester.tap(find.text('END SET'));
+  await tester.tap(find.text('COMPLETE SET'));
   await tester.pump();
 }
+
+/// The full exercise picker the live + opens: each name searched and ticked,
+/// then ADD.
+Future<void> _pickLifts(WidgetTester tester, List<String> names) async {
+  for (final n in names) {
+    await tester.enterText(find.byType(TextField), n);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(n).last);
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.textContaining(RegExp(r'^ADD \(')));
+  await tester.pumpAndSettle();
+}
+
+/// The exercise sheet on its own (the records page still picks one lift
+/// with it).
+Widget _sheetHost() => Builder(
+    builder: (c) => Center(
+        child: TextButton(
+            onPressed: () =>
+                showExercisePicker(c, mode: ExercisePickMode.choose),
+            child: const Text('open sheet'))));
 
 /// The header's + : the exercise picker.
 Future<void> _addExercise(WidgetTester tester) async {
@@ -1396,7 +1416,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('REST'), findsOneWidget,
           reason: 'the phase comes back as it was left');
-      expect(find.text('START SET'), findsOneWidget,
+      expect(find.text('COMPLETE SET'), findsOneWidget,
           reason: 'a typed set is the one thing nothing can recompute');
       expect((LiveDraft.current!.data['sets']! as List).length, 1);
       expect(tester.takeException(), isNull);
@@ -1421,10 +1441,10 @@ void main() {
       expect(find.text('Choose exercise'), findsWidgets);
       expect(find.text('Bench press'), findsNothing,
           reason: 'a real session must not invent a first lift');
+      Prefs.setBool('strength.picker_marks_seen', true);
       await tester.tap(find.text('CHOOSE EXERCISE'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Incline DB press'));
-      await tester.pumpAndSettle();
+      await _pickLifts(tester, ['Incline DB press']);
       expect(LiveDraft.current!.data['exercise_plan'], ['incline_db_press']);
 
       // The choice is part of the draft even before a set exists, so a
@@ -1437,11 +1457,11 @@ void main() {
       expect(LiveDraft.current!.data['exercise_plan'], ['incline_db_press']);
 
       // The + adds a lift after it; the first keeps its place.
+      // Several at once: the picker ticks two and adds both.
       await _addExercise(tester);
-      await tester.tap(find.text('Back squat'));
-      await tester.pumpAndSettle();
+      await _pickLifts(tester, ['Back squat', 'Deadlift']);
       expect(LiveDraft.current!.data['exercise_plan'],
-          ['incline_db_press', 'back_squat']);
+          ['incline_db_press', 'back_squat', 'deadlift']);
 
       // A set lifted now belongs to the exercise it was lifted on.
       await _logSet(tester);
@@ -1460,10 +1480,9 @@ void main() {
 
       final a = activityByName('weight_training')!;
       LiveDraft.begin(a, weightKg: 72.4);
-      await tester.pumpWidget(
-          _frame(liveFor(a, weightKg: 72.4), Brightness.light, 3.1));
+      await tester.pumpWidget(_frame(_sheetHost(), Brightness.light, 3.1));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CHOOSE EXERCISE'));
+      await tester.tap(find.text('open sheet'));
       await tester.pumpAndSettle();
 
       expect(find.text('Cardio'), findsNothing);
@@ -1491,10 +1510,9 @@ void main() {
 
       final a = activityByName('weight_training')!;
       LiveDraft.begin(a, weightKg: 72.4);
-      await tester.pumpWidget(
-          _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
+      await tester.pumpWidget(_frame(_sheetHost(), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CHOOSE EXERCISE'));
+      await tester.tap(find.text('open sheet'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Abs'));
       await tester.pumpAndSettle();
@@ -1676,7 +1694,7 @@ void main() {
       expect(find.text('REST'), findsOneWidget);
       expect(find.textContaining('RESTING'), findsNothing);
       expect(find.text('SKIP REST'), findsNothing);
-      expect(find.text('START SET'), findsOneWidget);
+      expect(find.text('COMPLETE SET'), findsOneWidget);
     });
 
     testWidgets('a first push-up set is bodyweight, not the carried-over load',
@@ -1706,9 +1724,9 @@ void main() {
       await _logSet(tester);
       expect(sets.single.loadKg, 40, reason: 'bench keeps its stepper load');
 
+      Prefs.setBool('strength.picker_marks_seen', true);
       await _addExercise(tester);
-      await tester.tap(find.text('Push-up'));
-      await tester.pumpAndSettle();
+      await _pickLifts(tester, ['Push-up']);
       await _logSet(tester);
       expect(sets.last.exerciseKey, 'push_up');
       expect(sets.last.loadKg, isNull,

@@ -52,7 +52,10 @@ class _HomeSkeletonState extends State<HomeSkeleton>
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final block = p.ink.withValues(alpha: .07);
+    // Solid greys, not see-through ink: the shimmer paints on top of what is
+    // there, and over 7 % ink it was 7 % of a highlight — a faint slow flash.
+    final block = Color.alphaBlend(p.ink.withValues(alpha: .07), p.bg);
+    final base = Color.alphaBlend(p.ink.withValues(alpha: .045), p.bg);
     Widget bar(double w, double h) => Container(
           width: w,
           height: h,
@@ -63,7 +66,7 @@ class _HomeSkeletonState extends State<HomeSkeleton>
           width: double.infinity,
           padding: const EdgeInsets.all(S.x4),
           decoration: BoxDecoration(
-              color: p.ink.withValues(alpha: .045), borderRadius: R.rCard),
+              color: base, borderRadius: R.rCard),
           child: child,
         );
     final content = Column(
@@ -142,9 +145,9 @@ class _HomeSkeletonState extends State<HomeSkeleton>
           child: content,
           builder: (c, child) {
             if (!_moving) return child!;
-            // A soft band of light, a third of the width, crossing left to
-            // right; it starts and ends off the edges so it never pops in.
-            final x = -1.6 + 3.2 * Curves.easeInOut.transform(_t.value);
+            // The usual shimmer: a band of light sweeping left to right at a
+            // steady pace, starting and ending off the edges.
+            final x = -1.6 + 3.2 * _t.value;
             return ShaderMask(
               blendMode: BlendMode.srcATop,
               shaderCallback: (r) => LinearGradient(
@@ -152,7 +155,7 @@ class _HomeSkeletonState extends State<HomeSkeleton>
                 end: Alignment(x + .6, .2),
                 colors: [
                   p.ink.withValues(alpha: 0),
-                  p.ink.withValues(alpha: .07),
+                  p.ink.withValues(alpha: .09),
                   p.ink.withValues(alpha: 0),
                 ],
               ).createShader(r),

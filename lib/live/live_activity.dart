@@ -14,8 +14,18 @@ import '../state/prefs.dart';
 enum PromotedStatus { unsupported, on, off }
 
 /// A strength session's set on the card: the exercise, "Set 1/4 – 40 kg ×
-/// 3 reps", and the exercise's bundled picture (an asset path).
-typedef StrengthNotice = ({String name, String line, String? image});
+/// 3 reps", the exercise's bundled picture (an asset path), and the numbers
+/// the card's − and + change: "Set 1/4", the reps, the load (null without
+/// one) and whether it is shown in pounds.
+typedef StrengthNotice = ({
+  String name,
+  String line,
+  String? image,
+  String set,
+  int reps,
+  double? kg,
+  bool imperial,
+});
 
 class LiveActivity {
   static const MethodChannel _ch = MethodChannel('openstrap/live_activity');
@@ -27,12 +37,23 @@ class LiveActivity {
   /// open, the draft while it is minimised. Null outside a strength session.
   static void Function()? onCompleteSet;
 
+  /// The card's − and +: the set the session is on is now [reps] at [kg].
+  /// Set and cleared with [onCompleteSet].
+  static void Function(int reps, double? kg)? onAdjustSet;
+
   static bool _listening = false;
   static void _listen() {
     if (_listening) return;
     _listening = true;
     _ch.setMethodCallHandler((call) async {
       if (call.method == 'completeSet') onCompleteSet?.call();
+      if (call.method == 'adjustSet' && call.arguments is Map) {
+        final a = call.arguments as Map;
+        final reps = (a['reps'] as num?)?.toInt();
+        if (reps != null) {
+          onAdjustSet?.call(reps, (a['kg'] as num?)?.toDouble());
+        }
+      }
       return null;
     });
   }
@@ -52,7 +73,15 @@ class LiveActivity {
     try {
       await _ch.invokeMethod('strength', n == null
           ? null
-          : {'name': n.name, 'line': n.line, 'image': n.image});
+          : {
+              'name': n.name,
+              'line': n.line,
+              'image': n.image,
+              'set': n.set,
+              'reps': n.reps,
+              'kg': n.kg,
+              'imperial': n.imperial,
+            });
     } catch (_) {/* no native side */}
   }
 
@@ -188,5 +217,6 @@ class LiveActivity {
     _strength = null;
     _strengthSent = false;
     onCompleteSet = null;
+    onAdjustSet = null;
   }
 }

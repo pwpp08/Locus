@@ -47,14 +47,14 @@ import '../paint_activity.dart';
 import '../theme.dart';
 import '../sheet_parts.dart' show IconActionSheet, showCardDialog, CardDialog, CardButton;
 import 'catalogue.dart';
-import 'exercise_picker.dart';
 import 'live_map.dart';
 import '../screens/workout_detail.dart' show WorkoutDetailScreen;
 import 'summary.dart';
 import 'live_strength_parts.dart';
 import '../screens/strength_detail.dart' show openExerciseDetail;
-import '../screens/strength_flow_parts.dart' show SwButton, SwCoachMark, SwDashed, SwHandle, SwTile;
+import '../screens/strength_flow_parts.dart' show SwAltSwipe, SwButton, SwCoachMark, SwDashed, SwHandle, SwTile;
 import '../../data/strength_store.dart' show PlannedExercise, PlannedSet;
+import '../screens/strength_pick.dart' show pickStrengthExercises;
 
 part 'live_strength.dart';
 

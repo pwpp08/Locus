@@ -32,21 +32,13 @@ Future<void> openRoutineDetails(BuildContext c, StrengthRoutine r) =>
     Navigator.of(c).push(MaterialPageRoute<void>(
         builder: (_) => WorkoutDetailsScreen(routine: r)));
 
-/// Countdown, then the live session. False when it could not start.
-/// (A which-wrist page used to come first; nothing read its answer.)
+/// Straight into the live session: no countdown first (the 3-2-1 only held
+/// a lifter up). False when it could not start.
 Future<bool> startStrengthWorkout(BuildContext c,
     {List<PlannedExercise> plan = const [],
     String? name,
-    String? workoutId}) async {
-  final nav = Navigator.of(c);
-  await nav.push<void>(PageRouteBuilder(
-      opaque: true,
-      pageBuilder: (_, _, _) => const CountdownScreen(),
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero));
-  if (!c.mounted) return true;
-  return startStrengthSession(c, plan: plan, name: name, workoutId: workoutId);
-}
+    String? workoutId}) =>
+    startStrengthSession(c, plan: plan, name: name, workoutId: workoutId);
 
 // ══════════════════ WORKOUT DETAILS ══════════════════
 

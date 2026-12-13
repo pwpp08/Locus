@@ -16,6 +16,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/profile/wearable_numbers.dart';
 import 'package:openstrap_edge/ui2/screens/home/home_get_started.dart';
+import 'package:openstrap_edge/ui2/screens/home/home_news_card.dart' show kPatternsNewsPref;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -87,6 +88,8 @@ Future<void> _settle(WidgetTester t, [Widget? w]) async {
 }
 
 Future<void> _pumpHome(WidgetTester t, {bool handed = false}) async {
+  // Home's news card would push the wearable card below the fold.
+  Prefs.setBool(kPatternsNewsPref, true);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
   app.repo = _Repo();

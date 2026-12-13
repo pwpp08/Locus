@@ -38,18 +38,26 @@ class PlannedExercise {
   /// Exercises that share a number are one superset (done back to back);
   /// null is a lift on its own.
   final int? group;
-  const PlannedExercise(this.key, this.sets, {this.group});
+
+  /// Lifts that can stand in for this one (T-bar row one week, barbell row
+  /// the next): every choice in a fixed order, [key] among them, the card
+  /// swiping between them. Empty when the lift has no alternative.
+  final List<String> options;
+  const PlannedExercise(this.key, this.sets,
+      {this.group, this.options = const []});
 
   PlannedExercise copyWith({List<PlannedSet>? sets}) =>
-      PlannedExercise(key, sets ?? this.sets, group: group);
+      PlannedExercise(key, sets ?? this.sets, group: group, options: options);
 
   /// The same lift in superset [g] (null takes it out of one).
-  PlannedExercise inGroup(int? g) => PlannedExercise(key, sets, group: g);
+  PlannedExercise inGroup(int? g) =>
+      PlannedExercise(key, sets, group: g, options: options);
 
   Map<String, Object?> toJson() => {
         'key': key,
         'sets': [for (final s in sets) s.toJson()],
         if (group != null) 'group': group,
+        if (options.length > 1) 'options': options,
       };
 
   static PlannedExercise? from(Object? j) {
@@ -58,8 +66,17 @@ class PlannedExercise {
       if (j['sets'] is List)
         for (final s in j['sets'] as List) ?PlannedSet.from(s),
     ];
-    return PlannedExercise(j['key'] as String, sets,
-        group: (j['group'] as num?)?.toInt());
+    final key = j['key'] as String;
+    final options = <String>[
+      if (j['options'] is List)
+        for (final o in j['options'] as List)
+          if (o is String && o.isNotEmpty) o,
+    ];
+    return PlannedExercise(key, sets,
+        group: (j['group'] as num?)?.toInt(),
+        options: options.length > 1 && options.contains(key)
+            ? options
+            : const []);
   }
 }
 

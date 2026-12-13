@@ -118,13 +118,14 @@ class _PressableState extends State<Pressable> {
         child: widget.child,
       ),
     );
-    if (widget.onTap == null) {
+    if (widget.onTap == null && widget.onLongPress == null) {
       return widget.semanticLabel == null
           ? out
           : Semantics(label: widget.semanticLabel, child: out);
     }
+    // A long press alone (a card's size menu) is no button.
     return Semantics(
-      button: true,
+      button: widget.onTap != null,
       label: widget.semanticLabel,
       onLongPress: widget.onLongPress,
       child: GestureDetector(

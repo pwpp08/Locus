@@ -703,6 +703,9 @@ const _notComponents = {
   'SwTile',
   'SwRow',
   'SwHandle',
+  'SwAltSwipe',
+  // Home's one-off "new in Locus" card.
+  'PatternsNewsCard',
   // A set row's swipe-left Delete: only means anything around a live row.
   'SwipeToDelete',
   'SwCoachMark',

@@ -58,6 +58,7 @@ import '../../compute/energy_reserve.dart';
 import '../../data/day_naps.dart';
 import 'home/home_energy.dart';
 import 'home/home_card_deck.dart';
+import 'home/home_news_card.dart';
 import 'home/battery_watch.dart' show BatteryWatch;
 import 'home/home_connect.dart';
 import 'home/home_cards.dart';
@@ -1273,6 +1274,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       if (!_extrasPending) ...[
       // The first weeks: what to set up, under the dials.
       if (firstWeeks) const GetStartedSection(),
+
+      // New in Locus: the patterns card, until it is put away.
+      if (isToday) const PatternsNewsCard(),
 
       if (widget.data == null) ...[
         const SizedBox(height: S.x3),

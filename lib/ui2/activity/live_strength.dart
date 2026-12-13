@@ -97,8 +97,15 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// The exercises whose set tables are open on the list.
   final _open = <String>{};
 
+  /// Each exercise card, so the list can bring one to its middle.
+  final _cardKeys = <String, GlobalKey>{};
+
   /// The planned rows per exercise, editable until logged.
   final _rows = <String, List<_SetRow>>{};
+
+  /// A lift's alternatives, keyed by the one on the plan now (see
+  /// [PlannedExercise.options]).
+  final _options = <String, List<String>>{};
 
   /// The box being typed into, what is typed, and whether the next digit
   /// replaces it (a fresh focus) or follows it.
@@ -121,6 +128,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     }
     if (plan.isNotEmpty) _persistRows();
     LiveActivity.onCompleteSet = _completeCurrent;
+    LiveActivity.onAdjustSet = _adjustCurrent;
   }
 
   @override
@@ -129,6 +137,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     final bank = widget.onSets;
     if (LiveActivity.onCompleteSet == _completeCurrent) {
       LiveActivity.onCompleteSet = () => completeStrengthSetInDraft(bank);
+      LiveActivity.onAdjustSet = adjustStrengthSetInDraft;
     }
     super.dispose();
   }
@@ -151,6 +160,16 @@ class _LiveStrengthState extends State<LiveStrength> {
       for (final e in groups.entries) {
         final g = e.value;
         if (e.key is String && g is num) _groups[e.key as String] = g.toInt();
+      }
+    }
+    final opts = draft.data['options'];
+    if (opts is Map) {
+      for (final e in opts.entries) {
+        final v = e.value;
+        if (e.key is String && v is List) {
+          final list = [for (final o in v) if (o is String) o];
+          if (list.length > 1) _options[e.key as String] = list;
+        }
       }
     }
     final rid = draft.data['routine_id'];
@@ -280,6 +299,22 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (n != null) _check(n.key, n.row);
   }
 
+  /// The card's − and +: the set it is on is now [reps] at [kg].
+  void _adjustCurrent(int reps, double? kg) {
+    if (!mounted) return;
+    final s = _active ?? _next();
+    if (s == null) return;
+    final rows = _rowsFor(s.key);
+    if (s.row >= rows.length) return;
+    setState(() {
+      rows[s.row]
+        ..reps = reps
+        ..kg = kg;
+      _edit = null;
+    });
+    _persistRows();
+  }
+
   void _setPhase(StrengthPhase p) {
     _phase = p;
     _phaseAt = DateTime.now();
@@ -290,21 +325,26 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   // ── adding exercises ─────────────────────────────────────────────────────
 
+  /// The full picker: tick several lifts at once, join some into a superset,
+  /// ADD hands them all back.
   Future<void> addExercise() async {
-    final picked = await showExercisePicker(
-      context,
-      mode: plan.isEmpty ? ExercisePickMode.choose : ExercisePickMode.add,
-      selectedKeys: plan.toSet(),
-      recentKeys: _recentKeys,
-    );
-    if (!mounted || picked == null) return;
+    final used = {..._groups.values};
+    final first = (used.isEmpty ? 0 : used.reduce(math.max)) + 1;
+    final picked = await pickStrengthExercises(context, firstId: first);
+    if (!mounted || picked == null || picked.isEmpty) return;
     setState(() {
-      if (!plan.contains(picked)) plan.add(picked);
-      index = plan.indexOf(picked);
-      _open.add(picked);
-      _rowsFor(picked);
+      for (final e in picked) {
+        if (plan.contains(e.key)) continue;
+        plan.add(e.key);
+        if (e.group != null) _groups[e.key] = e.group!;
+        _rowsFor(e.key);
+      }
+      final k = picked.first.key;
+      index = plan.indexOf(k);
+      _open.add(k);
       _wake();
     });
+    LiveDraft.current?.put('groups', Map<String, int>.of(_groups));
     _persistRows();
     _persistPlan();
   }
@@ -314,16 +354,6 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (_phase == StrengthPhase.cooldown && _next() != null) {
       _setPhase(StrengthPhase.rest);
     }
-  }
-
-  List<String> get _recentKeys {
-    final entries = widget.history.entries.toList()
-      ..sort((a, b) {
-        final aa = a.value.previous?.at.millisecondsSinceEpoch ?? 0;
-        final bb = b.value.previous?.at.millisecondsSinceEpoch ?? 0;
-        return bb.compareTo(aa);
-      });
-    return [for (final entry in entries) entry.key];
   }
 
   // ── the planned rows ─────────────────────────────────────────────────────
@@ -392,33 +422,19 @@ class _LiveStrengthState extends State<LiveStrength> {
       addExercise();
       return;
     }
-    switch (_phase) {
-      case StrengthPhase.active:
-        _endSet();
-      case StrengthPhase.cooldown:
-        _endWorkout();
-      case StrengthPhase.warmup || StrengthPhase.rest:
-        final n = _next();
-        if (n == null) {
-          setState(() => _setPhase(StrengthPhase.cooldown));
-          _persistPhase();
-        } else {
-          _startSet(n.key, n.row);
-        }
+    // No start/end per set any more: the button ticks off the next set, as
+    // the notification's Complete Set does, and ends the workout once every
+    // set is done. (A set still open from an older draft is ended.)
+    if (_active != null) {
+      _endSet();
+      return;
     }
-  }
-
-  void _startSet(String k, int r) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _edit = null;
-      _active = (key: k, row: r);
-      _setStartedAt = DateTime.now();
-      index = plan.indexOf(k);
-      _open.add(k);
-      _setPhase(StrengthPhase.active);
-    });
-    _persistPlan();
+    final n = _next();
+    if (n == null) {
+      _endWorkout();
+    } else {
+      _check(n.key, n.row);
+    }
   }
 
   void _endSet() {
@@ -446,6 +462,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     });
     _persistRows();
     _persist();
+    _advanceIfDone(a.key);
   }
 
   /// Drops the set being lifted without logging it.
@@ -492,6 +509,30 @@ class _LiveStrengthState extends State<LiveStrength> {
     });
     _persistRows();
     _persist();
+    _advanceIfDone(k);
+  }
+
+  /// Every set of [k] ticked: its table folds away, the next exercise with a
+  /// set to do opens, and the list brings that card to its middle.
+  void _advanceIfDone(String k) {
+    if (_done(k) < _rowCount(k)) return;
+    final n = _next();
+    setState(() {
+      _open.remove(k);
+      if (n != null) {
+        _open.add(n.key);
+        index = plan.indexOf(n.key);
+      }
+    });
+    if (n == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _cardKeys[n.key]?.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      Scrollable.ensureVisible(ctx,
+          alignment: .5,
+          duration: motion(ctx, Motion.base),
+          curve: Curves.easeOutCubic);
+    });
   }
 
   /// A ticked row's tick, taken back: the set is no longer logged.
@@ -571,8 +612,32 @@ class _LiveStrengthState extends State<LiveStrength> {
         for (final k in plan)
           PlannedExercise(
               k, [for (final r in _rowsFor(k)) PlannedSet(r.reps, r.kg)],
-              group: _groups[k]),
+              group: _groups[k], options: _options[k] ?? const []),
       ];
+
+  /// Today it is [to], not [from]: a swipe between alternatives. Only before
+  /// a set of [from] is logged; the rows start from [to]'s own last session.
+  void _swap(String from, String to) {
+    if (from == to || plan.contains(to) || _done(from) > 0) return;
+    if (_active?.key == from) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      plan[plan.indexOf(from)] = to;
+      final g = _groups.remove(from);
+      if (g != null) _groups[to] = g;
+      final o = _options.remove(from);
+      if (o != null) _options[to] = o;
+      _rows.remove(from);
+      if (_open.remove(from)) _open.add(to);
+      final ck = _cardKeys.remove(from);
+      if (ck != null) _cardKeys[to] = ck;
+      _rowsFor(to);
+    });
+    LiveDraft.current?.put('options', Map<String, List<String>>.of(_options));
+    LiveDraft.current?.put('groups', Map<String, int>.of(_groups));
+    _persistRows();
+    _persistPlan();
+  }
 
   // ── editing rows ─────────────────────────────────────────────────────────
 
@@ -807,20 +872,13 @@ class _LiveStrengthState extends State<LiveStrength> {
     final label = plan.isEmpty
         ? (AppLocalizations.of(c)?.activityExercisePickerChooseTitle ??
             'Choose exercise')
-        : switch (_phase) {
-            StrengthPhase.warmup when logged.isEmpty => 'Start first set',
-            StrengthPhase.active => 'End set',
-            StrengthPhase.cooldown => 'End workout',
-            _ => 'Start set',
-          };
+        : (_active != null || _next() != null)
+            ? 'Complete set'
+            : 'End workout';
     return Padding(
       padding: EdgeInsets.fromLTRB(
           S.x10 - 1, S.x3, S.x10 - 1, MediaQuery.paddingOf(c).bottom),
-      child: SwButton(label,
-          rim: _phase == StrengthPhase.rest && plan.isNotEmpty
-              ? C.optimal
-              : p.ink,
-          onTap: _primary),
+      child: SwButton(label, rim: p.ink, onTap: _primary),
     );
   }
 
@@ -1004,7 +1062,10 @@ class _LiveStrengthState extends State<LiveStrength> {
         d?.equipment.any((e) => e.toLowerCase().contains('dumbbell')) ?? false;
     final bodyweight = d?.bodyweight ?? false;
     final name = d?.labelFor(Localizations.localeOf(c).languageCode) ?? k;
-    Widget head = Pressable(
+    Widget headFor(String k) {
+    final d = exerciseByKey(k);
+    final name = d?.labelFor(Localizations.localeOf(c).languageCode) ?? k;
+    return Pressable(
       semanticLabel: name,
       onTap: () => setState(() {
         open ? _open.remove(k) : _open.add(k);
@@ -1054,11 +1115,27 @@ class _LiveStrengthState extends State<LiveStrength> {
         ]),
       ),
     );
+    }
+
+    final options = _options[k] ?? const <String>[];
+    final Widget head = options.length < 2
+        ? headFor(k)
+        : SwAltSwipe(
+            key: ValueKey('alt-$k'),
+            options: options,
+            current: k,
+            // The tile plus padding, with room for a name on two lines.
+            height: 46 + S.x2 * 2 + S.x2,
+            enabled: done == 0 && _active?.key != k,
+            build: headFor,
+            onPick: (to) => _swap(k, to),
+          );
     Widget header(String t, int flex) => Expanded(
           flex: flex,
           child: Text(t, style: F.stTag.copyWith(color: p.ink2, letterSpacing: 1)),
         );
     return ClipRRect(
+      key: _cardKeys.putIfAbsent(k, GlobalKey.new),
       borderRadius: R.rMd,
       child: Container(
         color: p.ink.withValues(alpha: .1),
@@ -1190,8 +1267,9 @@ class _LiveStrengthState extends State<LiveStrength> {
       height: S.x10 + S.x1,
       margin: const EdgeInsets.only(bottom: S.x2 + S.hair),
       decoration: BoxDecoration(
+        // A done set keeps its row as it was: only the tick box turns green.
         color: isDone
-            ? C.setDoneRow
+            ? null
             : running
                 ? C.optimal.withValues(alpha: .08)
                 : null,
@@ -1354,16 +1432,24 @@ StrengthNotice strengthNotice(String key,
     name: d?.label ?? key,
     line: 'Set ${row + 1}/$of${what.isEmpty ? '' : ' – $what'}',
     image: d == null ? null : photoOf(d)?.imagePath(0),
+    set: 'Set ${row + 1}/$of',
+    reps: reps ?? 0,
+    kg: kg,
+    imperial: imperial,
   );
 }
 
-/// Complete Set from the notification while the session screen is shut: the
-/// set being lifted, else the next one, is logged on the draft, which is what
-/// the screen reads back when it opens. [bank] writes the log through to the
-/// open session, as the screen does on every set.
-void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
-  final d = LiveDraft.current;
-  if (d == null) return;
+/// The set the card is on, read off the draft: the one being lifted, else
+/// the next one not yet logged. With the draft's own plan, rows and log, so
+/// the card works with the session screen shut.
+({
+  ({String key, int row})? target,
+  Map planned,
+  List<Map<String, Object?>> sets,
+  List<String> plan,
+  int Function(String) count,
+  ({String key, int row})? Function() next,
+}) _draftView(LiveDraft d) {
   final plan = [
     for (final v in (d.data['exercise_plan'] as List?) ?? const [])
       if (v is String) v,
@@ -1378,12 +1464,9 @@ void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
     for (final e in (d.data['sets'] as List?) ?? const [])
       if (e is Map) Map<String, Object?>.from(e),
   ];
-  List<Map> rowsOf(String k) => [
-        for (final r in (planned[k] is List ? planned[k] as List : const []))
-          if (r is Map) r,
-      ];
+  int rowCount(String k) => planned[k] is List ? (planned[k] as List).length : 0;
   int done(String k) => sets.where((e) => e['k'] == k).length;
-  int count(String k) => math.max(rowsOf(k).length, done(k));
+  int count(String k) => math.max(rowCount(k), done(k));
   bool isLogged(String k, int r) => sets.any(
       (e) => e['k'] == k && (e['row'] as num?)?.toInt() == r);
   ({String key, int row})? next() {
@@ -1399,7 +1482,54 @@ void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
     target = (key: act['k'] as String, row: (act['row'] as num).toInt());
   }
   target ??= next();
-  if (target == null || isLogged(target.key, target.row)) return;
+  if (target != null && isLogged(target.key, target.row)) target = null;
+  return (
+    target: target,
+    planned: planned,
+    sets: sets,
+    plan: plan,
+    count: count,
+    next: next,
+  );
+}
+
+/// The card's − and + with the session screen shut: the planned row of the
+/// set it is on becomes [reps] at [kg] on the draft, and the card follows.
+void adjustStrengthSetInDraft(int reps, double? kg) {
+  final d = LiveDraft.current;
+  if (d == null) return;
+  final v = _draftView(d);
+  final t = v.target;
+  if (t == null) return;
+  final rows = [
+    for (final r in (v.planned[t.key] is List ? v.planned[t.key] as List : const []))
+      if (r is Map) Map<String, Object?>.from(r),
+  ];
+  while (rows.length <= t.row) {
+    rows.add({'reps': reps, 'kg': kg});
+  }
+  rows[t.row] = {'reps': reps, 'kg': kg};
+  d.put('planned', {...v.planned, t.key: rows});
+  LiveActivity.strengthSet(strengthNotice(t.key,
+      row: t.row, of: v.count(t.key), reps: reps, kg: kg));
+}
+
+/// Complete Set from the notification while the session screen is shut: the
+/// set being lifted, else the next one, is logged on the draft, which is what
+/// the screen reads back when it opens. [bank] writes the log through to the
+/// open session, as the screen does on every set.
+void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
+  final d = LiveDraft.current;
+  if (d == null) return;
+  final v = _draftView(d);
+  final plan = v.plan, planned = v.planned, sets = v.sets, count = v.count;
+  final next = v.next;
+  List<Map> rowsOf(String k) => [
+        for (final r in (planned[k] is List ? planned[k] as List : const []))
+          if (r is Map) r,
+      ];
+  final target = v.target;
+  if (target == null) return;
   final rows = rowsOf(target.key);
   final row = target.row < rows.length
       ? rows[target.row]

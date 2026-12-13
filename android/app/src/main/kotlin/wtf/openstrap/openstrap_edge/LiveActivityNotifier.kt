@@ -106,7 +106,17 @@ object LiveActivityNotifier {
     )
 
     /** A strength session's set: shown in place of the heart-rate card. */
-    private data class StrengthSet(val name: String, val line: String, val image: String?)
+    /** The set on the card: [set] is "Set 1/4", [kg] null without a load,
+     *  and the load is shown in pounds when [imperial]. */
+    private data class StrengthSet(
+        val name: String,
+        val line: String,
+        val image: String?,
+        val set: String,
+        val reps: Int,
+        val kg: Double?,
+        val imperial: Boolean,
+    )
 
     @Volatile private var session: Session? = null
     @Volatile private var frame = Frame()
@@ -116,6 +126,35 @@ object LiveActivityNotifier {
     private val pictures = HashMap<String, Bitmap?>()
 
     const val ACTION_COMPLETE_SET = "wtf.openstrap.openstrap_edge.COMPLETE_SET"
+    const val ACTION_STEP = "wtf.openstrap.openstrap_edge.STEP_SET"
+    const val EXTRA_REPS = "reps"
+    const val EXTRA_LOAD = "load"
+
+    /** One press of a − or + on the card: the reps by [dReps], the load by
+     *  [dLoad] steps (2.5 kg, or 5 lb in pounds). The card changes at once;
+     *  Dart is told, so the session's row and the set it logs follow. */
+    fun step(ctx: Context, dReps: Int, dLoad: Int) {
+        val st = strength ?: return
+        val reps = (st.reps + dReps).coerceIn(0, 999)
+        val unit = if (st.imperial) 5 * 0.45359237 else 2.5
+        val kg = when {
+            dLoad == 0 -> st.kg
+            st.kg == null -> if (dLoad > 0) unit else null
+            else -> (st.kg + dLoad * unit).coerceIn(0.0, 2000.0)
+        }?.let { Math.round(it * 1000) / 1000.0 }
+        strength = st.copy(reps = reps, kg = kg)
+        post(ctx.applicationContext)
+        main.post {
+            channel?.invokeMethod("adjustSet", mapOf("reps" to reps, "kg" to kg))
+        }
+    }
+
+    private fun loadText(st: StrengthSet): String {
+        val kg = st.kg ?: return "–"
+        val v = if (st.imperial) kg / 0.45359237 else kg
+        return if (Math.abs(v - Math.round(v)) < 0.05) Math.round(v).toString()
+        else String.format(Locale.US, "%.1f", v)
+    }
 
     /** Complete Set, from [LiveActionReceiver]: Dart logs the set and sends
      *  the next one. Nothing to do once the app's engine has gone. */
@@ -174,7 +213,20 @@ object LiveActivityNotifier {
                                 name = it["name"] as? String ?: "",
                                 line = it["line"] as? String ?: "",
                                 image = it["image"] as? String,
+                                set = it["set"] as? String ?: "",
+                                reps = (it["reps"] as? Number)?.toInt() ?: 0,
+                                kg = (it["kg"] as? Number)?.toDouble(),
+                                imperial = it["imperial"] as? Boolean ?: false,
                             )
+                        }
+                        // A strength session keeps the app behind the lock:
+                        // only this card, with Complete Set, works locked.
+                        if (strength != null) {
+                            MainActivity.setShowOverLock(false)
+                            unwatchScreen(app)
+                        } else if (session != null) {
+                            MainActivity.setShowOverLock(true)
+                            watchScreen(app)
                         }
                         post(app)
                         result.success(true)
@@ -482,10 +534,36 @@ object LiveActivityNotifier {
             Intent(ctx, LiveActionReceiver::class.java).setAction(ACTION_COMPLETE_SET),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // The − and +: broadcasts too, so they work over the lock screen.
+        fun stepIntent(code: Int, dReps: Int, dLoad: Int) = PendingIntent.getBroadcast(
+            ctx, code,
+            Intent(ctx, LiveActionReceiver::class.java).setAction(ACTION_STEP)
+                .putExtra(EXTRA_REPS, dReps).putExtra(EXTRA_LOAD, dLoad),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val pic = picture(ctx, st.image)
+        val big = RemoteViews(ctx.packageName, R.layout.strength_card)
+        big.setTextViewText(R.id.name, st.name)
+        big.setTextViewText(R.id.set, st.set)
+        big.setTextViewText(R.id.reps, st.reps.toString())
+        big.setTextViewText(R.id.kg, loadText(st))
+        big.setTextViewText(R.id.kg_label, if (st.imperial) "WEIGHT (LB)" else "WEIGHT (KG)")
+        if (pic != null) big.setImageViewBitmap(R.id.picture, pic)
+        big.setOnClickPendingIntent(R.id.reps_down, stepIntent(4, -1, 0))
+        big.setOnClickPendingIntent(R.id.reps_up, stepIntent(5, 1, 0))
+        big.setOnClickPendingIntent(R.id.kg_down, stepIntent(6, 0, -1))
+        big.setOnClickPendingIntent(R.id.kg_up, stepIntent(7, 0, 1))
+
+        val line = "${st.set} – " +
+            (if (st.kg == null) "" else "${loadText(st)} ${if (st.imperial) "lb" else "kg"} × ") +
+            "${st.reps} ${if (st.reps == 1) "rep" else "reps"}"
         val b = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_live_heart)
             .setContentTitle(st.name)
-            .setContentText(st.line)
+            .setContentText(line)
+            // Folded it is the system's two lines; unfolded, the steppers.
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomBigContentView(big)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -494,14 +572,14 @@ object LiveActivityNotifier {
             .setUsesChronometer(!f.paused)
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(openApp(ctx))
             .addAction(
                 NotificationCompat.Action.Builder(0, "Complete Set", done)
                     .setAuthenticationRequired(false)
                     .build(),
             )
-        picture(ctx, st.image)?.let { b.setLargeIcon(it) }
+        pic?.let { b.setLargeIcon(it) }
         return b.build()
     }
 

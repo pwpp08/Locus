@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import '../../../compute/energy_reserve.dart';
 import '../../../models/activity_suggestion.dart';
 import '../../../state/clock_format.dart';
+import '../../../state/prefs.dart';
 import '../../activity/catalogue.dart' show activityByName;
 import '../../ui2.dart';
 
@@ -91,7 +92,27 @@ class EnergyReserveCard extends StatefulWidget {
   State<EnergyReserveCard> createState() => _EnergyReserveCardState();
 }
 
+/// Whether Home shows the energy reserve as its bar alone.
+const kEnergyCompactPref = 'home.energy.compact';
+
 class _EnergyReserveCardState extends State<EnergyReserveCard> {
+  /// Just the bar and its percentage: no chart, no charged and drained.
+  /// Chosen with a long press on the card.
+  late bool _compact = Prefs.getBool(kEnergyCompactPref, false);
+
+  Future<void> _chooseSize() async {
+    HapticFeedback.selectionClick();
+    final got = await showSheetActions<bool>(context,
+        title: 'Energy reserve',
+        actions: const [(false, 'Full card'), (true, 'Bar only')]);
+    if (got == null || !mounted || got == _compact) return;
+    Prefs.setBool(kEnergyCompactPref, got);
+    setState(() {
+      _compact = got;
+      _scrub = null;
+    });
+  }
+
   /// The second under the finger on the chart, or null at rest.
   int? _scrub;
   int _lastBucket = -1;
@@ -169,7 +190,10 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
         ),
       ),
     );
-    return Surface(
+    return Pressable(
+      onLongPress: _chooseSize,
+      pressScale: 1,
+      child: Surface(
       pad: const EdgeInsets.all(S.x4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,6 +242,7 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
               ),
             ],
           ),
+          if (!_compact) ...[
           const SizedBox(height: S.x1),
           Text(
             'Woke at ${_clockOf(data.wokeTs)} with ${data.wokeLevel.round()}%',
@@ -314,7 +339,9 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
             const SizedBox(height: S.x3),
             _ActivitiesStrip(data.activities),
           ],
+          ],
         ],
+      ),
       ),
     );
   }

@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/live/live_activity.dart';
+import 'package:openstrap_edge/data/strength_store.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
@@ -50,22 +52,21 @@ void main() {
   });
   tearDown(LiveDraft.clear);
 
-  testWidgets('the bottom button walks warmup, set, rest, set, cooldown',
+  testWidgets('the bottom button ticks off each set, then ends the workout',
       (t) async {
     t.view.physicalSize = const Size(393 * 3, 882 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     _begin(['glute_bridge']);
     await t.pumpWidget(_live());
-    expect(find.text('START FIRST SET'), findsOneWidget);
-    await _tap(t, 'START FIRST SET');
-    expect(find.text('END SET'), findsOneWidget);
-    await _tap(t, 'END SET');
-    expect(find.text('START SET'), findsOneWidget);
-    await _tap(t, 'START SET');
-    await _tap(t, 'END SET');
+    // No start and end per set, and no running row.
+    expect(find.text('START FIRST SET'), findsNothing);
+    await _tap(t, 'COMPLETE SET');
+    expect((LiveDraft.current!.data['sets']! as List).length, 1);
+    await _tap(t, 'COMPLETE SET');
     expect(find.text('END WORKOUT'), findsOneWidget);
     expect((LiveDraft.current!.data['sets']! as List).length, 2);
+    expect(LiveDraft.current!.data['active'], isNull);
   });
 
   testWidgets('a rebuilt session picks the phase up where it was', (t) async {
@@ -74,10 +75,12 @@ void main() {
     addTearDown(t.view.reset);
     _begin(['glute_bridge']);
     await t.pumpWidget(_live());
-    await _tap(t, 'START FIRST SET');
+    await _tap(t, 'COMPLETE SET');
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(_live());
-    expect(find.text('END SET'), findsOneWidget);
+    expect((LiveDraft.current!.data['sets']! as List).length, 1);
+    await _tap(t, 'COMPLETE SET');
+    expect(find.text('END WORKOUT'), findsOneWidget);
   });
 
   testWidgets('a superset alternates its two lifts', (t) async {
@@ -88,8 +91,7 @@ void main() {
         groups: {'glute_bridge': 1, 'push_up': 1});
     await t.pumpWidget(_live());
     for (var i = 0; i < 4; i++) {
-      await _tap(t, i == 0 ? 'START FIRST SET' : 'START SET');
-      await _tap(t, 'END SET');
+      await _tap(t, 'COMPLETE SET');
     }
     final keys = [
       for (final s in LiveDraft.current!.data['sets']! as List)
@@ -104,10 +106,8 @@ void main() {
     addTearDown(t.view.reset);
     _begin(['glute_bridge'], routine: 'r1');
     await t.pumpWidget(_live());
-    await _tap(t, 'START FIRST SET');
-    await _tap(t, 'END SET');
-    await _tap(t, 'START SET');
-    await _tap(t, 'END SET');
+    await _tap(t, 'COMPLETE SET');
+    await _tap(t, 'COMPLETE SET');
     await _tap(t, 'END WORKOUT');
     await t.pumpAndSettle();
     expect(find.byType(SwRpeDialog), findsOneWidget);
@@ -115,6 +115,39 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SwRpeDialog), findsNothing);
     expect(find.text('END WORKOUT'), findsOneWidget);
+  });
+
+  testWidgets('a sideways swipe picks today\'s alternative', (t) async {
+    t.view.physicalSize = const Size(393 * 3, 882 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    _begin(['bench_press']);
+    LiveDraft.current!.put('options', {
+      'bench_press': ['bench_press', 'push_up'],
+    });
+    await t.pumpWidget(_live());
+    await t.tap(find.text('EXERCISES'));
+    await t.pumpAndSettle();
+    await t.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await t.pumpAndSettle();
+    expect(LiveDraft.current!.data['exercise_plan'], ['push_up']);
+    expect((LiveDraft.current!.data['options'] as Map)['push_up'],
+        ['bench_press', 'push_up']);
+    // Once a set of it is logged, it stays what it is.
+    await _tap(t, 'COMPLETE SET');
+    await t.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await t.pumpAndSettle();
+    expect(LiveDraft.current!.data['exercise_plan'], ['push_up']);
+  });
+
+  test('alternatives survive the saved workout', () {
+    const e = PlannedExercise('t_bar_row', [PlannedSet(8, 40)],
+        options: ['t_bar_row', 'barbell_row']);
+    final back = PlannedExercise.from(e.toJson())!;
+    expect(back.options, ['t_bar_row', 'barbell_row']);
+    expect(PlannedExercise.from(
+            const PlannedExercise('x', [PlannedSet(8)]).toJson())!
+        .options, isEmpty);
   });
 
   test('the Borg words step with the number', () {
@@ -214,9 +247,37 @@ void main() {
     expect(LiveDraft.current!.data['phase'], 'cooldown');
   });
 
+  test('the card\'s − and + change the set it then logs (screen shut)', () {
+    _begin(['glute_bridge']);
+    adjustStrengthSetInDraft(7, 22.5);
+    final rows = (LiveDraft.current!.data['planned'] as Map)['glute_bridge']
+        as List;
+    expect(rows.first, {'reps': 7, 'kg': 22.5});
+    expect(rows[1], {'reps': 10, 'kg': null}, reason: 'only the set on the card');
+    List<LoggedSet>? banked;
+    completeStrengthSetInDraft((s) => banked = s);
+    expect(banked!.single.reps, 7);
+    expect(banked!.single.loadKg, 22.5);
+  });
+
+  testWidgets('the card\'s − and + reach the open session\'s row', (t) async {
+    t.view.physicalSize = const Size(393 * 3, 882 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    _begin(['glute_bridge']);
+    await t.pumpWidget(_live());
+    LiveActivity.onAdjustSet!(6, 65);
+    await t.pump();
+    await _tap(t, 'COMPLETE SET');
+    final set = (LiveDraft.current!.data['sets']! as List).single as Map;
+    expect(set['reps'], 6);
+    expect(set['kg'], 65);
+  });
+
   test('the notice reads like the card: set, load and reps', () {
     final n = strengthNotice('bench_press', row: 0, of: 4, reps: 3, kg: 40);
     expect(n.line, 'Set 1/4 – 40 kg × 3 reps');
+    expect((n.set, n.reps, n.kg, n.imperial), ('Set 1/4', 3, 40.0, false));
     expect(strengthNotice('plank', row: 1, of: 3, reps: 10).line,
         'Set 2/3 – 10 reps');
   });

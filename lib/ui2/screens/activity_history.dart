@@ -183,7 +183,17 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
             oldest.millisecondsSinceEpoch ~/ 1000 - 1));
         oldest = a;
       }
-      exhausted = added.isEmpty;
+      // A year with nothing is not the end either: sessions imported from
+      // WHOOP can sit years back behind a long gap. Whatever is older comes
+      // in one read, and that is the end.
+      if (added.isEmpty) {
+        added.addAll(await _fetch(0, oldest.millisecondsSinceEpoch ~/ 1000 - 1));
+        oldest = DateTime.fromMillisecondsSinceEpoch(0);
+      }
+      exhausted = true;
+      if (added.isNotEmpty && oldest.millisecondsSinceEpoch > 0) {
+        exhausted = false;
+      }
     } catch (_) {
       // Read again on the next scroll.
     }
@@ -213,7 +223,34 @@ class _ActivityHistoryScreenState extends State<ActivityHistoryScreen> {
     return (d.difference(_first).inHours / (24 * 7)).round();
   }
 
-  Future<void> _pickKind(BuildContext anchor, List<String> kinds) async {
+  /// Everything older than what is loaded, in one read: a filter has to see
+  /// the whole history (a WHOOP import years back included), not the weeks
+  /// scrolled to so far.
+  Future<List<String>> _loadAll() async {
+    final all = _sessions ?? const [];
+    if (_exhausted) return _kindsOf(all);
+    try {
+      final older =
+          await _fetch(0, _oldest.millisecondsSinceEpoch ~/ 1000 - 1);
+      if (!mounted) return _kindsOf(all);
+      final merged = [...all, ...older];
+      setState(() {
+        _sessions = merged;
+        _oldest = DateTime.fromMillisecondsSinceEpoch(0);
+        _exhausted = true;
+      });
+      return _kindsOf(merged);
+    } catch (_) {
+      return _kindsOf(all);
+    }
+  }
+
+  List<String> _kindsOf(List<Map<String, dynamic>> all) =>
+      {for (final s in all) sessionKind(s)}.toList()..sort();
+
+  Future<void> _pickKind(BuildContext anchor, List<String> loaded) async {
+    final kinds = await _loadAll();
+    if (!mounted) return;
     // The same sheet and rows as choosing an activity to start.
     final got = await chooseActivityFilter(
       context,

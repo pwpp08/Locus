@@ -91,33 +91,33 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     final p = P.of(c);
     final def = _def;
     final w = MediaQuery.sizeOf(c).width;
+    // The photo sits in its own rounded box under the bar, never behind it
+    // or under the name.
+    final boxW = w - S.x4 * 2;
+    final boxH = (boxW * .62).roundToDouble();
     return Scaffold(
-      body: Stack(children: [
-        ListView(padding: EdgeInsets.zero, children: [
-          SizedBox(
-            height: 250,
-            child: Stack(fit: StackFit.expand, children: [
-              ExerciseImage(
-                  def: def,
-                  width: w,
-                  height: 250,
-                  radius: BorderRadius.zero,
-                  animate: true),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      p.bg.withValues(alpha: .25),
-                      p.bg.withValues(alpha: .1),
-                      p.bg,
-                    ],
-                    stops: const [0, .45, 1],
-                  ),
-                ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.only(top: S.x3),
+          child: SwBar('Exercise details',
+              trailing: Icon(LucideIcons.info, size: I.lg, color: p.ink)),
+        ),
+        Expanded(
+          child: ListView(padding: EdgeInsets.zero, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x5),
+            child: ClipRRect(
+              borderRadius: R.rLg,
+              child: ColoredBox(
+                color: p.card,
+                child: ExerciseImage(
+                    def: def,
+                    width: boxW,
+                    height: boxH,
+                    radius: BorderRadius.zero,
+                    animate: true),
               ),
-            ]),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -163,15 +163,6 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
             ]),
           ),
         ]),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          child: Padding(
-            padding: const EdgeInsets.only(top: S.x3),
-            child: SwBar('Exercise details',
-                trailing: Icon(LucideIcons.info, size: I.lg, color: p.ink)),
-          ),
         ),
       ]),
     );

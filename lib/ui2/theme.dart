@@ -73,11 +73,15 @@ class C {
   /// nothing sets words in red any more.
   static const danger = foodRed;
 
-  /// A strength set ticked off, as the reference logs one: a deep green band
-  /// behind the row and a bright green tick box under a white tick. Fills
-  /// only, never words.
-  static const setDoneRow = Color(0xFF153007);
+  /// A strength set ticked off: a bright green tick box under a white tick
+  /// (the row itself stays as it was). A fill only, never words.
   static const setDoneTick = Color(0xFF55BB23);
+
+  /// A "new in Locus" card on Home: its rim runs peach to purple, and its
+  /// one link is set in the purple (a link, not body text).
+  static const newsRimFrom = Color(0xFFEFA582);
+  static const newsRimTo = Color(0xFFB45FE6);
+  static const newsLink = Color(0xFFC77DEB);
 
   // Former Volt domain hues, now the redesign's.
 
@@ -3332,7 +3336,7 @@ class Motion {
   static const lap = Duration(milliseconds: 1500);
 
   /// One band of light across Home's loading blocks ([HomeSkeleton]).
-  static const skeleton = Duration(milliseconds: 1600);
+  static const skeleton = Duration(milliseconds: 1200);
 
   /// The least time "Analyzing…" shows on an opened review, even when the
   /// answer is already kept: long enough to be read as the coach working.

@@ -7,14 +7,16 @@ name: apk
 # newest APK is always one stable link, also the plain .apk:
 #     https://github.com/<owner>/<repo>/releases/tag/latest
 # The app's own updater (lib/updater) reads the same release. Each build has
-# its own VERSION, major.minor from pubspec.yaml and the commit count of what it
-# builds as the patch (`git rev-list --count HEAD`), e.g. 0.11.2460: that is
-# what the app shows. Its build number (Android's versionCode, never shown) is
+# its own VERSION, major.minor from pubspec.yaml and a patch that grows by one
+# with every commit on main: the commit count of what it builds
+# (`git rev-list --count HEAD`) less PATCH_BASE, so 1.4 started at 1.4.12
+# (2026-12-13; set PATCH_BASE again when major.minor changes). That is what the
+# app shows. Its build number (Android's versionCode, never shown) is
 # the same count plus 10000: it only grows along main, and build.yml uses the
 # same counter, so a tagged release is never a downgrade from a CI build. The
 # 10000 lifts CI builds over the 900x codes local builds used (2026-11-22). The
 # build is stamped with its commit and time (GIT_SHA, BUILD_TIME); the APK is
-# named `locus-0.11.2460.12460-<sha>.apk`.
+# named `locus-1.4.12.12504-<sha>.apk`.
 #
 # SIGNING. Android refuses to install an APK over an older one signed with a
 # different key, so for updates in place the key must be the same every build.
@@ -61,8 +63,10 @@ jobs:
           n=$(git rev-list --count HEAD)
           ver=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}')
           mm=$(echo "${ver%%+*}" | cut -d. -f1,2)
+          # 1.4.12 was commit 2504: one more for every commit after it.
+          PATCH_BASE=2492
           echo "build=$(( n + 10000 ))" >> "$GITHUB_OUTPUT"
-          echo "name=${mm}.${n}" >> "$GITHUB_OUTPUT"
+          echo "name=${mm}.$(( n - PATCH_BASE ))" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
         with:

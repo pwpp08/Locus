@@ -44,9 +44,13 @@ class StrengthPickScreen extends StatefulWidget {
   /// explanation, no custom row and no bottom buttons; a tap hands the key
   /// back.
   final bool link;
+
+  /// The line under the bar in [link] mode; null: the custom-exercise one.
+  final String? note;
   const StrengthPickScreen({
     super.key,
     this.link = false,
+    this.note,
     this.firstId = 1,
     this.marks = true,
     this.query = '',
@@ -333,8 +337,9 @@ class _StrengthPickScreenState extends State<StrengthPickScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4 + S.x1, S.x5, S.x4 + S.x1, S.x3),
               child: Text(
-                  'In order to provide accurate Muscular Load, you must link '
-                  'your custom exercise to a similar existing exercise.',
+                  widget.note ??
+                      'In order to provide accurate Muscular Load, you must link '
+                          'your custom exercise to a similar existing exercise.',
                   style: F.stBody.copyWith(color: p.ink3, height: 1.6)),
             )
           else
