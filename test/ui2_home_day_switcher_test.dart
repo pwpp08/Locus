@@ -259,7 +259,3 @@ class _EmptyPastRepo extends LocalRepository {
   Future<Map<String, dynamic>> getDaySleepV2(String date) async => const {};
 }
 
-class _FailingRepo extends _EmptyPastRepo {
-  @override
-  Future<List<String>> availableDays() async => throw StateError('read failed');
-}
