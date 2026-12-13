@@ -8,9 +8,10 @@
 // so they work with the app closed.
 
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
-import 'dart:ui' show DartPluginRegistrant;
+import 'dart:ui' show DartPluginRegistrant, IsolateNameServer;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -210,6 +211,49 @@ Future<void> Function()? onAlarmListChangedByAction;
 /// foreground app (the headless sync's own pass).
 Future<void> Function()? headlessRearm;
 
+const String _kActionPort = 'locus.alarm_action';
+ReceivePort? _actionPort;
+
+/// Called by the app's main isolate. Android runs a button in an isolate of
+/// its own, which has no band link and no live alarm manager; while the app is
+/// alive the button is handed over to it here.
+void listenForAlarmActions() {
+  _actionPort?.close();
+  final port = _actionPort = ReceivePort();
+  IsolateNameServer.removePortNameMapping(_kActionPort);
+  IsolateNameServer.registerPortWithName(port.sendPort, _kActionPort);
+  port.listen((message) {
+    final m = message as List<Object?>;
+    final actionId = m[0] as String?;
+    final payload = m[1] as String?;
+    (m[2]! as SendPort).send(true);
+    unawaited(handleAlarmHeadsUpAction(NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      actionId: actionId,
+      payload: payload,
+    )));
+  });
+}
+
+/// True when the main isolate took the button. False when there is none (or
+/// its port outlived it), and the caller handles the button itself.
+Future<bool> forwardAlarmAction(NotificationResponse r,
+    {Duration timeout = const Duration(seconds: 5)}) async {
+  final to = IsolateNameServer.lookupPortByName(_kActionPort);
+  if (to == null) return false;
+  final reply = ReceivePort();
+  try {
+    to.send([r.actionId, r.payload, reply.sendPort]);
+    await reply.first.timeout(timeout);
+    return true;
+  } on TimeoutException {
+    return false;
+  } finally {
+    reply.close();
+  }
+}
+
 /// Runs one button. Foreground and background alike.
 Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
   if (r.actionId == kAlarmActionStopSound) {
@@ -250,6 +294,7 @@ Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
 @pragma('vm:entry-point')
 Future<void> alarmHeadsUpBackground(NotificationResponse r) async {
   DartPluginRegistrant.ensureInitialized();
+  if (await forwardAlarmAction(r)) return;
   // No live manager here: the band is re-armed by a headless sync pass, which
   // reads the stored list. It skips itself when the foreground owns the band.
   headlessRearm = () async {

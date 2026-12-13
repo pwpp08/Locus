@@ -136,6 +136,7 @@ import '../notify/alarm_headsup.dart'
         kAlarmSoundAnswered,
         nextOwnRing,
         onAlarmListChangedByAction,
+        listenForAlarmActions,
         onAlarmSoundStopped;
 import '../notify/notification_service.dart';
 import '../notify/sleep_notice.dart';
@@ -3027,6 +3028,7 @@ class AppState extends ChangeNotifier {
     // A heads-up button pressed while the app was open changes the stored list;
     // the live manager reads it back, which re-arms the band.
     onAlarmListChangedByAction = alarmManager.reloadFromStore;
+    listenForAlarmActions();
     unawaited(_armAlarmHeadsUp());
     DeviceActions.ensureInitialized();
     DeviceActions.onPhoneShakeDismiss = () {

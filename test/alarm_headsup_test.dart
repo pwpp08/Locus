@@ -2,6 +2,10 @@
 // once) or push it later for that morning only, on the one stored list every
 // reader shares.
 
+import 'dart:io';
+import 'dart:ui' show IsolateNameServer;
+
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/models/alarm_item.dart';
 import 'package:openstrap_edge/notify/alarm_headsup.dart';
@@ -92,5 +96,26 @@ void main() {
     expect(alarmIdFromPayload(alarmHeadsUpPayload('abc')), 'abc');
     expect(alarmIdFromPayload('/today'), isNull);
     expect(alarmIdFromPayload(null), isNull);
+  });
+
+  // Without this receiver Android drops every button press on the floor.
+  test('the manifest declares the receiver notification buttons land on', () {
+    expect(
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync(),
+        contains(
+            'com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver'));
+  });
+
+  test('a button is handed to the main isolate only while one listens',
+      () async {
+    const press = NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      actionId: 'not_ours',
+    );
+    IsolateNameServer.removePortNameMapping('locus.alarm_action');
+    expect(await forwardAlarmAction(press), isFalse);
+    listenForAlarmActions();
+    expect(await forwardAlarmAction(press), isTrue);
   });
 }
