@@ -184,6 +184,14 @@ object NativeChannels {
                     "requestIgnoreBatteryOptimizations" -> {
                         result.success(requestIgnoreBatteryOptimizations(app))
                     }
+                    // Health Connect read every ~30 min with the app closed
+                    // (HealthConnectReadWorker); Dart turns it on while a
+                    // Health Connect device is connected.
+                    "scheduleHcBackgroundRead" -> {
+                        if (call.arguments == true) HealthConnectReadWorker.schedule(app)
+                        else HealthConnectReadWorker.cancel(app)
+                        result.success(true)
+                    }
                     "manufacturerHint" -> result.success(Build.MANUFACTURER.lowercase())
                     "isBackgroundRestricted" -> {
                         result.success(isBackgroundRestricted(app))

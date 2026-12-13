@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../health/hc_background.dart';
 import '../../health/hc_wearable.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
@@ -133,9 +134,12 @@ class _HcConnectCardState extends State<HcConnectCard> {
             'yet. Check its sharing is on and let it sync, then try again.';
       } else {
         final r = await w.connect(target);
+        // Reading with the app closed needs its own permission.
+        final background = await HcBackgroundRead.ask();
+        await HcBackgroundRead.sync();
         done = 'Connected to ${hcAppName(target)}. Read ${r.readings} heart '
-            'rate readings and ${r.nights} nights; new ones arrive each time '
-            'you open Locus.';
+            'rate readings and ${r.nights} nights; new ones arrive '
+            '${background ? 'about every half hour' : 'each time you open Locus'}.';
       }
     }
     if (!mounted) return;

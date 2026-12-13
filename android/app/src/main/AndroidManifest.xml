@@ -133,6 +133,9 @@
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
     <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- Reading a watch or ring's Health Connect data with the app closed
+         (HealthConnectReadWorker, lib/health/hc_background.dart). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!-- Seeding a SHADOW resting-HR baseline from history the phone already
          holds (lib/health/health_rhr_seed.dart). READ_RESTING_HEART_RATE is
          already declared above for the write path. -->

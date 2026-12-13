@@ -74,5 +74,10 @@ class EdgeApplication : Application() {
         if (KeepAliveWorker.hasPairedDevice(this)) {
             KeepAliveWorker.schedule(this)
         }
+        // Background Health Connect reads, while a device is connected through
+        // it (idempotent, KEEP).
+        if (HealthConnectReadWorker.enabled(this)) {
+            HealthConnectReadWorker.schedule(this)
+        }
     }
 }

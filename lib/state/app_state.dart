@@ -118,6 +118,7 @@ import '../notify/notification_prefs.dart';
 import '../gestures/gesture_settings.dart';
 import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
+import '../health/hc_background.dart' show HcBackgroundRead;
 import '../health/hc_wearable.dart' show HcWearable;
 import '../health/phone_pedometer.dart';
 import '../import/noop_import.dart';
@@ -2125,8 +2126,9 @@ class AppState extends ChangeNotifier {
   /// any prefs change), then run the data-driven foreground nudges.
   Future<void> runCadenceChecks() async {
     // A ring or watch read through Health Connect has no link to sync it.
-    unawaited(HcWearable.readAll().catchError(
-        (Object e) => _log('[hc] wearable read skipped: $e')));
+    unawaited(HcWearable.readAll().then((_) {}, onError: (Object e) {
+      _log('[hc] wearable read skipped: $e');
+    }));
     try {
       if (!isPaired) return;
       await _ensureRemindersScheduled();
@@ -2969,6 +2971,11 @@ class AppState extends ChangeNotifier {
     onWearableDaysChanged = rederiveDays;
     // A wearable's sync queues the derive of every pending day it banked.
     BandHost.onWearableStored = _deriveScheduler.requestHeavy;
+    // Health Connect reads with the app closed answer here, now that what
+    // they bank has a derive to go to; and the worker follows whether a
+    // Health Connect device is connected.
+    HcBackgroundRead.attach();
+    unawaited(HcBackgroundRead.sync());
     // A scale's newest weighing becomes the profile's weight: after each
     // session, and now for one a background pass took.
     SessionLink.onSessionDone = adoptWeighing;

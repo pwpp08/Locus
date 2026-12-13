@@ -25,6 +25,7 @@ import '../../compute/inputs/canonical.dart'
 import '../../compute/inputs/source_order.dart' show SourceUse;
 import '../../health/hc_wearable.dart'
     show HcWearable, hcDeviceId, kHcWearableTypes;
+import '../../health/hc_background.dart' show HcBackgroundRead;
 import '../../health/health_export.dart' show HealthLinkState;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
@@ -452,6 +453,10 @@ class _SetupFlowState extends State<SetupFlow> {
       }
     }
     await _order(devices);
+    // New readings with the app closed: Health Connect's own permission,
+    // asked once there is something to read.
+    await HcBackgroundRead.ask();
+    await HcBackgroundRead.sync();
   }
 
   /// Puts [devices]' order on all three source lists, the band (if any) kept

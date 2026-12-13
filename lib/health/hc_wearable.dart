@@ -20,7 +20,7 @@
 // ponytail: the app writes on its own schedule (often hourly), so the day is
 // as fresh as its last write; the foreground cadence pulls what is new.
 
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -281,17 +281,31 @@ class HcWearable {
     }
   }
 
+  static Future<void>? _readingAll;
+
   /// Reads every wearable connected through Health Connect. The foreground
-  /// cadence calls this; it never asks for access.
-  static Future<void> readAll() async {
-    if (!available) return;
-    final w = HcWearable();
-    for (final row in await LocalDb.deviceRows()) {
-      final id = row['id'] as String? ?? '';
-      if (row['adapter_id'] != kHealthConnectFamily || !id.startsWith('hc:')) {
-        continue;
+  /// cadence and the background worker (hc_background.dart) call this; it
+  /// never asks for access. One read at a time: false when another was
+  /// already running, which covers this one.
+  static Future<bool> readAll() async {
+    if (!available) return true;
+    if (_readingAll != null) return false;
+    final done = Completer<void>();
+    _readingAll = done.future;
+    try {
+      final w = HcWearable();
+      for (final row in await LocalDb.deviceRows()) {
+        final id = row['id'] as String? ?? '';
+        if (row['adapter_id'] != kHealthConnectFamily ||
+            !id.startsWith('hc:')) {
+          continue;
+        }
+        await w.read(id.substring(3));
       }
-      await w.read(id.substring(3));
+      return true;
+    } finally {
+      _readingAll = null;
+      done.complete();
     }
   }
 }
