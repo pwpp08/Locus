@@ -1890,7 +1890,7 @@ class _CoachSetupState extends State<CoachSetup> {
               title: uiText(c, 'Auto'),
               sub: '${modelLabel(pair.strong)} for files and harder questions, '
                   '${modelLabel(pair.lite)} for the rest',
-              icon: LucideIcons.sparkles,
+              icon: LucideIcons.zap,
               selected: _auto,
               onTap: () => setState(() {
                 _auto = true;

@@ -42,6 +42,9 @@ import 'package:openstrap_edge/ui2/profile/gallery.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/ui2/activity/catalogue.dart' show activityByName;
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
+
 import 'support/root_fixtures.dart';
 
 final _env = Platform.environment;
@@ -296,6 +299,12 @@ void main() {
     await Prefs.ensureLoaded();
     final errors = <String>[];
     for (final name in _readmeShots.keys) {
+      final live = name == 'workout'; // a real clock, as in the roots below
+      if (live) {
+        LiveDraft.begin(activityByName('Running')!,
+            startedAt: DateTime.now()
+                .subtract(const Duration(minutes: 32, seconds: 47)));
+      }
       errors.addAll(
           await _pumpCollecting(tester, name, _readme(name), frames: 6));
       // Let bundled images decode (the start card's art) before the shot.
@@ -312,6 +321,7 @@ void main() {
       });
       File('site/screens/$name.png').writeAsBytesSync(png!);
       await tester.pumpWidget(const SizedBox.shrink());
+      if (live) LiveDraft.clear();
     }
     debugDisableShadows = true;
     expect(errors, isEmpty, reason: errors.join('\n'));
@@ -398,11 +408,20 @@ void main() {
         final errors = <String>[];
         for (final e in rootCases.entries) {
           if (filter != null && !filter.hasMatch('root_${e.key}')) continue;
+          // A live workout drawn mid-session, so its clock reads a real time
+          // rather than 0:00:00 next to a strain that took half an hour.
+          final live = e.key.startsWith('live_');
+          if (live) {
+            LiveDraft.begin(activityByName('Running')!,
+                startedAt: DateTime.now()
+                    .subtract(const Duration(minutes: 32, seconds: 47)));
+          }
           errors.addAll(await _pumpCollecting(
               tester, e.key, _root(e.value(), b, scale),
               frames: 6));
           await _write(tester, File('${dir.path}/root_${_slug(e.key)}.png'));
           await tester.pumpWidget(const SizedBox.shrink());
+          if (live) LiveDraft.clear();
         }
         File('${dir.path}/errors_roots.txt')
             .writeAsStringSync(errors.join('\n'));

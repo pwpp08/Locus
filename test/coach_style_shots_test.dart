@@ -14,7 +14,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/prefs.dart';
-import 'package:openstrap_edge/ui2/screens/coach_ask.dart';
 import 'package:openstrap_edge/ui2/screens/coach_figures.dart';
 import 'package:openstrap_edge/ui2/screens/coach_here.dart';
 import 'package:openstrap_edge/ui2/screens/coach_parts.dart';
@@ -134,7 +133,7 @@ Widget _chatPage() {
           Padding(
             padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x2, S.x1),
             child: Row(children: [
-              const CoachTag('Gemini 2.5 Flash'),
+              const CoachTag('Gemini 4 Hydrogen'),
               const Spacer(),
               const SizedBox.square(
                 dimension: S.tap,
@@ -147,19 +146,13 @@ Widget _chatPage() {
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
               children: [
                 const CoachUserBubble('How is my recovery looking today?'),
-                const CoachAnswer(_answer, actions: true, model: 'Flash'),
+                const CoachAnswer(_answer, actions: true, model: 'Hydrogen'),
                 const Padding(
                   padding: EdgeInsets.only(bottom: S.x5),
                   child: CoachCard(
                     padding: EdgeInsets.all(S.x3),
                     child: CoachFigure(spec: spec),
                   ),
-                ),
-                CoachAskCard(
-                  question: 'What would you like to focus on?',
-                  options: const ['Sleep', 'Training load'],
-                  onConfirm: (_) {},
-                  onOther: () {},
                 ),
               ],
             ),

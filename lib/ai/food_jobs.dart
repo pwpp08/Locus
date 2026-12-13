@@ -117,6 +117,8 @@ Future<FoodEstimate> _analyze(
     analyzeFood(config: config, text: text, photos: photos);
 
 class FoodJobs extends ChangeNotifier {
+  static int _seq = 0;
+
   FoodJobs({FoodAnalyzer? analyzer, PhotoSaver? photoSaver, bool downscale = true})
       : _analyzer = analyzer ?? _analyze,
         _save = photoSaver ?? _savePhoto,
@@ -158,7 +160,8 @@ class FoodJobs extends ChangeNotifier {
     bool labelPhoto = false,
   }) {
     final job = FoodJob(
-      id: 'fj${DateTime.now().microsecondsSinceEpoch}',
+      // The clock alone repeats when two meals are sent in one tick.
+      id: 'fj${DateTime.now().microsecondsSinceEpoch}-${_seq++}',
       date: date,
       config: config,
       meal: meal,

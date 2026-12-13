@@ -218,6 +218,11 @@ final Map<String, Widget Function()> rootCases = {
           lastNeedMin: 443,
           consistency: 89,
           performance: 94,
+          // The night's own heart rate, so Last Night's Sleep draws a curve.
+          vitals: SleepVitals(heart: [
+            for (final p in _timeline()['hr'] as List)
+              (t: p['t'] as int, v: (p['v'] as num).toDouble()),
+          ]),
         ),
       ),
   'breathing': () => const Center(

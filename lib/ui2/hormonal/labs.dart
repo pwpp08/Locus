@@ -633,7 +633,7 @@ class _LabChooseScreenState extends State<LabChooseScreen> {
                 child: Row(
                   children: [
                     const Icon(
-                      LucideIcons.sparkles,
+                      LucideIcons.flaskConical,
                       size: I.lg,
                       color: HI.follicular,
                     ),

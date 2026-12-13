@@ -56,7 +56,7 @@ class FoodAiOffCard extends StatelessWidget {
         AiMaster.on ? 'No AI provider set up' : 'AI features are off',
         '$what needs an AI model. Everything else here works without one.',
         link: AiMaster.on ? 'Set up AI' : 'Open AI settings',
-        icon: LucideIcons.sparkles,
+        icon: LucideIcons.cpu,
         onLink: () => openAiSetup(c),
       );
 }

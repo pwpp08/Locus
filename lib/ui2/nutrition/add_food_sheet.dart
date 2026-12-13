@@ -417,7 +417,6 @@ class _AddSheetState extends State<_AddSheet> {
       BigButton(
         _busy ? 'Analyzing' : 'Analyze',
         busy: _busy,
-        icon: LucideIcons.sparkles,
         onTap: _text.text.trim().isEmpty || _busy ? null : _describe,
       ),
       const SizedBox(height: S.x2),

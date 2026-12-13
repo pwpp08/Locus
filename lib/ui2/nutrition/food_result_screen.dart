@@ -701,7 +701,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
             if (showFix && !dockFix) ...[
               const SizedBox(height: S.x4),
               BigButton('Fix results',
-                  icon: LucideIcons.sparkles, outline: true, onTap: _fix),
+                  icon: LucideIcons.pencil, outline: true, onTap: _fix),
             ] else if (!showFix && _isAi && _in.kind == FoodResultKind.estimate) ...[
               const SizedBox(height: S.x4),
               const FoodAiOffCard(what: 'Fixing results'),
@@ -759,7 +759,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (dockFix) ...[
           BigButton('Fix results',
-              icon: LucideIcons.sparkles, outline: true, onTap: _fix),
+              icon: LucideIcons.pencil, outline: true, onTap: _fix),
           if (caution != null) ...[
             const SizedBox(height: S.x2),
             caution,
@@ -1603,7 +1603,7 @@ class _FoodFixPageState extends State<FoodFixPage> {
     return FoodCard(
       pad: const EdgeInsets.all(S.x4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const FoodGlyphDisc(LucideIcons.sparkles, NC.tileDescribe,
+        FoodGlyphDisc(foodGlyph(est.title), NC.tileDescribe,
             size: S.x10, soft: true),
         const SizedBox(width: S.x3),
         Expanded(

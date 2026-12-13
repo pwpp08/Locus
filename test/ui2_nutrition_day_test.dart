@@ -1,4 +1,4 @@
-// The Nutrition day page: empty, with data (a photo entry, a grouped meal, a
+// The Nutrition day page: empty, with data (a typed entry, a grouped meal, a
 // food with no calories, an analyzing job, a ready job and a failed one), and
 // at 3.0x text without an overflow. Also writes PNGs of it when NUTRI_SHOTS is
 // set to a folder, so the page can be looked at.
@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:openstrap_edge/ai/food_ai.dart';
 import 'package:openstrap_edge/ai/food_jobs.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
@@ -31,17 +30,6 @@ const _day = '2026-12-02';
 int _ts(int h, int m) =>
     DateTime(2026, 12, 2, h, m).millisecondsSinceEpoch ~/ 1000;
 
-Uint8List _jpeg(int r, int g, int b) {
-  final im = img.Image(width: 96, height: 96);
-  for (var y = 0; y < 96; y++) {
-    for (var x = 0; x < 96; x++) {
-      im.setPixelRgb(
-          x, y, (r + x).clamp(0, 255), (g + y).clamp(0, 255), b);
-    }
-  }
-  return Uint8List.fromList(img.encodeJpg(im));
-}
-
 const _goals = NutritionGoals(
   kcal: 2400,
   proteinG: 150,
@@ -51,7 +39,7 @@ const _goals = NutritionGoals(
   sodiumMg: 2300,
 );
 
-List<FoodEntry> _entries(String photo) => [
+List<FoodEntry> _entries() => [
       FoodEntry(
         id: 'a',
         date: _day,
@@ -65,10 +53,9 @@ List<FoodEntry> _entries(String photo) => [
         fibreG: 9,
         sugarG: 14,
         sodiumMg: 120,
-        photoPath: photo,
         groupId: 'g1',
         confirmed: true,
-        source: FoodSource.photo,
+        source: FoodSource.manual,
       ),
       FoodEntry(
         id: 'b1',
@@ -180,22 +167,11 @@ Future<void> _loadIconFonts() async {
 }
 
 void main() {
-  late Directory tmp;
-  late String photo;
   late FoodJobs jobs;
 
   setUpAll(() async {
     await loadAppFonts();
     await _loadIconFonts();
-    tmp = Directory.systemTemp.createTempSync('nutri_day');
-    final f = File('${tmp.path}/meal.jpg')..writeAsBytesSync(_jpeg(150, 60, 40));
-    photo = f.path;
-  });
-
-  tearDownAll(() {
-    try {
-      tmp.deleteSync(recursive: true);
-    } catch (_) {}
   });
 
   setUp(() {
@@ -248,27 +224,16 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('with data: groups, subtotals, photo, jobs', (t) async {
+  testWidgets('with data: groups, subtotals, jobs', (t) async {
     bigPhone(t, h: 1500);
     jobs
       ..start(
           config: CoachConfig(),
           date: _day,
-          photo: _jpeg(30, 120, 200),
-          text: 'slow')
+          text: 'Greek yogurt and honey')
       ..start(config: CoachConfig(), date: _day, text: 'ready')
       ..start(config: CoachConfig(), date: _day, text: 'fail');
-    await pumpScreen(t, (d) async => _view(_entries(photo), goals: _goals, burned: 2310));
-    // Let the photo decode (real async), then paint it.
-    await t.runAsync(() async {
-      final ctx = t.element(find.byType(NutritionScreen));
-      await precacheImage(
-              ResizeImage(FileImage(File(photo)), width: 160), ctx)
-          .timeout(const Duration(seconds: 5), onTimeout: () {});
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await _settle(t);
-
+    await pumpScreen(t, (d) async => _view(_entries(), goals: _goals, burned: 2310));
     expect(find.text('of 2,400 eaten'), findsOneWidget);
     expect(find.text('2,310 burned'), findsOneWidget);
     // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure;
@@ -283,7 +248,7 @@ void main() {
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
     // The food with no figures says so; no dash, never a 0.
     expect(find.text('Tap to add numbers'), findsOneWidget);
-    expect(find.text('Analyzing your photo…'), findsOneWidget);
+    expect(find.text('Estimating “Greek yogurt and honey”…'), findsOneWidget);
     expect(find.textContaining('no calories'), findsNothing);
     expect(find.textContaining('894+'), findsNothing);
     expect(find.text('Chicken and rice'), findsOneWidget);
@@ -295,7 +260,7 @@ void main() {
 
   testWidgets('the cross asks before removing a food', (t) async {
     bigPhone(t, h: 1500);
-    await pumpScreen(t, (d) async => _view(_entries(photo), goals: _goals));
+    await pumpScreen(t, (d) async => _view(_entries(), goals: _goals));
     await t.tap(find.byWidgetPredicate((w) =>
         w is Pressable && w.semanticLabel == 'Remove Oats with berries'));
     await _settle(t);
@@ -310,7 +275,7 @@ void main() {
     bigPhone(t, h: 4200);
     jobs.start(config: CoachConfig(), date: _day, text: 'slow');
     await pumpScreen(
-        t, (d) async => _view(_entries(photo), goals: _goals, burned: 2310),
+        t, (d) async => _view(_entries(), goals: _goals, burned: 2310),
         scale: 3.0);
     expect(t.takeException(), isNull);
     await _write(t, 'nutri_day_3x');
@@ -324,14 +289,14 @@ void main() {
 
   group('pure helpers', () {
     test('groupLog collapses a shared group id into one card', () {
-      final items = groupLog(_entries('x'));
+      final items = groupLog(_entries());
       expect(items.length, 3);
       expect(items[1].entries.length, 3);
       expect(items[1].title, 'Chicken breast, Rice, Side salad');
     });
 
     test('NutrientTally: null is not zero, a gap is a floor', () {
-      final es = _entries('x');
+      final es = _entries();
       final kcal = NutrientTally.of(es, (e) => e.kcal);
       expect(kcal.value, 894);
       expect(kcal.floor, isTrue);

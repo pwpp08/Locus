@@ -1069,7 +1069,7 @@ class JobCard extends StatelessWidget {
             bytes: job.photo,
             icon: job.state == FoodJobState.failed
                 ? LucideIcons.circleAlert
-                : LucideIcons.sparkles,
+                : foodGlyph(title),
           ),
           const SizedBox(width: S.x3),
           Expanded(
