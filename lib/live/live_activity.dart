@@ -13,11 +13,48 @@ import '../state/prefs.dart';
 /// The phone's Live Updates switch for this app.
 enum PromotedStatus { unsupported, on, off }
 
+/// A strength session's set on the card: the exercise, "Set 1/4 – 40 kg ×
+/// 3 reps", and the exercise's bundled picture (an asset path).
+typedef StrengthNotice = ({String name, String line, String? image});
+
 class LiveActivity {
   static const MethodChannel _ch = MethodChannel('openstrap/live_activity');
   static bool _active = false;
 
   static bool get isActive => _active;
+
+  /// Complete Set on the card. Set by the strength session: its screen while
+  /// open, the draft while it is minimised. Null outside a strength session.
+  static void Function()? onCompleteSet;
+
+  static bool _listening = false;
+  static void _listen() {
+    if (_listening) return;
+    _listening = true;
+    _ch.setMethodCallHandler((call) async {
+      if (call.method == 'completeSet') onCompleteSet?.call();
+      return null;
+    });
+  }
+
+  static StrengthNotice? _strength;
+  static bool _strengthSent = false;
+
+  /// The set a strength session is on: the card shows it, with a Complete
+  /// Set button that works over the lock screen (a broadcast, so the phone
+  /// does not ask to be unlocked). Null puts the heart-rate card back.
+  static Future<void> strengthSet(StrengthNotice? n) async {
+    if (_strengthSent && n == _strength) return;
+    _strength = n;
+    _strengthSent = true;
+    if (!_active) return;
+    _listen();
+    try {
+      await _ch.invokeMethod('strength', n == null
+          ? null
+          : {'name': n.name, 'line': n.line, 'image': n.image});
+    } catch (_) {/* no native side */}
+  }
 
   static const _kOn = 'live_activity.on';
   // A new key: the drawn card became the default, and the old key's stored
@@ -59,6 +96,11 @@ class LiveActivity {
         'imperial': Prefs.getString('units_system', '') == 'imperial',
       });
       _active = true;
+      // A strength session told the card its set before the card existed.
+      if (_strength != null) {
+        _strengthSent = false;
+        unawaited(strengthSet(_strength));
+      }
     } catch (_) {/* no native side */}
   }
 
@@ -142,5 +184,9 @@ class LiveActivity {
       await _ch.invokeMethod('end');
     } catch (_) {}
     _active = false;
+    // The workout is over: its set and its Complete Set go with it.
+    _strength = null;
+    _strengthSent = false;
+    onCompleteSet = null;
   }
 }

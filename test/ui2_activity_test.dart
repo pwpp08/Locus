@@ -1819,16 +1819,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('EXERCISES'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Start set 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Complete set 1'), findsOneWidget);
 
       // Default entry is 40 kg × 8, three rows of it.
       expect(find.text('3 Sets'), findsOneWidget);
       await _logSet(tester);
 
-      expect(find.bySemanticsLabel('Start set 2'), findsOneWidget);
-      expect(find.bySemanticsLabel('Start set 1'), findsNothing,
-          reason: 'a lifted row offers a redo, not another start');
-      expect(find.bySemanticsLabel('Redo set 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Complete set 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Complete set 1'), findsNothing,
+          reason: 'a lifted row is ticked, not offered again');
+      expect(find.bySemanticsLabel('Set 1 done, undo'), findsOneWidget);
       expect(find.text('320'), findsNothing,
           reason: 'totals live in the summary, not on the logging screen');
       expect(tester.takeException(), isNull);

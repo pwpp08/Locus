@@ -1,11 +1,10 @@
-// THE STRENGTH TRAINER: three tabs under a cross, a title and an (i).
+// THE STRENGTH TRAINER: two tabs under a cross, a title and an (i).
 //
+//   MY WORKOUTS  build one (by hand or from notes with the person's own AI
+//                key), open it, start it.
 //   PROGRESS     total volume load (Σ reps × load) over a month or six, and the
 //                personal records: pulled from the sets the person logged,
 //                added or changed by hand. A record opens its progress chart.
-//   MY WORKOUTS  build one (by hand or from notes with the person's own AI
-//                key), open it, start it.
-//   LIBRARY      ready-made routines to open and start.
 //
 // The first look at Progress shows one coach mark; there are no welcome
 // pages. Everything on Progress is derived on read
@@ -22,15 +21,14 @@ import '../../l10n/app_localizations.dart';
 import '../../state/prefs.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
-import '../activity/exercise_image.dart';
 import '../activity/live.dart';
 import '../ui2.dart';
 import 'home_screen.dart' show monthShortName, repoOf, weekdayShortName;
 import 'strength_info.dart';
-import 'strength_library.dart';
 import 'strength_record.dart';
 import 'strength_start.dart' show startStrengthWorkout;
 import 'strength_art.dart';
+import 'strength_flow_parts.dart' show SwTile;
 import 'strength_workout.dart';
 import 'workout_screen.dart' show activityHost, loadSetHistory;
 
@@ -92,7 +90,7 @@ String groupedKg(double v) {
 
 
 class StrengthTrainerScreen extends StatefulWidget {
-  /// 0 Progress, 1 My workouts, 2 Library.
+  /// 0 My workouts, 1 Progress.
   final int tab;
 
   /// Whether hosted as a tab in the AppShell bar (clears nav bar, hides X close button).
@@ -273,31 +271,28 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: S.gutter),
                 child: Row(children: [
-                  _tabLabel(p, 'PROGRESS', 0),
+                  _tabLabel(p, 'MY WORKOUTS', 0),
                   const SizedBox(width: S.x6 + S.x1),
-                  _tabLabel(p, 'MY WORKOUTS', 1),
-                  const SizedBox(width: S.x6 + S.x1),
-                  _tabLabel(p, 'LIBRARY', 2),
+                  _tabLabel(p, 'PROGRESS', 1),
                 ]),
               ),
               Expanded(
                 child: !_loaded
                     ? const Center(child: CircularProgressIndicator())
                     : switch (_tab) {
-                        0 => _ProgressTab(
+                        0 => _WorkoutsTab(
+                            workouts: _workouts,
+                            onChanged: _load,
+                            tabMode: widget.tabMode),
+                        _ => _ProgressTab(
                             rows: _rows,
                             typed: _typed,
                             onChanged: _load,
                             tabMode: widget.tabMode),
-                        1 => _WorkoutsTab(
-                            workouts: _workouts,
-                            onChanged: _load,
-                            tabMode: widget.tabMode),
-                        _ => StrengthLibraryTab(tabMode: widget.tabMode),
                       },
               ),
             ]),
-            if (_mark && _tab == 0 && _loaded) _CoachMark(onDone: _gotIt),
+            if (_mark && _tab == 1 && _loaded) _CoachMark(onDone: _gotIt),
           ]),
         ),
       ),
@@ -731,16 +726,14 @@ class _PrRow extends StatelessWidget {
       onTap: onTap,
       semanticLabel:
           v == null ? '$name, no record yet' : '$name, record $text $unit',
+      // The picture sits as it does on a workout's exercise rows: the same
+      // tile, the same 8 pt inset on every side.
       child: Container(
-        height: S.x16 - S.half / 2,
-        padding: const EdgeInsets.fromLTRB(S.x1 - S.half / 2, 0, S.x4, 0),
+        height: 63,
+        padding: const EdgeInsets.fromLTRB(S.x2, S.x2, S.x4, S.x2),
         decoration: BoxDecoration(color: p.card, borderRadius: R.rMd),
         child: Row(children: [
-          ExerciseImage(
-              def: def,
-              width: S.x16 + S.x2,
-              height: S.x12 + S.x8 + S.x1 - S.half * 2,
-              radius: R.rSm),
+          SwTile(def),
           const SizedBox(width: S.x3),
           Expanded(
             child: Text(name,

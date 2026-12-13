@@ -292,6 +292,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- The live card's Complete Set (a strength session). Not exported: only
+             the card's own PendingIntent reaches it. -->
+        <receiver
+            android:name=".LiveActionReceiver"
+            android:exported="false" />
+
         <!-- Tasker integration: receive Broadcast intents from Tasker (or any app)
              to buzz the WHOOP strap. Exported with no manifest permission (a
              signature permission would block Tasker itself) — TaskerReceiver

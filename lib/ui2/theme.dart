@@ -73,6 +73,12 @@ class C {
   /// nothing sets words in red any more.
   static const danger = foodRed;
 
+  /// A strength set ticked off, as the reference logs one: a deep green band
+  /// behind the row and a bright green tick box under a white tick. Fills
+  /// only, never words.
+  static const setDoneRow = Color(0xFF153007);
+  static const setDoneTick = Color(0xFF55BB23);
+
   // Former Volt domain hues, now the redesign's.
 
   /// The hypnogram's lavender ramp, palest to deepest: awake, REM,

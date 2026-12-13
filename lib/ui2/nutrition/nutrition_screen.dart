@@ -57,7 +57,8 @@ DateTime nutritionWeekStart(DateTime day) =>
 /// The page's own reads, from the app database.
 Future<NutritionDayView> loadNutritionDay(String day) async {
   final db = await LocalDb.instance;
-  final goals = await NutritionGoals.load();
+  // An AUTO plan is worked out again from today's burn estimate first.
+  final goals = await refreshAutoGoals();
   final entries = await NutritionDb.entriesForDay(db, day);
   final dt = DateTime.tryParse(day) ?? DateTime.now();
   final mon = nutritionWeekStart(dt);

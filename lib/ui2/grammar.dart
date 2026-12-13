@@ -4627,3 +4627,80 @@ class TouchWatcher extends StatelessWidget {
         child: child,
       );
 }
+
+/// ── SWIPE TO DELETE ── a row that slides left to show a rounded Delete behind it. Tapping
+/// Delete removes the row; a tap on the row, or a swipe back, closes it.
+class SwipeToDelete extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onDelete;
+  final String label;
+  const SwipeToDelete(
+      {super.key,
+      required this.child,
+      required this.onDelete,
+      required this.label});
+
+  @override
+  State<SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<SwipeToDelete> {
+  static const _reveal = 96.0;
+  double _dx = 0;
+  bool _dragging = false;
+
+  void _settle() => setState(() {
+        _dragging = false;
+        _dx = _dx < -_reveal / 2 ? -_reveal : 0;
+      });
+
+  @override
+  Widget build(BuildContext c) {
+    final open = _dx <= -_reveal + 1;
+    return Stack(children: [
+      GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => setState(() => _dragging = true),
+        onHorizontalDragUpdate: (d) => setState(
+            () => _dx = (_dx + d.delta.dx).clamp(-_reveal * 1.2, 0.0)),
+        onHorizontalDragEnd: (_) => _settle(),
+        onHorizontalDragCancel: _settle,
+        onTap: _dx < 0 ? () => setState(() => _dx = 0) : null,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _dx),
+          duration: _dragging ? Duration.zero : motion(c, Motion.fast),
+          builder: (_, v, child) =>
+              Transform.translate(offset: Offset(v, 0), child: child),
+          child: IgnorePointer(ignoring: _dx < 0, child: widget.child),
+        ),
+      ),
+      // Over the row, so a tap on it is the button's and not the row's.
+      // Narrower and a little shorter than the row, so the slid row and the
+      // button stand apart; the word keeps its size.
+      Positioned(
+        right: S.x2,
+        top: S.x1,
+        // The row's own bottom margin stays clear of the button.
+        bottom: S.x2 + S.hair + S.x1,
+        width: _reveal - S.x2 - S.x4,
+        child: IgnorePointer(
+          ignoring: !open,
+          child: Opacity(
+            opacity: (-_dx / _reveal).clamp(0.0, 1.0),
+            child: Pressable(
+              semanticLabel: widget.label,
+              onTap: widget.onDelete,
+              child: Container(
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                    color: C.danger, borderRadius: R.rSm),
+                child: Text('Delete',
+                    style: F.stRow.copyWith(color: P.of(c).ink)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}

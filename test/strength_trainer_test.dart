@@ -8,12 +8,9 @@ import 'package:openstrap_edge/compute/strength_stats.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/strength_store.dart';
 import 'package:openstrap_edge/state/prefs.dart';
-import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/screens/plus_menu.dart';
 import 'package:openstrap_edge/ui2/screens/strength_info.dart';
 import 'package:openstrap_edge/ui2/screens/strength_ai.dart';
-import 'package:openstrap_edge/ui2/screens/strength_library.dart';
-import 'package:openstrap_edge/ui2/screens/strength_start.dart';
 import 'package:openstrap_edge/ui2/screens/strength_record.dart';
 import 'package:openstrap_edge/ui2/screens/strength_trainer.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -81,14 +78,15 @@ void main() {
       _set('a', 'fx:Pullups', 6, null, _daysAgo(0)),
     ];
     await t.pumpWidget(_app(StrengthTrainerScreen(
+      tab: 1,
       data: (rows: rows, typed: const [], workouts: const []),
     )));
     await t.pump();
     expect(find.text('STRENGTH TRAINER'), findsOneWidget);
     expect(find.text('PROGRESS'), findsOneWidget);
     expect(find.text('MY WORKOUTS'), findsOneWidget);
-    // The third tab is the library.
-    expect(find.text('LIBRARY'), findsOneWidget);
+    // Two tabs: the library is gone.
+    expect(find.text('LIBRARY'), findsNothing);
     expect(find.text('Total Volume Load'), findsOneWidget);
     expect(find.text('AVG VOLUME LOAD'), findsOneWidget);
     // Month and six months; no week.
@@ -125,7 +123,6 @@ void main() {
       PlannedExercise('bench_press', [PlannedSet(8, 60)]),
     ]);
     await t.pumpWidget(_app(StrengthTrainerScreen(
-      tab: 1,
       data: (rows: const [], typed: const [], workouts: [w]),
     )));
     await t.pump();
@@ -146,7 +143,6 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(_app(const StrengthTrainerScreen(
-      tab: 1,
       data: (rows: [], typed: [], workouts: []),
     )));
     await t.pump();
@@ -162,6 +158,7 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(_app(const StrengthTrainerScreen(
+      tab: 1,
       data: (rows: [], typed: [], workouts: []),
     )));
     await t.pump();
@@ -169,35 +166,6 @@ void main() {
     expect(find.text('--'), findsNWidgets(4));
     expect(find.text('Deadlift'), findsOneWidget);
     expect(find.text('Total Volume Load'), findsNothing);
-  });
-
-  testWidgets('the library: six routines that open in the editor', (t) async {
-    t.view.physicalSize = const Size(411 * 2, 1800 * 2);
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(_app(const StrengthTrainerScreen(
-      tab: 2,
-      data: (rows: [], typed: [], workouts: []),
-    )));
-    await t.pump();
-    for (final r in strengthLibrary) {
-      expect(find.text(r.name.toUpperCase()), findsOneWidget);
-    }
-    expect(find.text('60 min'), findsNWidgets(2));
-    expect(find.text('ADVANCED'), findsWidgets);
-    await t.tap(find.text('UPPER BODY PUSH'));
-    await t.pumpAndSettle();
-    expect(find.byType(WorkoutDetailsScreen), findsOneWidget);
-  });
-
-  test('every library routine is built from catalogue exercises', () {
-    for (final r in strengthLibrary) {
-      expect(r.exercises, isNotEmpty, reason: r.name);
-      for (final e in r.exercises) {
-        expect(exerciseByKey(e.key), isNotNull, reason: '${r.name}: ${e.key}');
-        expect(e.sets, isNotEmpty);
-      }
-    }
   });
 
   testWidgets('the first open goes straight to the hub, no welcome pages',
@@ -222,7 +190,9 @@ void main() {
     addTearDown(t.view.reset);
     await Prefs.ensureLoaded();
     Prefs.setBool('strength_coach_mark_seen', false);
+    // The mark stands over Progress, the second tab.
     await t.pumpWidget(_app(const StrengthTrainerScreen(
+      tab: 1,
       guides: true,
       data: (rows: [], typed: [], workouts: []),
     )));
@@ -234,6 +204,7 @@ void main() {
     expect(Prefs.getBool('strength_coach_mark_seen', false), isTrue);
     await t.pumpWidget(_app(const SizedBox()));
     await t.pumpWidget(_app(const StrengthTrainerScreen(
+      tab: 1,
       guides: true,
       data: (rows: [], typed: [], workouts: []),
     )));

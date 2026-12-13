@@ -150,7 +150,7 @@ void main() {
     await _snap(t, 'rpe_set');
   });
 
-  testWidgets('exercises tab, keypad, superset, redo', (t) async {
+  testWidgets('exercises tab, keypad, superset, ticks, swipe', (t) async {
     final sem = t.ensureSemantics();
     _begin(plan: ['chair_squat', 'glute_bridge', 'push_up'], groups: true);
     await _mount(t, _live());
@@ -168,6 +168,10 @@ void main() {
     await _tapText(t, 'Start set');
     await _tapText(t, 'End set');
     await _snap(t, 'exercises_done');
+    // A row swiped left shows its Delete.
+    await t.drag(find.bySemanticsLabel(RegExp('^Set 2 done')).first,
+        const Offset(-150, 0));
+    await _snap(t, 'exercises_swipe');
     sem.dispose();
   });
 

@@ -433,8 +433,11 @@ class _SupersetBlock extends StatelessWidget {
               ),
               ReorderableDragStartListener(
                 index: index,
-                child: const SizedBox(
-                    width: S.x8, height: S.x8, child: Center(child: SwHandle())),
+                child: const ColoredBox(
+                  color: Colors.transparent,
+                  child: SizedBox(
+                      width: S.x8, height: S.x8, child: Center(child: SwHandle())),
+                ),
               ),
               const SizedBox(width: S.half),
             ]),
@@ -526,8 +529,14 @@ class _ExerciseCard extends StatelessWidget {
               if (handleIndex != null)
                 ReorderableDragStartListener(
                   index: handleIndex!,
-                  child: const SizedBox(
-                      width: S.x12, height: S.x12, child: Center(child: SwHandle())),
+                  // Opaque: a finger between the two 2 px bars would miss.
+                  child: const ColoredBox(
+                    color: Colors.transparent,
+                    child: SizedBox(
+                        width: S.x12,
+                        height: S.x12,
+                        child: Center(child: SwHandle())),
+                  ),
                 )
               else
                 const SizedBox(

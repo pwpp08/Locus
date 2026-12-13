@@ -7,7 +7,10 @@ part of 'live.dart';
 // between sets and COOLDOWN after the last. The bottom button moves it on:
 // START FIRST SET, END SET, START SET (again and again), END WORKOUT. The
 // EXERCISES tab is the same session as a list: every exercise a card, every
-// set a row to type into, jump to (▶) or redo (↻).
+// set a row to type into and tick off when it is done (a tick taken back
+// un-logs it), or swipe left to delete. The live notification shows the set
+// the session is on with a Complete Set button that works over the lock
+// screen ([LiveActivity.strengthSet]).
 //
 // Nothing is invented: the heart rate and the zones are the band's and the
 // person's own, the loads are what was typed (shown in the app's unit), and
@@ -111,6 +114,23 @@ class _LiveStrengthState extends State<LiveStrength> {
     super.initState();
     _restore();
     if (plan.isNotEmpty) _open.add(plan[index]);
+    // Every exercise's rows go on the draft at once, so the notification's
+    // Complete Set can log a set while this screen is closed.
+    for (final k in plan) {
+      _rowsFor(k);
+    }
+    if (plan.isNotEmpty) _persistRows();
+    LiveActivity.onCompleteSet = _completeCurrent;
+  }
+
+  @override
+  void dispose() {
+    // Minimised: the session lives on the draft, and so does Complete Set.
+    final bank = widget.onSets;
+    if (LiveActivity.onCompleteSet == _completeCurrent) {
+      LiveActivity.onCompleteSet = () => completeStrengthSetInDraft(bank);
+    }
+    super.dispose();
   }
 
   /// Plan, sets and phase written before this screen was rebuilt — the session
@@ -226,6 +246,38 @@ class _LiveStrengthState extends State<LiveStrength> {
     d.put('phase_at', _phaseAt.millisecondsSinceEpoch);
     d.put('active', _active == null ? null : {'k': _active!.key, 'row': _active!.row});
     d.put('set_at', _setStartedAt?.millisecondsSinceEpoch);
+    _notice();
+  }
+
+  /// The set the session is on, for the notification: the one being lifted,
+  /// else the next one; none when every set is done.
+  void _notice() {
+    final s = _active ?? _next();
+    if (s == null) {
+      LiveActivity.strengthSet(null);
+      return;
+    }
+    final rows = _rowsFor(s.key);
+    final row = s.row < rows.length ? rows[s.row] : null;
+    LiveActivity.strengthSet(strengthNotice(
+      s.key,
+      row: s.row,
+      of: _rowCount(s.key),
+      reps: row?.reps,
+      kg: row?.kg,
+    ));
+  }
+
+  /// The tick on the notification: the set the session is on is done.
+  void _completeCurrent() {
+    if (!mounted) return;
+    final a = _active;
+    if (a != null) {
+      _endSet();
+      return;
+    }
+    final n = _next();
+    if (n != null) _check(n.key, n.row);
   }
 
   void _setPhase(StrengthPhase p) {
@@ -250,8 +302,10 @@ class _LiveStrengthState extends State<LiveStrength> {
       if (!plan.contains(picked)) plan.add(picked);
       index = plan.indexOf(picked);
       _open.add(picked);
+      _rowsFor(picked);
       _wake();
     });
+    _persistRows();
     _persistPlan();
   }
 
@@ -314,40 +368,13 @@ class _LiveStrengthState extends State<LiveStrength> {
       for (final e in _rows.entries)
         e.key: [for (final r in e.value) {'reps': r.reps, 'kg': r.kg}],
     });
+    _notice();
   }
 
   /// The order the sets are lifted in: an exercise's rows one after another,
   /// and a superset's exercises taking turns round by round.
-  List<({String key, int row})> _sequence() {
-    final out = <({String key, int row})>[];
-    var i = 0;
-    while (i < plan.length) {
-      final g = _groups[plan[i]];
-      var j = i + 1;
-      if (g != null) {
-        while (j < plan.length && _groups[plan[j]] == g) {
-          j++;
-        }
-      }
-      if (j - i > 1) {
-        var most = 0;
-        for (var n = i; n < j; n++) {
-          most = math.max(most, _rowCount(plan[n]));
-        }
-        for (var r = 0; r < most; r++) {
-          for (var n = i; n < j; n++) {
-            if (r < _rowCount(plan[n])) out.add((key: plan[n], row: r));
-          }
-        }
-      } else {
-        for (var r = 0; r < _rowCount(plan[i]); r++) {
-          out.add((key: plan[i], row: r));
-        }
-      }
-      i = j;
-    }
-    return out;
-  }
+  List<({String key, int row})> _sequence() =>
+      strengthSequence(plan, _groups, _rowCount);
 
   /// The next set not yet lifted, or null when all are.
   ({String key, int row})? _next() {
@@ -434,26 +461,92 @@ class _LiveStrengthState extends State<LiveStrength> {
     _persistPhase();
   }
 
-  /// A row's ▶: the open set ends, this one starts.
-  void _play(String k, int r) {
-    if (_active != null) {
-      if (_active!.key == k && _active!.row == r) return;
+  /// A row's tick: the set is done now. The set being lifted ends; any other
+  /// row is logged as it stands, and a set in progress elsewhere keeps going.
+  void _check(String k, int r) {
+    if (_active?.key == k && _active?.row == r) {
       _endSet();
+      return;
     }
-    _startSet(k, r);
+    if (_loggedAt(k, r) >= 0) return;
+    final rows = _rowsFor(k);
+    while (r >= rows.length) {
+      rows.add(rows.isEmpty ? _SetRow(8, null) : rows.last.copy());
+    }
+    final row = rows[r];
+    HapticFeedback.mediumImpact();
+    final now = DateTime.now();
+    final prior = logged.isEmpty ? null : logged.last.at;
+    setState(() {
+      _edit = null;
+      logged.add(LoggedSet(k, row.reps,
+          loadKg: row.kg,
+          restSec: prior == null ? null : now.difference(prior).inSeconds,
+          at: now));
+      _loggedRow.add(r);
+      index = plan.indexOf(k);
+      if (_active == null) {
+        _setPhase(
+            _next() == null ? StrengthPhase.cooldown : StrengthPhase.rest);
+      }
+    });
+    _persistRows();
+    _persist();
   }
 
-  /// A row's ↻: take the logged set back and lift it again.
-  void _redo(String k, int r) {
+  /// A ticked row's tick, taken back: the set is no longer logged.
+  void _uncheck(String k, int r) {
     final i = _loggedAt(k, r);
     if (i < 0) return;
-    if (_active != null) _endSet();
+    HapticFeedback.selectionClick();
     setState(() {
       logged.removeAt(i);
       _loggedRow.removeAt(i);
+      if (_active == null) {
+        if (logged.isEmpty) {
+          _setPhase(StrengthPhase.warmup);
+          _phaseAt = LiveDraft.current?.startedAt ?? _phaseAt;
+        } else if (_phase == StrengthPhase.cooldown) {
+          _setPhase(StrengthPhase.rest);
+        }
+      }
     });
     _persist();
-    _startSet(k, r);
+  }
+
+  /// A row swiped away: its plan, and its logged set if it had one, go; the
+  /// rows under it move up one.
+  void _deleteRow(String k, int r) {
+    final rows = _rowsFor(k);
+    setState(() {
+      _edit = null;
+      if (r < rows.length) rows.removeAt(r);
+      final i = _loggedAt(k, r);
+      if (i >= 0) {
+        logged.removeAt(i);
+        _loggedRow.removeAt(i);
+      }
+      for (var j = 0; j < logged.length; j++) {
+        if (logged[j].exerciseKey == k && _loggedRow[j] > r) _loggedRow[j]--;
+      }
+      final a = _active;
+      if (a != null && a.key == k) {
+        if (a.row == r) {
+          _active = null;
+          _setStartedAt = null;
+          _setPhase(logged.isEmpty ? StrengthPhase.warmup : StrengthPhase.rest);
+        } else if (a.row > r) {
+          _active = (key: k, row: a.row - 1);
+        }
+      }
+      if (_active == null &&
+          _phase == StrengthPhase.rest &&
+          _next() == null) {
+        _setPhase(StrengthPhase.cooldown);
+      }
+    });
+    _persistRows();
+    _persist();
   }
 
   /// The END WORKOUT button: how was it, then the shell's save.
@@ -498,6 +591,23 @@ class _LiveStrengthState extends State<LiveStrength> {
     _persistPlan();
   }
 
+  /// The card's bin: asks first, then takes the exercise off the session.
+  Future<void> _askRemoveExercise(String k, String name) async {
+    final ok = await showCardDialog<bool>(
+      context,
+      builder: (d) => CardDialog(
+        title: 'Delete exercise',
+        body: 'Take $name and its sets off this workout?',
+        actions: [
+          CardButton('Delete', onTap: () => Navigator.of(d).pop(true)),
+          CardButton('Cancel',
+              outline: true, onTap: () => Navigator.of(d).pop(false)),
+        ],
+      ),
+    );
+    if (ok == true && mounted) _removeExercise(k);
+  }
+
   void _removeExercise(String k) {
     if (_done(k) > 0 || plan.length < 2) return;
     final current = key;
@@ -518,22 +628,6 @@ class _LiveStrengthState extends State<LiveStrength> {
     setState(() {
       rows.add(rows.isEmpty ? _SetRow(8, null) : rows.last.copy());
       _wake();
-    });
-    _persistRows();
-    _persistPhase();
-  }
-
-  void _dropRow(String k) {
-    final rows = _rowsFor(k);
-    if (rows.length <= math.max(1, _done(k))) return;
-    // A set already lifted keeps its row.
-    if (_loggedAt(k, rows.length - 1) >= 0) return;
-    if (_active?.key == k && _active?.row == rows.length - 1) return;
-    setState(() {
-      rows.removeLast();
-      if (_next() == null && _phase == StrengthPhase.rest) {
-        _setPhase(StrengthPhase.cooldown);
-      }
     });
     _persistRows();
     _persistPhase();
@@ -647,8 +741,8 @@ class _LiveStrengthState extends State<LiveStrength> {
       shell,
       SwCoachMark(
         title: 'Exercises Tab',
-        body: 'Edit your workout in real time and skip between sets or '
-            'exercises with the play icon.',
+        body: 'Edit your workout in real time. Tick a set off when it is '
+            'done, or swipe it left to delete it.',
         button: 'Got it',
         at: .66,
         onDone: () {
@@ -871,10 +965,15 @@ class _LiveStrengthState extends State<LiveStrength> {
                     const Spacer(),
                     ReorderableDragStartListener(
                       index: i,
-                      child: const SizedBox(
-                          width: S.x10,
-                          height: S.x6,
-                          child: Center(child: SwHandle())),
+                      // Opaque: the two bars are 2 px tall, and a finger
+                      // that lands between them would otherwise miss.
+                      child: const ColoredBox(
+                        color: Colors.transparent,
+                        child: SizedBox(
+                            width: S.x10,
+                            height: S.x6,
+                            child: Center(child: SwHandle())),
+                      ),
                     ),
                   ]),
                 ),
@@ -940,8 +1039,15 @@ class _LiveStrengthState extends State<LiveStrength> {
           else if (handleIndex != null)
             ReorderableDragStartListener(
               index: handleIndex,
-              child: const SizedBox(
-                  width: S.x12, height: S.x12, child: Center(child: SwHandle())),
+              // Opaque: the two bars are 2 px tall, and a finger that lands
+              // between them used to fall through to the card's tap.
+              child: const ColoredBox(
+                color: Colors.transparent,
+                child: SizedBox(
+                    width: S.x12,
+                    height: S.x12,
+                    child: Center(child: SwHandle())),
+              ),
             )
           else
             const SizedBox(width: S.x12),
@@ -987,27 +1093,30 @@ class _LiveStrengthState extends State<LiveStrength> {
                     ]),
                     const SizedBox(height: S.x2),
                     for (var r = 0; r < count; r++)
-                      _setRow(c, k, r, r < rows.length ? rows[r] : null),
+                      SwipeToDelete(
+                        key: ValueKey('row-$k-$r-$count'),
+                        label: 'Delete set ${r + 1}',
+                        onDelete: () => _deleteRow(k, r),
+                        child: _setRow(
+                            c, k, r, r < rows.length ? rows[r] : null),
+                      ),
                     const SizedBox(height: S.x1),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: S.x4),
                       child: Row(children: [
-                        _mini(c, LucideIcons.minus, 'Remove a set',
-                            () => _dropRow(k)),
-                        const SizedBox(width: S.x2),
-                        _mini(c, LucideIcons.plus, 'Add a set',
-                            () => _addRow(k)),
-                        const Spacer(),
-                        if (done == 0 && plan.length > 1)
+                        Expanded(child: _addSetButton(c, () => _addRow(k))),
+                        if (done == 0 && plan.length > 1) ...[
+                          const SizedBox(width: S.x2),
                           Pressable(
-                            semanticLabel: 'Remove exercise',
-                            onTap: () => _removeExercise(k),
+                            semanticLabel: 'Delete exercise',
+                            onTap: () => _askRemoveExercise(k, name),
                             child: SizedBox.square(
                               dimension: S.x10,
                               child: Icon(LucideIcons.trash2,
                                   size: I.md, color: p.ink3),
                             ),
                           ),
+                        ],
                       ]),
                     ),
                   ]),
@@ -1019,8 +1128,8 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   static const _kNum = 55.0, _kPlay = 66.0;
 
-  /// SET · REPS · WEIGHT · ▶: the set being lifted is outlined with a spinner
-  /// at its end; a lifted one has ↻ to do it again.
+  /// SET · REPS · WEIGHT · ✓: the set being lifted is outlined; a done one is
+  /// tinted with its tick filled, and tapping the tick takes it back.
   Widget _setRow(BuildContext c, String k, int r, _SetRow? row) {
     final p = P.of(c);
     final u = unitsOf(c);
@@ -1059,34 +1168,33 @@ class _LiveStrengthState extends State<LiveStrength> {
       );
     }
 
-    final Widget trailing;
-    if (running) {
-      trailing = const SizedBox.square(
-        dimension: I.md,
-        child: CircularProgressIndicator(strokeWidth: 2.5, color: C.optimal),
-      );
-    } else if (isDone) {
-      trailing = Pressable(
-        semanticLabel: 'Redo set ${r + 1}',
-        onTap: () => _redo(k, r),
-        child: SizedBox.square(
-            dimension: S.x10,
-            child: Icon(LucideIcons.rotateCcw, size: I.md, color: p.ink2)),
-      );
-    } else {
-      trailing = Pressable(
-        semanticLabel: 'Start set ${r + 1}',
-        onTap: () => _play(k, r),
-        child: SizedBox.square(
-            dimension: S.x10,
-            child: const Center(child: SwMark.play())),
-      );
-    }
+    final trailing = Pressable(
+      semanticLabel: isDone ? 'Set ${r + 1} done, undo' : 'Complete set ${r + 1}',
+      onTap: () => isDone ? _uncheck(k, r) : _check(k, r),
+      child: AnimatedContainer(
+        duration: motion(c, Motion.fast),
+        width: S.x8 + S.x1,
+        height: S.x8 + S.x1,
+        decoration: BoxDecoration(
+          color: isDone ? C.setDoneTick : p.ink.withValues(alpha: .1),
+          borderRadius: R.rSm,
+          border: running && !isDone
+              ? Border.all(color: C.optimal, width: 1.5)
+              : null,
+        ),
+        child: Icon(LucideIcons.check,
+            size: I.md, color: isDone ? p.ink : p.ink3),
+      ),
+    );
     return Container(
       height: S.x10 + S.x1,
       margin: const EdgeInsets.only(bottom: S.x2 + S.hair),
       decoration: BoxDecoration(
-        color: running ? C.optimal.withValues(alpha: .08) : null,
+        color: isDone
+            ? C.setDoneRow
+            : running
+                ? C.optimal.withValues(alpha: .08)
+                : null,
         borderRadius: R.rSm,
         border: running ? Border.all(color: C.optimal, width: 1.5) : null,
       ),
@@ -1110,17 +1218,21 @@ class _LiveStrengthState extends State<LiveStrength> {
     );
   }
 
-  Widget _mini(BuildContext c, IconData i, String label, VoidCallback f) {
+  /// The full-width + Add Set under a card's rows.
+  Widget _addSetButton(BuildContext c, VoidCallback f) {
     final p = P.of(c);
     return Pressable(
-      semanticLabel: label,
+      semanticLabel: 'Add set',
       onTap: f,
       child: Container(
-        width: S.x8,
-        height: S.x8,
-        decoration:
-            BoxDecoration(color: p.ink.withValues(alpha: .1), borderRadius: R.rSm),
-        child: Icon(i, size: I.sm, color: p.ink2),
+        height: S.x10 + S.x1,
+        decoration: BoxDecoration(
+            color: p.ink.withValues(alpha: .1), borderRadius: R.rSm),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(LucideIcons.plus, size: I.md, color: p.ink),
+          const SizedBox(width: S.x2),
+          Text('Add Set', style: F.stRow.copyWith(color: p.ink)),
+        ]),
       ),
     );
   }
@@ -1186,4 +1298,151 @@ class _SetRow {
   double? kg;
   _SetRow(this.reps, this.kg);
   _SetRow copy() => _SetRow(reps, kg);
+}
+
+/// The order a session's sets are lifted in: an exercise's rows one after
+/// another, a superset's exercises taking turns round by round. Shared by the
+/// screen and by Complete Set on the notification while the screen is shut.
+List<({String key, int row})> strengthSequence(List<String> plan,
+    Map<String, int> groups, int Function(String key) rowCount) {
+  final out = <({String key, int row})>[];
+  var i = 0;
+  while (i < plan.length) {
+    final g = groups[plan[i]];
+    var j = i + 1;
+    if (g != null) {
+      while (j < plan.length && groups[plan[j]] == g) {
+        j++;
+      }
+    }
+    if (j - i > 1) {
+      var most = 0;
+      for (var n = i; n < j; n++) {
+        most = math.max(most, rowCount(plan[n]));
+      }
+      for (var r = 0; r < most; r++) {
+        for (var n = i; n < j; n++) {
+          if (r < rowCount(plan[n])) out.add((key: plan[n], row: r));
+        }
+      }
+    } else {
+      for (var r = 0; r < rowCount(plan[i]); r++) {
+        out.add((key: plan[i], row: r));
+      }
+    }
+    i = j;
+  }
+  return out;
+}
+
+/// What the notification says about a set: the exercise, "Set 1/4 – 40 kg ×
+/// 3 reps", and its picture. The load is in the app's unit, as typed.
+StrengthNotice strengthNotice(String key,
+    {required int row, required int of, int? reps, double? kg}) {
+  final d = exerciseByKey(key);
+  final imperial = Prefs.getString('units_system', '') == 'imperial';
+  String? load;
+  if (kg != null) {
+    final v = imperial
+        ? (kg / 0.45359237).round().toString()
+        : (kg == kg.roundToDouble() ? '${kg.round()}' : kg.toStringAsFixed(1));
+    load = '$v ${imperial ? 'lb' : 'kg'}';
+  }
+  final r = reps == null ? null : '$reps ${reps == 1 ? 'rep' : 'reps'}';
+  final what = [?load, ?r].join(' × ');
+  return (
+    name: d?.label ?? key,
+    line: 'Set ${row + 1}/$of${what.isEmpty ? '' : ' – $what'}',
+    image: d == null ? null : photoOf(d)?.imagePath(0),
+  );
+}
+
+/// Complete Set from the notification while the session screen is shut: the
+/// set being lifted, else the next one, is logged on the draft, which is what
+/// the screen reads back when it opens. [bank] writes the log through to the
+/// open session, as the screen does on every set.
+void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
+  final d = LiveDraft.current;
+  if (d == null) return;
+  final plan = [
+    for (final v in (d.data['exercise_plan'] as List?) ?? const [])
+      if (v is String) v,
+  ];
+  final groups = <String, int>{
+    if (d.data['groups'] case final Map g)
+      for (final e in g.entries)
+        if (e.key is String && e.value is num) e.key as String: (e.value as num).toInt(),
+  };
+  final planned = d.data['planned'] is Map ? d.data['planned'] as Map : const {};
+  final sets = [
+    for (final e in (d.data['sets'] as List?) ?? const [])
+      if (e is Map) Map<String, Object?>.from(e),
+  ];
+  List<Map> rowsOf(String k) => [
+        for (final r in (planned[k] is List ? planned[k] as List : const []))
+          if (r is Map) r,
+      ];
+  int done(String k) => sets.where((e) => e['k'] == k).length;
+  int count(String k) => math.max(rowsOf(k).length, done(k));
+  bool isLogged(String k, int r) => sets.any(
+      (e) => e['k'] == k && (e['row'] as num?)?.toInt() == r);
+  ({String key, int row})? next() {
+    for (final s in strengthSequence(plan, groups, count)) {
+      if (!isLogged(s.key, s.row)) return s;
+    }
+    return null;
+  }
+
+  ({String key, int row})? target;
+  final act = d.data['active'];
+  if (act is Map && act['k'] is String && act['row'] is num) {
+    target = (key: act['k'] as String, row: (act['row'] as num).toInt());
+  }
+  target ??= next();
+  if (target == null || isLogged(target.key, target.row)) return;
+  final rows = rowsOf(target.key);
+  final row = target.row < rows.length
+      ? rows[target.row]
+      : (rows.isEmpty ? null : rows.last);
+  final now = DateTime.now();
+  final prior = sets.isEmpty ? null : (sets.last['at'] as num?)?.toInt();
+  final reps = (row?['reps'] as num?)?.toInt() ?? 8;
+  final kg = (row?['kg'] as num?)?.toDouble();
+  sets.add({
+    'k': target.key,
+    'row': target.row,
+    'reps': reps,
+    'kg': kg,
+    'rpe': null,
+    'rest': prior == null ? null : (now.millisecondsSinceEpoch - prior) ~/ 1000,
+    'at': now.millisecondsSinceEpoch,
+  });
+  HapticFeedback.mediumImpact();
+  final after = next();
+  d.put('sets', sets);
+  d.put('active', null);
+  d.put('set_at', null);
+  d.put('phase', after == null ? StrengthPhase.cooldown.name : StrengthPhase.rest.name);
+  d.put('phase_at', now.millisecondsSinceEpoch);
+  d.put('exercise_index', math.max(0, plan.indexOf(target.key)));
+  bank?.call([
+    for (final e in sets)
+      LoggedSet(e['k']! as String, (e['reps'] as num?)?.toInt() ?? 0,
+          loadKg: (e['kg'] as num?)?.toDouble(),
+          rpe: (e['rpe'] as num?)?.toInt(),
+          restSec: (e['rest'] as num?)?.toInt(),
+          at: DateTime.fromMillisecondsSinceEpoch(
+              (e['at'] as num?)?.toInt() ?? 0)),
+  ]);
+  if (after == null) {
+    LiveActivity.strengthSet(null);
+  } else {
+    final ar = rowsOf(after.key);
+    final a = after.row < ar.length ? ar[after.row] : null;
+    LiveActivity.strengthSet(strengthNotice(after.key,
+        row: after.row,
+        of: count(after.key),
+        reps: (a?['reps'] as num?)?.toInt(),
+        kg: (a?['kg'] as num?)?.toDouble()));
+  }
 }

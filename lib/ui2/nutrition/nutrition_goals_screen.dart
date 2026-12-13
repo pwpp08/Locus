@@ -11,6 +11,7 @@
 // an input is missing stays empty ("Set") rather than being guessed.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -97,6 +98,38 @@ Future<GoalsInputs> loadGoalsInputs() async {
     weightKg: weight,
     targetKg: target != null && target > 0 ? target : null,
   );
+}
+
+const String _kAutoRefreshedKey = 'nutrition.goals.auto_refreshed';
+
+/// The saved goals, with an AUTO plan brought up to date first. AUTO means the
+/// budget follows what you burn, but the numbers used to be worked out once,
+/// at setup, and then kept: a burn estimate that moved (weeks more band data,
+/// a food log long enough for the adaptive one) never reached the target. Now
+/// once a day the plan is worked out again from the current estimate and the
+/// saved goal, pace and protein. MANUAL numbers are never touched.
+Future<NutritionGoals> refreshAutoGoals(
+    {DateTime? now, Future<GoalsInputs> Function()? inputs}) async {
+  final g = await NutritionGoals.load();
+  if (g.mode != GoalMode.auto || !g.hasTargets) return g;
+  final sp = await SharedPreferences.getInstance();
+  final today = dayLabelOf(now ?? DateTime.now());
+  if (sp.getString(_kAutoRefreshedKey) == today) return g;
+  final i = await (inputs ?? loadGoalsInputs)();
+  await sp.setString(_kAutoRefreshedKey, today);
+  final est = i.expenditure;
+  final w = i.weightKg;
+  if (est == null || w == null) return g;
+  final n = NutritionGoals.compute(
+    expenditureKcal: est.kcal,
+    weightKg: w,
+    goal: g.goal,
+    rateKgPerWeek: math.min(g.rateKgPerWeek, maxRateFor(g.goal, est.kcal)),
+    proteinGPerKg: g.proteinGPerKg,
+  ).copyWith(sugarG: g.sugarG, clearSugar: g.sugarG == null);
+  if (n.toJson().toString() == g.toJson().toString()) return g;
+  await n.save();
+  return n;
 }
 
 Future<void> _saveDefault(NutritionGoals g, double? targetKg) async {

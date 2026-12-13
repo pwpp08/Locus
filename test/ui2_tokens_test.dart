@@ -629,7 +629,7 @@ const _notComponents = {
   // time picker on tap. Covered by `log_workout_test.dart`, which pumps each
   // at a real phone width against injected rows.
   'IdentifyActivityScreen', 'LogWorkout',
-  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthInfoScreen', 'StrengthArt', 'StrengthDumbbell', 'StrengthLibraryTab', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
+  'DetectedActivitiesScreen', 'StrengthTrainerScreen', 'StrengthInfoScreen', 'StrengthArt', 'StrengthDumbbell', 'StrengthRecordScreen', 'StrengthWorkoutScreen', 'PlusMenu',
   'WindowEditor', 'WindowPreview',
   // A settings page of SetRow and SetDropdown, all in the gallery already;
   // covered by `ai_button_test.dart`.
@@ -703,6 +703,8 @@ const _notComponents = {
   'SwTile',
   'SwRow',
   'SwHandle',
+  // A set row's swipe-left Delete: only means anything around a live row.
+  'SwipeToDelete',
   'SwCoachMark',
   'SwCheckPage',
   'SwCheckBody',

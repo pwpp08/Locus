@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -104,9 +105,23 @@ object LiveActivityNotifier {
         val paused: Boolean = false,
     )
 
+    /** A strength session's set: shown in place of the heart-rate card. */
+    private data class StrengthSet(val name: String, val line: String, val image: String?)
+
     @Volatile private var session: Session? = null
     @Volatile private var frame = Frame()
+    @Volatile private var strength: StrengthSet? = null
     private var wordmark: Bitmap? = null
+    private var channel: MethodChannel? = null
+    private val pictures = HashMap<String, Bitmap?>()
+
+    const val ACTION_COMPLETE_SET = "wtf.openstrap.openstrap_edge.COMPLETE_SET"
+
+    /** Complete Set, from [LiveActionReceiver]: Dart logs the set and sends
+     *  the next one. Nothing to do once the app's engine has gone. */
+    fun completeSet() {
+        main.post { channel?.invokeMethod("completeSet", null) }
+    }
 
     fun register(engine: FlutterEngine, app: Context) {
         // A fresh process holds no session, so a card still on its own id is
@@ -116,7 +131,9 @@ object LiveActivityNotifier {
         if (session == null) {
             (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(OWN_ID)
         }
-        MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
+        val ch = MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
+        channel = ch
+        ch
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "start" -> {
@@ -150,9 +167,22 @@ object LiveActivityNotifier {
                         post(app)
                         result.success(true)
                     }
+                    "strength" -> {
+                        val a = call.arguments as? Map<*, *>
+                        strength = a?.let {
+                            StrengthSet(
+                                name = it["name"] as? String ?: "",
+                                line = it["line"] as? String ?: "",
+                                image = it["image"] as? String,
+                            )
+                        }
+                        post(app)
+                        result.success(true)
+                    }
                     "end" -> {
                         session = null
                         frame = Frame()
+                        strength = null
                         MainActivity.setShowOverLock(false)
                         unwatchScreen(app)
                         restore(app)
@@ -434,7 +464,75 @@ object LiveActivityNotifier {
 
     private fun build(ctx: Context, s: Session, f: Frame): Notification {
         ensureChannel(ctx)
+        strength?.let { return strengthCard(ctx, s, f, it) }
         return if (s.promote && Build.VERSION.SDK_INT >= 36) liveUpdate(ctx, s, f) else card(ctx, s, f)
+    }
+
+    // ── a strength session's set ─────────────────────────────────────────
+
+    /**
+     * The set the session is on, as the system lays a notification out: the
+     * exercise, "Set 1/4 – 40 kg × 3 reps", its picture in a circle, and
+     * Complete Set. The button is a broadcast, so it works over the lock
+     * screen without unlocking; an activity action would ask for the PIN.
+     */
+    private fun strengthCard(ctx: Context, s: Session, f: Frame, st: StrengthSet): Notification {
+        val done = PendingIntent.getBroadcast(
+            ctx, 3,
+            Intent(ctx, LiveActionReceiver::class.java).setAction(ACTION_COMPLETE_SET),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val b = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_live_heart)
+            .setContentTitle(st.name)
+            .setContentText(st.line)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setWhen(System.currentTimeMillis() - elapsedMs(s, f))
+            .setShowWhen(!f.paused)
+            .setUsesChronometer(!f.paused)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openApp(ctx))
+            .addAction(
+                NotificationCompat.Action.Builder(0, "Complete Set", done)
+                    .setAuthenticationRequired(false)
+                    .build(),
+            )
+        picture(ctx, st.image)?.let { b.setLargeIcon(it) }
+        return b.build()
+    }
+
+    /** The exercise's bundled picture, cropped to a circle on white; null
+     *  when it has none or it cannot be read. Kept once read. */
+    private fun picture(ctx: Context, asset: String?): Bitmap? {
+        if (asset == null) return null
+        if (pictures.containsKey(asset)) return pictures[asset]
+        val out = try {
+            ctx.assets.open("flutter_assets/$asset").use { BitmapFactory.decodeStream(it) }?.let { src ->
+                val side = min(src.width, src.height)
+                val size = dp(ctx, 64f).roundToInt()
+                val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val c = Canvas(bmp)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                p.color = Color.WHITE
+                c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+                p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+                val from = android.graphics.Rect(
+                    (src.width - side) / 2, (src.height - side) / 2,
+                    (src.width + side) / 2, (src.height + side) / 2,
+                )
+                c.drawBitmap(src, from, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
+                bmp
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "picture: $e")
+            null
+        }
+        pictures[asset] = out
+        return out
     }
 
     // ── the two figures under the track ──────────────────────────────────

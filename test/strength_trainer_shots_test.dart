@@ -124,36 +124,31 @@ void main() {
 
   testWidgets('hub: progress, empty, with the coach mark', (t) async {
     await _shot(t, 'progress_empty_mark',
-        const StrengthTrainerScreen(data: _none, guides: true));
+        const StrengthTrainerScreen(tab: 1, data: _none, guides: true));
   });
 
   testWidgets('hub: progress, empty', (t) async {
     Prefs.setBool('strength_coach_mark_seen', true);
-    await _shot(t, 'progress_empty', const StrengthTrainerScreen(data: _none));
+    await _shot(t, 'progress_empty', const StrengthTrainerScreen(tab: 1, data: _none));
     Prefs.setBool('strength_coach_mark_seen', false);
   });
 
   testWidgets('hub: progress with sets', (t) async {
-    await _shot(t, 'progress_m', StrengthTrainerScreen(data: _full));
+    await _shot(t, 'progress_m', StrengthTrainerScreen(tab: 1, data: _full));
   });
 
   testWidgets('hub: progress 6M', (t) async {
-    await _mount(t, StrengthTrainerScreen(data: _full));
+    await _mount(t, StrengthTrainerScreen(tab: 1, data: _full));
     await t.tap(find.text('6M'));
     await _snap(t, 'progress_6m');
   });
 
   testWidgets('hub: my workouts', (t) async {
-    await _shot(t, 'workouts', StrengthTrainerScreen(tab: 1, data: _full));
+    await _shot(t, 'workouts', StrengthTrainerScreen(data: _full));
   });
 
   testWidgets('hub: my workouts, empty', (t) async {
-    await _shot(t, 'workouts_empty',
-        const StrengthTrainerScreen(tab: 1, data: _none));
-  });
-
-  testWidgets('hub: library', (t) async {
-    await _shot(t, 'library', const StrengthTrainerScreen(tab: 2, data: _none));
+    await _shot(t, 'workouts_empty', const StrengthTrainerScreen(data: _none));
   });
 
   testWidgets('info', (t) async {

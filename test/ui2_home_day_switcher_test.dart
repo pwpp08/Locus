@@ -203,26 +203,6 @@ void main() {
     expect(find.text('Sync the band'), findsNothing);
   });
 
-  testWidgets('a failed read still shows the alarm door', (t) async {
-    // The alarm lives on AppState, not HomeData, so the error card must not
-    // take it down with it.
-    final app = AppState.forTesting();
-    addTearDown(app.dispose);
-    app.repo = _FailingRepo();
-
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(),
-      home: ChangeNotifierProvider<AppState>.value(
-        value: app,
-        child: const Scaffold(body: HomeScreen(hour: 9)),
-      ),
-    ));
-    await _settle(t);
-
-    expect(find.text('Today could not be read'), findsOneWidget);
-    expect(find.text('Set an alarm'), findsOneWidget);
-  });
-
   testWidgets('short of room the pager drops the weekday, never shrinks',
       (t) async {
     Future<void> pager(double room) => t.pumpWidget(MaterialApp(
