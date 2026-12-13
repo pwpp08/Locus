@@ -130,8 +130,39 @@ footer a:hover{color:var(--ink)}
 .card{background:var(--card);border-radius:var(--r);padding:30px}
 .card h3{font-size:21px;font-weight:700}
 .card p{color:var(--ink2);margin-top:8px}
-.split + .grid{margin-top:72px}
 @media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:28px}.big{grid-template-columns:1fr}}
+/* local-only diagram */
+.pipe{display:grid;grid-template-columns:200px 1fr 200px;align-items:center;gap:20px;max-width:900px;margin:56px auto 0}
+.node{display:flex;flex-direction:column;align-items:center;gap:14px;font-weight:600;color:var(--ink2);font-size:15px}
+.bandart{width:90px;height:150px}
+.mini{width:150px;border-radius:24px;padding:6px;background:#1b1f23;box-shadow:0 0 0 1px #30353b}
+.mini img{border-radius:19px;width:100%}
+.wire{position:relative;height:160px;display:flex;align-items:center;justify-content:center}
+.dots{position:absolute;left:0;right:0;top:50%;height:10px;overflow:hidden}
+.dots i{position:absolute;top:0;width:10px;height:10px;border-radius:5px;background:var(--strain);animation:flow 3s linear infinite;opacity:0}
+.dots i:nth-child(2){animation-delay:.5s}.dots i:nth-child(3){animation-delay:1s}.dots i:nth-child(4){animation-delay:1.5s}.dots i:nth-child(5){animation-delay:2s}.dots i:nth-child(6){animation-delay:2.5s}
+@keyframes flow{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+.wlabel{position:absolute;top:calc(50% + 22px);font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.nocloud{position:absolute;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.nocloud svg{width:84px;height:56px;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:56px auto 0;max-width:900px}
+.ic{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:12px 20px 12px 16px;font-weight:600;font-size:16px}
+.ic svg,.ft svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px}
+.tile{background:var(--card);border-radius:20px;padding:28px 26px 26px}
+.tile .viz{width:100%;height:110px;margin-bottom:22px;display:block}
+.tile .big{font-size:84px;font-weight:800;letter-spacing:-.03em;line-height:110px;color:#fff}
+.tile h3{font-size:19px;font-weight:700}
+.tile p{color:var(--ink2);margin-top:4px;font-size:15.5px}
+/* feature tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:72px}
+.ft{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:18px 20px}
+.ft svg{grid-row:span 2;width:26px;height:26px}
+.ft b{font-weight:700;font-size:17px}
+.ft span{color:var(--ink2);font-size:14.5px}
+@media (max-width:900px){.bento,.tiles{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.bento,.tiles{grid-template-columns:1fr}.pipe{grid-template-columns:90px 1fr 110px;gap:8px}.mini{width:100px}.bandart{width:60px;height:100px}.node{font-size:13px;text-align:center}}
 @media (max-width:900px){
   .three,.grid{grid-template-columns:1fr 1fr}
   .flow{grid-template-columns:1fr 1fr}
@@ -193,38 +224,69 @@ footer a:hover{color:var(--ink)}
 </div>
 
 <section id="local">
-  <div class="wrap">
+  <div class="wrap center">
     <div class="kicker">Local only</div>
-    <h2>Your data never has to leave the phone.</h2>
-    <p class="sub">Locus has no cloud to sync to. The band's data goes straight to a database on your phone, and every number is worked out there. Put the phone in airplane mode and everything still works.</p>
-    <div class="flow">
-      <div class="step"><div class="n">1</div><h3>Your band</h3><p>Records heart rate, motion, sleep and nightly vitals.</p></div>
-      <div class="step"><div class="n">2</div><h3>Bluetooth</h3><p>The raw records come straight to the phone. No vendor app or account in between.</p></div>
-      <div class="step"><div class="n">3</div><h3>On the phone</h3><p>Decoded, scored and stored in a local database.</p></div>
-      <div class="step"><div class="n">4</div><h3>Nowhere else</h3><p>Unless you turn something on yourself.</p></div>
+    <h2>Your data never leaves the phone.</h2>
+    <div class="pipe" aria-label="Band to phone over Bluetooth, no cloud">
+      <div class="node">
+        <svg viewBox="0 0 120 160" class="bandart" aria-hidden="true"><rect x="38" y="0" width="44" height="160" rx="22" fill="#20262b" stroke="#3a4047" stroke-width="3"/><rect x="20" y="48" width="80" height="64" rx="20" fill="#2b3238" stroke="#4a5158" stroke-width="3"/><circle cx="60" cy="80" r="7" fill="var(--strain)"/></svg>
+        <span>Your band</span>
+      </div>
+      <div class="wire">
+        <div class="nocloud"><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M32 70h58a22 22 0 000-44 31 31 0 00-58-5A25 25 0 0032 70z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><line x1="12" y1="76" x2="108" y2="6" stroke="#ff0026" stroke-width="7" stroke-linecap="round"/></svg><span>No cloud</span></div>
+        <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <span class="wlabel">Bluetooth</span>
+      </div>
+      <div class="node">
+        <div class="mini"><img src="screens/today.png" alt="Locus on the phone"></div>
+        <span>Scored on your phone</span>
+      </div>
     </div>
-    <div class="grid">
-      <div class="feat"><h3>No account</h3><p>Open the app and pair. You only sign in if you join the optional community.</p></div>
-      <div class="feat"><h3>Works offline</h3><p>Scores, trends, alarms and workouts need no internet connection.</p></div>
-      <div class="feat"><h3>Your file, your backups</h3><p>Export the whole database whenever you like, with scheduled backups to a folder you pick.</p></div>
-      <div class="feat"><h3>AI straight from the phone</h3><p>The optional coach sends questions straight to the provider you choose, with your own key. No Locus server in between.</p></div>
-      <div class="feat"><h3>No tracking by default</h3><p>No ads. Crash reports are off unless you turn them on, and never include health data.</p></div>
-      <div class="feat"><h3>One tap to erase</h3><p>Reset all data in Settings, or uninstall, and it is gone from the phone.</p></div>
+    <div class="chips">
+      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/><line x1="3" y1="3" x2="21" y2="21"/></svg>No account</div>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M2 12h20M12 2l3 10-3 10M7 7l5 5-5 5"/></svg>Works in airplane mode</div>
+      <div class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Export or back up anytime</div>
+      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>AI with your own key</div>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Crash reports off by default</div>
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Erase in one tap</div>
     </div>
   </div>
 </section>
 
 <section id="different">
   <div class="wrap">
-    <div class="kicker">What makes it different</div>
-    <h2>Built the hard way, so you can trust the numbers.</h2>
-    <div class="big">
-      <div class="card"><h3>Raw data, decoded on the phone</h3><p>Locus reads the band's own second-by-second records over Bluetooth and turns them into heart rate, HRV, sleep stages and motion itself. Nothing is borrowed from anyone's cloud.</p></div>
-      <div class="card"><h3>Scored against you</h3><p>Strain is measured from your own quiet waking heart rate, not a population constant, and Recovery compares each night with your recent baseline. A fit person's workout counts just as fairly as anyone else's.</p></div>
-      <div class="card"><h3>Honest when the data is not</h3><p>A night where the beat detector over-counted is refused rather than scored. A missing number is better than a wrong one.</p></div>
-      <div class="card"><h3>Several devices, one timeline</h3><p>Wear a band at night and a watch for workouts. You set the order, and each minute comes from the first device that recorded it. Two devices are never averaged together.</p></div>
-      <div class="card"><h3>A silent alarm on the band</h3><p>The band buzzes your wrist at a set time, or once you have slept what you need, and catches you in light sleep. No sound to wake anyone else.</p></div>
-      <div class="card"><h3>Open methods</h3><p>Every formula is in the source code under the AGPL-3.0 licence, and over 7,000 tests check the scores on every change.</p></div>
+    <div class="center"><div class="kicker">What makes it different</div>
+    <h2>Built so you can trust the numbers.</h2></div>
+    <div class="bento">
+      <div class="tile">
+        <svg class="viz" viewBox="0 0 300 110" aria-hidden="true"><polyline fill="none" stroke="var(--strain)" stroke-width="3" stroke-linejoin="round" points="0,70 20,70 28,68 34,20 40,95 46,62 60,70 90,70 98,67 104,24 110,92 116,62 130,70 160,70 168,68 174,18 180,96 186,62 200,70 230,70 238,67 244,26 250,92 256,62 270,70 300,70"/></svg>
+        <h3>Raw data, decoded on the phone</h3><p>Every second from the band, read directly.</p>
+      </div>
+      <div class="tile">
+        <svg class="viz" viewBox="0 0 300 110" aria-hidden="true"><rect x="0" y="36" width="300" height="38" rx="8" fill="rgba(123,161,187,.16)"/><line x1="0" y1="55" x2="300" y2="55" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 6"/><g fill="#fff"><circle cx="20" cy="58" r="5"/><circle cx="62" cy="47" r="5"/><circle cx="104" cy="63" r="5"/><circle cx="146" cy="51" r="5"/><circle cx="188" cy="44" r="5"/><circle cx="230" cy="60" r="5"/></g><circle cx="276" cy="22" r="8" fill="var(--strain)"/></svg>
+        <h3>Scored against you</h3><p>Your own baseline, not a population average.</p>
+      </div>
+      <div class="tile">
+        <svg class="viz" viewBox="0 0 300 110" aria-hidden="true"><circle cx="150" cy="55" r="46" fill="none" stroke="#2a2f35" stroke-width="9"/><text x="150" y="68" text-anchor="middle" fill="#fff" font-size="40" font-weight="800" font-family="Figtree">–  –</text></svg>
+        <h3>Honest when data is not</h3><p>A bad night is skipped, never guessed.</p>
+      </div>
+      <div class="tile">
+        <svg class="viz" viewBox="0 0 300 110" aria-hidden="true">
+          <text x="0" y="17" fill="rgba(255,255,255,.5)" font-size="12" font-family="Figtree" font-weight="600">BAND</text><rect x="48" y="8" width="120" height="12" rx="6" fill="var(--sleep)"/><rect x="230" y="8" width="70" height="12" rx="6" fill="var(--sleep)"/>
+          <text x="0" y="43" fill="rgba(255,255,255,.5)" font-size="12" font-family="Figtree" font-weight="600">WATCH</text><rect x="120" y="34" width="150" height="12" rx="6" fill="var(--strain)"/>
+          <text x="0" y="69" fill="rgba(255,255,255,.5)" font-size="12" font-family="Figtree" font-weight="600">RING</text><rect x="48" y="60" width="252" height="12" rx="6" fill="#8a6fd6"/>
+          <text x="0" y="103" fill="#fff" font-size="12" font-family="Figtree" font-weight="700">YOU</text><rect x="48" y="92" width="120" height="14" rx="7" fill="var(--sleep)"/><rect x="168" y="92" width="62" height="14" fill="var(--strain)"/><rect x="230" y="92" width="70" height="14" rx="7" fill="var(--sleep)"/>
+        </svg>
+        <h3>Several devices, one timeline</h3><p>Each minute from the first that recorded it.</p>
+      </div>
+      <div class="tile">
+        <svg class="viz" viewBox="0 0 300 110" aria-hidden="true"><rect x="128" y="0" width="44" height="110" rx="22" fill="#20262b" stroke="#3a4047" stroke-width="3"/><rect x="112" y="30" width="76" height="50" rx="16" fill="#2b3238" stroke="#4a5158" stroke-width="3"/><g fill="none" stroke="var(--strain)" stroke-width="4" stroke-linecap="round"><path d="M92 40q-10 15 0 30M76 30q-18 25 0 50M208 40q10 15 0 30M224 30q18 25 0 50"/></g></svg>
+        <h3>A silent alarm on your wrist</h3><p>Wakes you in light sleep, not your partner.</p>
+      </div>
+      <div class="tile">
+        <div class="viz big">7,000+</div>
+        <h3>Tests on every change</h3><p>Every formula is open source.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -260,24 +322,24 @@ footer a:hover{color:var(--ink)}
         <div class="kicker">Beyond the basics</div>
         <h2>Far more than three dials.</h2>
         <div class="list">
-          <div><b>Locus Age</b><span>How old your body is behaving, and whether that pace is speeding up or slowing down.</span></div>
-          <div><b>Health monitor</b><span>Last night's vitals against your normal range: resting heart rate, HRV, breathing, skin temperature and SpO2 where measured.</span></div>
-          <div><b>Stress and energy</b><span>Stress through the day, and an energy reserve charged by rest and drained by effort.</span></div>
+          <div><b>Locus Age</b><span>How old your body behaves, and how fast that changes.</span></div>
+          <div><b>Health monitor</b><span>Last night's vitals against your normal range.</span></div>
+          <div><b>Stress and energy</b><span>Stress through the day and an energy reserve.</span></div>
         </div>
       </div>
       <div class="phone"><img src="screens/locus-age.png" alt="Locus Age: your body's age and its pace"></div>
     </div>
 
-    <div class="grid">
-      <div class="feat"><h3>Workouts</h3><p>Auto-detected sessions, live tracking with GPS maps, heart-rate zones, VO2max and GPX export.</p></div>
-      <div class="feat"><h3>Strength trainer</h3><p>Sets, reps and rest timers with a library of exercises and their photos.</p></div>
-      <div class="feat"><h3>Nutrition</h3><p>Calories and macros for the day, with a food log and photos.</p></div>
-      <div class="feat"><h3>Sleep planner</h3><p>When to go to bed for tomorrow's wake time, plus naps and sleep debt.</p></div>
-      <div class="feat"><h3>Jet-lag plan</h3><p>A day-by-day plan for light, sleep and caffeine before and after a flight.</p></div>
-      <div class="feat"><h3>Journal insights</h3><p>Log habits, and see on the phone which ones actually move your Recovery.</p></div>
-      <div class="feat"><h3>Cycle tracking</h3><p>Cycle phases alongside your recovery and sleep.</p></div>
-      <div class="feat"><h3>Lab results</h3><p>Import blood test results from a CSV and see them next to your trends.</p></div>
-      <div class="feat"><h3>Trends</h3><p>Any metric by week, month, six months or year.</p></div>
+    <div class="tiles">
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><b>Workouts</b><span>Auto-detected, GPS maps, zones</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg><b>Strength trainer</b><span>Sets, reps, rest timers</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M12 3c-4 4-6 7-6 10a6 6 0 0012 0c0-3-2-6-6-10z"/></svg><b>Nutrition</b><span>Calories, macros, food photos</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a6 6 0 0010 10z"/></svg><b>Sleep planner</b><span>Bedtime for your wake time</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M2 16l20-6-3-3-6 2-5-6-3 1 3 7-5 2-2-2-2 1z"/></svg><b>Jet-lag plan</b><span>Light, sleep and caffeine by day</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><b>Journal</b><span>Which habits move Recovery</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16"/></svg><b>Cycle tracking</b><span>Phases beside your scores</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M9 3v6l-5 10a1.5 1.5 0 001.4 2h13.2A1.5 1.5 0 0020 19l-5-10V3M8 3h8"/></svg><b>Lab results</b><span>Blood tests next to trends</span></div>
+      <div class="ft"><svg viewBox="0 0 24 24"><path d="M3 20h18M6 16l4-5 3 3 5-7"/></svg><b>Trends</b><span>Week to a whole year</span></div>
     </div>
     <div class="pills">
       <span class="pill">AI coach with your own key</span><span class="pill">Home-screen widgets</span><span class="pill">Tasker buzzes</span><span class="pill">Strava import</span><span class="pill">Health Connect and Apple Health</span><span class="pill">Live heart rate</span><span class="pill">Lock-screen workout</span><span class="pill">Opt-in teams and leaderboard</span><span class="pill">Scheduled backups</span>
