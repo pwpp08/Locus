@@ -318,7 +318,12 @@ Future<T?> foodBusy<T>(
     barrierDismissible: false,
     builder: (_) => PopScope(
       canPop: false,
-      child: Center(child: FoodAnalyzingPill(caption: text)),
+      // A dialog has no Material of its own: without one the text gets
+      // Flutter's yellow "no text style" underline.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(child: FoodAnalyzingPill(caption: text)),
+      ),
     ),
   );
   try {

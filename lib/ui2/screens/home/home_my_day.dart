@@ -8,7 +8,7 @@ import '../../../models/activity_suggestion.dart';
 import '../../../state/clock_format.dart' show formatClockOf;
 import '../../grammar.dart' show Pressable, Surface;
 import '../../theme.dart' show C, DC, F, I, P, R, S;
-import '../../ui2.dart' show LucideIcons;
+import '../../ui2.dart' show ActIcons, LucideIcons;
 import '../../activity/catalogue.dart' show activityByName, kUnknownActivityIcon;
 import 'home_data.dart';
 
@@ -261,7 +261,7 @@ class HomeMyDay extends StatelessWidget {
         start: start,
         widget: HomeActivityRow(
           color: C.blockSleep,
-          icon: LucideIcons.moon,
+          icon: ActIcons.sleep,
           value: hMinutes(tst),
           name: l?.homeRingSleep ?? 'Sleep',
           start: night['onset_ts'] as num?,
@@ -451,7 +451,7 @@ class HomeNoSleepRow extends StatelessWidget {
           decoration: BoxDecoration(
               color: C.blockSleep,
               borderRadius: BorderRadius.circular(R.md + S.half)),
-          child: const Icon(LucideIcons.moon, size: I.md, color: C.white),
+          child: const Icon(ActIcons.sleep, size: I.md, color: C.white),
         ),
         const SizedBox(width: S.x4),
         // One flex pair: the label and the button share what the moon leaves,

@@ -157,7 +157,7 @@ List<Moment> dayMoments({
         until: off,
         title: l?.dayTimelineAsleep ?? 'Asleep',
         detail: '${_span(on, off)} · ${_dur((off - on) / 60, l)}',
-        icon: LucideIcons.moon,
+        icon: ActIcons.sleep,
         color: C.dialStrain,
       ),
     );

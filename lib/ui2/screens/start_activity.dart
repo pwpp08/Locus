@@ -405,8 +405,8 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
                           rest == null
                               ? _a.icon
                               : (rest == WindowKind.sleep
-                                  ? LucideIcons.moon
-                                  : LucideIcons.sun),
+                                  ? ActIcons.sleep
+                                  : ActIcons.nap),
                           size: I.lg,
                           color: C.white),
                       const SizedBox(width: S.x3),

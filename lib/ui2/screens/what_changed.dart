@@ -30,10 +30,9 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/sweep_text.dart';
 import '../ui2.dart';
-import 'day_timeline.dart' show DayTimelineScreen;
-import 'home_screen.dart' show go, repoOf;
+import 'home_screen.dart' show repoOf;
 import 'metric_detail.dart'
-    show dayNavRow, detailLinkRow, detailScaffold, pickDay;
+    show dayNavRow, detailScaffold, pickDay;
 import 'month_grid.dart';
 
 class WhatChangedData {
@@ -222,16 +221,6 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
         l?.whatChangedMethodologyNote ??
             'Compared with your own recent days, in your own units, with the window shown. Nothing here is a cause or a diagnosis.',
         style: F.over.copyWith(color: p.ink3, height: 1.5),
-      ),
-    ],
-    if (d.day != null) ...[
-      const SizedBox(height: S.x4),
-      detailLinkRow(
-        c,
-        LucideIcons.listOrdered,
-        l?.whatChangedDayLinkTitle ?? 'What happened that day',
-        l?.whatChangedDayLinkSub ?? 'Sleep, sessions, meals and logs in time order',
-        () => go(c, DayTimelineScreen(day: d.day)),
       ),
     ],
     if (d.grid.isNotEmpty)

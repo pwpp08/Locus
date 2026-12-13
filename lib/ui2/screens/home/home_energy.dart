@@ -416,7 +416,7 @@ class _ActivitiesStripState extends State<_ActivitiesStrip> {
 /// inside [minX, maxX] so a zone cut by the chart's edge still shows it.
 void paintSleepMoon(Canvas canvas, double x1, double x2, double top,
     double minX, double maxX, Color color) {
-  const icon = LucideIcons.moon;
+  const icon = ActIcons.sleep;
   final tp = TextPainter(
     text: TextSpan(
       text: String.fromCharCode(icon.codePoint),

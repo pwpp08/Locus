@@ -1,5 +1,7 @@
 """The activity pictograms, part 3: recovery, therapies, everyday life."""
 
+import math
+
 from shapes import *
 from sports import ICONS, icon, runner, walker
 from games import seated
@@ -39,8 +41,36 @@ icon('generalWorkout', star(), dumbbell(90, 20, 6, 7), dumbbell(10, 20, 6, 7))
 icon('nap',
      fig((20, 26), (28, 38), (46, 58), a=[(46, 44), (58, 52)], c=[(66, 52), (84, 74)]),
      line(5, (12, 36), (40, 68), (68, 68), (92, 80)), line(4.5, (52, 68), (52, 90)), line(4.5, (34, 92), (70, 92)))
-# The same outlined crescent the sleep metric wears.
-icon('sleep', METRICS['mSleepPerf'])
+def crescent(R=40, d=21.8, r2=33.6, toward=-135):
+    """A solid crescent: a disc with a smaller one bitten out of its upper
+    left, horns at the top and the left (the reference's sleep block)."""
+    t = math.radians(toward)
+    cx, cy = 50, 50
+    bx, by = cx + d * math.cos(t), cy + d * math.sin(t)
+    phi = math.acos((R * R + d * d - r2 * r2) / (2 * R * d))
+    pts = []
+    n = 72
+    a0, a1 = t + phi, t + 2 * math.pi - phi  # the outer rim, away from the bite
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        pts.append((cx + R * math.cos(a), cy + R * math.sin(a)))
+    # back along the bite's edge, the short way, through the side facing the centre
+    def ang(x, y):
+        return math.atan2(y - by, x - bx)
+    b0, b1 = ang(*pts[-1]), ang(*pts[0])
+    while b1 > b0:
+        b1 -= 2 * math.pi
+    mid = (b0 + b1) / 2
+    if math.hypot(bx + r2 * math.cos(mid) - cx, by + r2 * math.sin(mid) - cy) > R:
+        b1 += 2 * math.pi  # the other way round: the arc inside the disc
+    for i in range(1, n):
+        a = b0 + (b1 - b0) * i / n
+        pts.append((bx + r2 * math.cos(a), by + r2 * math.sin(a)))
+    return [(pts, False)]
+
+
+# Solid, like the reference's sleep block; the sleep metric keeps its outline.
+icon('sleep', crescent())
 icon('acupuncture', lying(58), bed(70),
      *[line(1.8, (x, 30), (x, 46)) + disc(x, 28, 3) for x in (34, 50, 66, 82)])
 icon('massageTherapy',

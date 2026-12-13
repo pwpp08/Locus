@@ -111,7 +111,7 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
         (
           from: onset,
           to: wake,
-          icon: LucideIcons.moon,
+          icon: ActIcons.sleep,
           value: durationText(tst),
           sleep: true,
         ),

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/settings_search.dart';
 import 'package:openstrap_edge/ui2/theme.dart' show buildTheme;
 
 void main() {
@@ -31,4 +32,25 @@ void main() {
       expect([opened, hidden], [1, 1]);
     });
   }
+
+  testWidgets('the update bar sits over the search, apart from it', (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: SettingsSearch(
+          padding: EdgeInsets.zero,
+          header: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: UpdateNoticeCard(
+                version: 'v0.11.2499', onOpen: () {}, onHide: () {}),
+          ),
+          children: const [Text('Reports')],
+        ),
+      ),
+    ));
+    expect(t.takeException(), isNull);
+    final card = t.getRect(find.byType(UpdateNoticeCard));
+    final field = t.getRect(find.text('Search settings').first);
+    expect(card.bottom, lessThan(field.top - 12));
+  });
 }

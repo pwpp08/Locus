@@ -543,10 +543,14 @@ class SettingsSearch extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final List<Widget> children;
 
+  /// Over the field (the update notice); it brings its own gap below.
+  final Widget? header;
+
   const SettingsSearch({
     super.key,
     required this.padding,
     required this.children,
+    this.header,
   });
 
   @override
@@ -652,6 +656,7 @@ class _SettingsSearchState extends State<SettingsSearch> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         const SizedBox(height: S.x2),
+        ?widget.header,
         field,
         ...body,
       ],

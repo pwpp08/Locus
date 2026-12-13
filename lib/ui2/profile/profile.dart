@@ -718,7 +718,7 @@ class UpdateNoticeBar extends StatelessWidget {
           final r = svc.latestRelease;
           if (!svc.showNotice || r == null) return const SizedBox.shrink();
           return Padding(
-            padding: const EdgeInsets.only(bottom: S.x2),
+            padding: const EdgeInsets.only(bottom: S.x3),
             child: UpdateNoticeCard(
               version: r.label,
               onOpen: () => UpdateDialog.show(c, release: r),
@@ -854,8 +854,9 @@ class ProfileHomeView extends StatelessWidget {
     final list = SettingsSearch(
       padding: EdgeInsets.fromLTRB(
           ST.margin, 0, ST.margin, tab ? S.navClear(c) : S.x10),
+      // The update notice leads, over the search, with a gap of its own.
+      header: const UpdateNoticeBar(),
       children: [
-        const UpdateNoticeBar(),
         const SizedBox(height: S.x4),
         ProfilePhotoHeader(name: s?.name),
         const SizedBox(height: S.x2),
