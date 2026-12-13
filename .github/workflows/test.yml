@@ -3,6 +3,9 @@ name: test
 on:
   push:
     branches: [main]
+    # The website alone needs no test run.
+    paths-ignore:
+      - 'site/**'
   pull_request:
   workflow_dispatch:
 

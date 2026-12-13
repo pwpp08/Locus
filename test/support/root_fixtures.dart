@@ -43,6 +43,7 @@ const homeMeasured = HomeData(
   strain: Metric(value: 14.2, confidence: .6, tier: _e),
   sleepMin: Metric(value: 465, unit: 'min', confidence: .8, tier: _e),
   sleepNeedMin: Metric(value: 462, unit: 'min', confidence: .7, tier: _e),
+  sleepPerformance: Metric(value: 94, confidence: .8, tier: _e),
   rhr: Metric(value: 52, unit: 'bpm', confidence: .8, tier: _m),
   steps: Metric(value: 8412, confidence: .8, tier: _e),
   calories: Metric(value: 1174, unit: 'kcal', confidence: .6, tier: _e),
@@ -172,7 +173,39 @@ final Map<String, Widget Function()> rootCases = {
   'today_first_week': () => const HomeScreen(data: homeFirstWeek, hour: 9),
   'readiness': () => const ReadinessDetail(
         data: ReadinessData(
+          day: '2026-08-16',
           readiness: Metric(value: 72, confidence: .8, tier: _m),
+          vitals: RecoveryVitals(
+            week: [
+              '2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13',
+              '2026-08-14', '2026-08-15', '2026-08-16',
+            ],
+            recovery: {
+              '2026-08-10': 64, '2026-08-11': 81, '2026-08-12': 58,
+              '2026-08-13': 69, '2026-08-14': 77, '2026-08-15': 66,
+              '2026-08-16': 72,
+            },
+            hrv: {
+              '2026-08-10': 58, '2026-08-11': 66, '2026-08-12': 54,
+              '2026-08-13': 61, '2026-08-14': 65, '2026-08-15': 59,
+              '2026-08-16': 63,
+            },
+            restingHr: {
+              '2026-08-10': 54, '2026-08-11': 51, '2026-08-12': 55,
+              '2026-08-13': 53, '2026-08-14': 52, '2026-08-15': 53,
+              '2026-08-16': 52,
+            },
+            resp: {
+              '2026-08-10': 14.4, '2026-08-11': 14.1, '2026-08-12': 14.6,
+              '2026-08-13': 14.3, '2026-08-14': 14.2, '2026-08-15': 14.3,
+              '2026-08-16': 14.2,
+            },
+            sleepPerf: {
+              '2026-08-10': 88, '2026-08-11': 96, '2026-08-12': 81,
+              '2026-08-13': 90, '2026-08-14': 93, '2026-08-15': 87,
+              '2026-08-16': 94,
+            },
+          ),
         ),
       ),
   'sleep': () => SleepDetail(
@@ -184,6 +217,7 @@ final Map<String, Widget Function()> rootCases = {
           tstHistory: const [430, 465, 410, 452, 401, 470, 438],
           lastNeedMin: 443,
           consistency: 89,
+          performance: 94,
         ),
       ),
   'breathing': () => const Center(

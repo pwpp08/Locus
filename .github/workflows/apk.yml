@@ -37,6 +37,7 @@ on:
       - 'docs/**'
       - 'screenshots/**'
       - 'art_src/**'
+      - 'site/**'
   workflow_dispatch:
 
 concurrency:

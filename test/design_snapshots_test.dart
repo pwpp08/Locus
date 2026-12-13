@@ -18,7 +18,7 @@
 //   SNAPSHOTS_ROOTS=0        skip the whole screens (test/support/
 //                            root_fixtures.dart), photographed after the
 //                            gallery under root_<name>.png.
-//   SNAPSHOTS_README=1       also rewrite the README's screenshots/*.png from
+//   SNAPSHOTS_README=1       also rewrite the site's screens (site/screens/*.png) from
 //                            the same fixtures (the only output outside build/).
 //
 // Any error a case throws while pumping (an overflow, an assertion) is written
@@ -192,23 +192,23 @@ Widget _root(Widget child, Brightness b, double scale) => MediaQuery(
       ),
     );
 
-/// The README's five screenshots (screenshots/*.png), from the same fixtures:
-/// a tab root inside the real shell, or a pushed screen on its own, on a
-/// 390 × 844 phone in Char, written at the 600 px width the README has always
-/// used. Fixture data, not a device capture — `SNAPSHOTS_README=1` to write.
+/// The README's and the website's screens (site/screens/*.png), from the
+/// same fixtures: a tab root inside the real shell, or a pushed screen on its
+/// own, on a 390 × 844 phone, written 600 px wide. Fixture data, not a device
+/// capture — `SNAPSHOTS_README=1` to write.
 const _readmeShots = {
   'today': ShellDomain.today,
-  'health': ShellDomain.more,
   'sleep': null,
-  'heart-rate': null,
+  'recovery': null,
   'workout': null,
+  'locus-age': null,
 };
 const _readmeFixture = {
   'today': 'today',
-  'health': 'health',
   'sleep': 'sleep',
-  'heart-rate': 'metric_resting_hr',
-  'workout': 'activity',
+  'recovery': 'readiness',
+  'workout': 'live_strain',
+  'locus-age': 'locus_age',
 };
 
 Widget _readme(String name) {
@@ -310,7 +310,7 @@ void main() {
         image.dispose();
         return bytes!.buffer.asUint8List();
       });
-      File('screenshots/$name.png').writeAsBytesSync(png!);
+      File('site/screens/$name.png').writeAsBytesSync(png!);
       await tester.pumpWidget(const SizedBox.shrink());
     }
     debugDisableShadows = true;

@@ -1,10 +1,52 @@
-# Locus
+<p align="center">
+  <img src="assets/brand/locus_mark_white.svg#gh-dark-mode-only" width="84" alt="">
+  <img src="assets/brand/locus_mark_black.svg#gh-light-mode-only" width="84" alt="">
+</p>
 
-A health app for your wearable that keeps everything on your phone. No
-account, no subscription, no cloud: the band's raw data is synced over
-Bluetooth, stored in a local database and turned into scores on the device.
+<h1 align="center">Locus</h1>
 
-Licensed under AGPL-3.0.
+<p align="center">
+  <b>Your health data, scored on your phone. Nothing in the cloud.</b><br>
+  Local only · free · open source. No account, no subscription, no server.
+</p>
+
+<p align="center">
+  <a href="https://github.com/pwpp08/Locus/releases/latest"><img alt="Download for Android" src="https://img.shields.io/badge/Download-Android_APK-ffffff?style=for-the-badge&labelColor=0b0d0f"></a>
+  <a href="https://pwpp08.github.io/Locus/"><img alt="Website" src="https://img.shields.io/badge/Website-pwpp08.github.io%2FLocus-ffffff?style=for-the-badge&labelColor=0b0d0f"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/pwpp08/Locus/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/pwpp08/Locus/actions/workflows/test.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="https://github.com/pwpp08/Locus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pwpp08/Locus"></a>
+</p>
+
+<p align="center">
+  <img src="site/screens/today.png" width="24%" alt="Home: the Sleep, Recovery and Strain dials">
+  <img src="site/screens/sleep.png" width="24%" alt="Sleep: performance, stages and need">
+  <img src="site/screens/recovery.png" width="24%" alt="Recovery: HRV, resting heart rate and breathing">
+  <img src="site/screens/workout.png" width="24%" alt="Live workout: strain, heart rate and zones">
+</p>
+
+Locus talks to your band over Bluetooth, decodes its raw data on the phone and
+works out recovery, sleep and strain right there. There is no Locus cloud: the
+data goes into a local database you can export, back up or erase, and the app
+works in airplane mode.
+
+## Highlights
+
+- **Local only.** No account, no server, works offline. The optional AI coach
+  talks straight from the phone to the provider you pick, with your own key.
+- **Raw data, decoded on the phone.** The band's second-by-second records
+  become heart rate, HRV, sleep stages and motion on the device.
+- **Scored against you.** Strain uses your own quiet waking heart rate and
+  Recovery your recent baseline, not population constants.
+- **Honest numbers.** A night where the beat detector over-counted is refused
+  rather than scored.
+- **Several devices, one timeline.** Set the order per sleep, workouts and the
+  day; each minute comes from the first device that recorded it, never an
+  average.
+- **Tested.** Over 7,000 automated tests run on every change.
 
 ## What it does
 
@@ -37,7 +79,7 @@ The full list is in [docs/FEATURES.md](docs/FEATURES.md).
 | WHOOP 4.0, 5.0, MG | Full: every score is computed from these |
 | Bluetooth heart-rate straps | Workouts |
 | Oura, Garmin, Coros, Ultrahuman, Colmi, Mi Band | Experimental: pair and store their data; scores from them are switched on once checked on real hardware |
-| Galaxy Watch, Fitbit and other watches | Side by side through Health Connect / Apple Health |
+| Galaxy Watch, Pixel Watch, Fitbit, Garmin, Oura and others | Through Health Connect: several at once, in an order you set per sleep, workouts and the day |
 
 The phone's own step counter fills in steps on bands without one.
 
@@ -45,7 +87,11 @@ The phone's own step counter fills in steps on bands without one.
 
 Download the APK from the latest
 [release](https://github.com/pwpp08/Locus/releases), or build from source with
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). The
+[website](https://pwpp08.github.io/Locus/) answers the common questions.
+
+A band talks to one app at a time, so close its own app's connection before
+pairing it with Locus.
 
 ## Guides
 
@@ -69,10 +115,15 @@ Everything stays on your phone unless you opt in. Details in
 
 ## Disclaimer
 
-Locus is independent and not affiliated with or endorsed by WHOOP, Oura,
-Garmin, Samsung or any other device maker. Product names are trademarks of
-their owners and are used only to describe compatibility. Locus is not a
-medical device; its numbers are estimates.
+Locus is made by one developer, with no company behind it. It is independent
+and not affiliated with or endorsed by WHOOP, Oura, Garmin, Samsung, Google or
+any other company. Product names are trademarks of their owners and are used
+only to describe compatibility. This repository contains no WHOOP source code,
+firmware or assets. Locus is not a medical device; its numbers are estimates.
+
+If you represent a company and have a concern, please
+[open an issue](https://github.com/pwpp08/Locus/issues/new) and it will be
+looked at and changed or taken down.
 
 ## License
 
