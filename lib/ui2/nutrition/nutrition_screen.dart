@@ -12,7 +12,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../ai/food_jobs.dart';
 import '../../compute/expenditure.dart' show strapBurnForDay;
@@ -85,8 +84,6 @@ Future<NutritionDayView> loadNutritionDay(String day) async {
       weekKcal: week);
 }
 
-const String kNutritionShowLeftKey = 'nutrition.cal_show_left';
-
 class NutritionScreen extends StatefulWidget {
   const NutritionScreen({
     super.key,
@@ -115,7 +112,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
   late String _day = widget.initialDay ?? _today;
   NutritionDayView? _data;
   bool _loading = true;
-  bool _showLeft = false;
   int _token = 0;
 
   /// Entries that appeared since the last read of the same day: they slide
@@ -128,7 +124,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
   void initState() {
     super.initState();
     _jobs.addListener(_onJobs);
-    _readPrefs();
     _reload();
   }
 
@@ -149,22 +144,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
   void _onJobs() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _readPrefs() async {
-    try {
-      final sp = await SharedPreferences.getInstance();
-      if (!mounted) return;
-      setState(() => _showLeft = sp.getBool(kNutritionShowLeftKey) ?? false);
-    } catch (_) {}
-  }
-
-  Future<void> _toggleLeft() async {
-    setState(() => _showLeft = !_showLeft);
-    try {
-      final sp = await SharedPreferences.getInstance();
-      await sp.setBool(kNutritionShowLeftKey, _showLeft);
-    } catch (_) {}
   }
 
   Future<void> _reload() async {
@@ -296,21 +275,29 @@ class _NutritionScreenState extends State<NutritionScreen> {
           await NutritionDb.update(db, e.copyWith(meal: meal));
         }
       case _EntryAction.delete:
-        if (!mounted) return;
-        final ok = await confirmRemove(context,
-            title: 'Delete this entry?',
-            body: 'It is removed from ${_day == _today ? 'today' : 'this day'} '
-                'and its totals.',
-            remove: 'Delete');
-        if (!ok) return;
-        final g = item.first.groupId;
-        if (g != null) {
-          await NutritionDb.deleteGroup(db, g);
-        } else {
-          for (final id in ids) {
-            await NutritionDb.delete(db, id);
-          }
-        }
+        await _remove(item);
+        return;
+    }
+    if (mounted) _reload();
+  }
+
+  /// The row's cross, and Delete in its actions: asks, then removes the
+  /// entry (or the whole logged meal).
+  Future<void> _remove(LogItem item) async {
+    final ok = await confirmRemove(context,
+        title: 'Delete this entry?',
+        body: 'It is removed from ${_day == _today ? 'today' : 'this day'} '
+            'and its totals.',
+        remove: 'Delete');
+    if (!ok || !mounted) return;
+    final db = await LocalDb.instance;
+    final g = item.first.groupId;
+    if (g != null) {
+      await NutritionDb.deleteGroup(db, g);
+    } else {
+      for (final e in item.entries) {
+        await NutritionDb.delete(db, e.id);
+      }
     }
     if (mounted) _reload();
   }
@@ -320,7 +307,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
   List<WeekStripDay> _strip(NutritionDayView v) {
     final dt = DateTime.tryParse(_day) ?? DateTime.now();
     final mon = nutritionWeekStart(dt);
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const letters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final target = v.goals.kcal;
     final sameWeek =
         nutritionWeekStart(DateTime.tryParse(v.day) ?? dt) == mon;
@@ -385,7 +372,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: S.x4),
               child: NavBar(
-                'Nutrition',
+                '',
                 trailing: Pressable(
                   onTap: _goals,
                   semanticLabel: 'Nutrition targets',
@@ -455,12 +442,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
     final jobs = _jobs.jobsFor(_day);
     final log = groupLog(entries);
-    final meals = <String>[
-      for (final m in kMeals)
-        if (log.any((i) => i.meal == m)) m,
-      for (final m in {for (final i in log) i.meal})
-        if (!kMeals.contains(m)) m,
-    ];
     final isToday = _day == _today;
     var step = 0;
     Widget reveal(Widget w, {Key? key, bool fresh = false}) =>
@@ -468,8 +449,10 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
-          S.x4, 0, S.x4, MediaQuery.paddingOf(c).bottom + S.x16 + S.x10),
+          S.x5, 0, S.x5, MediaQuery.paddingOf(c).bottom + S.x16 + S.x10),
       children: [
+        // The date over the page's title, as the reference heads it; the
+        // date opens the calendar.
         Row(children: [
           Expanded(
             child: Align(
@@ -482,8 +465,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                     child: Text(_dayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: F.cap.copyWith(
-                            color: DC.ink, fontWeight: FontWeight.w700)),
+                        style: NU.date.copyWith(color: NU.ink2)),
                   ),
                   const SizedBox(width: S.x1),
                   Icon(LucideIcons.chevronDown, size: I.sm, color: DC.ink3),
@@ -493,12 +475,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
           ),
           if (!isToday) TextAction('Today', () => _goDay(_today)),
         ]),
+        Text('Nutrition', style: NU.title.copyWith(color: DC.pure)),
+        const SizedBox(height: S.x4),
         NutritionWeekStrip(
             days: _strip(v),
             selected: _day,
             onDay: _goDay,
             onWeek: _shiftWeek),
-        const SizedBox(height: S.x3),
+        const SizedBox(height: S.x4),
         AnimatedOpacity(
           opacity: _loading ? .5 : 1,
           duration: motion(c, Motion.base),
@@ -509,8 +493,7 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 eaten: kcal.value,
                 target: goals.kcal,
                 burned: v.burned,
-                showLeft: _showLeft,
-                onToggle: _toggleLeft,
+                onEdit: _goals,
                 macros: first,
                 more: second,
               )),
@@ -519,17 +502,14 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 reveal(NutritionLinkCard(
                   icon: LucideIcons.target,
                   title: 'Set your targets',
-                  sub: 'See what is left each day and how the rings fill.',
+                  sub: 'See what is left each day and how the bars fill.',
                   onTap: _goals,
                 )),
               ],
-              const SizedBox(height: S.x4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: S.x1),
-                child: Text(isToday ? 'TODAY’S LOG' : 'LOG',
-                    style: nutriKicker()),
-              ),
-              const SizedBox(height: S.x2),
+              const SizedBox(height: S.x5),
+              Text(isToday ? 'Today’s food' : 'Food',
+                  style: NU.h2.copyWith(color: DC.pure)),
+              const SizedBox(height: S.x3),
               for (final j in jobs) ...[
                 reveal(
                     JobCard(
@@ -546,24 +526,15 @@ class _NutritionScreenState extends State<NutritionScreen> {
                     message: isToday
                         ? 'Tap + to log your first meal'
                         : 'Nothing logged this day. Tap + to add a meal')),
-              for (final m in meals) ...[
-                MealHeader(
-                    m,
-                    NutrientTally.of(
-                        [for (final i in log) if (i.meal == m) ...i.entries],
-                        (e) => e.kcal)),
-                for (final i in log)
-                  if (i.meal == m) ...[
-                    reveal(
-                        EntryCard(i,
-                            onTap: () => _open(i),
-                            onLongPress: () => _actions(i)),
-                        key: ValueKey('entry-${i.first.id}'),
-                        fresh: i.entries.any((e) => _fresh.contains(e.id))),
-                    const SizedBox(height: S.x2),
-                  ],
-              ],
-              const SizedBox(height: S.x2),
+              if (log.isNotEmpty)
+                FoodLogCard(
+                  log,
+                  onTap: _open,
+                  onLongPress: _actions,
+                  onRemove: _remove,
+                  fresh: (i) => i.entries.any((e) => _fresh.contains(e.id)),
+                ),
+              const SizedBox(height: S.x4),
               reveal(NutritionLinkCard(
                 icon: LucideIcons.chartColumn,
                 title: 'Trends',

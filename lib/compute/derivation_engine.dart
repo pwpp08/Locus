@@ -6088,7 +6088,7 @@ class DerivationEngine {
           await NotificationCenter.instance.emit(NotificationEvent(
             dedupeKey: '$boutDate:activity:${suggestion.id}',
             category: NotifCategory.reminders, priority: NotifPriority.normal,
-            title: nap ? 'Nap Detected' : 'Workout Detected',
+            title: nap ? 'Nap detected' : 'Workout detected',
             body: 'Locus found a possible ${nap ? 'nap' : 'workout'}. '
                 'Review it to add it to your day.',
             date: boutDate, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),

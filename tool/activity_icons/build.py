@@ -20,6 +20,7 @@ from sports import ICONS
 import games  # noqa: F401  (registers its icons)
 import life  # noqa: F401
 from metrics import METRICS
+import ui_icons  # noqa: F401  (tab marks and More rows)
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 FONT = os.path.join(ROOT, 'assets', 'fonts', 'ActivityIcons', 'LocusActivity.ttf')

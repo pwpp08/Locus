@@ -41,15 +41,15 @@ import 'settings_tree.dart';
 
 // ══════════════════ shared list furniture ══════════════════
 
-/// The ground of a More-tab and settings card: the reference's flat slate,
-/// its top edge catching the light. No border, no shadow.
+/// The ground of a More-tab and settings card: a wash of white over the page,
+/// a touch more along its top edge. No border, no shadow.
 BoxDecoration moreCard(P p) => const BoxDecoration(
       borderRadius: ST.r,
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [ST.lit, ST.face, ST.face],
-        stops: [0, .05, 1],
+        colors: [ST.washLit, ST.washLit, ST.wash, ST.wash],
+        stops: [0, .05, .05, 1],
       ),
     );
 
@@ -161,7 +161,7 @@ class SetRow extends StatelessWidget {
                       : iconOf(icon!, size: I.lg, color: mark),
                 ),
               ),
-              const SizedBox(width: S.x5),
+              const SizedBox(width: ST.textGap),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,9 +285,9 @@ Widget _group(BuildContext c, String title, List<Widget> rows) => Padding(
         children: [
           if (title.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: S.x4),
+              padding: const EdgeInsets.only(bottom: ST.headGap),
               child: Text(title.toUpperCase(),
-                  style: ST.head.copyWith(color: P.of(c).ink2)),
+                  style: ST.head.copyWith(color: ST.headInk)),
             ),
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const SizedBox(height: ST.gap),
@@ -368,7 +368,7 @@ class MoreRow extends StatelessWidget {
         decoration: moreCard(p),
         child: Row(children: [
           SizedBox(width: I.lg + S.x1, child: Center(child: mark)),
-          const SizedBox(width: S.x5),
+          const SizedBox(width: ST.textGap),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: S.x2),
@@ -860,48 +860,33 @@ class ProfileHomeView extends StatelessWidget {
         ProfilePhotoHeader(name: s?.name),
         const SizedBox(height: S.x2),
         moreGroup(c, '', [
-          MoreRow.brand(
-              (tint, size) =>
-                  StatIcon(StatMark.reports, color: tint, size: size),
-              'Reports',
-              onTap: onReports),
-          MoreRow(LucideIcons.activity, 'Activity history',
+          MoreRow(ActIcons.setReports, 'Reports', onTap: onReports),
+          MoreRow(ActIcons.setActivity, 'Activity history',
               onTap: onActivity),
-          MoreRow(LucideIcons.utensils, 'Nutrition', onTap: onNutrition),
+          MoreRow(ActIcons.setNutrition, 'Nutrition', onTap: onNutrition),
           // Its unread count, when there is one: the in-app badge.
           ListenableBuilder(
             listenable: CommunityService.instance,
             builder: (c, _) {
               final n = CommunityService.instance.unread;
-              return MoreRow.brand(
-                  (tint, size) =>
-                      StatIcon(StatMark.community, color: tint, size: size),
-                  'Community',
+              return MoreRow(ActIcons.setHumans, 'Community',
                   value: n == 0 ? '' : '${n > 99 ? '99+' : n} new',
                   onTap: onCommunity);
             },
           ),
         ]),
         moreGroup(c, 'Account & settings', [
-          MoreRow(LucideIcons.circleUserRound, 'My account',
-              onTap: onAccount),
-          MoreRow.brand(
-              (tint, size) => GearBadged(
-                  size: size,
-                  color: tint,
-                  gap: ST.face,
-                  child: StrapIcon(color: tint, height: size)),
-              'Device settings',
-              onTap: onDevice),
-          MoreRow(LucideIcons.clipboardPenLine, 'App settings',
+          MoreRow(ActIcons.setAccount, 'My account', onTap: onAccount),
+          MoreRow(ActIcons.setDevice, 'Device settings', onTap: onDevice),
+          MoreRow(ActIcons.setAppSettings, 'App settings',
               onTap: onAppSettings),
-          MoreRow(LucideIcons.eye, 'Privacy settings', onTap: onPrivacy),
+          MoreRow(ActIcons.setPrivacy, 'Privacy settings', onTap: onPrivacy),
         ]),
         moreGroup(c, 'Support', [
-          MoreRow(LucideIcons.bug, 'Report an issue',
+          MoreRow(ActIcons.setIssue, 'Report an issue',
               sub: 'Tell us about a bug or anything that looks wrong',
               onTap: onReport),
-          MoreRow(LucideIcons.graduationCap, 'First week with Locus',
+          MoreRow(ActIcons.setFirstWeek, 'First week with Locus',
               onTap: onFirstWeek),
           AnimatedBuilder(
             animation: UpdateService.instance,
@@ -945,9 +930,22 @@ class ProfileHomeView extends StatelessWidget {
         const SizedBox(height: S.x6),
       ],
     );
-    // The tab is hosted by the shell's scaffold; the pushed screen brings its
-    // own.
-    if (tab) return list;
+    // The tab is hosted by the shell's scaffold, which leaves it the whole
+    // screen: the settings ground runs up behind the status bar, as on the
+    // reference. The pushed screen brings its own.
+    if (tab) {
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: ST.ground,
+            stops: ST.groundStops,
+          ),
+        ),
+        child: SafeArea(bottom: false, child: list),
+      );
+    }
     return settingsGround(
       c,
       Column(

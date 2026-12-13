@@ -93,47 +93,54 @@ int? stampFor(String date, [DateTime? now]) {
 IconData foodGlyph(String name, {String? meal}) {
   final n = name.toLowerCase();
   bool has(List<String> w) => w.any(n.contains);
-  if (has(['egg', 'omelet', 'omelette'])) return LucideIcons.egg;
-  if (has(['chicken', 'turkey', 'wing'])) return LucideIcons.drumstick;
+  if (has(['egg', 'omelet', 'omelette', 'avocado'])) return ActIcons.fEgg;
+  if (has(['chicken', 'turkey', 'wing'])) return ActIcons.fDrumstick;
   if (has(['beef', 'steak', 'pork', 'bacon', 'sausage', 'ham', 'lamb', 'meat'])) {
-    return LucideIcons.beef;
+    return ActIcons.fSteak;
   }
-  if (has(['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'cod'])) return LucideIcons.fish;
-  if (has(['milk', 'yogurt', 'yoghurt', 'cheese', 'kefir', 'cream cheese'])) {
-    return LucideIcons.milk;
+  if (has(['fish', 'salmon', 'tuna', 'shrimp', 'prawn', 'cod', 'sushi'])) {
+    return ActIcons.fFish;
   }
-  if (has(['pizza'])) return LucideIcons.pizza;
-  if (has(['burger'])) return LucideIcons.hamburger;
-  if (has(['sandwich', 'toast', 'wrap', 'sub'])) return LucideIcons.sandwich;
-  if (has(['soup', 'stew', 'curry', 'ramen'])) return LucideIcons.soup;
+  if (has(['milk', 'yogurt', 'yoghurt', 'cheese', 'kefir', 'protein shake',
+      'whey'])) {
+    return ActIcons.fDairy;
+  }
+  if (has(['pizza'])) return ActIcons.fPizza;
+  if (has(['burger'])) return ActIcons.fBurger;
+  if (has(['toast', 'bread', 'bagel'])) return ActIcons.fBread;
+  if (has(['sandwich', 'wrap', 'sub'])) return ActIcons.fSandwich;
+  if (has(['croissant', 'pastry', 'bakery'])) return ActIcons.fCroissant;
   if (has(['salad', 'lettuce', 'broccoli', 'spinach', 'vegetable', 'veg'])) {
-    return LucideIcons.salad;
+    return ActIcons.fSalad;
   }
-  if (has(['carrot'])) return LucideIcons.carrot;
-  if (has(['banana'])) return LucideIcons.banana;
-  if (has(['berry', 'berries', 'cherry', 'grape'])) return LucideIcons.cherry;
-  if (has(['apple', 'pear', 'orange', 'fruit', 'peach'])) return LucideIcons.apple;
-  if (has(['bread', 'croissant', 'bagel', 'pastry', 'bakery'])) {
-    return LucideIcons.croissant;
+  if (has(['carrot'])) return ActIcons.fCarrot;
+  if (has(['banana'])) return ActIcons.fBanana;
+  if (has(['berry', 'berries', 'cherry', 'grape'])) return ActIcons.fCherries;
+  if (has(['apple', 'pear', 'orange', 'fruit', 'peach'])) return ActIcons.fApple;
+  if (has(['soup', 'stew', 'curry', 'ramen', 'rice', 'pasta', 'noodle', 'oat',
+      'cereal', 'granola', 'porridge', 'quinoa', 'bowl'])) {
+    return ActIcons.fBowl;
   }
-  if (has(['rice', 'pasta', 'noodle', 'oat', 'cereal', 'granola', 'porridge', 'wheat', 'flour'])) {
-    return LucideIcons.wheat;
+  if (has(['cake', 'brownie', 'muffin', 'pancake', 'waffle'])) {
+    return ActIcons.fCake;
   }
-  if (has(['cake', 'brownie', 'muffin'])) return LucideIcons.cake;
-  if (has(['cookie', 'biscuit'])) return LucideIcons.cookie;
-  if (has(['ice cream', 'gelato'])) return LucideIcons.iceCreamCone;
-  if (has(['chocolate', 'candy', 'sweet'])) return LucideIcons.candy;
-  if (has(['nut', 'almond', 'peanut', 'seed'])) return LucideIcons.nut;
-  if (has(['bean', 'lentil', 'chickpea', 'tofu'])) return LucideIcons.bean;
-  if (has(['coffee', 'tea', 'latte'])) return LucideIcons.coffee;
-  if (has(['juice', 'soda', 'cola', 'smoothie', 'shake'])) return LucideIcons.cupSoda;
-  if (has(['beer'])) return LucideIcons.beer;
-  if (has(['wine'])) return LucideIcons.wine;
+  if (has(['cookie', 'biscuit', 'chocolate', 'candy', 'sweet'])) {
+    return ActIcons.fCookie;
+  }
+  if (has(['ice cream', 'gelato'])) return ActIcons.fIceCream;
+  if (has(['nut', 'almond', 'peanut', 'seed', 'bean', 'lentil', 'chickpea',
+      'tofu'])) {
+    return ActIcons.fNut;
+  }
+  if (has(['coffee', 'tea', 'latte'])) return ActIcons.fCup;
+  if (has(['juice', 'soda', 'cola', 'smoothie', 'shake'])) return ActIcons.fGlass;
+  if (has(['beer'])) return ActIcons.fBeer;
+  if (has(['wine'])) return ActIcons.fWine;
   return switch (meal) {
-    'breakfast' => LucideIcons.coffee,
-    'lunch' => LucideIcons.salad,
-    'snack' => LucideIcons.apple,
-    _ => LucideIcons.utensils,
+    'breakfast' => ActIcons.fCup,
+    'lunch' => ActIcons.fBowl,
+    'snack' => ActIcons.fApple,
+    _ => ActIcons.fCutlery,
   };
 }
 

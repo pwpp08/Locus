@@ -1771,14 +1771,14 @@ class DashboardRows extends StatelessWidget {
       pad: const EdgeInsets.fromLTRB(S.x3, S.x3, S.x4 + S.half, S.x2 + S.half),
       child: Row(
         children: [
-          Icon(m.icon, size: PH.metricIcon, color: p.ink3),
+          Icon(m.icon, size: PH.metricIcon, color: PH.metricInk),
           const SizedBox(width: S.x2),
           Expanded(
             child: Text(
               title.toUpperCase(),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: F.caps.copyWith(color: p.ink),
+              style: PH.metricLabel.copyWith(color: p.ink),
             ),
           ),
           const SizedBox(width: S.x2),
@@ -2069,7 +2069,7 @@ class _ExpandedTrendCardState extends State<ExpandedTrendCard> {
               height: S.tap,
               child: Row(
                 children: [
-                  Icon(m.icon, size: PH.metricIcon, color: p.ink3),
+                  Icon(m.icon, size: PH.metricIcon, color: PH.metricInk),
                   const SizedBox(width: S.x3),
                   Expanded(
                     child: Text(

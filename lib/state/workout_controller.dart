@@ -1192,7 +1192,7 @@ class WorkoutController {
           // NORMAL: the prompt sanction in classOf requires it, same as the
           // movement and detected-workout prompts.
           priority: NotifPriority.normal,
-          title: 'Still Working Out?',
+          title: 'Still working out?',
           body: 'No effort above resting for '
               '${w.idleWatch.nudgeAfter.inMinutes} minutes. '
               'Finish the session if you are done.',

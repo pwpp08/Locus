@@ -67,7 +67,7 @@ List<AiReminderSlot> aiReminderPlan(
     if (m != null) {
       out.add(AiReminderSlot(
         id: NotificationService.idMorningBrief,
-        title: 'Morning Briefing',
+        title: 'Morning briefing',
         body: 'Last night\'s sleep and recovery are ready. See what they '
             'mean for today.',
         route: kRouteAiMorning,
@@ -82,7 +82,7 @@ List<AiReminderSlot> aiReminderPlan(
     if (m != null) {
       out.add(AiReminderSlot(
         id: NotificationService.idEveningBrief,
-        title: 'Daily Insight',
+        title: 'Daily insight',
         body: sweepHeadline,
         route: kRouteAiEvening,
         hour: m ~/ 60,

@@ -476,7 +476,7 @@ class _SizeBubble extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: PH.metricIcon, color: p.ink3),
+              Icon(icon, size: PH.metricIcon, color: PH.metricInk),
               const SizedBox(height: S.x1),
               Text(word, style: F.cap.copyWith(color: p.ink)),
             ]),
@@ -646,13 +646,13 @@ class _AddRow extends StatelessWidget {
           border: picked ? Border.all(color: HS.link, width: S.half) : null,
         ),
         child: Row(children: [
-          Icon(icon, size: PH.metricIcon, color: p.ink3),
+          Icon(icon, size: PH.metricIcon, color: PH.metricInk),
           const SizedBox(width: S.x4),
           Expanded(
             child: Text(title.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: F.caps.copyWith(color: p.ink, letterSpacing: 1)),
+                style: PH.metricLabel.copyWith(color: p.ink)),
           ),
           Icon(picked ? LucideIcons.check : LucideIcons.plus,
               size: I.md, color: picked ? HS.link : p.ink),

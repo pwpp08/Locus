@@ -92,21 +92,15 @@ class AppSettings extends StatelessWidget {
   Widget build(BuildContext c) => settingsPage(c, 'App settings', [
         const SizedBox(height: S.x6),
         moreGroup(c, '', [
-          MoreRow.brand(
-              (t, s) => GearBadged(
-                  size: s,
-                  color: t,
-                  gap: ST.face,
-                  child: Icon(LucideIcons.heartPulse, size: s, color: t)),
-              'Activity settings',
+          MoreRow(ActIcons.setActivitySettings, 'Activity settings',
               onTap: () => goto(c, const ActivitySettings())),
           MoreRow.brand((t, s) => CoachMark(size: s, color: t), 'AI settings',
               onTap: () => goto(c, const AiSettings())),
-          MoreRow(LucideIcons.importBox, 'Data export',
+          MoreRow(ActIcons.setExport, 'Data export',
               onTap: () => goto(c, const YourDataSettings())),
-          MoreRow(LucideIcons.link2, 'Integrations',
+          MoreRow(ActIcons.setLink, 'Integrations',
               onTap: () => goto(c, const IntegrationsSettings())),
-          MoreRow(LucideIcons.bell, 'Notifications',
+          MoreRow(ActIcons.setBell, 'Notifications',
               onTap: () => goto(c, const NotificationSettings())),
           MoreRow(LucideIcons.ruler, 'Units and time',
               onTap: () => goto(c, const UnitsSettings())),

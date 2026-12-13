@@ -474,7 +474,8 @@ class LabsEmptyCard extends StatelessWidget {
         child: Text('Labs', style: HI.big.copyWith(color: DC.pure)),
       ),
       Container(
-        padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x4),
+        padding: const EdgeInsets.fromLTRB(
+            HI.labsPad, 0, HI.labsPad, HI.labsFoot),
         decoration: const BoxDecoration(
           color: HM.card,
           borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
@@ -482,51 +483,63 @@ class LabsEmptyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: S.x3, right: HI.labsArtRoom),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Track Your Health Over Time',
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: HI.cardHead.copyWith(color: DC.pure),
-                      ),
-                      const SizedBox(height: S.x2),
-                      Text(
-                        'Add your blood test results and follow them next '
-                        'to your sleep and recovery.',
-                        style: HI.cardBody.copyWith(color: DC.ink2),
-                      ),
-                    ],
+            // The words beside the ring, in a block the ring's height, so the
+            // picture is never cut and the button keeps its place.
+            SizedBox(
+              height: HI.labsArtTop + HI.labsArtH,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    top: HI.labsTitleTop,
+                    left: 0,
+                    right: 0,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Track Your Health Over Time',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
+                          style: HI.labsTitle.copyWith(color: DC.pure),
+                        ),
+                        const SizedBox(height: HI.labsBodyGap),
+                        SizedBox(
+                          width: HI.labsWords,
+                          child: Text(
+                            'Add your blood test results and follow them '
+                            'next to your sleep and recovery.',
+                            style:
+                                HI.labsBody.copyWith(color: HI.labsBodyInk),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const Positioned(
-                  top: 0,
-                  right: 0,
-                  child: ExcludeSemantics(child: LabsArt(size: 100)),
-                ),
-              ],
+                  const Positioned(
+                    top: HI.labsArtTop,
+                    right: HI.labsArtRight - HI.labsPad,
+                    child: ExcludeSemantics(child: LabsArt(size: HI.labsArtH)),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: S.x5),
+            const SizedBox(height: HI.labsBtnGap),
             Pressable(
               semanticLabel: 'Upload lab results',
               onTap: () => openLabUpload(c),
               child: Container(
-                height: 40,
+                height: HI.labsBtnH,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
-                  color: HI.post,
-                  borderRadius: BorderRadius.all(Radius.circular(7)),
+                  color: HI.labsBtn,
+                  borderRadius: HI.labsBtnR,
                 ),
                 child: Text(
                   'UPLOAD LAB RESULTS',
                   maxLines: 1,
-                  style: HI.cardBtn.copyWith(color: DC.pure),
+                  style: HI.labsBtnLabel.copyWith(color: DC.pure),
                 ),
               ),
             ),
@@ -537,16 +550,17 @@ class LabsEmptyCard extends StatelessWidget {
   );
 }
 
-/// The labs empty state's picture: a ring of ticks seen at a slant, mostly
-/// optimal with a few sufficient and out of range at the top left, around a
-/// tilted test tube with flecks floating beside it.
+/// The labs empty state's picture, traced off the reference: a closed ring of
+/// block ticks seen at a slant (leaning right), mostly optimal with a run of
+/// sufficient and three out of range at its upper left, round a test tube
+/// leaning the same way, with flecks floating about it.
 class LabsArt extends StatelessWidget {
   final double size;
   const LabsArt({super.key, this.size = 88});
 
   @override
   Widget build(BuildContext c) => SizedBox(
-    width: size * .86,
+    width: size * HI.labsArtW / HI.labsArtH,
     height: size,
     child: CustomPaint(painter: _LabsArtPainter()),
   );
@@ -556,37 +570,46 @@ class _LabsArtPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final o = s.center(Offset.zero);
-    final rx = s.width / 2, ry = s.height / 2;
-    const n = 64;
+    // The ring: an upright ellipse turned 15 degrees, so its box is the
+    // reference's 192 by 226.
+    final a = s.height * .505, b = s.width * .493;
+    final band = s.height * .066;
+    const n = 60;
+    canvas.save();
+    canvas.translate(o.dx, o.dy);
+    canvas.rotate(15 * math.pi / 180);
     for (var i = 0; i < n; i++) {
       final t = -math.pi / 2 + (i + .5) * 2 * math.pi / n;
-      // Out of range just left of the top, sufficient below it.
-      final k = (i + n) % n;
-      final color = k >= n - 5
+      final k = i % n;
+      final color = k >= n - 3
           ? labColor(LabStatus.outOfRange)
-          : k >= n - 15
+          : k >= n - 12
           ? labColor(LabStatus.sufficient)
           : labColor(LabStatus.optimal);
       final dir = Offset(math.cos(t), math.sin(t));
-      final p1 = o + Offset(dir.dx * rx, dir.dy * ry);
-      final p0 = o + Offset(dir.dx * (rx - 7), dir.dy * (ry - 8));
+      final p1 = Offset(dir.dx * b, dir.dy * a);
+      final p0 = Offset(dir.dx * (b - band), dir.dy * (a - band));
       canvas.drawLine(
         p0,
         p1,
         Paint()
           ..color = color
-          ..strokeWidth = 2.6
+          ..strokeWidth = 2 * math.pi * (a + b) / 2 / n * .8
           ..strokeCap = StrokeCap.butt,
       );
     }
-    // The tube: top to the upper right, its dark cap, the glass and a
-    // highlight down one side.
+    canvas.restore();
+    // The tube, from its round foot at the lower left to its cap.
+    final foot = Offset(s.width * .30, s.height * .73);
+    final top = Offset(s.width * .59, s.height * .28);
+    final axis = top - foot;
+    final w = s.width * .135;
     canvas.save();
-    canvas.translate(o.dx + s.width * .02, o.dy + s.height * .02);
-    canvas.rotate(.48);
-    final len = s.height * .56, w = s.width * .15;
+    canvas.translate(foot.dx, foot.dy);
+    canvas.rotate(math.atan2(axis.dy, axis.dx) + math.pi / 2);
+    final len = axis.distance;
     final glass = RRect.fromRectAndCorners(
-      Rect.fromLTWH(-w / 2, -len / 2 + w * .5, w, len - w * .5),
+      Rect.fromLTWH(-w / 2, -len, w, len + w / 2),
       bottomLeft: Radius.circular(w / 2),
       bottomRight: Radius.circular(w / 2),
     );
@@ -601,8 +624,8 @@ class _LabsArtPainter extends CustomPainter {
         ),
     );
     canvas.drawLine(
-      Offset(-w * .18, -len / 2 + w * 1.1),
-      Offset(-w * .18, len / 2 - w * .7),
+      Offset(-w * .2, -len + w * .9),
+      Offset(-w * .2, -w * .1),
       Paint()
         ..color = HI.tubeShine
         ..strokeWidth = w * .14
@@ -610,22 +633,25 @@ class _LabsArtPainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(-w * .62, -len / 2 - w * .1, w * 1.24, w * .75),
-        Radius.circular(w * .3),
+        Rect.fromCenter(
+            center: Offset(0, -len), width: w * 1.4, height: w * .95),
+        Radius.circular(w * .45),
       ),
       Paint()..color = HI.tubeCap,
     );
     canvas.restore();
-    // The flecks, left of the tube.
     final flecks = <(double, double, double, Color)>[
-      (.30, .30, 1.6, labColor(LabStatus.sufficient)),
-      (.24, .48, 1.3, HI.fleckPale),
-      (.38, .40, 1.1, labColor(LabStatus.optimal)),
-      (.70, .36, 1.2, HI.fleckPale),
-      (.62, .62, 1.6, labColor(LabStatus.optimal)),
-      (.34, .62, 1.0, labColor(LabStatus.sufficient)),
-      (.74, .54, 1.0, HI.fleckWhite),
-      (.46, .24, 1.0, HI.fleckWhite),
+      (.48, .22, 1.1, HI.fleckWhite),
+      (.36, .30, 1.0, labColor(LabStatus.optimal)),
+      (.41, .36, 1.4, labColor(LabStatus.optimal)),
+      (.30, .42, 1.8, HI.fleckPale),
+      (.35, .49, 1.1, labColor(LabStatus.optimal)),
+      (.56, .51, 1.4, labColor(LabStatus.optimal)),
+      (.74, .51, 1.6, labColor(LabStatus.optimal)),
+      (.59, .60, 1.5, HI.fleckPale),
+      (.56, .68, 1.1, labColor(LabStatus.optimal)),
+      (.77, .26, 1.3, HI.fleckWhite),
+      (.73, .34, 1.2, labColor(LabStatus.optimal)),
     ];
     for (final (x, y, r, c) in flecks) {
       canvas.drawOval(

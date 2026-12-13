@@ -35,31 +35,30 @@ import 'logo.dart' show LocusMarkPainter;
 import '../l10n/app_localizations.dart';
 import '../state/prefs.dart';
 import '../updater/update_service.dart';
-import 'glyphs.dart';
+import 'activity_icons.dart';
 import 'grammar.dart';
 import 'theme.dart';
 
 /// The four destinations. The order is stored (a tab's index): the bar's own
 /// order is [kDefaultTabs].
 enum ShellDomain {
-  today('Home', LucideIcons.house, C.dialStrain),
-  strength('Strength', LucideIcons.dumbbell, C.dialStrain),
-  health('Health', LucideIcons.heartPulse, C.dialStrain),
-  more('More', LucideIcons.menu, C.stressLow),
+  today('Home', ActIcons.tabHome, C.dialStrain),
+  strength('Strength', ActIcons.tabStrength, C.dialStrain),
+  health('Health', ActIcons.tabHealth, C.dialStrain),
+  more('More', ActIcons.tabMore, C.stressLow),
 
   /// Teams, leaderboards, chat and the feed. Off the bar until the person
   /// adds it under Customise tabs; always behind a door in More.
-  community('Community', LucideIcons.users, C.dialStrain);
+  community('Community', ActIcons.tabHumans, C.dialStrain);
 
   const ShellDomain(this.label, this.icon, this.accent);
 
   final String label;
   final IconData icon;
 
-  /// The tab's mark: the icon set's, except Community's group of three.
-  Widget glyph(double size, Color color) => this == ShellDomain.community
-      ? Glyph.group(size: size, color: color)
-      : Icon(icon, size: size, color: color);
+  /// The tab's mark, traced off the reference's bar.
+  Widget glyph(double size, Color color) =>
+      Icon(icon, size: size, color: color);
 
   /// [label] in the user's language. Own keys rather than the screen titles,
   /// so two tabs can never end up with the same translated word.
@@ -228,8 +227,9 @@ class _AppShellState extends State<AppShell> {
             Positioned.fill(
               child: SafeArea(
                 bottom: false,
-                // The Health tab paints up behind the status bar.
-                top: _current != ShellDomain.health,
+                // The Health and More tabs paint up behind the status bar.
+                top: _current != ShellDomain.health &&
+                    _current != ShellDomain.more,
                 child: IndexedStack(
                   index: _current.index,
                   children: [

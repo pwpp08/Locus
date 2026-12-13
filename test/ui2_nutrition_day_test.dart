@@ -242,7 +242,8 @@ void main() {
     expect(find.text('Set your targets'), findsOneWidget);
     // Nothing logged is 0 eaten; the ring numbers are real zeros, not blanks.
     expect(find.text('kcal eaten'), findsOneWidget);
-    expect(find.text('Burned'), findsNothing);
+    expect(find.text('NO TARGET'), findsOneWidget);
+    expect(find.textContaining('burned'), findsNothing);
     await _write(t, 'nutri_day_empty');
     expect(t.takeException(), isNull);
   });
@@ -268,14 +269,16 @@ void main() {
     });
     await _settle(t);
 
-    expect(find.text('of 2,400 kcal'), findsOneWidget);
-    expect(find.text('Burned'), findsOneWidget);
-    expect(find.text('2,310 kcal'), findsOneWidget);
-    // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure.
+    expect(find.text('of 2,400 eaten'), findsOneWidget);
+    expect(find.text('2,310 burned'), findsOneWidget);
+    // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure;
+    // the gauge says what is left of the target.
     expect(find.textContaining('894'), findsWidgets);
-    expect(find.text('BREAKFAST'), findsOneWidget);
-    expect(find.text('LUNCH'), findsOneWidget);
-    expect(find.text('SNACKS'), findsOneWidget);
+    expect(find.text('1,506'), findsOneWidget); // 2400 - 894
+    expect(find.text('LEFT'), findsOneWidget);
+    expect(find.text('Today’s food'), findsOneWidget);
+    // Protein: 14 + 46 + 4 + 2 = 66 of 150, 84 left.
+    expect(find.text('PROTEIN'), findsOneWidget);
     // The three lunch foods are ONE card.
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
     // The food with no figures says so; no dash, never a 0.
@@ -290,15 +293,17 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('left mode shows what is left and persists', (t) async {
-    bigPhone(t);
+  testWidgets('the cross asks before removing a food', (t) async {
+    bigPhone(t, h: 1500);
     await pumpScreen(t, (d) async => _view(_entries(photo), goals: _goals));
-    await t.tap(find.text('of 2,400 kcal'));
+    await t.tap(find.byWidgetPredicate((w) =>
+        w is Pressable && w.semanticLabel == 'Remove Oats with berries'));
     await _settle(t);
-    expect(find.text('kcal left'), findsOneWidget);
-    expect(find.text('1,506'), findsOneWidget); // 2400 - 894
-    final sp = await SharedPreferences.getInstance();
-    expect(sp.getBool(kNutritionShowLeftKey), isTrue);
+    expect(find.text('Delete this entry?'), findsOneWidget);
+    await t.tap(find.byWidgetPredicate(
+        (w) => w is Text && w.data?.toLowerCase() == 'cancel'));
+    await _settle(t);
+    expect(find.text('Oats with berries'), findsOneWidget);
   });
 
   testWidgets('3.0x text scale does not overflow', (t) async {

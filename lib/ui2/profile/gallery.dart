@@ -3855,13 +3855,13 @@ Map<String, Widget> _nutritionCases() {
       selected: '2026-12-02',
       onDay: (_) {},
       days: const [
-        WeekStripDay(day: '2026-11-30', number: 30, letter: 'M', fraction: .9),
-        WeekStripDay(day: '2026-12-01', number: 1, letter: 'T', fraction: 1.1),
-        WeekStripDay(day: '2026-12-02', number: 2, letter: 'W', fraction: .4),
-        WeekStripDay(day: '2026-12-03', number: 3, letter: 'T', future: true),
-        WeekStripDay(day: '2026-12-04', number: 4, letter: 'F', future: true),
-        WeekStripDay(day: '2026-12-05', number: 5, letter: 'S', future: true),
-        WeekStripDay(day: '2026-12-06', number: 6, letter: 'S', future: true),
+        WeekStripDay(day: '2026-11-30', number: 30, letter: 'Mon', fraction: .9),
+        WeekStripDay(day: '2026-12-01', number: 1, letter: 'Tue', fraction: 1.1),
+        WeekStripDay(day: '2026-12-02', number: 2, letter: 'Wed', fraction: .4),
+        WeekStripDay(day: '2026-12-03', number: 3, letter: 'Thu', future: true),
+        WeekStripDay(day: '2026-12-04', number: 4, letter: 'Fri', future: true),
+        WeekStripDay(day: '2026-12-05', number: 5, letter: 'Sat', future: true),
+        WeekStripDay(day: '2026-12-06', number: 6, letter: 'Sun', future: true),
       ],
     ),
     'nutrition calories': const Column(children: [
@@ -3910,8 +3910,7 @@ Map<String, Widget> _nutritionCases() {
                 unit: 'mg'),
           ]),
       SizedBox(height: S.x2),
-      CalorieCard(
-          eaten: 3014, target: 2894, showLeft: true),
+      CalorieCard(eaten: 3014, target: 2894),
       SizedBox(height: S.x2),
       CalorieCard(eaten: null),
     ]),
@@ -4020,11 +4019,8 @@ Map<String, Widget> _nutritionCases() {
               takenOn: '2026-04-04',
               status: 'analyzing')),
     ]),    'nutrition log': Column(children: [
-      const MealHeader('lunch', NutrientTally(1248)),
-      EntryCard(LogItem([long])),
-      const SizedBox(height: S.x2),
-      const MealHeader('snack', NutrientTally(null)),
-      const EntryCard(LogItem([bare])),
+      FoodLogCard([LogItem([long]), const LogItem([bare])],
+          onRemove: (_) {}),
       const SizedBox(height: S.x2),
       JobCard(job),
       const SizedBox(height: S.x2),
@@ -4035,7 +4031,7 @@ Map<String, Widget> _nutritionCases() {
       const NutritionLinkCard(
           icon: LucideIcons.target,
           title: 'Set your targets',
-          sub: 'See what is left each day and how the rings fill.'),
+          sub: 'See what is left each day and how the bars fill.'),
       const SizedBox(height: S.x2),
       Align(
           alignment: Alignment.centerRight,

@@ -2101,7 +2101,7 @@ class AppState extends ChangeNotifier {
           dedupeKey: '$dayId:recovery_ready',
           category: NotifCategory.recovery,
           priority: NotifPriority.normal,
-          title: 'Recovery Ready',
+          title: 'Recovery ready',
           body: 'Your recovery is $score%$slept. See what shaped it.',
           date: dayId,
           // kRouteRecovery, NOT the bare /today: this event sat dead for
@@ -2258,7 +2258,7 @@ class AppState extends ChangeNotifier {
           // shade. It is a prompt now (route-keyed), muted via
           // stepGoalEnabled.
           priority: NotifPriority.normal,
-          title: 'Step Goal Reached',
+          title: 'Step goal reached',
           body: 'You are at about $steps steps, past your $goal goal. Nice work.',
           date: date,
           route: kRouteSteps,
@@ -4100,7 +4100,7 @@ class AppState extends ChangeNotifier {
         NotificationEvent(
           dedupeKey: '$day:battery_overnight',
           category: NotifCategory.device,
-          title: 'Charge Before Bed',
+          title: 'Charge before bed',
           body: f.drainPctPerHour != null && f.currentPct != null
               ? BatteryForecaster.smartBedtimeWarning(
                   currentPct: f.currentPct!,
@@ -5464,7 +5464,7 @@ class AppState extends ChangeNotifier {
         dedupeKey: 'alarm_latch_failed:$epoch',
         category: NotifCategory.device,
         priority: NotifPriority.critical,
-        title: 'Alarm Unconfirmed',
+        title: 'Alarm unconfirmed',
         body: 'Your band did not confirm this alarm. Check it before you sleep.',
         date: todayLabel(),
         route: kRouteAlarm,
@@ -5631,7 +5631,7 @@ class AppState extends ChangeNotifier {
         dedupeKey: 'alarm_fired:${_alarm.firedAt ?? 0}',
         category: NotifCategory.reminders,
         priority: NotifPriority.critical,
-        title: 'Alarm Fired',
+        title: 'Alarm fired',
         body: 'Your band alarm has gone off.',
         date: todayLabel(),
         route: kRouteAlarm,

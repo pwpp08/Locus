@@ -582,7 +582,7 @@ Future<void> checkSyncStaleness({bool allowPermissionPrompt = false}) async {
         // morning. The 48-hour cooldown below is therefore only spent when the
         // event was actually presented.
         priority: NotifPriority.normal,
-        title: 'Band Not Syncing',
+        title: 'Band not syncing',
         body: 'No new data for about $hoursStale hours. '
             'Open Locus to reconnect.',
         date: dayLabelOf(now),

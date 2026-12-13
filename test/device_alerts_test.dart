@@ -682,7 +682,7 @@ void main() {
       a.onDeviceState(batteryPct: 100, charging: true, chargingTs: tsAged(2));
       await a.settled;
       expect(full(), 1, reason: 'one card for one charge, however many updates');
-      expect(sink.events.last.title, 'Fully Charged');
+      expect(sink.events.last.title, 'Fully charged');
     });
 
     test('not when the band is at 100% but not on the charger', () async {

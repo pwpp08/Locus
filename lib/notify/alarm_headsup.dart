@@ -124,7 +124,7 @@ Future<void> armAlarmHeadsUp(NotificationService svc, String? storedJson,
   final label = next.alarm.label.trim();
   await svc.scheduleAlarmHeadsUp(
     at: at,
-    title: 'Upcoming Alarm',
+    title: 'Upcoming alarm',
     body: label.isEmpty || label == 'Alarm'
         ? 'Your ${formatClockOf(next.at)} alarm rings in $kAlarmHeadsUpMin minutes.'
         : 'Your ${formatClockOf(next.at)} alarm ($label) rings in '

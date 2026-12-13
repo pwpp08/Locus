@@ -510,7 +510,7 @@ class DeviceAlerts {
             // needs the battery to climb past 25% or go on the charger, so the
             // percentage is a stable identity for THIS drain.
             kind: 'band_low:${batteryPct.round()}',
-            title: 'Low Battery',
+            title: 'Low battery',
             body: lowBatteryBody(batteryPct, drain),
           )));
       if (dropped) {
@@ -532,7 +532,7 @@ class DeviceAlerts {
             // One per charge: the latch above is the identity. The day prefix
             // in the dedupe key lets the retention sweep reach it.
             kind: 'band_full:${nowSec ~/ 3600}',
-            title: 'Fully Charged',
+            title: 'Fully charged',
             body: 'Your band is fully charged.',
           )));
       if (dropped) {

@@ -295,6 +295,103 @@ class C {
 /// legends) so protein is the same coral on every screen. Muted enough to sit
 /// on the dark ground; none of them is ever used for words (design rule: no
 /// coloured text, the hue goes on rings, dots and bars only).
+/// ── NUTRITION DAY ── the reference food log's layout, kept dark: the date
+/// over a large title, a strip of day pills, a calories card with an open
+/// gauge, three macro cards, then "Today's food" as one card of rows with a
+/// food picture in a rounded tile. Measured at 1.51 px a point; each text's
+/// size, weight and tracking fitted by rendering the reference's own words in
+/// Figtree at every weight and keeping the one whose strokes and ink cover
+/// match. The greys are the reference's ink as an opacity: secondary words at
+/// 55% of white, tertiary (grams left, times, "cal") at 32%.
+class NU {
+  NU._();
+
+  // ── the head ──
+  static const ink2 = Color(0x8CFFFFFF);
+  static const ink3 = Color(0x52FFFFFF);
+  static const chipInk = Color(0x78FFFFFF);
+  static final date = F.cap.copyWith(
+      fontSize: 10.2, fontWeight: FontWeight.w500, letterSpacing: .7);
+  static final title = F.t2.copyWith(
+      fontSize: 27.6, fontWeight: FontWeight.w800, letterSpacing: -.25,
+      height: 1.15);
+
+  // ── the day strip ──
+  static const pill = 40.0;
+  static const pillR = BorderRadius.all(Radius.circular(11));
+  static const pillFill = Color(0x14FFFFFF);
+  static const pillEdge = Color(0x1FFFFFFF);
+  static const pillOn = Color(0xFFFFFFFF);
+  static const pillOnInk = Color(0xFF0E1215);
+  static const mark = Size(18, 3);
+  static final dayName = F.cap.copyWith(
+      fontSize: 10.6, fontWeight: FontWeight.w600, letterSpacing: .5);
+  static final dayNameOn = dayName.copyWith(fontWeight: FontWeight.w700);
+  static final dayNum = F.cap.copyWith(
+      fontSize: 14.3, fontWeight: FontWeight.w600, letterSpacing: 0);
+
+  // ── cards ──
+  static const r = BorderRadius.all(Radius.circular(14));
+  static const pad = 16.0;
+  static const gap = 9.0;
+  static final kicker = F.cap.copyWith(
+      fontSize: 10.4, fontWeight: FontWeight.w600, letterSpacing: 1.05,
+      height: 1.2);
+
+  // ── calories ──
+  static final kcal = F.t2.copyWith(
+      fontSize: 44.7, fontWeight: FontWeight.w800, letterSpacing: 0,
+      height: 1.05);
+  static final of = F.cap.copyWith(
+      fontSize: 14.7, fontWeight: FontWeight.w400, letterSpacing: .6);
+  static const ofLine = 20.0;
+  static const gauge = 104.0;
+  static const gaugeStroke = 9.0;
+  static const gaugeSweep = 250.0;
+  static final gaugeNum = F.t2.copyWith(
+      fontSize: 23.1, fontWeight: FontWeight.w800, letterSpacing: .66,
+      height: 1.1);
+  static final gaugeCap = F.cap.copyWith(
+      fontSize: 9.3, fontWeight: FontWeight.w600, letterSpacing: 1.1);
+
+  // ── macro cards ──
+  static final macroNum = F.t2.copyWith(
+      fontSize: 21.4, fontWeight: FontWeight.w800, letterSpacing: -.66,
+      height: 1.1);
+  static final macroOf = F.cap.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w400, letterSpacing: 0);
+  static final macroLeft = F.cap.copyWith(
+      fontSize: 8.9, fontWeight: FontWeight.w500, letterSpacing: .28);
+  static const bar = 5.0;
+  static const macroIcon = 13.0;
+
+  // ── today's food ──
+  static final h2 = F.t2.copyWith(
+      fontSize: 20.1, fontWeight: FontWeight.w700, letterSpacing: .42);
+  static const tile = 42.0;
+  static const tileR = BorderRadius.all(Radius.circular(10));
+  static const tileFill = Color(0x17FFFFFF);
+  static const tileInk = Color(0xFFD9DCDF);
+  static const tileGlyph = 23.0;
+  static const rowPad = 12.0;
+  static final name = F.body.copyWith(
+      fontSize: 14.65, fontWeight: FontWeight.w600, letterSpacing: .18,
+      height: 1.25);
+  static const chipFill = Color(0x14FFFFFF);
+  static final chip = F.cap.copyWith(
+      fontSize: 8.6, fontWeight: FontWeight.w600, letterSpacing: .9,
+      height: 1.2);
+  static final time = F.cap.copyWith(
+      fontSize: 9.85, fontWeight: FontWeight.w500, letterSpacing: .55);
+  static final rowKcal = F.t2.copyWith(
+      fontSize: 14.3, fontWeight: FontWeight.w700, letterSpacing: .66,
+      height: 1.1);
+  static final cal = F.cap.copyWith(
+      fontSize: 8.5, fontWeight: FontWeight.w500, letterSpacing: 0,
+      height: 1.1);
+  static const line = Color(0x14FFFFFF);
+}
+
 class NC {
   NC._();
 
@@ -1423,8 +1520,14 @@ class PH {
   static const chooseMargin = 18.4;
   static const chooseRadius = 16.4;
   static const chooseSearch = 53.0;
-  /// A metric's line icon on a row or card.
-  static const metricIcon = 22.0;
+  /// A metric's line icon on a row or card, and its grey: measured off the
+  /// reference's dashboard rows.
+  static const metricIcon = 19.5;
+  static const metricInk = Color(0xFF9E9FA3);
+  /// The row's name: the reference's capitals are 8% taller than our
+  /// caption caps and set tighter, filling the same width.
+  static final metricLabel =
+      F.caps.copyWith(fontSize: 13, letterSpacing: .55);
   static const chooseIcon = 34.0;
   static const chooseIconGap = 19.8;
   static const chooseRowFill = Color(0xFF31383E);
@@ -1546,40 +1649,57 @@ class PH {
       fontFeatures: [FontFeature.tabularFigures()]);
 }
 
-/// ── SETTINGS ROWS ── measured off the reference's settings list (480 px
-/// across a 393 pt phone, so 1 px = 0.82 pt): every row a card of its own,
-/// 56 tall and 10 apart, a 9 pt corner, a flat slate face lit along its top
-/// edge, the glyph's centre 27 in and the name 61 in, 20 in from the page's
-/// edges. The page fades from slate to near-black by 60% of its height.
+/// ── SETTINGS ROWS ── measured off the reference's settings screen (1216 px
+/// across, 3.5 px a point): every row a card of its own, 56 tall and 10
+/// apart, a 12 pt corner, a tenth of white over the page (so the cards dim
+/// with it down the list) and a little more along the top edge, a 24 pt
+/// glyph centred 27 in, the name 57 in at 13.5 pt, 20 in from the page's
+/// edges. The page fades from slate to near-black by half its height.
 class ST {
   static const rowH = 56.0;
   static const gap = 10.0;
-  static const r = BorderRadius.all(Radius.circular(9));
+  static const r = BorderRadius.all(Radius.circular(12));
   static const face = Color(0xFF30363A);
   static const lit = Color(0xFF3A4045);
 
+  /// A card's face: white at 10% over the page, 11% along its top edge.
+  static const wash = Color(0x1AFFFFFF);
+  static const washLit = Color(0x1DFFFFFF);
+
+  /// The gap between the glyph's box and the name.
+  static const textGap = 13.5;
+
   /// A row's outline glyph: a dim grey, quieter than the name beside it.
-  static const glyph = Color(0xFF85898C);
-  static const inset = 13.0;
+  static const glyph = Color(0xFF9E9FA3);
+  static const inset = 14.0;
   static const margin = 20.0;
 
-  /// The page behind a settings list, sampled down the reference's left edge:
-  /// a pale slate-blue lit along the top, falling to near-black by the
-  /// middle and a little darker still at the foot.
+  /// The page behind a settings list, sampled down the reference's left edge
+  /// from the top of the screen: a pale slate-blue at the status bar, falling
+  /// to near-black by the middle and a little darker still at the foot.
   static const ground = [
-    Color(0xFF3F4B54), Color(0xFF354149), Color(0xFF2B353D),
-    Color(0xFF1E262A), Color(0xFF151B1E), Color(0xFF111518),
-    Color(0xFF0E1216), Color(0xFF0D1113),
+    Color(0xFF343D46), Color(0xFF2F383F), Color(0xFF2A333A),
+    Color(0xFF242A30), Color(0xFF1F2428), Color(0xFF1B1E23),
+    Color(0xFF111518), Color(0xFF0F1316), Color(0xFF0E1215),
+    Color(0xFF0C1013),
   ];
-  static const groundStops = [0.0, .056, .14, .28, .42, .56, .70, 1.0];
+  static const groundStops = [
+    0.0, .06, .12, .21, .30, .36, .48, .61, .79, 1.0,
+  ];
 
   /// The name in spaced caps, its line under it, a group's heading.
-  static final title =
-      F.caps.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.5);
+  static final title = F.caps.copyWith(
+      fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 1.15);
   static final sub =
       F.over.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0);
-  static final head =
-      F.caps.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.6);
+  static final head = F.caps.copyWith(
+      fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.45);
+
+  /// A group heading's grey, lighter than ink2.
+  static const headInk = Color(0xFFE0E1E4);
+
+  /// From a group heading's foot to its first card.
+  static const headGap = 14.5;
 
   /// What a row does, said under its card in grey, as the reference's
   /// Advanced tab does ("Pair a device" over its line).
@@ -4572,6 +4692,26 @@ class HI {
   static const fleckWhite = Color(0xFFDDE7EC);
   /// Room the empty card's words leave for its picture.
   static const labsArtRoom = 108.0;
+
+  /// The labs empty card, measured off the reference card scaled to ours
+  /// (317 across): 14 in at the sides, the ring 70 by 83 sitting 16.5 under
+  /// the top and 23 in from the right, the button 34 tall and 15 off the foot.
+  static const labsPad = 14.0;
+  static const labsWords = 160.0;
+  static const labsTitleTop = 24.4;
+  static const labsBodyGap = 6.7;
+  static const labsArtTop = 16.5;
+  static const labsArtRight = 23.0;
+  static const labsArtH = 83.0;
+  static const labsArtW = 70.4;
+  // The button keeps a 44 tap target, 5 more above and below its face:
+  // the gap and foot here are the reference's less that.
+  static const labsBtnGap = 5.0;
+  static const labsBtnH = 34.0;
+  static const labsBtnR = BorderRadius.all(Radius.circular(4.5));
+  static const labsFoot = 10.0;
+  static const labsBodyInk = Color(0xFFC6C9CE);
+  static const labsBtn = Color(0xFF41464A);
   static const pending = Color(0xFF4F555A);
   static const beta = Color(0xFF3A3F44);
   // ── type ──
@@ -4591,6 +4731,17 @@ class HI {
       fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
   static final toggle = opt.copyWith(fontSize: 11.2);
   static final cardHead = tour.copyWith(fontSize: 17, letterSpacing: -.2);
+  /// The labs empty card's own type, fitted to the reference by rendering
+  /// its words in Figtree at each weight: a semibold title, a semibold body
+  /// at 71% ink (labsBodyInk) on a line pitch kept at the reference's, and a
+  /// bold, widely tracked button label.
+  static final labsTitle = tour.copyWith(
+      fontSize: 14.4, fontWeight: FontWeight.w600, letterSpacing: .24);
+  static final labsBody = F.dBody.copyWith(
+      fontSize: 12.26, height: 1.565, fontWeight: FontWeight.w600,
+      letterSpacing: .45);
+  static final labsBtnLabel = F.caps.copyWith(
+      fontSize: 10.4, fontWeight: FontWeight.w700, letterSpacing: 1.4);
   /// The labs empty card's body and its small square button's label.
   static final cardBody = F.dBody.copyWith(fontSize: 14.5, height: 1.25);
   static final cardBtn = F.caps.copyWith(

@@ -269,10 +269,10 @@ class _CardRevealState extends State<CardReveal>
 /// A figure that counts up from nothing when it first shows and rolls to its
 /// new value when that changes. Null is "—".
 class _Count extends StatelessWidget {
-  const _Count(this.value, this.style, {this.prefix = '', this.suffix = ''});
+  const _Count(this.value, this.style, {this.suffix = ''});
   final double? value;
   final TextStyle style;
-  final String prefix, suffix;
+  final String suffix;
 
   @override
   Widget build(BuildContext c) {
@@ -285,15 +285,16 @@ class _Count extends StatelessWidget {
       duration: motion(c, Motion.roll),
       curve: Curves.easeOutQuart,
       builder: (c, x, _) =>
-          Text('$prefix${nutriInt(x)}$suffix', maxLines: 1, style: style),
+          Text('${nutriInt(x)}$suffix', maxLines: 1, style: style),
     );
   }
 }
 
 // ══════════════════ week strip ══════════════════
 
-/// One day of the strip. [fraction] is eaten over target (null: nothing
-/// logged, or no target), drawn as a ring round the date.
+/// One day of the strip: its short name ([letter], "Mon") over its date in a
+/// rounded pill. [fraction] is eaten over target (null: nothing logged, or no
+/// target); the trends bars read it.
 class WeekStripDay {
   const WeekStripDay({
     required this.day,
@@ -311,8 +312,9 @@ class WeekStripDay {
   final bool today;
 }
 
-/// The week as seven rings. Swipe it to move a week; tap a day to open it.
-/// Today carries a dot; days to come are dimmed and do not open.
+/// The week as seven day pills, the open one filled white with a bar under
+/// it. Swipe it to move a week; tap a day to open it. Today carries a dot;
+/// days to come are outlined and do not open.
 class NutritionWeekStrip extends StatefulWidget {
   const NutritionWeekStrip({
     super.key,
@@ -386,63 +388,52 @@ class _StripDay extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
-  static const _disc = S.x8 + S.x2;
-
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final dim = p.ink3.withValues(alpha: .5);
-    final f = d.fraction?.clamp(0, 1).toDouble();
+    const faint = NU.ink3;
     return Pressable(
       onTap: onTap,
       semanticLabel: '${d.letter} ${d.number}${d.today ? ', today' : ''}',
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(d.letter,
             maxLines: 1,
-            style: F.over.copyWith(
-                color: d.future ? dim : (d.today || selected ? p.ink : p.ink3))),
-        const SizedBox(height: S.x1),
-        SizedBox.square(
-          dimension: _disc,
-          child: Stack(alignment: Alignment.center, children: [
-            AnimatedContainer(
-              duration: motion(c, Motion.base),
-              width: _disc - S.x2,
-              height: _disc - S.x2,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: selected
-                      ? p.ink.withValues(alpha: .16)
-                      : const Color(0x00000000)),
-            ),
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: f ?? 0),
-              duration: motion(c, Motion.roll),
-              curve: _settle,
-              builder: (c, v, _) => CustomPaint(
-                size: const Size.square(_disc),
-                painter: Ring(v, p.ink,
-                    f == null ? const Color(0x00000000) : NC.track,
-                    stroke: 3, solid: true, softEnds: true),
-              ),
-            ),
-            FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('${d.number}',
-                    maxLines: 1,
-                    style: F.nSmall.copyWith(
-                        color: d.future ? dim : p.ink,
-                        fontWeight:
-                            selected ? FontWeight.w800 : FontWeight.w600))),
-          ]),
-        ),
-        const SizedBox(height: S.x1),
-        Container(
-          width: S.x1,
-          height: S.x1,
+            style: (selected ? NU.dayNameOn : NU.dayName).copyWith(
+                color: d.future ? faint : (selected ? p.ink : NU.ink2))),
+        const SizedBox(height: S.x2),
+        AnimatedContainer(
+          duration: motion(c, Motion.base),
+          width: NU.pill,
+          height: NU.pill,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: d.today ? p.ink : const Color(0x00000000)),
+            borderRadius: NU.pillR,
+            color: selected
+                ? NU.pillOn
+                : (d.future ? const Color(0x00000000) : NU.pillFill),
+            border: d.future ? Border.all(color: NU.pillEdge) : null,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('${d.number}',
+                maxLines: 1,
+                style: NU.dayNum.copyWith(
+                    color: selected
+                        ? NU.pillOnInk
+                        : (d.future ? faint : p.ink))),
+          ),
+        ),
+        const SizedBox(height: S.x1 + S.half),
+        // Under the open day, a short bar; under today, when another day is
+        // open, a dot.
+        AnimatedContainer(
+          duration: motion(c, Motion.base),
+          width: selected ? NU.mark.width : S.x1,
+          height: selected ? NU.mark.height : S.x1,
+          decoration: BoxDecoration(
+            borderRadius: R.rPill,
+            color: selected || d.today ? p.ink : const Color(0x00000000),
+          ),
         ),
       ]),
     );
@@ -474,174 +465,46 @@ class MacroCell {
   }
 }
 
-/// Four fractions eased together, so the dial's arcs sweep as one.
-class _Fracs extends Tween<List<double>> {
-  _Fracs({super.begin, super.end});
-
-  @override
-  List<double> lerp(double t) {
-    final a = begin!, b = end!;
-    return [for (var i = 0; i < b.length; i++) a[i] + (b[i] - a[i]) * t];
-  }
-}
-
-/// The dial: calories as the outer ring, then protein, carbs and fat as three
-/// thin rings inside it. Drawn with the Home dials' [Ring].
-class _DialPainter extends CustomPainter {
-  _DialPainter(this.fracs, this.colors);
-  final List<double> fracs;
-  final List<Color> colors;
-
-  static const outer = 10.0;
-  static const thin = 4.0;
-  static const first = outer + S.x1;
-  static const pitch = thin + S.x1 - S.hair;
-
-  /// How far in from the dial's edge the innermost ring ends.
-  static const reach = first + 2 * pitch + thin;
+/// The calories gauge: an open arc, its gap at the foot, filled to eaten
+/// over target; past the target it is full and amber.
+class _GaugePainter extends CustomPainter {
+  _GaugePainter(this.v, this.color);
+  final double v;
+  final Color color;
 
   @override
   void paint(Canvas cv, Size s) {
-    void ring(double inset, double stroke, double v, Color color) {
-      final d = s.shortestSide - 2 * inset;
-      if (d <= 0) return;
-      cv.save();
-      cv.translate(inset, inset);
-      Ring(v, color, NC.track, stroke: stroke, solid: true, softEnds: true)
-          .paint(cv, Size.square(d));
-      cv.restore();
-    }
-
-    ring(0, outer, fracs[0], colors[0]);
-    for (var i = 1; i < 4; i++) {
-      ring(first + (i - 1) * pitch, thin, fracs[i], colors[i]);
-    }
-    // The second lap: what was eaten past the target, over the full ring.
-    if (fracs.length > 4 && fracs[4] > 0) {
-      final d = s.shortestSide;
-      Ring(fracs[4], C.poor, Colors.transparent,
-              stroke: outer, solid: true, softEnds: true)
-          .paint(cv, Size.square(d));
+    const w = NU.gaugeStroke;
+    final rect = Rect.fromLTWH(w / 2, w / 2, s.width - w, s.height - w);
+    const sweep = NU.gaugeSweep * math.pi / 180;
+    const start = math.pi / 2 + (2 * math.pi - sweep) / 2;
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round
+      ..color = NC.track;
+    cv.drawArc(rect, start, sweep, false, track);
+    if (v > 0) {
+      cv.drawArc(rect, start, sweep * v.clamp(0, 1), false,
+          track..color = color);
     }
   }
 
   @override
-  bool shouldRepaint(_DialPainter o) {
-    for (var i = 0; i < fracs.length; i++) {
-      if (o.fracs[i] != fracs[i]) return true;
-      if (i < 4 && o.colors[i] != colors[i]) return true;
-    }
-    return false;
-  }
+  bool shouldRepaint(_GaugePainter o) => o.v != v || o.color != color;
 }
 
-class _MacroRow extends StatelessWidget {
-  const _MacroRow(this.cell);
-  final MacroCell cell;
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final t = cell.target;
-    final dot = Container(
-      width: S.x2,
-      height: S.x2,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: cell.color),
-    );
-    final label = Text(cell.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: F.cap.copyWith(color: p.ink2));
-    final value = Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        _Count(cell.eaten, F.nSmall.copyWith(color: p.ink)),
-        Text(t == null ? ' ${cell.unit}' : ' / ${nutriInt(t)} ${cell.unit}',
-            maxLines: 1, style: F.nTiny.copyWith(color: p.ink3)),
-      ],
-    );
-    // At large text the name takes a line and the figures the next.
-    if (bigText(c)) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x1),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [dot, const SizedBox(width: S.x2), Expanded(child: label)]),
-          const SizedBox(height: S.x1),
-          Align(alignment: Alignment.centerRight, child: value),
-        ]),
-      );
-    }
-    return SizedBox(
-      height: S.x6 + S.x1,
-      child: Row(children: [
-        dot,
-        const SizedBox(width: S.x2),
-        Expanded(child: label),
-        const SizedBox(width: S.x2),
-        Flexible(
-          child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: value),
-        ),
-      ]),
-    );
-  }
-}
-
-/// A macro row with a thin bar under it: the second page of nutrients.
-class _MoreRow extends StatelessWidget {
-  const _MoreRow(this.cell);
-  final MacroCell cell;
-
-  @override
-  Widget build(BuildContext c) {
-    final f = cell.fraction;
-    return Column(children: [
-      _MacroRow(cell),
-      if (cell.target != null)
-        ClipRRect(
-          borderRadius: R.rPill,
-          child: SizedBox(
-            height: S.half + S.hair,
-            width: double.infinity,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: f),
-              duration: motion(c, Motion.hero),
-              curve: Ease.standard,
-              builder: (c, v, _) => ColoredBox(
-                color: NC.track,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: v,
-                    child: ColoredBox(color: cell.color, child: const SizedBox.expand()),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      const SizedBox(height: S.x1),
-    ]);
-  }
-}
-
-/// The page's hero: a dial with the day's calories and, inside it, three thin
-/// rings for protein, carbs and fat; beside it the three in grams, what the
-/// strap burned, and a fold-out for fibre, sugar and sodium. Tapping the dial
-/// swaps eaten and left. Over target the ring stays full and the figure reads
-/// "+N over": no alarm, just the number.
+/// The page's hero, as the reference lays it out: a calories card (the day's
+/// figure large, "of N eaten" under it, and a gauge with what is left or
+/// over), then protein, carbs and fat as three cards side by side, each with
+/// its bar and what is left. Fibre, sugar and sodium fold out under them.
 class CalorieCard extends StatefulWidget {
   const CalorieCard({
     super.key,
     required this.eaten,
     this.target,
     this.burned,
-    this.showLeft = false,
-    this.onToggle,
+    this.onEdit,
     this.macros = const [],
     this.more = const [],
   });
@@ -654,9 +517,8 @@ class CalorieCard extends StatefulWidget {
   /// The strap's measured day calories.
   final double? burned;
 
-  /// Show what is left instead of what was eaten (needs a target).
-  final bool showLeft;
-  final VoidCallback? onToggle;
+  /// The pencil beside the target: open the targets page.
+  final VoidCallback? onEdit;
 
   /// Protein, carbs, fat (three), and fibre, sugar, sodium under "More".
   final List<MacroCell> macros, more;
@@ -668,179 +530,235 @@ class CalorieCard extends StatefulWidget {
 class _CalorieCardState extends State<CalorieCard> {
   bool _more = false;
 
-  static const _dial = S.x16 * 2 + S.x8 + S.x2;
-
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final t = widget.target;
     final e = widget.eaten;
-    final left = widget.showLeft && t != null && e != null;
-    final over = left && e > t;
-    final double? big = left ? (over ? e - t : t - e) : e;
-    final String caption = left
-        ? (over ? 'over' : 'kcal left')
-        : (t == null ? 'kcal eaten' : 'of ${nutriInt(t)} kcal');
-    // Past the target the ring keeps its weight: the lap is full in ink and
-    // the overshoot runs on top of it as a second, amber lap.
-    final overshoot = (t != null && t > 0 && e != null && e > t)
-        ? (e / t - 1).clamp(0.0, 1.0).toDouble()
-        : 0.0;
-    final overLine = (!left && t != null && e != null && e > t)
-        ? '${nutriInt(e - t)} over'
-        : null;
-    final macros = widget.macros.take(3).toList();
-    final fracs = [
-      (t == null || t <= 0 || e == null) ? 0.0 : (e / t).clamp(0, 1).toDouble(),
-      for (var i = 0; i < 3; i++) i < macros.length ? macros[i].fraction : 0.0,
-      overshoot,
-    ];
-    final colors = [
-      p.ink,
-      for (var i = 0; i < 3; i++)
-        i < macros.length ? macros[i].color : NC.track,
-    ];
-
-    final dial = Pressable(
-      onTap: t != null ? widget.onToggle : null,
-      semanticLabel: t != null ? 'Calories: switch eaten and left' : null,
-      child: SizedBox.square(
-        dimension: _dial,
-        child: TweenAnimationBuilder<List<double>>(
-          tween: _Fracs(begin: const [0, 0, 0, 0, 0], end: fracs),
-          duration: motion(c, Motion.roll),
-          curve: _settle,
-          builder: (c, f, _) => CustomPaint(
-            painter: _DialPainter(f, colors),
+    final has = t != null && t > 0 && e != null;
+    final over = has && e > t;
+    final frac = has ? (e / t).clamp(0.0, 1.0).toDouble() : 0.0;
+    final gauge = SizedBox.square(
+      dimension: NU.gauge,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: frac),
+        duration: motion(c, Motion.roll),
+        curve: _settle,
+        builder: (c, v, _) => CustomPaint(
+          painter: _GaugePainter(v, over ? C.poor : p.ink),
+          child: Center(
             child: Padding(
-              padding: EdgeInsets.all(_DialPainter.reach + S.x1),
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: motion(c, Motion.base),
-                  child: FittedBox(
-                  key: ValueKey('$left$over'),
-                  fit: BoxFit.scaleDown,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    _Count(big, F.homeDial.copyWith(color: p.ink),
-                        prefix: over ? '+' : ''),
-                    const SizedBox(height: S.x1),
-                    Text(caption,
-                        maxLines: 1,
-                        style: F.over.copyWith(
-                            color: p.ink3, letterSpacing: 0)),
-                    if (overLine != null)
-                      Text(overLine,
-                          maxLines: 1,
-                          style: F.over.copyWith(
-                              color: C.poor,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0)),
-                  ]),
-                ),
-                ),
+              padding: const EdgeInsets.all(NU.gaugeStroke + S.x1),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (has)
+                    _Count((e - t).abs(), NU.gaugeNum.copyWith(color: p.ink))
+                  else
+                    Text('—', style: NU.gaugeNum.copyWith(color: NU.ink3)),
+                  Text(
+                      !has
+                          ? 'NO TARGET'
+                          : over
+                              ? 'OVER'
+                              : 'LEFT',
+                      maxLines: 1,
+                      style: NU.gaugeCap.copyWith(color: NU.ink2)),
+                ]),
               ),
             ),
           ),
         ),
       ),
     );
-
-    final side = Column(
+    final figures = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final m in macros) _MacroRow(m),
-        if (macros.isNotEmpty && widget.burned != null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: S.x1),
-            child: Divider(color: DC.line, height: S.hair, thickness: S.hair),
+        Text('CALORIES', maxLines: 1, style: NU.kicker.copyWith(color: NU.ink2)),
+        const SizedBox(height: S.x1),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: _Count(e, NU.kcal.copyWith(color: p.ink)),
+        ),
+        const SizedBox(height: S.x1),
+        // The line keeps its own height: the 44 pt tap target overflows it
+        // instead of pushing it off the figure above, as on the reference.
+        SizedBox(
+          height: NU.ofLine,
+          child: OverflowBox(
+            maxHeight: S.tap,
+            alignment: Alignment.centerLeft,
+            child: Pressable(
+          onTap: widget.onEdit,
+          semanticLabel: widget.onEdit == null ? null : 'Nutrition targets',
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(
+                  t == null ? 'kcal eaten' : 'of ${nutriInt(t)} eaten',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NU.of.copyWith(color: NU.ink2)),
+            ),
+            if (widget.onEdit != null) ...[
+              const SizedBox(width: S.x1 + S.half),
+              Icon(LucideIcons.pencil, size: I.sm, color: NU.ink2),
+            ],
+          ]),
+            ),
           ),
-        if (widget.burned != null)
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: S.x6 + S.x1),
-            child: Row(children: [
-              Expanded(
-                child: Text('Burned',
-                    maxLines: 1, style: F.cap.copyWith(color: p.ink2)),
-              ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: _Count(widget.burned, F.nSmall.copyWith(color: p.ink),
-                      suffix: ' kcal'),
-                ),
+        ),
+        if (widget.burned != null) ...[
+          const SizedBox(height: S.half),
+          _Count(widget.burned, NU.macroLeft.copyWith(color: NU.ink3),
+              suffix: ' burned'),
+        ],
+      ],
+    );
+    final hero = Container(
+      padding: const EdgeInsets.fromLTRB(
+          NU.pad + S.x1, NU.pad + S.x1, NU.pad, NU.pad + S.x1),
+      decoration: const BoxDecoration(color: HM.card, borderRadius: NU.r),
+      child: bigText(c)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              figures,
+              const SizedBox(height: S.x3),
+              Center(child: gauge),
+            ])
+          : Row(children: [
+              Expanded(child: figures),
+              const SizedBox(width: S.x3),
+              gauge,
+            ]),
+    );
+    Widget row(List<MacroCell> cells) => IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0) const SizedBox(width: NU.gap),
+              Expanded(child: _MacroCard(cells[i])),
+            ],
+          ]),
+        );
+    final macros = widget.macros.take(3).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      hero,
+      if (macros.isNotEmpty) ...[
+        const SizedBox(height: NU.gap + S.x1),
+        row(macros),
+      ],
+      if (widget.more.isNotEmpty) ...[
+        Pressable(
+          onTap: () => setState(() => _more = !_more),
+          semanticLabel: _more ? 'Hide more nutrients' : 'More nutrients',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: S.x10),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('More nutrients',
+                  maxLines: 1,
+                  style: NU.time.copyWith(
+                      color: p.ink3, fontWeight: FontWeight.w600)),
+              const SizedBox(width: S.x1),
+              AnimatedRotation(
+                turns: _more ? .5 : 0,
+                duration: motion(c, Motion.base),
+                child: Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink3),
               ),
             ]),
           ),
+        ),
+        AnimatedSize(
+          duration: motion(c, Motion.base),
+          curve: Ease.standard,
+          alignment: Alignment.topCenter,
+          child: _more
+              ? row(widget.more.take(3).toList())
+              : const SizedBox(width: double.infinity),
+        ),
       ],
-    );
+    ]);
+  }
+}
 
-    final hasSide = macros.isNotEmpty || widget.burned != null;
-    final Widget top = bigText(c) || !hasSide
-        ? Column(children: [
-            dial,
-            if (hasSide) ...[const SizedBox(height: S.x3), side],
-          ])
-        : Row(children: [
-            dial,
-            const SizedBox(width: S.x4),
-            Expanded(child: side),
-          ]);
+/// One macro's card: its glyph and name in tracked capitals, the grams eaten
+/// over the target, a bar, and what is left or over.
+class _MacroCard extends StatelessWidget {
+  const _MacroCard(this.cell);
+  final MacroCell cell;
 
-    return _card(
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final t = cell.target, e = cell.eaten;
+    final String foot;
+    if (t == null || t <= 0) {
+      foot = 'No target';
+    } else if (e == null) {
+      foot = 'Not reported';
+    } else if (e > t) {
+      foot = '${nutriInt(e - t)}${cell.unit} over';
+    } else {
+      foot = '${nutriInt(t - e)}${cell.unit} left';
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+          S.x3 + S.half, S.x3 + S.half, S.x3, S.x3),
+      decoration: const BoxDecoration(color: HM.card, borderRadius: NU.r),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('CALORIES', maxLines: 1, style: nutriKicker())),
-          if (t != null)
-            Pressable(
-              onTap: widget.onToggle,
-              semanticLabel: 'Calories: switch eaten and left',
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(widget.showLeft ? 'Left' : 'Eaten',
-                    maxLines: 1, style: F.over.copyWith(color: p.ink3)),
-                const SizedBox(width: S.x1),
-                Icon(LucideIcons.repeat, size: I.sm, color: p.ink3),
-              ]),
-            ),
+          Icon(cell.icon, size: NU.macroIcon, color: cell.color),
+          const SizedBox(width: S.x1),
+          Expanded(
+            child: Text(cell.label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: NU.kicker.copyWith(color: NU.ink2)),
+          ),
         ]),
-        const SizedBox(height: S.x3),
-        top,
-        if (widget.more.isNotEmpty) ...[
-          const SizedBox(height: S.x2),
-          const Divider(color: DC.line, height: S.hair, thickness: S.hair),
-          Pressable(
-            onTap: () => setState(() => _more = !_more),
-            semanticLabel: _more ? 'Hide more nutrients' : 'More nutrients',
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: S.x8),
-              child: Row(children: [
-                Expanded(
-                  child: Text('More nutrients',
-                      maxLines: 1,
-                      style: F.cap.copyWith(
-                          color: p.ink2, fontWeight: FontWeight.w600)),
+        const SizedBox(height: S.x2 + S.half),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              _Count(e, NU.macroNum.copyWith(color: p.ink)),
+              Text(t == null ? cell.unit : '/${nutriInt(t)}${cell.unit}',
+                  maxLines: 1, style: NU.macroOf.copyWith(color: NU.ink3)),
+            ],
+          ),
+        ),
+        const SizedBox(height: S.x2),
+        ClipRRect(
+          borderRadius: R.rPill,
+          child: SizedBox(
+            height: NU.bar,
+            width: double.infinity,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: cell.fraction),
+              duration: motion(c, Motion.hero),
+              curve: Ease.standard,
+              builder: (c, v, _) => ColoredBox(
+                color: NC.track,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: v,
+                    child: ColoredBox(
+                        color: cell.color, child: const SizedBox.expand()),
+                  ),
                 ),
-                AnimatedRotation(
-                  turns: _more ? .5 : 0,
-                  duration: motion(c, Motion.base),
-                  child:
-                      Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink3),
-                ),
-              ]),
+              ),
             ),
           ),
-          AnimatedSize(
-            duration: motion(c, Motion.base),
-            curve: Ease.standard,
-            alignment: Alignment.topCenter,
-            child: _more
-                ? Column(children: [
-                    for (final m in widget.more) _MoreRow(m),
-                  ])
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
+        ),
+        const SizedBox(height: S.x2),
+        Text(foot,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NU.macroLeft.copyWith(color: NU.ink3)),
       ]),
     );
   }
@@ -848,105 +766,102 @@ class _CalorieCardState extends State<CalorieCard> {
 
 // ══════════════════ the log ══════════════════
 
-/// "Breakfast" and its calories, flush right.
-class MealHeader extends StatelessWidget {
-  const MealHeader(this.meal, this.kcal, {super.key});
-  final String meal;
-  final NutrientTally kcal;
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final v = kcal.value;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(S.x1, S.x3, S.x1, S.x2),
-      child: Row(children: [
-        Expanded(
-          child: Text(mealName(meal).toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: HM.caps.copyWith(color: HM.label)),
-        ),
-        if (v != null)
-          Text('${nutriInt(v)} kcal',
-              maxLines: 1,
-              style: F.num(F.cap).copyWith(color: p.ink2)),
-      ]),
-    );
-  }
-}
-
-/// 40 pt on the left of a row: the photo in a rounded tile, or the meal's
-/// glyph on a disc.
-class _Thumb extends StatelessWidget {
-  const _Thumb({this.path, this.bytes, required this.icon});
+/// The food's picture: the photo in a rounded tile, or its silhouette on one.
+class _Tile extends StatelessWidget {
+  const _Tile({this.path, this.bytes, required this.icon});
   final String? path;
   final Uint8List? bytes;
   final IconData icon;
 
-  static const size = S.x10;
-
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
-    final disc = DecoratedBox(
+    final glyph = DecoratedBox(
       decoration:
-          BoxDecoration(shape: BoxShape.circle, color: p.ink.withValues(alpha: .08)),
-      child: Center(child: Icon(icon, size: I.md, color: p.ink2)),
+          const BoxDecoration(color: NU.tileFill, borderRadius: NU.tileR),
+      child: Center(child: Icon(icon, size: NU.tileGlyph, color: NU.tileInk)),
     );
-    Widget? image;
-    final b = bytes;
-    if (b != null) {
-      image = Image.memory(b,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (context, error, stack) => disc);
-    } else if (path != null) {
-      image = Image.file(File(path!),
-          fit: BoxFit.cover,
-          cacheWidth: 160,
-          gaplessPlayback: true,
-          errorBuilder: (context, error, stack) => disc);
-    }
+    final path = this.path, b = bytes;
+    final Widget? image = b != null
+        ? Image.memory(b,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stack) => glyph)
+        : path != null
+            ? Image.file(File(path),
+                fit: BoxFit.cover,
+                cacheWidth: 160,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stack) => glyph)
+            : null;
     return SizedBox.square(
-      dimension: size,
+      dimension: NU.tile,
       child: image == null
-          ? disc
-          : ClipRRect(borderRadius: R.rMd, child: image),
+          ? glyph
+          : ClipRRect(borderRadius: NU.tileR, child: image),
     );
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot(this.color, this.text);
-  final Color color;
+/// "P 32g": one macro in a small grey pill.
+class _Chip extends StatelessWidget {
+  const _Chip(this.text);
   final String text;
 
   @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: S.x2 - S.half,
-        height: S.x2 - S.half,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      ),
-      const SizedBox(width: S.x1),
-      Text(text, maxLines: 1, style: F.nTiny.copyWith(color: p.ink2)),
-    ]);
-  }
+  Widget build(BuildContext c) => Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: S.x1 + S.half, vertical: S.half),
+        decoration:
+            const BoxDecoration(color: NU.chipFill, borderRadius: R.rSm),
+        child: Text(text,
+            maxLines: 1, style: NU.chip.copyWith(color: NU.chipInk)),
+      );
 }
 
 String _grams(NutrientTally t) =>
     t.value == null ? '—' : '${nutriInt(t.value)}g';
 
-/// One logged meal or food, as a compact row: a 40 pt picture, the name and
-/// its time on the first line, calories and P / C / F dots on the second.
-class EntryCard extends StatelessWidget {
-  const EntryCard(this.item, {super.key, this.onTap, this.onLongPress});
+/// "Today's food": the day's meals and foods as rows of one card, in time
+/// order, each a picture, its name, P / C / F pills, the time, calories and
+/// a cross to remove it.
+class FoodLogCard extends StatelessWidget {
+  const FoodLogCard(this.items,
+      {super.key, this.onTap, this.onLongPress, this.onRemove, this.fresh});
+  final List<LogItem> items;
+  final ValueChanged<LogItem>? onTap, onLongPress, onRemove;
+
+  /// Rows just logged: they slide in with a light on them.
+  final bool Function(LogItem)? fresh;
+
+  @override
+  Widget build(BuildContext c) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: NU.pad),
+      decoration: const BoxDecoration(color: HM.card, borderRadius: NU.r),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0)
+            const Divider(color: NU.line, height: S.hair, thickness: S.hair),
+          CardReveal(
+            key: ValueKey('entry-${items[i].first.id}'),
+            index: i,
+            fresh: fresh?.call(items[i]) ?? false,
+            child: _FoodRow(items[i],
+                onTap: onTap == null ? null : () => onTap!(items[i]),
+                onLongPress:
+                    onLongPress == null ? null : () => onLongPress!(items[i]),
+                onRemove: onRemove == null ? null : () => onRemove!(items[i])),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class _FoodRow extends StatelessWidget {
+  const _FoodRow(this.item, {this.onTap, this.onLongPress, this.onRemove});
   final LogItem item;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
+  final VoidCallback? onTap, onLongPress, onRemove;
 
   @override
   Widget build(BuildContext c) {
@@ -958,74 +873,104 @@ class EntryCard extends StatelessWidget {
             TimeOfDay.fromDateTime(
                 DateTime.fromMillisecondsSinceEpoch(ts * 1000)),
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c));
-    // A figure nobody reported is left out, not drawn as a dash; a food with
-    // no figures at all says what to do.
-    final k = item.kcal;
-    final kcal = k.value == null
-        ? null
-        : Text('${nutriInt(k.value)} kcal',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: F.nSmall.copyWith(color: p.ink));
-    final dots = [
-      if (item.protein.value != null)
-        _Dot(NC.protein, _grams(item.protein)),
-      if (item.carbs.value != null) _Dot(NC.carbs, _grams(item.carbs)),
-      if (item.fat.value != null) _Dot(NC.fat, _grams(item.fat)),
+    // A figure nobody reported is left out; a food with no figures at all
+    // says what to do.
+    final chips = [
+      if (item.protein.value != null) _Chip('P ${_grams(item.protein)}'),
+      if (item.carbs.value != null) _Chip('C ${_grams(item.carbs)}'),
+      if (item.fat.value != null) _Chip('F ${_grams(item.fat)}'),
     ];
-    final bare = kcal == null && dots.isEmpty;
-    return _card(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      label: item.title,
-      pad: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x3),
-      Row(children: [
-        _Thumb(
-            path: item.photoPath,
-            icon: foodGlyph(item.title, meal: item.meal)),
-        const SizedBox(width: S.x3),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final k = item.kcal.value;
+    final name = Text(item.title,
+        maxLines: bigText(c) ? 3 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: NU.name.copyWith(color: p.ink));
+    final macros = chips.isEmpty && k == null
+        ? Text('Tap to add numbers',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: NU.time.copyWith(color: NU.ink3))
+        : Wrap(spacing: S.x1, runSpacing: S.x1, children: chips);
+    final timeText = time.isEmpty
+        ? null
+        : Text(time, maxLines: 1, style: NU.time.copyWith(color: NU.ink3));
+    final kcal = k == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(children: [
-                Expanded(
-                  child: Text(item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: F.body.copyWith(
-                          color: p.ink, fontWeight: FontWeight.w700)),
-                ),
-                if (time.isNotEmpty) ...[
-                  const SizedBox(width: S.x2),
-                  Text(time,
-                      maxLines: 1,
-                      style: F.num(F.over)
-                          .copyWith(color: p.ink3, letterSpacing: 0)),
-                ],
-              ]),
-              const SizedBox(height: S.x1),
-              if (bare)
-                Text('Tap to add numbers',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.cap.copyWith(color: p.ink3))
-              else if (bigText(c))
-                Wrap(spacing: S.x3, runSpacing: S.x1,
-                    children: [?kcal, ...dots])
-              else
-                Row(children: [
-                  Expanded(child: kcal ?? const SizedBox.shrink()),
-                  for (var i = 0; i < dots.length; i++) ...[
-                    if (i > 0) const SizedBox(width: S.x3),
-                    dots[i],
-                  ],
-                ]),
+              Text(nutriInt(k),
+                  maxLines: 1, style: NU.rowKcal.copyWith(color: p.ink)),
+              Text('cal', maxLines: 1, style: NU.cal.copyWith(color: NU.ink3)),
             ],
-          ),
-        ),
-      ]),
+          );
+    final cross = onRemove == null
+        ? null
+        : Pressable(
+            onTap: onRemove,
+            semanticLabel: 'Remove ${item.title}',
+            child: SizedBox(
+              width: S.x6 + S.x1,
+              height: S.x10,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Icon(LucideIcons.x, size: I.sm, color: p.ink3),
+              ),
+            ),
+          );
+    // At large text the time, calories and cross take a line of their own.
+    final Widget body = bigText(c)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            name,
+            const SizedBox(height: S.x1 + S.half),
+            macros,
+            const SizedBox(height: S.x1),
+            Row(children: [
+              if (timeText != null) Expanded(child: timeText) else const Spacer(),
+              ?kcal,
+              ?cross,
+            ]),
+          ])
+        : Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The time sits at the end of the name's line, as on the
+                  // reference, so the pills under it have the full width.
+                  Row(children: [
+                    Expanded(child: name),
+                    if (timeText != null) ...[
+                      const SizedBox(width: S.x2),
+                      timeText,
+                    ],
+                  ]),
+                  const SizedBox(height: S.x1 + S.half),
+                  macros,
+                ],
+              ),
+            ),
+            const SizedBox(width: S.x3),
+            ?kcal,
+            ?cross,
+          ]);
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      semanticLabel: item.title,
+      pressScale: 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: NU.rowPad),
+        child: Row(children: [
+          _Tile(
+              path: item.photoPath,
+              icon: foodGlyph(item.title, meal: item.meal)),
+          const SizedBox(width: S.x3 + S.half),
+          Expanded(child: body),
+        ]),
+      ),
     );
   }
 }
@@ -1120,7 +1065,7 @@ class JobCard extends StatelessWidget {
       label: title,
       pad: const EdgeInsets.all(S.x3),
       Row(children: [
-          _Thumb(
+          _Tile(
             bytes: job.photo,
             icon: job.state == FoodJobState.failed
                 ? LucideIcons.circleAlert
