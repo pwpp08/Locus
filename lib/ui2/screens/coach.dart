@@ -1649,9 +1649,24 @@ class _CoachSetupState extends State<CoachSetup> {
       _api = CoachApi.defaultFor(_base.text);
       _pendingKeyDelete = true;
       if (_key.text.isNotEmpty) _key.clear();
-      _msg = 'The API key was cleared because the endpoint changed.';
+      _restoreKey(origin);
     }
     if (mounted) setState(() {});
+  }
+
+  /// Fills in the key saved for [origin] when there is one; a provider never
+  /// gets another provider's key.
+  Future<void> _restoreKey(String origin) async {
+    final saved = await context.read<CoachConfig>().savedKeyFor(_base.text);
+    if (!mounted || _keyOrigin != origin || _key.text.isNotEmpty) return;
+    setState(() {
+      if (saved != null) {
+        _key.text = saved;
+        _msg = 'Using the key you saved for this provider.';
+      } else if (!_isLocal) {
+        _msg = 'Paste this provider\'s API key.';
+      }
+    });
   }
 
   @override

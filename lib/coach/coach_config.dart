@@ -3,6 +3,8 @@
 // SharedPreferences. NOTHING here ever touches our backend — the key stays on the
 // device and the app calls the OpenAI-compatible provider directly.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -333,6 +335,43 @@ class CoachConfig extends ChangeNotifier {
     return b;
   }
 
+  /// Each provider's own key, kept beside the active one so switching back
+  /// to a provider fills its key in again. Keyed by origin, so a key is only
+  /// ever offered to the endpoint it was saved for.
+  static String vaultKeyFor(String origin) => '$_kKey@$origin';
+
+  /// The key last saved for [baseUrl]'s origin, or null. Never throws.
+  Future<String?> savedKeyFor(String baseUrl) async {
+    final origin = coachEndpointOrigin(baseUrl);
+    if (origin.isEmpty) return null;
+    if (origin == coachEndpointOrigin(_baseUrl) && hasKey) return _key;
+    try {
+      final v = await _secure.read(
+          key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
+      return v == null || v.isEmpty ? null : v;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fire and forget, outside the active key's lock: a slow keystore must
+  /// never hold up Save for a copy it does not need yet.
+  Future<void> _vaultWrite(String origin, String? key) async {
+    if (origin.isEmpty) return;
+    try {
+      if (key == null || key.isEmpty) {
+        await _secure.delete(
+            key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
+      } else {
+        await _secure.write(
+            key: vaultKeyFor(origin),
+            value: key,
+            iOptions: _apple,
+            mOptions: _macos);
+      }
+    } catch (_) {/* the active key is what matters; this is a convenience */}
+  }
+
   /// [trusted] marks a read taken with the app in the FOREGROUND, i.e. with the
   /// device unlocked — the only condition under which an EMPTY read is real
   /// evidence about what is stored.
@@ -462,6 +501,14 @@ class CoachConfig extends ChangeNotifier {
     int? timeoutSeconds,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    final keyOrigin = coachEndpointOrigin(_baseUrl);
+    // Keep the outgoing provider's key, so coming back to it fills it in.
+    if (hasKey &&
+        baseUrl != null &&
+        coachEndpointOrigin(baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl) !=
+            keyOrigin) {
+      unawaited(_vaultWrite(keyOrigin, _key));
+    }
     if (baseUrl != null) {
       final previousOrigin = coachEndpointOrigin(_baseUrl);
       _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
@@ -546,6 +593,13 @@ class CoachConfig extends ChangeNotifier {
       // Skipped when the write threw, on purpose — nothing landed, so a
       // straddling read's "no key" is the truth.
       _generation++;
+      // The provider's own copy follows: a new key replaces it, and clearing
+      // the key on the SAME provider forgets it. A key dropped only because
+      // the provider changed stays saved for that provider.
+      final origin = coachEndpointOrigin(_baseUrl);
+      if (k.isNotEmpty || origin == keyOrigin) {
+        unawaited(_vaultWrite(origin, k));
+      }
       _key = k.isEmpty ? null : k;
       _keyUnreadable = false;
       _keyUndetermined = false;
