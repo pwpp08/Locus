@@ -76,7 +76,6 @@ class LiveActivity {
           : {
               'name': n.name,
               'line': n.line,
-              'image': n.image,
               'set': n.set,
               'reps': n.reps,
               'kg': n.kg,

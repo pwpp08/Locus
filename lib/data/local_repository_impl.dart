@@ -1585,6 +1585,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'day_total': dayTotal,
       'day_source': st?['source'] as String?,
       'note': st?['note'] as String?,
+      // The band's own estimate rides on a phone-counted day too: that is
+      // exactly the day it is for (a WHOOP 4 counts no steps itself).
+      'band_motion': st?['band_motion'],
       'spans': [
         for (final s in r.spans)
           {

@@ -44,9 +44,11 @@ import 'flow_pages.dart';
 import 'flow_parts.dart';
 import 'pairing.dart' show OnboardingBypass;
 import 'profile_setup.dart' show ProfileSetupScreen;
+import 'story.dart';
 import 'welcome.dart' show runImport, askBackupPassphrase, PassphraseCancelled;
 
 enum SetupStep {
+  story,
   welcome,
   profile,
   email,
@@ -134,7 +136,10 @@ class SetupFlow extends StatefulWidget {
 }
 
 class _SetupFlowState extends State<SetupFlow> {
-  final _stack = <SetupStep>[SetupStep.welcome];
+  final _stack = <SetupStep>[SetupStep.story];
+
+  /// Where the story's choice goes once the profile is written.
+  _Way _way = _Way.band;
   bool _forward = true;
 
   /// Bumped on every move, so the page switcher always sees a new page.
@@ -662,7 +667,7 @@ class _SetupFlowState extends State<SetupFlow> {
             'emailed you, or the CSV files inside it.');
         return;
       }
-      _go(SetupStep.profile);
+      _go(SetupStep.email);
     } on PassphraseCancelled {
       if (mounted) setState(() => _busy = false);
     } catch (e) {
@@ -672,17 +677,32 @@ class _SetupFlowState extends State<SetupFlow> {
     }
   }
 
+  /// The story's choice: the profile first, whichever way on.
+  void _start(_Way way) {
+    _way = way;
+    _go(SetupStep.profile);
+  }
+
   // ── the pages ─────────────────────────────────────────────────────────
 
   Widget _page(BuildContext c) {
     final store = _store;
     return switch (_step) {
+      SetupStep.story => FlowStoryView(
+          onSetUp: () => _start(_Way.band),
+          onImport: () => _start(_Way.data),
+          onLookAround: () => _start(_Way.none),
+        ),
       SetupStep.welcome => FlowWelcomeView(
           onWhoop: () => _go(SetupStep.chooseBand),
           onOther: () => _go(SetupStep.health),
         ),
       SetupStep.profile =>
-        ProfileSetupScreen(onDone: () => _go(SetupStep.email)),
+        ProfileSetupScreen(onDone: () => _go(switch (_way) {
+              _Way.band => SetupStep.chooseBand,
+              _Way.data => SetupStep.health,
+              _Way.none => SetupStep.email,
+            })),
       SetupStep.email => FlowEmailView(
           mode: _mode,
           initial: _email,
@@ -837,7 +857,7 @@ class _SetupFlowState extends State<SetupFlow> {
       SetupStep.history => FlowHistoryView(
           busy: _busy,
           onBack: _back,
-          onSkip: () => _go(SetupStep.profile),
+          onSkip: () => _go(SetupStep.email),
           onChoose: _chooseExport,
         ),
       SetupStep.done => FlowDoneView(
@@ -1082,3 +1102,7 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
     );
   }
 }
+
+/// The three ways on from the story's last page: pair a band, bring data
+/// already kept elsewhere, or look around with neither.
+enum _Way { band, data, none }

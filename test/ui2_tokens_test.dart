@@ -658,7 +658,7 @@ const _notComponents = {
   // it, copied from the recorded reference flow. The account pages reopen
   // from My account and a reset link; nothing else uses them.
   'SetupFlow', 'AccountLaterScreen', 'NewPasswordScreen', 'FullTermsScreen',
-  'EnvelopeArt', 'PhoneNoticeArt', 'FlowWelcomeView', 'FlowEmailView',
+  'EnvelopeArt', 'PhoneNoticeArt', 'FlowWelcomeView', 'FlowStoryView', 'FlowEmailView',
   'FlowModeSwitch', 'FlowError', 'FlowCreatePasswordView', 'FlowLogInView',
   'FlowAccountHelp', 'FlowTermsView', 'FlowHealthView', 'FlowRow',
   'FlowHcSetupView', 'FlowSourceRow',
@@ -706,6 +706,10 @@ const _notComponents = {
   'SwAltSwipe',
   // Home's one-off "new in Locus" card.
   'PatternsNewsCard',
+  'SummaryHero',
+  'SummaryStatGrid',
+  'SummaryCard',
+  'SummaryCaption',
   // A set row's swipe-left Delete: only means anything around a live row.
   'SwipeToDelete',
   'SwCoachMark',

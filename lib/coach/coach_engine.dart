@@ -779,6 +779,9 @@ class CoachEngine {
     // Read before this message is kept, so it is not echoed back as news.
     final recent = CoachRecent.promptSection(await CoachRecent.lines(repo: api));
     await CoachRecent.said(shown ?? asked);
+    // Read once, before the first round: most questions are about these, and
+    // answering from them saves a whole tool round trip to the provider.
+    final snapshot = await _snapshot();
 
     // Auto model choice (opt-in): the model for this turn, from the message.
     final pair = config.autoModel
@@ -809,6 +812,7 @@ class CoachEngine {
             kChartLinkRule,
             if (memory.isNotEmpty) memory,
             if (recent.isNotEmpty) recent,
+            if (snapshot.isNotEmpty) snapshot,
             'Today is ${_today()}, yesterday was '
                 '${_dayBefore(_today())} (device-local dates; all day-keyed '
                 'data uses these local dates). "Today" and "yesterday" in '
@@ -875,27 +879,51 @@ class CoachEngine {
       _history.add({'role': 'assistant', 'content': content ?? '', 'tool_calls': toolCalls, ...responseState});
 
       var asks = 0;
-      for (final tcRaw in toolCalls) {
-        final tc = tcRaw as Map;
-        final id = tc['id']?.toString() ?? '';
-        final fn = (tc['function'] as Map?) ?? const {};
-        final name = fn['name']?.toString() ?? '';
-        Map<String, dynamic> args = {};
-        try {
-          final a = fn['arguments'];
-          if (a is String && a.isNotEmpty) {
-            args = jsonDecode(a) as Map<String, dynamic>;
-          } else if (a is Map) {
-            args = a.cast<String, dynamic>();
-          }
-        } catch (_) {}
-
-        onStatus(_statusFor(name, args));
-        final result = name == 'ask_user' && asks++ > 0
-            ? 'One question at a time: this one was not asked. Wait for the '
-                'answer to the first.'
-            : await _runTool(name, args,
-                onItem: emit, confirm: confirm, ask: ask);
+      final calls = [
+        for (final tcRaw in toolCalls)
+          () {
+            final tc = tcRaw as Map;
+            final fn = (tc['function'] as Map?) ?? const {};
+            Map<String, dynamic> args = {};
+            try {
+              final a = fn['arguments'];
+              if (a is String && a.isNotEmpty) {
+                args = jsonDecode(a) as Map<String, dynamic>;
+              } else if (a is Map) {
+                args = a.cast<String, dynamic>();
+              }
+            } catch (_) {}
+            return (
+              id: tc['id']?.toString() ?? '',
+              name: fn['name']?.toString() ?? '',
+              args: args,
+            );
+          }(),
+      ];
+      // Reads that change nothing run at once: a turn that asks for three
+      // queries waits for the slowest, not the sum. Anything that draws,
+      // asks or acts keeps its order.
+      final results = calls.length > 1 && calls.every((c) => _readOnly.contains(c.name))
+          ? await Future.wait([
+              for (final c in calls)
+                _runTool(c.name, c.args,
+                    onItem: emit, confirm: confirm, ask: ask),
+            ])
+          : null;
+      if (results != null) onStatus(_statusFor(calls.first.name, calls.first.args));
+      for (var k = 0; k < calls.length; k++) {
+        final (:id, :name, :args) = calls[k];
+        String result;
+        if (results != null) {
+          result = results[k];
+        } else {
+          onStatus(_statusFor(name, args));
+          result = name == 'ask_user' && asks++ > 0
+              ? 'One question at a time: this one was not asked. Wait for the '
+                  'answer to the first.'
+              : await _runTool(name, args,
+                  onItem: emit, confirm: confirm, ask: ask);
+        }
         if (name == 'ask_user' && result.startsWith('The person ')) {
           afterAsk = true;
         }
@@ -917,9 +945,20 @@ class CoachEngine {
   // code-field styling), not a chart. Detect a chart/render JSON payload inside
   // any fence and draw it as a real figure instead; leave real code fences (rare,
   // the coach is told never to write code) or non-figure JSON untouched.
-  static void _emitAssistantText(String raw, void Function(CoachItem) emit,
+  void _emitAssistantText(String raw, void Function(CoachItem) emit,
       {String? model}) {
-    final (content, replies) = splitReplies(raw);
+    final (said, replies) = splitReplies(raw);
+    // A fast model sometimes WRITES the render call instead of making it:
+    // `[render:line{title: "…", data: {query: 3, …}}]`. Take it out of the
+    // text and draw it through the same checks the tool goes through.
+    final tagged = <CoachItem>[];
+    final content = said.replaceAllMapped(_renderTag, (m) {
+      final args = parseRenderTag(m.group(0)!);
+      if (args == null) return '';
+      final figure = _figures.prepare(args);
+      if (figure.spec != null) tagged.add(CoachItem.render(figure.spec!));
+      return '';
+    });
     final fence = RegExp(r'```[a-zA-Z0-9_-]*\n([\s\S]*?)```');
     final figures = <CoachItem>[];
     final cleaned = content.replaceAllMapped(fence, (m) {
@@ -944,8 +983,88 @@ class CoachEngine {
       return m.group(0) ?? '';
     }).trim();
     if (cleaned.isNotEmpty) emit(CoachItem.assistant(cleaned, replies: replies, model: model));
-    for (final f in figures) {
+    for (final f in [...tagged, ...figures]) {
       emit(f);
+    }
+  }
+
+  /// Tools that only read, safe to run side by side.
+  static const _readOnly = {
+    'run_sql', 'get_today', 'get_health', 'get_intraday', 'get_nutrition',
+    'get_medications', 'get_app_state', 'get_ecg_reading', 'web_search',
+    'read_web_page',
+  };
+
+  /// Today's headline and the last 30 days, read for the prompt; empty when
+  /// they cannot be read (the coach then fetches as before).
+  Future<String> _snapshot() async {
+    try {
+      final today = jsonEncode(todayHeadlineOf(await api.getToday()));
+      List<Map<String, Object?>>? rows;
+      final out = await CoachDb.runCoachSql(
+          "SELECT date, readiness, sleep_min, strain, hrv, resting_hr, steps "
+          "FROM v_daily WHERE date >= date('now', 'localtime', '-30 day') "
+          'ORDER BY date',
+          today: await _todayReadiness(),
+          onRows: (r) => rows = r);
+      final days = _figures.noteQuery(out, rows);
+      return 'ALREADY READ FOR THIS TURN — answer from these when they cover '
+          'the question, and call a tool only for anything else. Today: '
+          '${_figures.note(today)}\nThe last 30 days (v_daily; draw it with '
+          'render and its query_id, no new query needed): $days';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static final _renderTag = RegExp(r'\[\s*render\s*:\s*[a-z_]+\s*\{[\s\S]*?\}\s*\]');
+
+  /// The args of a render call a model wrote as text,
+  /// `[render:line{title: "Recovery", data: {query: 3}}]`, with or without
+  /// quoted keys; null when it does not read as one. Public for tests.
+  static Map<String, dynamic>? parseRenderTag(String tag) {
+    final m = RegExp(r'^\[\s*render\s*:\s*([a-z_]+)\s*(\{[\s\S]*\})\s*\]$')
+        .firstMatch(tag.trim());
+    if (m == null) return null;
+    // Quote bare keys, outside strings only.
+    final src = m.group(2)!;
+    final out = StringBuffer();
+    String? quote;
+    for (var i = 0; i < src.length; i++) {
+      final ch = src[i];
+      if (quote != null) {
+        if (ch == r'\' && i + 1 < src.length) {
+          out
+            ..write(ch)
+            ..write(src[++i]);
+        } else if (ch == quote) {
+          out.write('"');
+          quote = null;
+        } else {
+          out.write(ch == '"' ? r'\"' : ch);
+        }
+        continue;
+      }
+      if (ch == '"' || ch == "'") {
+        quote = ch;
+        out.write('"');
+        continue;
+      }
+      final key = RegExp(r'[A-Za-z_][A-Za-z0-9_]*(?=\s*:)').matchAsPrefix(src, i);
+      final prev = src.substring(0, i).trimRight();
+      if (key != null && (prev.endsWith('{') || prev.endsWith(','))) {
+        out.write('"${key.group(0)}"');
+        i += key.group(0)!.length - 1;
+        continue;
+      }
+      out.write(ch);
+    }
+    try {
+      final j = jsonDecode(out.toString());
+      if (j is! Map) return null;
+      return {...j.cast<String, dynamic>(), 'type': m.group(1)};
+    } catch (_) {
+      return null;
     }
   }
 

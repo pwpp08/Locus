@@ -63,4 +63,24 @@ void main() {
     expect(spans.map((s) => s['activity']), [null, 'walk']);
     expect(spans.every((s) => s['source'] == LocalDb.kStepSourceBand), isTrue);
   });
+
+  test("a phone-counted day carries the band's motion estimate", () async {
+    const day = '2026-03-11';
+    await LocalDb.putDayResult(
+      dayId: day,
+      algoVersion: kAlgoVersion,
+      payloadJson: jsonEncode({
+        'steps': {
+          'value': 4200,
+          'source': 'phone',
+          'band_motion': {'value': 3900, 'method': 'band_motion_v1'},
+        },
+      }),
+      windowJson: '{}',
+      finalized: true,
+    );
+    final out = await LocalRepositoryImpl(getProfileMap: () => null)
+        .getDaySteps(day);
+    expect((out['band_motion'] as Map)['value'], 3900);
+  });
 }

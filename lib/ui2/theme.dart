@@ -812,6 +812,8 @@ class F {
       fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -.1);
   /// The phase timer inside the ring.
   static final swRing = n48.copyWith(fontSize: 42, letterSpacing: -.5);
+  // The strain figure inside a finished session's ring.
+  static final summaryStrain = n48.copyWith(fontSize: 54);
   /// The phase's name above the timer (WARMUP, ACTIVE), a zone's name under
   /// the strip, the figures in the set card and the keypad's digits.
   static final swRingName = caps.copyWith(
@@ -3710,6 +3712,8 @@ class OV {
   static const r = BorderRadius.all(Radius.circular(8));
   static const rCard = BorderRadius.all(Radius.circular(12));
 
+  // The story pages' headline: "You sleep."
+  static final storyTitle = title.copyWith(fontSize: 34);
   static const _f = F.family;
   static const title = TextStyle(
       fontFamily: _f,

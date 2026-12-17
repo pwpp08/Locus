@@ -363,7 +363,9 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
             ),
           ),
           // ── where you are, on a dark map, when the phone knows ──
-          if (_here != null && rest == null)
+          // A map only for an activity that records a route: a lift has
+          // nowhere to go.
+          if (_here != null && rest == null && routeable)
             Positioned(
               left: 0,
               right: 0,

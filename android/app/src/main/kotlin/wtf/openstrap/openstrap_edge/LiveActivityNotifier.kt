@@ -123,7 +123,6 @@ object LiveActivityNotifier {
     @Volatile private var strength: StrengthSet? = null
     private var wordmark: Bitmap? = null
     private var channel: MethodChannel? = null
-    private val pictures = HashMap<String, Bitmap?>()
 
     const val ACTION_COMPLETE_SET = "wtf.openstrap.openstrap_edge.COMPLETE_SET"
     const val ACTION_STEP = "wtf.openstrap.openstrap_edge.STEP_SET"
@@ -529,6 +528,7 @@ object LiveActivityNotifier {
      * screen without unlocking; an activity action would ask for the PIN.
      */
     private fun strengthCard(ctx: Context, s: Session, f: Frame, st: StrengthSet): Notification {
+        ensureStrengthChannel(ctx)
         val done = PendingIntent.getBroadcast(
             ctx, 3,
             Intent(ctx, LiveActionReceiver::class.java).setAction(ACTION_COMPLETE_SET),
@@ -541,28 +541,37 @@ object LiveActivityNotifier {
                 .putExtra(EXTRA_REPS, dReps).putExtra(EXTRA_LOAD, dLoad),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val pic = picture(ctx, st.image)
+        val unit = if (st.imperial) "lb" else "kg"
+        fun steppers(v: RemoteViews) {
+            v.setTextViewText(R.id.reps, st.reps.toString())
+            v.setTextViewText(R.id.kg, loadText(st))
+            v.setOnClickPendingIntent(R.id.reps_down, stepIntent(4, -1, 0))
+            v.setOnClickPendingIntent(R.id.reps_up, stepIntent(5, 1, 0))
+            v.setOnClickPendingIntent(R.id.kg_down, stepIntent(6, 0, -1))
+            v.setOnClickPendingIntent(R.id.kg_up, stepIntent(7, 0, 1))
+        }
         val big = RemoteViews(ctx.packageName, R.layout.strength_card)
         big.setTextViewText(R.id.name, st.name)
         big.setTextViewText(R.id.set, st.set)
-        big.setTextViewText(R.id.reps, st.reps.toString())
-        big.setTextViewText(R.id.kg, loadText(st))
         big.setTextViewText(R.id.kg_label, if (st.imperial) "WEIGHT (LB)" else "WEIGHT (KG)")
-        if (pic != null) big.setImageViewBitmap(R.id.picture, pic)
-        big.setOnClickPendingIntent(R.id.reps_down, stepIntent(4, -1, 0))
-        big.setOnClickPendingIntent(R.id.reps_up, stepIntent(5, 1, 0))
-        big.setOnClickPendingIntent(R.id.kg_down, stepIntent(6, 0, -1))
-        big.setOnClickPendingIntent(R.id.kg_up, stepIntent(7, 0, 1))
+        steppers(big)
+        // Folded — which is how the lock screen shows it — the card still
+        // carries the steppers and a Done, so nothing needs opening.
+        val small = RemoteViews(ctx.packageName, R.layout.strength_card_small)
+        small.setTextViewText(R.id.title, "${st.name} · ${st.set}")
+        steppers(small)
+        small.setTextViewText(R.id.kg, "${loadText(st)} $unit")
+        small.setOnClickPendingIntent(R.id.done, done)
 
         val line = "${st.set} – " +
-            (if (st.kg == null) "" else "${loadText(st)} ${if (st.imperial) "lb" else "kg"} × ") +
+            (if (st.kg == null) "" else "${loadText(st)} $unit × ") +
             "${st.reps} ${if (st.reps == 1) "rep" else "reps"}"
-        val b = NotificationCompat.Builder(ctx, CHANNEL_ID)
+        fun builder() = NotificationCompat.Builder(ctx, STRENGTH_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_live_heart)
             .setContentTitle(st.name)
             .setContentText(line)
-            // Folded it is the system's two lines; unfolded, the steppers.
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(small)
             .setCustomBigContentView(big)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -579,38 +588,30 @@ object LiveActivityNotifier {
                     .setAuthenticationRequired(false)
                     .build(),
             )
-        pic?.let { b.setLargeIcon(it) }
-        return b.build()
+        // A lock screen set to hide notification content shows the public
+        // version instead of "Contents hidden": it is the same card, since a
+        // set and its weight are nothing to hide.
+        return builder().setPublicVersion(builder().build()).build()
     }
 
-    /** The exercise's bundled picture, cropped to a circle on white; null
-     *  when it has none or it cannot be read. Kept once read. */
-    private fun picture(ctx: Context, asset: String?): Bitmap? {
-        if (asset == null) return null
-        if (pictures.containsKey(asset)) return pictures[asset]
-        val out = try {
-            ctx.assets.open("flutter_assets/$asset").use { BitmapFactory.decodeStream(it) }?.let { src ->
-                val side = min(src.width, src.height)
-                val size = dp(ctx, 64f).roundToInt()
-                val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                p.color = Color.WHITE
-                c.drawCircle(size / 2f, size / 2f, size / 2f, p)
-                p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
-                val from = android.graphics.Rect(
-                    (src.width - side) / 2, (src.height - side) / 2,
-                    (src.width + side) / 2, (src.height + side) / 2,
-                )
-                c.drawBitmap(src, from, RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
-                bmp
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "picture: $e")
-            null
-        }
-        pictures[asset] = out
-        return out
+    private const val STRENGTH_CHANNEL_ID = "strength_set"
+
+    /** The strength card's own channel: high, so the lock screen shows it in
+     *  full rather than among the silent ones, and public there. Silent, and
+     *  it alerts once (setOnlyAlertOnce), so a set change never buzzes. */
+    private fun ensureStrengthChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(STRENGTH_CHANNEL_ID) != null) return
+        val ch = NotificationChannel(
+            STRENGTH_CHANNEL_ID, "Strength sets", NotificationManager.IMPORTANCE_HIGH,
+        )
+        ch.description = "The set you are on, with reps, weight and Complete Set"
+        ch.setSound(null, null)
+        ch.enableVibration(false)
+        ch.setShowBadge(false)
+        ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(ch)
     }
 
     // ── the two figures under the track ──────────────────────────────────

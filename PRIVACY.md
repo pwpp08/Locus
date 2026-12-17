@@ -142,9 +142,11 @@ so to be specific about it:
   included in anonymous diagnostics, and it is not sent to your AI Coach
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
-- **No map tiles are fetched.** A route is drawn on your phone from your own
-  points, against no basemap. The App does not contact a tile provider, so
-  opening a route tells nobody which part of the world you are looking at.
+- **Map tiles are off until you turn them on.** With map tiles allowed, the
+  map behind a route or the start screen loads its tiles from OpenFreeMap
+  (live maps) and OpenStreetMap (share pictures). A tile request tells that
+  server which area is on screen, never your route or who you are. With map
+  tiles off, a route is drawn on its own, against no basemap.
 - **The one exception is you.** If you tap Share on a workout, the image you
   are shown includes a picture of your route, and whatever you send it to
   receives it. That is your choice, you see the image before it is sent, and it

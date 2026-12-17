@@ -18,6 +18,7 @@
 // come from elsewhere (`workout_route`, `strength_set`) or not at all, and the
 // screen has to be honest about it without falling apart.
 
+import 'summary_overview.dart';
 import '../../state/duration_format.dart';
 import '../../l10n/display_text.dart';
 import '../../state/locale_controller.dart';
@@ -1154,46 +1155,28 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         ),
         const SizedBox(height: S.x5),
       ],
-      // ONE flexible child. A `Flexible` hero next to a `Spacer` split the row
-      // by flex, so the headline got half the width whatever it said, and a
-      // 1,500 m swim printed '1,…' at 2x text. The privacy pill keeps its
-      // natural width; the hero takes the rest and, like the share card's,
-      // scales down rather than truncating — a cut-off measurement is not a
-      // measurement.
-      Row(children: [
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(hero.$1,
-                      style: F.n48.copyWith(color: p.ink), maxLines: 1),
-                  if (hero.$2.isNotEmpty) ...[
-                    const SizedBox(width: S.x2),
-                    Text(hero.$2, style: F.body.copyWith(color: p.ink3)),
-                  ],
-                ]),
-          ),
-        ),
-        if (r.private) ...[
-          const SizedBox(width: S.x3),
-          Pill(l?.activitySummaryPrivate ?? 'Private', C.n500,
+      if (r.private) ...[
+        Align(
+          alignment: Alignment.centerRight,
+          child: Pill(l?.activitySummaryPrivate ?? 'Private', C.n500,
               icon: LucideIcons.lock),
-        ],
-      ]),
-      const SizedBox(height: S.x1),
-      Text(hero.$3, style: F.cap.copyWith(color: p.ink2)),
-      const SizedBox(height: S.x5),
+        ),
+        const SizedBox(height: S.x2),
+      ],
+      // The strain ring, and the three figures every session has under it.
+      SummaryHero(
+        strain: r.strain,
+        color: C.dialStrain,
+        figures: _headline(c),
+      ),
+      const SizedBox(height: S.x6),
       ..._definingObject(c, p),
-      const SizedBox(height: S.x5),
-      SessionStats(r),
+      if (_definingObject(c, p).isNotEmpty) const SizedBox(height: S.x3),
+      SummaryStatGrid(_gridFigures(c, hero)),
       ..._loadSplit(p),
       // TS-09 — directly under the measurements, because that is what it is
       // being asked against, and directly where the answer lands: once rated,
-      // this card is gone and 'Your rating' is the last row of the card above.
+      // this card is gone and 'Your rating' joins the figures above.
       if (_askRpe) ...[
         const SizedBox(height: S.x3),
         _rpePrompt(p),
@@ -1207,29 +1190,64 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     ];
   }
 
+  /// The three figures under the ring: time, average heart rate, calories.
+  /// A missing one is `--` in its slot, never left out: the row keeps its
+  /// shape session to session.
+  List<SummaryFigure> _headline(BuildContext c) => [
+        (label: uiText(c, 'Time'), value: hms(r.duration), unit: ''),
+        (
+          label: uiText(c, 'Avg HR'),
+          value: r.avgHr == null ? '--' : '${r.avgHr}',
+          unit: r.avgHr == null ? '' : 'bpm',
+        ),
+        (
+          label: uiText(c, 'Calories'),
+          value: r.calories == null ? '--' : grouped(r.calories!),
+          unit: r.calories == null ? '' : 'kcal',
+        ),
+      ];
+
+  /// Everything else the session measured: its own headline (a volume, a
+  /// distance) first, then the stats the ring and the row above do not show.
+  List<SummaryFigure> _gridFigures(
+      BuildContext c, (String, String, String) hero) {
+    const shown = {'Time', 'Avg HR', 'Calories', 'Strain'};
+    final elapsed = hero.$1 == hms(r.duration) && hero.$2.isEmpty;
+    return [
+      if (!elapsed)
+        (
+          // A distance is named as one; the hero's caption under a run is
+          // the activity's name, which the bar above already says.
+          label: arch == Arch.strength ? hero.$3 : uiText(c, 'Distance'),
+          value: hero.$1,
+          unit: hero.$2,
+        ),
+      for (final st in sessionStats(r, _u))
+        if (!shown.contains(st.$1))
+          () {
+            final (value, unit) = splitStatUnit(st.$2);
+            return (
+              label: uiText(c, st.$1),
+              value: value,
+              unit: unit == null ? '' : uiText(c, unit),
+            );
+          }(),
+    ];
+  }
+
   /// What the numbers on this screen were made of. The calorie sentence is
   /// always here; the step one joins it whenever a count is on the card,
   /// because a step row that does not name its sensor is weaker than the day
   /// screens beside it, which have named theirs all along.
   Widget _basisNote(P p) {
     final l = AppLocalizations.of(context);
-    return Surface(
-      elevation: 0,
-      color: p.card2,
-      child: Row(children: [
-        Expanded(
-          child: Text(
-              [
-                _calorieBasis(),
-                if (r.stepsCounted != null)
-                  l?.activitySummaryStepsBasis ??
-                      "Steps came from the strap's own motion sensor, which "
-                          'only counts them on foot.',
-              ].join(' '),
-              style: F.cap.copyWith(color: p.ink3, height: 1.5)),
-        ),
-      ]),
-    );
+    return SummaryCaption([
+      _calorieBasis(),
+      if (r.stepsCounted != null)
+        l?.activitySummaryStepsBasis ??
+            "Steps came from the strap's own motion sensor, which "
+                'only counts them on foot.',
+    ].join(' '));
   }
 
   /// What the calorie figure was actually made of — or why there isn't one.
@@ -1749,15 +1767,6 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     );
   }
 
-  /// The zone split: one row per zone with its range and minutes.
-  Widget _zoneFrame(P p) => ZoneRows(
-        r.zoneMinutes,
-        lowerBpm: r.zoneLowerBpm,
-        title: AppLocalizations.of(context)?.activitySummaryTimeInZonesTitle ??
-            'Time in zones',
-        footnote: zonesWhy(r.zoneSource, r.zoneMaxHr, AppLocalizations.of(context)),
-      );
-
   // ─────────── ARCHETYPE BODY ───────────
   List<Widget> _body(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
@@ -1766,10 +1775,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         final top = r.strength.topSet;
         final rm = oneRepMax(top);
         return [
-          if (top != null)
-            Section(
-              l?.activitySummaryTopSet ?? 'Top set',
-              Surface(
+          if (top != null) ...[
+            const SizedBox(height: S.x3),
+            SummaryCard(
+                title: l?.activitySummaryTopSet ?? 'Top set',
                 child: Row(children: [
                   Container(
                     width: 40,
@@ -1822,8 +1831,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                       ),
                     ),
                 ]),
-              ),
             ),
+          ],
           if (r.strength.hasUnloadedSets)
             Padding(
               padding: const EdgeInsets.only(top: S.x4),
@@ -1895,23 +1904,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (share == null) return const [];
     return [
       const SizedBox(height: S.x3),
-      Surface(child: LoadSplitBar(muscular: share)),
+      SummaryCard(
+          title: 'Where the effort went',
+          child: LoadSplitBar(muscular: share)),
       const SizedBox(height: S.x2),
-      Text(
+      const SummaryCaption(
           'Cardio is what your heart did. Muscular is the load from lifting, '
-          'estimated from how long you worked.',
-          textAlign: TextAlign.center,
-          style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+          'estimated from how long you worked.'),
     ];
   }
 
   List<Widget> _zoneSection(P p) => r.zoneMinutes.length != 5
       ? const []
       : [
-          Section(
-              AppLocalizations.of(context)?.activitySummaryHeartRateZones ??
-                  'Heart-rate zones',
-              Surface(child: _zoneFrame(p))),
+          const SizedBox(height: S.x3),
+          SummaryCard(
+            title: AppLocalizations.of(context)?.activitySummaryHeartRateZones ??
+                'Heart-rate zones',
+            child: ZoneRows(
+              r.zoneMinutes,
+              lowerBpm: r.zoneLowerBpm,
+              footnote: zonesWhy(
+                  r.zoneSource, r.zoneMaxHr, AppLocalizations.of(context)),
+            ),
+          ),
         ];
 
   /// [v] is always in kg (storage unit); [_u] converts + rounds for display

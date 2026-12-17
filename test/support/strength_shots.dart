@@ -33,19 +33,20 @@ Future<void> loadShotFonts() async {
 String? get shotsOut => Platform.environment['SHOTS_OUT'];
 
 Future<void> shot(WidgetTester t, String name, Widget page,
-    {double top = 59, double bottom = 34, double keyboard = 0, int settle = 0}) async {
+    {double top = 59, double bottom = 34, double keyboard = 0, int settle = 0,
+    double height = 852}) async {
   final out = shotsOut;
   if (out == null) return;
   Directory(out).createSync(recursive: true);
   await loadShotFonts();
   final key = GlobalKey();
-  t.view.physicalSize = const Size(393, 852);
+  t.view.physicalSize = Size(393, height);
   t.view.devicePixelRatio = 1;
   await t.pumpWidget(RepaintBoundary(
     key: key,
     child: MediaQuery(
       data: MediaQueryData(
-          size: const Size(393, 852),
+          size: Size(393, height),
           padding: EdgeInsets.only(top: top, bottom: bottom),
           viewInsets: EdgeInsets.only(bottom: keyboard)),
       child: MaterialApp(
