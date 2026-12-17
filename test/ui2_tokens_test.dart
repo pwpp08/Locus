@@ -543,6 +543,8 @@ const _notComponents = {
   'RecordsHero', 'OneRmLine',
   // "I feel ill" on Home (illness_mode_test).
   'IllnessHomeCard', 'IllnessCardView',
+  // Home's "What stood out" card and its bar (stood_out_test).
+  'StoodOutCard', 'StoodOutBar',
   // The goal app blocker: its settings page and the screen a blocked app
   // opens to (app_blocker_test renders the view).
   'AppBlockerSettings', 'AppBlockedScreen', 'AppBlockedView',
