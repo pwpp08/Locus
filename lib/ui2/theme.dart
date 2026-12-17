@@ -3381,6 +3381,10 @@ class Motion {
   /// One band of light across Home's loading blocks ([HomeSkeleton]).
   static const skeleton = Duration(milliseconds: 1200);
 
+  /// How long one page of the year in review stands before it turns: a
+  /// reading time, not an animation, so reduced motion leaves it alone.
+  static const story = Duration(seconds: 7);
+
   /// The least time "Analyzing…" shows on an opened review, even when the
   /// answer is already kept: long enough to be read as the coach working.
   static const analyzeMin = Duration(milliseconds: 2600);

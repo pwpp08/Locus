@@ -155,6 +155,11 @@ class LabAnalyzer {
           if (t.name.trim().isEmpty && r.name.isNotEmpty) {
             next = next.copyWith(name: r.name);
           }
+          // The collection date printed on the report wins over the day of
+          // the upload, which is only the form's default.
+          if (labDateToUse(r.date, t.takenOn, t.createdAt) case final d?) {
+            next = next.copyWith(takenOn: d);
+          }
         }
       } catch (e) {
         debugPrint('[labs] read failed: $e');
@@ -165,6 +170,22 @@ class LabAnalyzer {
       bumpHormonal();
     }());
   }
+}
+
+/// The report's printed collection date, when it should replace [takenOn]:
+/// a real past date, and [takenOn] still the upload day's default (the day
+/// [createdAt], seconds or milliseconds, fell on). A date the user picked
+/// stays.
+String? labDateToUse(String printed, String takenOn, int createdAt) {
+  final d = DateTime.tryParse(printed);
+  if (d == null || printed.length != 10) return null;
+  final today = DateTime.now();
+  if (d.isAfter(today) || d.year < 1990) return null;
+  final ms = createdAt > 100000000000 ? createdAt : createdAt * 1000;
+  final made = DateTime.fromMillisecondsSinceEpoch(ms);
+  final madeDay = '${made.year.toString().padLeft(4, '0')}-'
+      '${made.month.toString().padLeft(2, '0')}-${made.day.toString().padLeft(2, '0')}';
+  return takenOn == madeDay && printed != takenOn ? printed : null;
 }
 
 /// Why a test in review has no values, from the marker left on its file name.

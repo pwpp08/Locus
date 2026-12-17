@@ -545,6 +545,9 @@ const _notComponents = {
   'IllnessHomeCard', 'IllnessCardView',
   // Home's "What stood out" card and its bar (stood_out_test).
   'StoodOutCard', 'StoodOutBar',
+  // Year in review, the health report and Reports' doors (year_review_test,
+  // health_report_test).
+  'YearReviewScreen', 'YearCard', 'HealthReportPicker', 'ReportDoor',
   // The goal app blocker: its settings page and the screen a blocked app
   // opens to (app_blocker_test renders the view).
   'AppBlockerSettings', 'AppBlockedScreen', 'AppBlockedView',

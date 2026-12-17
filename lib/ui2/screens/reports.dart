@@ -21,6 +21,8 @@ import 'home/home_data.dart'
     show monthName, monthShortName, recoveryColor, weekdayShortName;
 import 'home_screen.dart' show openDayOnHome, repoOf;
 import 'trend_view.dart' show shiftDay;
+import 'health_report_sheet.dart' show openHealthReport;
+import 'year_review.dart' show YearReviewScreen;
 
 /// Every series a report reads, per local day.
 Future<Map<String, Map<String, double>>> loadReportSeries(
@@ -144,6 +146,30 @@ class _ReportsScreenState extends State<ReportsScreen> {
       title: 'Reports',
       children: [
         const SizedBox(height: S.half),
+        Row(children: [
+          Expanded(
+            child: ReportDoor(
+              icon: LucideIcons.calendarHeart,
+              tint: C.lavender,
+              title: 'Your year',
+              sub: 'The last 365 days',
+              onTap: () => Navigator.of(c).push(MaterialPageRoute(
+                  fullscreenDialog: true,
+                  builder: (_) => const YearReviewScreen())),
+            ),
+          ),
+          const SizedBox(width: S.x2),
+          Expanded(
+            child: ReportDoor(
+              icon: LucideIcons.fileText,
+              tint: C.dialSleep,
+              title: 'Health report',
+              sub: 'A PDF for your doctor',
+              onTap: () => openHealthReport(c),
+            ),
+          ),
+        ]),
+        const SizedBox(height: S.x4),
         RangeSegments(
           const ['WEEKLY', 'MONTHLY'],
           _span.index,
@@ -170,6 +196,51 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ],
     );
   }
+}
+
+/// One of the two doors over the list: the year in review and the report.
+class ReportDoor extends StatelessWidget {
+  final IconData icon;
+  final Color tint;
+  final String title, sub;
+  final VoidCallback onTap;
+  const ReportDoor({
+    super.key,
+    required this.icon,
+    required this.tint,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) => Pressable(
+        onTap: onTap,
+        semanticLabel: '$title. $sub',
+        child: Container(
+          padding: const EdgeInsets.all(S.x3),
+          decoration: BoxDecoration(
+            color: DC.card,
+            borderRadius: R.rLg,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(DC.card, tint, .16)!, DC.card],
+            ),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: I.md, color: tint),
+            const SizedBox(height: S.x3),
+            Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.body.copyWith(color: DC.ink, fontWeight: FontWeight.w600)),
+            Text(sub,
+                maxLines: 2,
+                style: F.cap.copyWith(color: DC.ink2)),
+          ]),
+        ),
+      );
 }
 
 class _GroupHeading extends StatelessWidget {
