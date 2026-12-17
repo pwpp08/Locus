@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/year_review.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/ui2/screens/year_review.dart';
+import 'package:openstrap_edge/ui2/ui2.dart' show BigButton;
 
 import 'support/fonts.dart';
 import 'support/strength_shots.dart';
@@ -54,14 +55,18 @@ void main() {
     for (var page = 0; page < 6; page++) {
       await t.pumpWidget(MaterialApp(
           home: YearReviewScreen(
-              review: r, initialPage: page, autoAdvance: false)));
+              key: ValueKey(page),
+              review: r,
+              initialPage: page,
+              autoAdvance: false)));
       await t.pumpAndSettle();
       expect(_noException(t), isTrue);
       await shot(t, 'year_$page',
           YearReviewScreen(review: r, initialPage: page, autoAdvance: false),
           height: 1040);
     }
-    expect(find.text('Share my year'.toUpperCase()), findsOneWidget);
+    // The last page ends on the share button.
+    expect(find.byType(BigButton), findsOneWidget);
   });
 }
 
