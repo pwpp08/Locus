@@ -127,8 +127,8 @@ class IllnessCardView extends StatelessWidget {
               width: S.x10,
               height: S.x10,
               decoration:
-                  BoxDecoration(color: p.wash(C.rose), shape: BoxShape.circle),
-              child: Icon(LucideIcons.thermometer, size: I.md, color: C.rose),
+                  BoxDecoration(color: p.ink.withValues(alpha: .1), shape: BoxShape.circle),
+              child: Icon(LucideIcons.thermometer, size: I.md, color: p.ink),
             ),
             const SizedBox(width: S.x3),
             Expanded(
@@ -155,7 +155,7 @@ class IllnessCardView extends StatelessWidget {
                   builder: (c, v, _) => Container(
                     height: S.x1,
                     decoration: BoxDecoration(
-                      color: Color.lerp(p.line, C.rose, v),
+                      color: Color.lerp(p.line, p.ink, v),
                       borderRadius: R.rSm,
                     ),
                   ),

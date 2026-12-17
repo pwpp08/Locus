@@ -94,9 +94,15 @@ class IllnessMode extends ChangeNotifier {
 
   /// The last ill day, for the derivation (read straight from prefs: it runs
   /// before any screen has loaded this object). Null when not ill today.
+  /// Never throws: a derive with no preferences to read (a bare isolate, a
+  /// test without the binding) is simply not ill.
   static Future<String?> untilForDerive() async {
-    final u = (await SharedPreferences.getInstance()).getString(_kUntil);
-    return u != null && todayLabel().compareTo(u) <= 0 ? u : null;
+    try {
+      final u = (await SharedPreferences.getInstance()).getString(_kUntil);
+      return u != null && todayLabel().compareTo(u) <= 0 ? u : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// The line the coach is given while the mode runs, else null.
