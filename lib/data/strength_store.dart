@@ -212,7 +212,8 @@ class StrengthStore {
     final db = await LocalDb.instance;
     final rows = await db.rawQuery('''
       SELECT s.session_id AS session, s.exercise_key AS key, s.reps AS reps,
-             s.load_kg AS kg, COALESCE(s.at_ts, ss.start_ts) AS ts
+             s.load_kg AS kg, COALESCE(s.at_ts, ss.start_ts) AS ts,
+             s.kind AS kind
       FROM strength_set s
       LEFT JOIN sessions ss ON ss.id = s.session_id
     ''');
@@ -224,6 +225,7 @@ class StrengthStore {
           reps: (r['reps'] as num?)?.toInt(),
           kg: (r['kg'] as num?)?.toDouble(),
           ts: (r['ts'] as num?)?.toInt(),
+          kind: r['kind'] as String?,
         ),
     ];
   }

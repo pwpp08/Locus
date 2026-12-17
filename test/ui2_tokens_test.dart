@@ -539,6 +539,8 @@ const _notComponents = {
   // band_gestures_test.dart, at a real phone width, in both the has-native and
   // the native-unreachable state.
   'BandGestures', 'BandGesturesView',
+  // The exercise page's records card and its line (strength_records_test).
+  'RecordsHero', 'OneRmLine',
   // The goal app blocker: its settings page and the screen a blocked app
   // opens to (app_blocker_test renders the view).
   'AppBlockerSettings', 'AppBlockedScreen', 'AppBlockedView',

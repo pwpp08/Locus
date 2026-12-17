@@ -134,8 +134,15 @@ class LoggedSet {
   final int? restSec;
   final DateTime at;
 
+  /// Warm-up, working, drop or failure. Warm-ups never set a record.
+  final SetKind kind;
+
   const LoggedSet(this.exerciseKey, this.reps,
-      {this.loadKg, this.rpe, this.restSec, required this.at});
+      {this.loadKg,
+      this.rpe,
+      this.restSec,
+      required this.at,
+      this.kind = SetKind.working});
 
   /// Volume for this set, or null when the load was never recorded.
   double? get volume => loadKg == null ? null : loadKg! * reps;
@@ -191,7 +198,8 @@ class StrengthLog {
   LoggedSet? get topSet {
     LoggedSet? best;
     for (final s in sets) {
-      if (s.loadKg == null) continue;
+      // A warm-up is never the session's top set.
+      if (s.loadKg == null || s.kind == SetKind.warmup) continue;
       if (best == null ||
           s.loadKg! > best.loadKg! ||
           (s.loadKg == best.loadKg && s.reps > best.reps)) {
@@ -204,6 +212,44 @@ class StrengthLog {
   List<LoggedSet> forExercise(String key) =>
       [for (final s in sets) if (s.exerciseKey == key) s];
 }
+
+/// What a set was for, as a gym log marks it: a warm-up (W), a working set
+/// (numbered), a drop set (D) or a set taken to failure (F). Stored as
+/// [name] in `strength_set.kind`.
+enum SetKind {
+  working,
+  warmup,
+  drop,
+  failure;
+
+  static SetKind of(Object? s) => switch (s) {
+        'warmup' => SetKind.warmup,
+        'drop' => SetKind.drop,
+        'failure' => SetKind.failure,
+        _ => SetKind.working,
+      };
+
+  /// The letter in the set's number cell; null for a working set, which
+  /// shows its number.
+  String? get letter => switch (this) {
+        SetKind.working => null,
+        SetKind.warmup => 'W',
+        SetKind.drop => 'D',
+        SetKind.failure => 'F',
+      };
+
+  String get label => switch (this) {
+        SetKind.working => 'Working set',
+        SetKind.warmup => 'Warm-up',
+        SetKind.drop => 'Drop set',
+        SetKind.failure => 'To failure',
+      };
+}
+
+/// The estimated one-rep max of [s] for RECORDS: none for a warm-up, and
+/// none past 12 reps, where the Epley line stops meaning anything.
+double? recordOneRepMax(LoggedSet s) =>
+    s.kind == SetKind.warmup || s.reps > 12 ? null : oneRepMax(s);
 
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at

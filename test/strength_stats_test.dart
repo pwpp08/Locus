@@ -8,7 +8,7 @@ int _ts(int y, int m, int d, [int h = 10]) =>
     DateTime(y, m, d, h).millisecondsSinceEpoch ~/ 1000;
 
 LoggedRow _set(String session, String key, int reps, double? kg, int ts) =>
-    (session: session, key: key, reps: reps, kg: kg, ts: ts);
+    (session: session, key: key, reps: reps, kg: kg, ts: ts, kind: null);
 
 void main() {
   group('records', () {

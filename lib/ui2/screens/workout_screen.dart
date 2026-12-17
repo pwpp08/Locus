@@ -171,6 +171,7 @@ List<Map<String, Object?>> _setRows(List<LoggedSet> sets) {
         'rpe': s.rpe,
         'rest_sec': s.restSec,
         'at_ts': s.at.millisecondsSinceEpoch ~/ 1000,
+        'kind': s.kind.name,
       },
   ];
 }

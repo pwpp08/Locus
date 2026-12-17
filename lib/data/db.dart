@@ -1342,6 +1342,7 @@ class LocalDb {
     await _ensureWorkoutRouteSpeed(db);
     await _createWorkoutSplit(db);
     await _ensureBreathingWindowColumns(db);
+    await _ensureStrengthSetKind(db);
     // Self-skipping (one PRAGMA) unless the table really is still NOT NULL —
     // the same-version merged-build case this whole method exists for.
     await _relaxDecodedHrNull(db);
@@ -4985,6 +4986,11 @@ class LocalDb {
     await _addColumnIfMissing(db, 'breathing_session', 'post_rmssd', 'REAL');
   }
 
+  /// The set's type (warm-up, working, drop, failure) on an existing
+  /// `strength_set`. Additive, not a ladder rung, as the breathing columns.
+  static Future<void> _ensureStrengthSetKind(Database db) => _addColumnIfMissing(
+      db, 'strength_set', 'kind', "TEXT NOT NULL DEFAULT 'working'");
+
   /// strength_set / exercise_def — the sets a lift is made of.
   ///
   /// Nothing measures a bench press, so this is the one part of a workout the
@@ -5015,6 +5021,7 @@ class LocalDb {
         rest_sec INTEGER,
         at_ts INTEGER,
         note TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL DEFAULT 'working',
         PRIMARY KEY (session_id, seq)
       )
     ''');

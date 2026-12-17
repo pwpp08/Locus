@@ -197,6 +197,7 @@ class _LiveStrengthState extends State<LiveStrength> {
           restSec: (e['rest'] as num?)?.toInt(),
           at: DateTime.fromMillisecondsSinceEpoch(
               (e['at'] as num?)?.toInt() ?? 0),
+          kind: SetKind.of(e['kind']),
         ));
         // A draft from before rows were tracked: in order.
         final n = perRow[k] = (perRow[k] ?? 0) + 1;
@@ -254,6 +255,7 @@ class _LiveStrengthState extends State<LiveStrength> {
           'rpe': logged[i].rpe,
           'rest': logged[i].restSec,
           'at': logged[i].at.millisecondsSinceEpoch,
+          'kind': logged[i].kind.name,
         },
     ]);
     _persistPlan();
@@ -386,7 +388,8 @@ class _LiveStrengthState extends State<LiveStrength> {
             for (final e in list)
               if (e is Map)
                 _SetRow((e['reps'] as num?)?.toInt() ?? 8,
-                    (e['kg'] as num?)?.toDouble()),
+                    (e['kg'] as num?)?.toDouble(),
+                    SetKind.of(e['kind'])),
           ];
         }
         final prev = widget.history[k]?.previous;
@@ -404,7 +407,10 @@ class _LiveStrengthState extends State<LiveStrength> {
     LiveDraft.current?.put('planned', {
       if (all is Map) ...all,
       for (final e in _rows.entries)
-        e.key: [for (final r in e.value) {'reps': r.reps, 'kg': r.kg}],
+        e.key: [
+          for (final r in e.value)
+            {'reps': r.reps, 'kg': r.kg, 'kind': r.kind.name},
+        ],
     });
     _notice();
   }
@@ -461,7 +467,8 @@ class _LiveStrengthState extends State<LiveStrength> {
       logged.add(LoggedSet(a.key, r.reps,
           loadKg: r.kg,
           restSec: prior == null ? null : now.difference(prior).inSeconds,
-          at: now));
+          at: now,
+          kind: r.kind));
       _loggedRow.add(a.row);
       _active = null;
       _setStartedAt = null;
@@ -470,6 +477,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     });
     _persistRows();
     _persist();
+    _feelPr();
     _advanceIfDone(a.key);
   }
 
@@ -507,7 +515,8 @@ class _LiveStrengthState extends State<LiveStrength> {
       logged.add(LoggedSet(k, row.reps,
           loadKg: row.kg,
           restSec: prior == null ? null : now.difference(prior).inSeconds,
-          at: now));
+          at: now,
+          kind: row.kind));
       _loggedRow.add(r);
       index = plan.indexOf(k);
       if (_active == null) {
@@ -517,6 +526,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     });
     _persistRows();
     _persist();
+    _feelPr();
     _advanceIfDone(k);
   }
 
@@ -761,7 +771,11 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (i >= 0) {
       final old = logged[i];
       logged[i] = LoggedSet(old.exerciseKey, row.reps,
-          loadKg: row.kg, rpe: old.rpe, restSec: old.restSec, at: old.at);
+          loadKg: row.kg,
+          rpe: old.rpe,
+          restSec: old.restSec,
+          at: old.at,
+          kind: row.kind);
       _persist();
     }
     _persistRows();
@@ -1246,6 +1260,83 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   /// SET · REPS · WEIGHT · ✓: the set being lifted is outlined; a done one is
   /// tinted with its tick filled, and tapping the tick takes it back.
+  /// Whether logged set [i] beat this lift's best estimated one-rep max:
+  /// the history's best and every earlier set of this session. A lift never
+  /// logged before has nothing to beat, so its first set is no record.
+  bool _isPr(int i) {
+    final s = logged[i];
+    final v = recordOneRepMax(s);
+    if (v == null) return false;
+    final h = widget.history[s.exerciseKey];
+    double? before;
+    void take(double? x) {
+      if (x != null && (before == null || x > before!)) before = x;
+    }
+
+    if (h?.best != null) take(recordOneRepMax(h!.best!));
+    if (h?.previous != null) take(recordOneRepMax(h!.previous!));
+    for (var j = 0; j < i; j++) {
+      if (logged[j].exerciseKey == s.exerciseKey) {
+        take(recordOneRepMax(logged[j]));
+      }
+    }
+    return before != null && v > before! + .01;
+  }
+
+  /// A record is felt as well as seen.
+  void _feelPr() {
+    if (logged.isNotEmpty && _isPr(logged.length - 1)) {
+      HapticFeedback.heavyImpact();
+    }
+  }
+
+  /// The set number's menu: what this set is for.
+  void _pickKind(String k, int r) {
+    final rows = _rowsFor(k);
+    if (r >= rows.length) return;
+    AppSheet.open<void>(
+      context,
+      bare: true,
+      builder: (sheet) => IconActionSheet(actions: [
+        for (final kind in SetKind.values)
+          (
+            _kindIcon(kind),
+            kind.label,
+            () {
+              Navigator.of(sheet).pop();
+              setState(() => rows[r].kind = kind);
+              final i = _loggedAt(k, r);
+              if (i >= 0) {
+                final o = logged[i];
+                logged[i] = LoggedSet(o.exerciseKey, o.reps,
+                    loadKg: o.loadKg,
+                    rpe: o.rpe,
+                    restSec: o.restSec,
+                    at: o.at,
+                    kind: kind);
+                _persist();
+              }
+              _persistRows();
+            },
+          ),
+      ]),
+    );
+  }
+
+  static IconData _kindIcon(SetKind k) => switch (k) {
+        SetKind.working => LucideIcons.dumbbell,
+        SetKind.warmup => LucideIcons.flame,
+        SetKind.drop => LucideIcons.trendingDown,
+        SetKind.failure => LucideIcons.zap,
+      };
+
+  static Color _kindColor(SetKind k) => switch (k) {
+        SetKind.working => C.white,
+        SetKind.warmup => C.amber,
+        SetKind.drop => C.dialStrain,
+        SetKind.failure => C.rose,
+      };
+
   Widget _setRow(BuildContext c, String k, int r, _SetRow? row) {
     final p = P.of(c);
     final u = unitsOf(c);
@@ -1284,22 +1375,77 @@ class _LiveStrengthState extends State<LiveStrength> {
       );
     }
 
+    final pr = isDone && _isPr(li);
+    final kind = row?.kind ?? SetKind.working;
     final trailing = Pressable(
-      semanticLabel: isDone ? 'Set ${r + 1} done, undo' : 'Complete set ${r + 1}',
+      semanticLabel: pr
+          ? 'Set ${r + 1} done, a new record, undo'
+          : isDone
+              ? 'Set ${r + 1} done, undo'
+              : 'Complete set ${r + 1}',
       onTap: () => isDone ? _uncheck(k, r) : _check(k, r),
       child: AnimatedContainer(
         duration: motion(c, Motion.fast),
         width: S.x8 + S.x1,
         height: S.x8 + S.x1,
         decoration: BoxDecoration(
-          color: isDone ? C.setDoneTick : p.ink.withValues(alpha: .1),
+          color: pr
+              ? C.amber
+              : isDone
+                  ? C.setDoneTick
+                  : p.ink.withValues(alpha: .1),
           borderRadius: R.rSm,
           border: running && !isDone
               ? Border.all(color: C.optimal, width: 1.5)
               : null,
         ),
-        child: Icon(LucideIcons.check,
-            size: I.md, color: isDone ? p.ink : p.ink3),
+        // A record pops in: the trophy springs up past its size and
+        // settles, once, when the set that made it is ticked.
+        child: pr
+            ? TweenAnimationBuilder<double>(
+                key: ValueKey('pr-$k-$r'),
+                tween: Tween(begin: .4, end: 1),
+                duration: motion(c, Motion.hero),
+                curve: Ease.emphasized,
+                builder: (c, v, child) =>
+                    Transform.scale(scale: v, child: child),
+                child: Icon(LucideIcons.trophy, size: I.md, color: C.char),
+              )
+            : Icon(LucideIcons.check,
+                size: I.md, color: isDone ? p.ink : p.ink3),
+      ),
+    );
+    // A working set shows its number among the sets that count; any other
+    // shows its letter in its colour. Tap to change it.
+    final rows = _rowsFor(k);
+    var shown = 0;
+    for (var i = 0; i <= r && i < rows.length; i++) {
+      if (rows[i].kind != SetKind.warmup) shown++;
+    }
+    final number = Pressable(
+      semanticLabel: 'Set ${r + 1}, ${kind.label}. Change set type',
+      onTap: row == null ? null : () => _pickKind(k, r),
+      child: SizedBox(
+        width: _kNum,
+        height: S.x10,
+        child: Center(
+          child: AnimatedSwitcher(
+            duration: motion(c, Motion.base),
+            transitionBuilder: (w, a) => ScaleTransition(
+                scale: a, child: FadeTransition(opacity: a, child: w)),
+            child: Text(
+              kind.letter ?? '$shown',
+              key: ValueKey('${kind.name}-$shown'),
+              textAlign: TextAlign.center,
+              style: F.swField.copyWith(
+                  color: kind == SetKind.working
+                      ? p.ink2
+                      : _kindColor(kind),
+                  fontWeight:
+                      kind == SetKind.working ? null : FontWeight.w800),
+            ),
+          ),
+        ),
       ),
     );
     return Container(
@@ -1316,12 +1462,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         border: running ? Border.all(color: C.optimal, width: 1.5) : null,
       ),
       child: Row(children: [
-        SizedBox(
-          width: _kNum,
-          child: Text('${r + 1}',
-              textAlign: TextAlign.center,
-              style: F.swField.copyWith(color: p.ink2)),
-        ),
+        number,
         Expanded(
             flex: 96,
             child: cell(true, row == null ? '' : '${row.reps}', '0')),
@@ -1413,8 +1554,13 @@ class _LiveStrengthState extends State<LiveStrength> {
 class _SetRow {
   int reps;
   double? kg;
-  _SetRow(this.reps, this.kg);
-  _SetRow copy() => _SetRow(reps, kg);
+  SetKind kind;
+  _SetRow(this.reps, this.kg, [this.kind = SetKind.working]);
+
+  /// The next row after this one: the same numbers, and a working set
+  /// after a warm-up (the warm-ups are over once a row is added past them).
+  _SetRow copy() =>
+      _SetRow(reps, kg, kind == SetKind.warmup ? SetKind.working : kind);
 }
 
 /// The order a session's sets are lifted in: an exercise's rows one after
@@ -1565,7 +1711,7 @@ void adjustStrengthSetInDraft(int reps, double? kg) {
   while (rows.length <= t.row) {
     rows.add({'reps': reps, 'kg': kg});
   }
-  rows[t.row] = {'reps': reps, 'kg': kg};
+  rows[t.row] = {...rows[t.row], 'reps': reps, 'kg': kg};
   d.put('planned', {...v.planned, t.key: rows});
   LiveActivity.strengthSet(strengthNotice(t.key,
       row: t.row, of: v.count(t.key), reps: reps, kg: kg));
@@ -1603,6 +1749,7 @@ void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
     'rpe': null,
     'rest': prior == null ? null : (now.millisecondsSinceEpoch - prior) ~/ 1000,
     'at': now.millisecondsSinceEpoch,
+    'kind': row?['kind'] ?? SetKind.working.name,
   });
   HapticFeedback.mediumImpact();
   final after = next();
@@ -1619,7 +1766,8 @@ void completeStrengthSetInDraft(void Function(List<LoggedSet>)? bank) {
           rpe: (e['rpe'] as num?)?.toInt(),
           restSec: (e['rest'] as num?)?.toInt(),
           at: DateTime.fromMillisecondsSinceEpoch(
-              (e['at'] as num?)?.toInt() ?? 0)),
+              (e['at'] as num?)?.toInt() ?? 0),
+          kind: SetKind.of(e['kind'])),
   ]);
   if (after == null) {
     LiveActivity.strengthSet(null);

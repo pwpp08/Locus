@@ -15,10 +15,41 @@ import 'dart:math' as math;
 import '../data/day_label.dart';
 
 /// One logged set, as the maths needs it. [ts] is epoch seconds.
-typedef LoggedRow = ({String session, String key, int? reps, double? kg, int? ts});
+typedef LoggedRow = ({
+  String session,
+  String key,
+  int? reps,
+  double? kg,
+  int? ts,
+  String? kind,
+});
 
-/// What a record counts: the heaviest load (kg), or the most reps.
-enum RecordKind { weight, reps }
+/// Whether [r] is a warm-up: logged, but never a record.
+bool isWarmup(LoggedRow r) => r.kind == 'warmup';
+
+/// What a record counts: the heaviest load (kg), the most reps, or the best
+/// estimated one-rep max (Epley, sets of 12 reps or fewer).
+enum RecordKind { weight, reps, oneRm }
+
+/// Epley's estimate for one row, or null when it says nothing: no load, a
+/// warm-up, or past 12 reps.
+double? rowOneRm(LoggedRow r) {
+  final n = r.reps ?? 0, kg = r.kg ?? 0;
+  if (n < 1 || n > 12 || kg <= 0 || isWarmup(r)) return null;
+  return kg * (1 + n / 30);
+}
+
+/// Each exercise's best estimated one-rep max and when it was lifted.
+Map<String, ({double value, int? ts})> bestOneRm(Iterable<LoggedRow> rows) {
+  final out = <String, ({double value, int? ts})>{};
+  for (final r in rows) {
+    final v = rowOneRm(r);
+    if (v == null) continue;
+    final b = out[r.key];
+    if (b == null || v > b.value) out[r.key] = (value: v, ts: r.ts);
+  }
+  return out;
+}
 
 /// A record the user typed by hand: a pin over [key].
 typedef TypedRecord = ({String key, RecordKind kind, double value, int ts});
@@ -45,7 +76,7 @@ Map<String, PersonalRecord> loggedRecords(Iterable<LoggedRow> rows) {
   final reps = <String, LoggedRow>{};
   for (final r in rows) {
     final n = r.reps ?? 0;
-    if (n < 1) continue;
+    if (n < 1 || isWarmup(r)) continue;
     final kg = r.kg;
     if (kg != null && kg > 0) {
       final b = weight[r.key];
@@ -103,10 +134,11 @@ List<({int ts, double v})> recordProgress(
   for (final r in rows) {
     if (r.key != key || r.ts == null) continue;
     final n = r.reps ?? 0;
-    if (n < 1) continue;
+    if (n < 1 || isWarmup(r)) continue;
     final double? v = switch (kind) {
       RecordKind.weight => (r.kg ?? 0) > 0 ? r.kg : null,
       RecordKind.reps => (r.kg ?? 0) > 0 ? null : n.toDouble(),
+      RecordKind.oneRm => rowOneRm(r),
     };
     if (v == null) continue;
     final b = bySession[r.session];

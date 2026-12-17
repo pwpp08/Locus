@@ -270,6 +270,10 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
       const SizedBox(height: S.x6),
       Text('Personal Records', style: F.swSection.copyWith(color: p.ink)),
       const SizedBox(height: S.x4),
+      if (_rows.isNotEmpty) ...[
+        RecordsHero(exerciseKey: widget.exerciseKey, rows: _rows),
+        const SizedBox(height: S.x4),
+      ],
       ..._records(c, 3),
     ];
   }
@@ -475,4 +479,145 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) => true;
+}
+
+
+/// The lift's records at a glance: the best estimated one-rep max counted
+/// up, its line over the sessions drawn in, and the heaviest set and most
+/// reps beside it. Warm-ups never count (strength_stats `isWarmup`).
+class RecordsHero extends StatelessWidget {
+  final String exerciseKey;
+  final List<LoggedRow> rows;
+  const RecordsHero({super.key, required this.exerciseKey, required this.rows});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final u = unitsOf(c);
+    final unit = u?.weightUnit ?? 'kg';
+    String w(double kg) => u?.weightField(kg) ??
+        (kg == kg.roundToDouble() ? '${kg.round()}' : kg.toStringAsFixed(1));
+    final best = bestOneRm(rows)[exerciseKey];
+    final line = recordProgress(exerciseKey, RecordKind.oneRm, rows);
+    final heavy = recordProgress(exerciseKey, RecordKind.weight, rows);
+    final reps = [
+      for (final r in rows)
+        if (r.key == exerciseKey && !isWarmup(r)) r.reps ?? 0,
+    ];
+    final heaviest = heavy.isEmpty
+        ? null
+        : heavy.map((e) => e.v).reduce((a, b) => a > b ? a : b);
+    final most = reps.isEmpty ? null : reps.reduce((a, b) => a > b ? a : b);
+    String when(int? ts) => ts == null
+        ? ''
+        : DateFormat('MMM d')
+            .format(DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+
+    Widget stat(String label, String value, String suffix) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: F.stCaps.copyWith(color: p.ink3)),
+            const SizedBox(height: S.x1),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: value, style: F.t2.copyWith(color: p.ink)),
+              TextSpan(
+                  text: suffix, style: F.stBody.copyWith(color: p.ink3)),
+            ])),
+          ]),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(S.x4),
+      decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (best != null) ...[
+          Row(children: [
+            Icon(LucideIcons.trophy, size: I.sm, color: C.amber),
+            const SizedBox(width: S.x2),
+            Expanded(
+              child: Text('EST. ONE-REP MAX',
+                  style: F.stCaps.copyWith(color: p.ink3)),
+            ),
+            Text(when(best.ts), style: F.stBody.copyWith(color: p.ink3)),
+          ]),
+          const SizedBox(height: S.x2),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: best.value),
+            duration: motion(c, Motion.roll),
+            curve: Curves.easeOutQuart,
+            builder: (c, v, _) => Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: w(v), style: F.homeDial.copyWith(color: p.ink)),
+              TextSpan(
+                  text: ' $unit', style: F.stBody.copyWith(color: p.ink3)),
+            ])),
+          ),
+          if (line.length > 1) ...[
+            const SizedBox(height: S.x3),
+            SizedBox(
+              height: S.x10 + S.x4,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: motion(c, Motion.roll),
+                curve: Ease.standard,
+                builder: (c, t, _) => CustomPaint(
+                  size: Size.infinite,
+                  painter: OneRmLine([for (final e in line) e.v], t,
+                      color: C.amber, track: p.ink.withValues(alpha: .08)),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: S.x4),
+          Divider(color: p.ink.withValues(alpha: .08), height: S.hair),
+          const SizedBox(height: S.x4),
+        ],
+        Row(children: [
+          if (heaviest != null) stat('HEAVIEST', w(heaviest), ' $unit'),
+          if (most != null) stat('MOST REPS', '$most', ' reps'),
+          stat('SESSIONS', '${{for (final r in rows) if (r.key == exerciseKey) r.session}.length}', ''),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// The one-rep-max line, drawn in from the left as [t] goes 0 → 1, with a
+/// dot on the last point and a faint floor under it.
+class OneRmLine extends CustomPainter {
+  final List<double> values;
+  final double t;
+  final Color color, track;
+  OneRmLine(this.values, this.t, {required this.color, required this.track});
+
+  @override
+  void paint(Canvas cv, Size s) {
+    if (values.length < 2) return;
+    final lo = values.reduce((a, b) => a < b ? a : b);
+    final hi = values.reduce((a, b) => a > b ? a : b);
+    final span = (hi - lo).abs() < 1e-9 ? 1.0 : hi - lo;
+    const pad = 4.0;
+    Offset at(int i) => Offset(
+        pad + (s.width - pad * 2) * i / (values.length - 1),
+        pad + (s.height - pad * 2) * (1 - (values[i] - lo) / span));
+    cv.drawLine(Offset(0, s.height - S.hair), Offset(s.width, s.height - S.hair),
+        Paint()..color = track);
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    final m = path.computeMetrics().first;
+    cv.drawPath(
+        m.extractPath(0, m.length * t),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..strokeJoin = StrokeJoin.round);
+    if (t >= 1) {
+      cv.drawCircle(at(values.length - 1), 4, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(OneRmLine o) => o.t != t || o.values != values;
 }

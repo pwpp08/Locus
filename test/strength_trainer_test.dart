@@ -27,7 +27,7 @@ int _daysAgo(int n) {
 }
 
 LoggedRow _set(String s, String k, int reps, double? kg, int ts) =>
-    (session: s, key: k, reps: reps, kg: kg, ts: ts);
+    (session: s, key: k, reps: reps, kg: kg, ts: ts, kind: null);
 
 void main() {
   setUpAll(loadAppFonts);

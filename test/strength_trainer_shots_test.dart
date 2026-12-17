@@ -28,7 +28,7 @@ int _daysAgo(int n) {
 }
 
 LoggedRow _set(String k, int reps, double? kg, int ts) =>
-    (session: 's$ts', key: k, reps: reps, kg: kg, ts: ts);
+    (session: 's$ts', key: k, reps: reps, kg: kg, ts: ts, kind: null);
 
 Future<void> _shot(WidgetTester t, String name, Widget home) async {
   await _mount(t, home);
