@@ -58,7 +58,7 @@ void main() {
   });
 
   test('a tap that is acted on is felt once; stale, debounced and unmapped '
-      'taps are not', () {
+      'taps are not', () async {
     final settings = GestureSettings()..doubleTap = DeviceAction.markMoment;
     var felt = 0;
     final controller = GestureController(
@@ -67,11 +67,16 @@ void main() {
       onMarkMoment: () async {},
       onWorkoutToggle: () async {},
       onLogWater: () async {},
-      onFired: () => felt++,
+      onFired: (ok) {
+        expect(ok, isTrue);
+        felt++;
+      },
     );
     int ts() => now.millisecondsSinceEpoch ~/ 1000;
 
     controller.onEvent(14, ts(), 'tap');
+    // The answer comes once the action has run.
+    await Future<void>.delayed(Duration.zero);
     expect(felt, 1);
     controller.onEvent(14, ts(), 'the same tap again');
     expect(felt, 1, reason: 'debounced');
@@ -80,6 +85,30 @@ void main() {
     expect(felt, 1, reason: 'stale');
     settings.doubleTap = DeviceAction.none;
     controller.onEvent(14, ts(), 'mapped to nothing');
+    await Future<void>.delayed(Duration.zero);
     expect(felt, 1, reason: 'nothing to confirm');
+  });
+
+  test('a failed action is answered as one, and the switch silences both',
+      () async {
+    final settings = GestureSettings()..doubleTap = DeviceAction.logWater;
+    final answers = <bool>[];
+    final controller = GestureController(
+      settings: settings,
+      log: (_) {},
+      onMarkMoment: () async {},
+      onWorkoutToggle: () async {},
+      onLogWater: () async => throw StateError('no journal'),
+      onFired: answers.add,
+    );
+    controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'tap');
+    await Future<void>.delayed(Duration.zero);
+    expect(answers, [false]);
+
+    settings.confirmBuzz = false;
+    now = now.add(const Duration(seconds: 3));
+    controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'tap');
+    await Future<void>.delayed(Duration.zero);
+    expect(answers, [false], reason: 'buzz to confirm is off');
   });
 }

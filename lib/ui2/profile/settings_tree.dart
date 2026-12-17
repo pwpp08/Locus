@@ -40,6 +40,8 @@ import '../screens/heart_rate_settings.dart' show HeartRateSettingsScreen;
 import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart';
+import 'app_blocker_settings.dart' show AppBlockerSettings;
+import '../../blocker/app_blocker.dart' show AppBlocker;
 import 'whoop_import_screen.dart';
 import 'storage_screen.dart' show StorageScreen;
 import 'devices.dart' show MyDevices;
@@ -98,6 +100,9 @@ class AppSettings extends StatelessWidget {
               onTap: () => goto(c, const AiSettings())),
           MoreRow(ActIcons.setExport, 'Data export',
               onTap: () => goto(c, const YourDataSettings())),
+          if (AppBlocker.supported)
+            MoreRow(LucideIcons.lock, 'App blocker',
+                onTap: () => goto(c, const AppBlockerSettings())),
           MoreRow(ActIcons.setLink, 'Integrations',
               onTap: () => goto(c, const IntegrationsSettings())),
           MoreRow(ActIcons.setBell, 'Notifications',

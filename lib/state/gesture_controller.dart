@@ -10,7 +10,7 @@ class GestureController {
     required Future<void> Function() onMarkMoment,
     required Future<void> Function() onWorkoutToggle,
     required Future<void> Function() onLogWater,
-    void Function()? onFired,
+    void Function(bool ok)? onFired,
   }) : _dispatcher = GestureDispatcher(
           settings: settings,
           log: log,

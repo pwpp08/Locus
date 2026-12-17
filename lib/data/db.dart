@@ -5121,6 +5121,19 @@ class LocalDb {
     return (previous: previous, best: best);
   }
 
+  /// Every set logged between [fromSec] (inclusive) and [toSec] (exclusive),
+  /// by exercise, then in the order they were lifted: one day's sets, for
+  /// the "last week" reference beside today's.
+  static Future<List<Map<String, Object?>>> strengthSetsBetween(
+      int fromSec, int toSec) async {
+    final db = await instance;
+    return db.rawQuery('''
+      SELECT * FROM strength_set
+      WHERE at_ts >= ? AND at_ts < ?
+      ORDER BY exercise_key ASC, at_ts ASC, session_id ASC, seq ASC
+    ''', [fromSec, toSec]);
+  }
+
   // ── USER-DATA STORE (journal / cycle / workouts / notifications) ────────────
   // On-device user-entered + locally-generated data. All keyed for idempotent
   // upserts; none of it round-trips to a server (cloud excised).

@@ -539,6 +539,9 @@ const _notComponents = {
   // band_gestures_test.dart, at a real phone width, in both the has-native and
   // the native-unreachable state.
   'BandGestures', 'BandGesturesView',
+  // The goal app blocker: its settings page and the screen a blocked app
+  // opens to (app_blocker_test renders the view).
+  'AppBlockerSettings', 'AppBlockedScreen', 'AppBlockedView',
   // FULL-BLEED, so it is a screen element rather than a component: it takes
   // the whole window width back off its parent's padding via OverflowBox. The
   // gallery lays every case out in a ~179 logical-px cell, which is narrower

@@ -115,6 +115,7 @@ import '../notify/med_buzzer.dart';
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/notification_prefs.dart';
+import '../blocker/app_blocker.dart';
 import '../gestures/gesture_settings.dart';
 import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
@@ -2134,6 +2135,11 @@ class AppState extends ChangeNotifier {
       await _ensureRemindersScheduled();
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
+      // The goal app blocker learns whether today's goal is met (a no-op
+      // while it is off; Android only).
+      AppBlocker.instance.stepGoal =
+          (user?['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal;
+      unawaited(AppBlocker.instance.refresh());
       // Opt-in auto-import of Health workouts (off by default; self-gates on
       // permission + a 1 h throttle — see AutoWorkoutImport). Foreground
       // cadence is the trigger: workouts are not live data, and this never
@@ -5492,10 +5498,17 @@ class AppState extends ChangeNotifier {
     await engine.runAlarm();
   }
 
-  /// A double-tap was acted on: one short buzz on the band, where the tap was
-  /// made (the phone is often in a pocket), so the wearer knows it registered.
-  /// The phone's haptic is the action's own, played when it succeeds.
-  void _confirmGesture() => unawaited(buzzBand());
+  /// A double-tap was acted on: the band answers where the tap was made (the
+  /// phone is often in a pocket) — one short buzz when the action worked, two
+  /// when it could not. The phone's haptic is the action's own.
+  void _confirmGesture(bool ok) {
+    if (!isConnected) return;
+    unawaited(() async {
+      try {
+        ok ? await engine.buzz() : await engine.buzzBeats(count: 2, long: false);
+      } catch (_) {/* best effort */}
+    }());
+  }
 
   /// Pulse the strap so it can be heard/felt during a find-my-strap hunt.
   /// Unlike [testAlarmBuzz] this NEVER throws — the hunt screen fires it on a

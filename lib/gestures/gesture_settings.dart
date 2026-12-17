@@ -11,6 +11,12 @@ import 'device_action.dart';
 
 class GestureSettings extends ChangeNotifier {
   static const _kDoubleTap = 'gesture_double_tap';
+  static const _kConfirm = 'gesture_confirm_buzz';
+
+  /// The band answers a tap it acted on: one short buzz when the action
+  /// worked, two when it could not. On by default: the phone is usually in a
+  /// pocket, and a tap with no answer reads as a tap that was missed.
+  bool confirmBuzz = true;
 
   /// What a double-tap currently does. Defaults to nothing — opt-in, so we never
   /// surprise a user (or pay the iOS bg keep-alive cost) until they pick an action.
@@ -24,6 +30,7 @@ class GestureSettings extends ChangeNotifier {
   Future<void> bootstrap() async {
     final prefs = await SharedPreferences.getInstance();
     doubleTap = DeviceActionX.fromId(prefs.getString(_kDoubleTap)) ?? DeviceAction.none;
+    confirmBuzz = prefs.getBool(_kConfirm) ?? true;
 
     final caps = await DeviceActions.capabilities();
     supported = {
@@ -49,6 +56,14 @@ class GestureSettings extends ChangeNotifier {
     doubleTap = action;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kDoubleTap, action.id);
+    notifyListeners();
+  }
+
+  Future<void> setConfirmBuzz(bool on) async {
+    if (on == confirmBuzz) return;
+    confirmBuzz = on;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kConfirm, on);
     notifyListeners();
   }
 

@@ -25,10 +25,12 @@ class GestureDispatcher {
   final Future<void> Function()? onWorkoutToggle;
   final Future<void> Function()? onLogWater;
 
-  /// Called once per tap that is acted on, before the action runs, so the
-  /// wearer feels that the tap landed (AppState buzzes the band). A tap that
-  /// was stale, debounced or mapped to nothing gets no buzz.
-  final void Function()? onFired;
+  /// Called once per tap that is acted on, AFTER the action ran, with
+  /// whether it worked, so the wearer feels the answer (AppState buzzes the
+  /// band once, or twice for a failure). A tap that was stale, debounced or
+  /// mapped to nothing gets none, and none goes out with
+  /// [GestureSettings.confirmBuzz] off.
+  final void Function(bool ok)? onFired;
 
   GestureDispatcher({
     required this.settings,
@@ -72,27 +74,36 @@ class GestureDispatcher {
     _lastFiredMs = nowMs;
 
     log?.call('[gesture] double-tap → ${action.id}');
-    onFired?.call();
+    _run(action);
+  }
+
+  Future<void> _run(DeviceAction action) async {
+    bool ok;
     if (action.isInApp) {
-      switch (action) {
-        case DeviceAction.markMoment:
-          onMarkMoment?.call();
-          break;
-        case DeviceAction.workoutToggle:
-          onWorkoutToggle?.call();
-          break;
-        case DeviceAction.logWater:
-          onLogWater?.call();
-          break;
-        default:
-          // isInApp said yes and there is no case for it — an action that is
-          // offered in the picker and then does nothing, which is the exact
-          // failure the picker exists to end. Say so rather than return quietly.
-          log?.call('[gesture] ${action.id} is in-app with no handler');
-          break;
+      final handler = switch (action) {
+        DeviceAction.markMoment => onMarkMoment,
+        DeviceAction.workoutToggle => onWorkoutToggle,
+        DeviceAction.logWater => onLogWater,
+        _ => null,
+      };
+      if (handler == null) {
+        // isInApp said yes and there is no case for it — an action that is
+        // offered in the picker and then does nothing, which is the exact
+        // failure the picker exists to end. Say so rather than return quietly.
+        log?.call('[gesture] ${action.id} is in-app with no handler');
+        ok = false;
+      } else {
+        try {
+          await handler();
+          ok = true;
+        } catch (e) {
+          log?.call('[gesture] ${action.id} failed: $e');
+          ok = false;
+        }
       }
-      return;
+    } else {
+      ok = await DeviceActions.perform(action.id);
     }
-    DeviceActions.perform(action.id);
+    if (settings.confirmBuzz) onFired?.call(ok);
   }
 }

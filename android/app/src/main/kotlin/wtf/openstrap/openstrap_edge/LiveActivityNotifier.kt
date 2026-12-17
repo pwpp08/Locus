@@ -31,6 +31,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -116,6 +117,8 @@ object LiveActivityNotifier {
         val reps: Int,
         val kg: Double?,
         val imperial: Boolean,
+        /** "Last week 80 kg × 8 reps", or null. */
+        val ref: String?,
     )
 
     @Volatile private var session: Session? = null
@@ -216,6 +219,7 @@ object LiveActivityNotifier {
                                 reps = (it["reps"] as? Number)?.toInt() ?: 0,
                                 kg = (it["kg"] as? Number)?.toDouble(),
                                 imperial = it["imperial"] as? Boolean ?: false,
+                                ref = (it["ref"] as? String)?.takeIf { r -> r.isNotBlank() },
                             )
                         }
                         // A strength session keeps the app behind the lock:
@@ -265,6 +269,15 @@ object LiveActivityNotifier {
     private var screenReceiver: BroadcastReceiver? = null
     private val main = Handler(Looper.getMainLooper())
 
+    /** The lock-screen opener's take-down, alone. Clearing the whole handler
+     *  for it also dropped the workout card's end retries and a queued
+     *  Complete Set: a screen-on or an app resume right after End left the
+     *  card in the shade. */
+    private val lockTtl = Runnable { appCtx?.let { ctx ->
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LOCK_ID)
+    } }
+    private var appCtx: Context? = null
+
     /**
      * While a workout is live: when the screen comes on with the keyguard up
      * (the power button), post a full-screen-intent notification so the live
@@ -297,7 +310,7 @@ object LiveActivityNotifier {
             }
         }
         screenReceiver = null
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacks(lockTtl)
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LOCK_ID)
     }
 
@@ -321,7 +334,7 @@ object LiveActivityNotifier {
      *  MainActivity calls this on resume, so it never sits in the shade
      *  beside the live card. */
     fun dismissLock(ctx: Context) {
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacks(lockTtl)
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(LOCK_ID)
     }
 
@@ -362,8 +375,9 @@ object LiveActivityNotifier {
             return
         }
         // It has done its job once the screen is up; do not leave it in the shade.
-        main.removeCallbacksAndMessages(null)
-        main.postDelayed({ nm.cancel(LOCK_ID) }, LOCK_TTL_MS)
+        appCtx = ctx.applicationContext
+        main.removeCallbacks(lockTtl)
+        main.postDelayed(lockTtl, LOCK_TTL_MS)
     }
 
     /**
@@ -554,6 +568,8 @@ object LiveActivityNotifier {
         big.setTextViewText(R.id.name, st.name)
         big.setTextViewText(R.id.set, st.set)
         big.setTextViewText(R.id.kg_label, if (st.imperial) "WEIGHT (LB)" else "WEIGHT (KG)")
+        big.setTextViewText(R.id.ref, st.ref ?: "")
+        big.setViewVisibility(R.id.ref, if (st.ref == null) View.GONE else View.VISIBLE)
         steppers(big)
         // Folded — which is how the lock screen shows it — the card still
         // carries the steppers and a Done, so nothing needs opening.
@@ -570,6 +586,8 @@ object LiveActivityNotifier {
             .setSmallIcon(R.drawable.ic_live_heart)
             .setContentTitle(st.name)
             .setContentText(line)
+            // The header line, folded or not: last week's same set.
+            .setSubText(st.ref)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small)
             .setCustomBigContentView(big)

@@ -262,8 +262,23 @@ Future<Map<String, SetHistory>> loadSetHistory() async {
       if (key == null || best.containsKey(key)) continue;
       best[key] = _logFrom([row]).sets.single;
     }
-    for (final key in {...previous.keys, ...best.keys}) {
-      history[key] = SetHistory(previous: previous[key], best: best[key]);
+    // A week ago is the same weekday's calendar day, local midnight to
+    // midnight; DateTime's day arithmetic keeps it right across a DST change.
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month, now.day - 7);
+    final to = DateTime(now.year, now.month, now.day - 6);
+    final weekAgo = <String, List<LoggedSet>>{};
+    for (final row in await LocalDb.strengthSetsBetween(
+        from.millisecondsSinceEpoch ~/ 1000, to.millisecondsSinceEpoch ~/ 1000)) {
+      final key = row['exercise_key'] as String?;
+      if (key == null) continue;
+      (weekAgo[key] ??= []).add(_logFrom([row]).sets.single);
+    }
+    for (final key in {...previous.keys, ...best.keys, ...weekAgo.keys}) {
+      history[key] = SetHistory(
+          previous: previous[key],
+          best: best[key],
+          weekAgo: weekAgo[key] ?? const []);
     }
   } catch (_) {
     // No history is the normal state on day one.

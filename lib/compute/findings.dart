@@ -33,6 +33,7 @@ import 'package:flutter/foundation.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import '../data/day_label.dart' show dayLabelBefore;
+import 'whoop_scores.dart' show whoopMonitorReading;
 
 /// The recovery band cut-offs: WHOOP's own (support article "WHOOP
 /// Recovery"): green 67 and up, yellow 34-66, red 33 and below. Three bands,
@@ -248,6 +249,9 @@ List<Finding> findingsHistory(
       out.add(Finding(FindingKind.rhrShift, date, risen: shifts[date]));
     }
   }
+  // The log says what the notification would: a raised-heart-rate finding
+  // about a night inside the usual range is no finding.
+  out.removeWhere((f) => !rhrFindingStands(cd, f));
   return out;
 }
 
@@ -276,6 +280,46 @@ List<Finding> crossDayAlertFindings(Map<String, dynamic> cd) {
     if (tmp?['flag'] == 'elevated' && dateOf(tmp) != null)
       Finding(FindingKind.tempElevated, dateOf(tmp)!),
   ];
+}
+
+/// Whether [date]'s resting heart rate sat above the usual range the Health
+/// Monitor shows for it (the middle half of the 30 nights before), from the
+/// rollup's `recent[]` rows. Null when it cannot be told: no reading that
+/// night, or fewer than 14 nights before it.
+///
+/// The illness CUSUM ADDS UP nights a little over the median, so a run of
+/// nights inside the usual range could hold it red for days, and each new
+/// morning was a new "Raised Heart Rate" alert about a night the user's own
+/// screen called normal (the user, 2026-12-17). The alert now needs the night
+/// it is about to be above that range as well.
+bool? rhrAboveUsual(Map<String, dynamic> cd, String date) {
+  final recent = cd['recent'];
+  if (recent is! List) return null;
+  final prior = <double>[];
+  double? night;
+  for (final r in recent) {
+    if (r is! Map || r['date'] is! String || r['rhr'] is! num) continue;
+    final d = r['date'] as String;
+    final v = (r['rhr'] as num).toDouble();
+    if (d.compareTo(date) < 0) {
+      prior.add(v);
+    } else if (d == date) {
+      night = v;
+    }
+  }
+  if (night == null) return null;
+  final range = whoopMonitorReading(night, prior, harmfulUp: true);
+  if (range == null) return null;
+  return night > range.hi;
+}
+
+/// A raised-heart-rate finding about a night the usual range calls normal is
+/// not sent. Every other finding, and one whose night cannot be judged, is.
+bool rhrFindingStands(Map<String, dynamic> cd, Finding f) {
+  final raised = f.kind == FindingKind.illness ||
+      (f.kind == FindingKind.rhrShift && f.risen != false);
+  if (!raised) return true;
+  return rhrAboveUsual(cd, f.date) != false;
 }
 
 /// History does not interrupt: a finding may buzz only about today or
@@ -422,5 +466,7 @@ List<ExceptionNotice> planExceptionNotices(
       }
     }
   }
-  return dueExceptionNotices(findings, today: today);
+  return dueExceptionNotices(
+      [for (final f in findings) if (rhrFindingStands(cd, f)) f],
+      today: today);
 }

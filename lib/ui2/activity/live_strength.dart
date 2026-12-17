@@ -119,6 +119,14 @@ class _LiveStrengthState extends State<LiveStrength> {
   @override
   void initState() {
     super.initState();
+    // Kept past this screen: the notification's sets are built off the draft
+    // while it is shut, and they carry last week's numbers too.
+    weekAgoSets
+      ..clear()
+      ..addAll({
+        for (final e in widget.history.entries)
+          if (e.value.weekAgo.isNotEmpty) e.key: e.value.weekAgo,
+      });
     _restore();
     if (plan.isNotEmpty) _open.add(plan[index]);
     // Every exercise's rows go on the draft at once, so the notification's
@@ -1158,6 +1166,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                                 : 'If lifting two dumbbells, enter the combined weight of both.',
                             style: F.stNote.copyWith(color: p.ink3)),
                       ),
+                    ..._weekAgoLine(c, k),
                     const SizedBox(height: S.x4),
                     Row(children: [
                       const SizedBox(width: _kNum),
@@ -1204,6 +1213,36 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   static const _kNum = 55.0, _kPlay = 66.0;
+
+  /// What this exercise was a week ago, set by set, over its table:
+  /// "LAST WEEK  80 × 8 · 82.5 × 7 · 80 × 8". Nothing when it was not
+  /// trained that day.
+  List<Widget> _weekAgoLine(BuildContext c, String k) {
+    final sets = widget.history[k]?.weekAgo ?? const <LoggedSet>[];
+    if (sets.isEmpty) return const [];
+    final p = P.of(c);
+    final u = unitsOf(c);
+    String one(LoggedSet s) => s.loadKg == null
+        ? '${s.reps}'
+        : '${_fmt(s.loadKg!, u)} × ${s.reps}';
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(S.x6, S.x4, S.x4, 0),
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+                text: 'LAST WEEK  ',
+                style: F.stTag.copyWith(color: p.ink3)),
+            TextSpan(
+                text: [for (final s in sets) one(s)].join('  ·  '),
+                style: F.stNote.copyWith(color: p.ink2)),
+          ]),
+          semanticsLabel:
+              'Last week: ${[for (final s in sets) one(s)].join(', ')}',
+        ),
+      ),
+    ];
+  }
 
   /// SET · REPS · WEIGHT · ✓: the set being lifted is outlined; a done one is
   /// tinted with its tick filled, and tapping the tick takes it back.
@@ -1415,10 +1454,12 @@ List<({String key, int row})> strengthSequence(List<String> plan,
 
 /// What the notification says about a set: the exercise, "Set 1/4 – 40 kg ×
 /// 3 reps", and its picture. The load is in the app's unit, as typed.
-StrengthNotice strengthNotice(String key,
-    {required int row, required int of, int? reps, double? kg}) {
-  final d = exerciseByKey(key);
-  final imperial = Prefs.getString('units_system', '') == 'imperial';
+/// Each exercise's sets from the same weekday a week ago, for the session
+/// running now. Set when its screen opens.
+final weekAgoSets = <String, List<LoggedSet>>{};
+
+/// "80 kg × 8 reps", "8 reps", "176 lb × 5 reps".
+String setWords(int? reps, double? kg, {required bool imperial}) {
   String? load;
   if (kg != null) {
     final v = imperial
@@ -1427,7 +1468,22 @@ StrengthNotice strengthNotice(String key,
     load = '$v ${imperial ? 'lb' : 'kg'}';
   }
   final r = reps == null ? null : '$reps ${reps == 1 ? 'rep' : 'reps'}';
-  final what = [?load, ?r].join(' × ');
+  return [?load, ?r].join(' × ');
+}
+
+/// The same set a week ago, for the card: "Last week 80 kg × 8 reps".
+String? weekAgoRef(String key, int row, {required bool imperial}) {
+  final sets = weekAgoSets[key];
+  if (sets == null || row >= sets.length) return null;
+  final s = sets[row];
+  return 'Last week ${setWords(s.reps, s.loadKg, imperial: imperial)}';
+}
+
+StrengthNotice strengthNotice(String key,
+    {required int row, required int of, int? reps, double? kg}) {
+  final d = exerciseByKey(key);
+  final imperial = Prefs.getString('units_system', '') == 'imperial';
+  final what = setWords(reps, kg, imperial: imperial);
   return (
     name: d?.label ?? key,
     line: 'Set ${row + 1}/$of${what.isEmpty ? '' : ' – $what'}',
@@ -1436,6 +1492,7 @@ StrengthNotice strengthNotice(String key,
     reps: reps ?? 0,
     kg: kg,
     imperial: imperial,
+    ref: weekAgoRef(key, row, imperial: imperial),
   );
 }
 

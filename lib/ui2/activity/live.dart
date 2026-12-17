@@ -173,7 +173,13 @@ typedef SessionStart = Future<bool> Function(Activity a);
 /// actually uses. Absent for a lift they have never logged.
 class SetHistory {
   final LoggedSet? previous, best;
-  const SetHistory({this.previous, this.best});
+
+  /// The sets of this exercise logged on the same weekday a week ago, in the
+  /// order they were lifted: today's set 2 is read against [weekAgo][1].
+  /// Empty when it was not trained that day.
+  final List<LoggedSet> weekAgo;
+
+  const SetHistory({this.previous, this.best, this.weekAgo = const []});
 }
 
 /// Everything the activity screens need FROM the app, in one object.

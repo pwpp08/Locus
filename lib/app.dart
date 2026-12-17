@@ -30,6 +30,7 @@ import 'ui2/profile/settings.dart' show AiButtonSettings;
 import 'ui2/community/community.dart' show CommunityScreen;
 import 'ui2/screens/action_sheet.dart';
 import 'ui2/screens/ai_briefing.dart';
+import 'ui2/screens/app_blocked_screen.dart';
 import 'ui2/screens/calm_breathing.dart';
 import 'ui2/screens/what_changed.dart';
 import 'ui2/screens/home_screen.dart';
@@ -469,6 +470,9 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       // the glass the reminder asked about.
       kRouteWater => const JournalCompose(ask: 'water_ml'),
       kRouteBreathing => const CalmBreathing(),
+      kRouteAppBlock => AppBlockedScreen(
+          package: Uri.tryParse(route)?.queryParameters['pkg'] ?? '',
+          name: Uri.tryParse(route)?.queryParameters['name'] ?? 'This app'),
       // The medication reminder lands on the checklist itself: Wellness is a
       // pushed page now, so the sub-tab is a constructor argument.
       kRouteMeds => const WellnessScreen(initialTab: WellnessScreen.medsTab),

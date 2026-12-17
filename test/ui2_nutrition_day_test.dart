@@ -217,8 +217,8 @@ void main() {
     expect(find.text('Tap + to log your first meal'), findsOneWidget);
     expect(find.text('Set your targets'), findsOneWidget);
     // Nothing logged is 0 eaten; the ring numbers are real zeros, not blanks.
-    expect(find.text('kcal eaten'), findsOneWidget);
-    expect(find.text('NO TARGET'), findsOneWidget);
+    expect(find.text('Eaten today'), findsOneWidget);
+    expect(find.text('Set a target'), findsOneWidget);
     expect(find.textContaining('burned'), findsNothing);
     await _write(t, 'nutri_day_empty');
     expect(t.takeException(), isNull);
@@ -234,20 +234,21 @@ void main() {
       ..start(config: CoachConfig(), date: _day, text: 'ready')
       ..start(config: CoachConfig(), date: _day, text: 'fail');
     await pumpScreen(t, (d) async => _view(_entries(), goals: _goals, burned: 2310));
-    expect(find.text('of 2,400 eaten'), findsOneWidget);
+    expect(find.text('1,506 left of 2,400'), findsOneWidget);
     expect(find.text('2,310 burned'), findsOneWidget);
     // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure;
     // the gauge says what is left of the target.
     expect(find.textContaining('894'), findsWidgets);
-    expect(find.text('1,506'), findsOneWidget); // 2400 - 894
-    expect(find.text('LEFT'), findsOneWidget);
+
     expect(find.text('Today’s food'), findsOneWidget);
     // Protein: 14 + 46 + 4 + 2 = 66 of 150, 84 left.
-    expect(find.text('PROTEIN'), findsOneWidget);
+    expect(find.text('Protein'), findsOneWidget);
+    expect(find.text('66 / 150g'), findsOneWidget);
+    expect(find.text('84g left'), findsOneWidget);
     // The three lunch foods are ONE card.
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
     // The food with no figures says so; no dash, never a 0.
-    expect(find.text('Tap to add numbers'), findsOneWidget);
+    expect(find.textContaining('Tap to add numbers'), findsOneWidget);
     expect(find.text('Estimating “Greek yogurt and honey”…'), findsOneWidget);
     expect(find.textContaining('no calories'), findsNothing);
     expect(find.textContaining('894+'), findsNothing);

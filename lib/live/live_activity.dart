@@ -25,6 +25,10 @@ typedef StrengthNotice = ({
   int reps,
   double? kg,
   bool imperial,
+
+  /// The same set a week ago, "Last week 80 kg × 8"; null when that day had
+  /// no such set.
+  String? ref,
 });
 
 class LiveActivity {
@@ -80,6 +84,7 @@ class LiveActivity {
               'reps': n.reps,
               'kg': n.kg,
               'imperial': n.imperial,
+              'ref': n.ref,
             });
     } catch (_) {/* no native side */}
   }

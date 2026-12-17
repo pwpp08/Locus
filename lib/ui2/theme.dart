@@ -400,6 +400,47 @@ class NU {
       fontSize: 8.5, fontWeight: FontWeight.w500, letterSpacing: 0,
       height: 1.1);
   static const line = Color(0x14FFFFFF);
+
+  // ── the money-app pass (2026-12-17): a centred balance-style hero, one
+  //    macro split card, transaction-style rows ──
+  static final heroLabel = F.cap.copyWith(
+      fontSize: 13.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final heroKcal = F.t2.copyWith(
+      fontSize: 52, fontWeight: FontWeight.w700, letterSpacing: -1.6,
+      height: 1.05);
+  static final heroUnit = F.t2.copyWith(
+      fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -.4,
+      height: 1.05);
+  static final heroPill = F.cap.copyWith(
+      fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0);
+  static const heroPillFill = Color(0x1FFFFFFF);
+  static final cardTitle = F.cap.copyWith(
+      fontSize: 13.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final cardFigure = F.t2.copyWith(
+      fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.6,
+      height: 1.15);
+  static const split = 8.0;
+  static const splitGap = 3.0;
+  static const dot = 8.0;
+  static final legend = F.cap.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final macroName = F.body.copyWith(
+      fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -.1);
+  static final macroVal = F.body.copyWith(
+      fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -.1);
+  static final macroSub = F.cap.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static const thin = 4.0;
+  /// Bar ends squared with soft corners, as the Home dials end (not pills).
+  static const barR = BorderRadius.all(Radius.circular(2));
+  static const avatar = 44.0;
+  static final rowName = F.body.copyWith(
+      fontSize: 15.5, fontWeight: FontWeight.w600, letterSpacing: -.15,
+      height: 1.25);
+  static final rowSub = F.cap.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final rowAmount = F.body.copyWith(
+      fontSize: 15.5, fontWeight: FontWeight.w600, letterSpacing: -.15);
 }
 
 class NC {

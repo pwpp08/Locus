@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="default_web_client_id" translatable="false">579904951534-mglo187fml8bmgpidtu5ht675ocee2a7.apps.googleusercontent.com</string>
+    <string name="app_block_service_description">Locus app blocker: sees which app you open, never what is on screen, so the apps you chose stay closed until today\'s goal is reached. Turn it on in Locus first.</string>
 </resources>

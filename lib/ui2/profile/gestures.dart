@@ -39,6 +39,8 @@ class BandGestures extends StatelessWidget {
         chosen: g.doubleTap,
         supported: g.supported,
         onPick: g.setDoubleTap,
+        confirm: g.confirmBuzz,
+        onConfirm: g.setConfirmBuzz,
       ),
     );
   }
@@ -52,11 +54,17 @@ class BandGesturesView extends StatelessWidget {
 
   final ValueChanged<DeviceAction>? onPick;
 
+  /// Buzz to confirm: whether the band answers a tap it acted on.
+  final bool confirm;
+  final ValueChanged<bool>? onConfirm;
+
   const BandGesturesView({
     super.key,
     required this.chosen,
     required this.supported,
     this.onPick,
+    this.confirm = true,
+    this.onConfirm,
   });
 
   @override
@@ -99,6 +107,24 @@ class BandGesturesView extends StatelessWidget {
                       onTap: onPick == null ? null : () => onPick!(a),
                     ),
                 ]),
+                settingsGroup(c, 'Feedback', [
+                  SetRow(
+                    LucideIcons.vibrate,
+                    C.dialSleep,
+                    'Buzz to confirm',
+                    spoken: 'The band buzzes once when the action worked, '
+                        'twice when it could not.',
+                    trailing: AppSwitch(confirm, onConfirm,
+                        semanticLabel: 'Buzz to confirm'),
+                  ),
+                ]),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
+                  child: Text(
+                      'One buzz when the action worked, two when it could not.',
+                      textAlign: TextAlign.center,
+                      style: ST.note),
+                ),
                 if (noPhoneActions) ...[
                   const SizedBox(height: S.x6),
                   StatusCard(

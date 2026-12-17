@@ -66,6 +66,10 @@ const String kRouteRecovery = '/today/recovery';
 /// NotificationPrefs.stepGoalEnabled.
 const String kRouteSteps = '/today/steps';
 
+/// The goal app blocker's screen, for `pkg` (and its `name`), opened by
+/// `AppBlocker.kt` when a blocked app comes to the front.
+const String kRouteAppBlock = '/app-block';
+
 /// The deep link for ONE detected bout. The id is the `workout_suggestions`
 /// row's, so the screen can open on that bout rather than a list the user has
 /// to find it in.
@@ -164,6 +168,7 @@ const Map<String, int> _screenRoutes = {
   // still has to exist: a route absent from this table produces no screen
   // request at all, and the shell then falls back to the tab index.
   kRouteMeds: 0,
+  kRouteAppBlock: 0,
   kRouteWorkoutSuggestion: 0,
   kRouteWorkoutOngoing: 0,
   kRouteDetectedActivities: 0,
