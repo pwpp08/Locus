@@ -144,7 +144,7 @@ import '../notify/notification_service.dart';
 import '../notify/sleep_notice.dart';
 import '../notify/tap_router.dart';
 import '../notify/water_buzzer.dart';
-import '../sync/background_sync.dart' show checkSyncStaleness;
+import '../sync/background_sync.dart' show checkFlatBand, checkSyncStaleness;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -2156,6 +2156,11 @@ class AppState extends ChangeNotifier {
       // scene (app.dart's didChangeAppLifecycleState), so this is a genuinely
       // contextual moment to ask, per Apple's/Android's notification docs.
       unawaited(checkSyncStaleness(allowPermissionPrompt: true));
+      // A low band that went quiet has probably run flat (not while it is
+      // connected: then it is plainly alive).
+      if (!isConnected) {
+        unawaited(checkFlatBand(allowPermissionPrompt: true));
+      }
     } catch (e) {
       _log('[notify] cadence checks skipped: $e');
     }

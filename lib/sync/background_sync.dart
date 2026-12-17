@@ -41,6 +41,7 @@ import '../ecg/ecg_transport.dart';
 import '../notify/alarm_headsup.dart' show armAlarmNotifications;
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
+import '../notify/notification_prefs.dart' show NotificationPrefs;
 import '../notify/notification_service.dart' show NotificationService;
 import '../platform/system_alarm.dart';
 import '../state/alarm_manager.dart' show AlarmManager;
@@ -359,6 +360,7 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
         '[bgsync] strap not reachable this cycle — will catch up next time.',
       );
       await checkSyncStaleness();
+      await checkFlatBand();
       return true;
     }
     try {
@@ -483,6 +485,80 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
 // signals here), independent of THIS cycle's outcome: it reads the durable
 // `rec_ts_hw` cursor, which reflects the full sync history, not just this run.
 const String _kLastStalenessNotifiedMs = 'last_staleness_notified_ms';
+
+/// The battery sample a "probably flat" reminder was last sent for: one
+/// reminder per drain, however many wakes find the band silent after it.
+const String kFlatBandForTsPref = 'flat_band_for_ts';
+
+/// How long a low band must be silent before it is taken for flat.
+const Duration kFlatBandQuiet = Duration(minutes: 45);
+
+/// Whether a "your band has probably run flat" reminder is due: the newest
+/// battery reading was below [lowPct] and not charging, nothing at all has
+/// come from the band for [kFlatBandQuiet], and no reminder went out for
+/// that reading yet. A band that died cannot say so; its silence after a
+/// low reading is the only sign.
+bool flatBandDue({
+  required double? lastPct,
+  required bool lastCharging,
+  required int? lastBatteryTs,
+  required int? lastRecordTs,
+  required int nowSec,
+  required int lowPct,
+  required int? remindedForTs,
+}) {
+  if (lastPct == null || lastBatteryTs == null || lastCharging) return false;
+  if (lastPct >= lowPct) return false;
+  if (remindedForTs == lastBatteryTs) return false;
+  final heard = lastRecordTs == null || lastRecordTs < lastBatteryTs
+      ? lastBatteryTs
+      : lastRecordTs;
+  return nowSec - heard >= kFlatBandQuiet.inSeconds;
+}
+
+/// The charge reminder after a low band goes quiet ([flatBandDue]). Runs
+/// where the band could not be reached (headless) and on foreground
+/// cadence checks while not connected.
+Future<void> checkFlatBand({bool allowPermissionPrompt = false}) async {
+  try {
+    final rows = await LocalDb.recentBandBatterySamples(limit: 1);
+    if (rows.isEmpty) return;
+    final r = rows.first;
+    final prefs = await SharedPreferences.getInstance();
+    final ts = (r['ts'] as num?)?.toInt();
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final due = flatBandDue(
+      lastPct: (r['battery_pct'] as num?)?.toDouble(),
+      lastCharging: (r['charging'] as num?)?.toInt() == 1,
+      lastBatteryTs: ts,
+      lastRecordTs: await LocalDb.getCursorInt('rec_ts_hw'),
+      nowSec: nowSec,
+      lowPct: (prefs.getInt(NotificationPrefs.batteryPctPrefKey) ??
+              NotificationPrefs.batteryPctDefault)
+          .clamp(NotificationPrefs.batteryPctMin,
+              NotificationPrefs.batteryPctMax),
+      remindedForTs: prefs.getInt(kFlatBandForTsPref),
+    );
+    if (!due) return;
+    final now = DateTime.now();
+    final shown = await NotificationCenter.instance.emit(
+      NotificationEvent(
+        dedupeKey: 'flat_band:$ts',
+        category: NotifCategory.device,
+        priority: NotifPriority.normal,
+        title: 'Charge your band',
+        body: 'It was low and has gone quiet, so it has probably run flat. '
+            'Put it on the charger so tonight is recorded.',
+        date: dayLabelOf(now),
+        route: '/today',
+      ),
+      allowPermissionPrompt: allowPermissionPrompt,
+    );
+    if (shown) await prefs.setInt(kFlatBandForTsPref, ts!);
+  } catch (e) {
+    debugPrint('[bgsync] flat band check skipped: $e');
+  }
+}
 
 /// The tail of a headless drain: settle the link's history, THEN write the
 /// alarm (gen5: SET_CLOCK + SET_ALARM). runSync() only stopped WAITING; the
