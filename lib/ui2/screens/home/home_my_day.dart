@@ -535,26 +535,30 @@ class HomeActivityRow extends StatelessWidget {
           borderRadius: R.rXl,
         ),
         child: Row(children: [
-          // Measured off the reference: 100 x 40, its icon and figure centred.
-          Container(
-            width: 100.0,
-            height: S.x10,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(R.md + S.half)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: I.lg, color: C.white),
-              const SizedBox(width: S.x2),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(value,
-                      style: F.n17.copyWith(
-                          color: C.white, fontWeight: FontWeight.w700)),
+          // The block hugs its figure: every icon sits the same distance in
+          // from the left edge and from its number, so the moon and each
+          // activity's icon line up down the list (the user, 2026-12-18).
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 130.0),
+            child: Container(
+              height: S.x10,
+              padding: const EdgeInsets.symmetric(horizontal: S.x3),
+              decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(R.md + S.half)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: I.lg, color: C.white),
+                const SizedBox(width: S.x2),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(value,
+                        style: F.n17.copyWith(
+                            color: C.white, fontWeight: FontWeight.w700)),
+                  ),
                 ),
-              ),
-            ]),
+              ]),
+            ),
           ),
           const SizedBox(width: S.x4),
           Expanded(

@@ -690,7 +690,7 @@ const _notComponents = {
   'FoodResultScreen', 'FoodFixPage', 'FoodSearchScreen', 'QuickAddForm',
   'FoodAiOffCard', 'FoodChip', 'FoodMealChips', 'FoodPage', 'FoodCard',
   'FoodKicker', 'FoodAnalyzingPill', 'FoodGlyphDisc', 'FoodSplitBar',
-  'FoodActionTile', 'FoodEmpty',
+  'FoodEmpty',
   // The Heart Screener (MG band ECG): its screens read the database or a
   // controller, and its parts are drawn by ecg_screens_test (renders)
   'HeartScreenerScreen', 'EcgReportsScreen', 'EcgDetailsScreen',

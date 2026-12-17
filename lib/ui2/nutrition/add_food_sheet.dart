@@ -1,5 +1,6 @@
-// The add food sheet: four ways in (Scan food, Barcode, Describe, Search), and
-// rows for Quick add, Saved foods and copying yesterday's meal.
+// The add food sheet: four ways in as round buttons (Scan food, Barcode,
+// Describe, Search), and one card of rows for Quick add, Saved foods and
+// copying yesterday's meal, in the nutrition page's neutral style.
 //
 // Photo meals analyse in the background (the day page shows the card), a
 // barcode or a label looks up and opens the result, a description is analysed
@@ -279,27 +280,37 @@ class _AddSheetState extends State<_AddSheet> {
     }
   }
 
+  /// A list row in the log's style: a soft disc, the label (and a hint),
+  /// and a chevron.
   Widget _row(BuildContext c, IconData icon, String label, VoidCallback onTap,
-      {String? trailing}) {
+      {String? hint, String? trailing}) {
     final p = P.of(c);
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x2),
+        padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
-          Icon(icon, size: I.md, color: p.ink2),
+          FoodGlyphDisc(icon, p.ink, soft: true),
           const SizedBox(width: S.x3),
           Expanded(
-            child: Text(label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: F.body.copyWith(color: p.ink)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+              if (hint != null)
+                Text(hint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: F.cap.copyWith(color: p.ink3)),
+            ]),
           ),
           if (trailing != null) ...[
+            const SizedBox(width: S.x2),
             Text(trailing, style: F.cap.copyWith(color: p.ink3)),
-            const SizedBox(width: S.x1),
           ],
+          const SizedBox(width: S.x1),
           Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
         ]),
       ),
@@ -317,76 +328,82 @@ class _AddSheetState extends State<_AddSheet> {
     }
     if (_describing) return _describeView(c);
     final ai = foodAiReady(c);
-    var n = 0;
-    FoodActionTile tile(IconData icon, Color tone, String title, String hint,
-            VoidCallback onTap) =>
-        FoodActionTile(
-          icon: icon,
-          tone: tone,
-          title: title,
-          hint: hint,
-          onTap: onTap,
-          index: n++,
-        );
-    final tiles = <Widget>[
+    final ways = <({IconData icon, String title, String hint, VoidCallback onTap})>[
       if (ai)
-        tile(LucideIcons.camera, NC.tileScan, 'Scan food', 'Snap your plate',
-            () => Navigator.of(c).pop(const _OutCamera(FoodCameraMode.food))),
-      tile(LucideIcons.scanBarcode, NC.tileBarcode, 'Barcode',
-          'Scan a package',
-          () => Navigator.of(c).pop(const _OutCamera(FoodCameraMode.barcode))),
+        (
+          icon: LucideIcons.camera,
+          title: 'Scan food',
+          hint: 'Snap your plate',
+          onTap: () => Navigator.of(c).pop(const _OutCamera(FoodCameraMode.food)),
+        ),
+      (
+        icon: LucideIcons.scanBarcode,
+        title: 'Barcode',
+        hint: 'Scan a package',
+        onTap: () => Navigator.of(c).pop(const _OutCamera(FoodCameraMode.barcode)),
+      ),
       if (ai)
-        tile(LucideIcons.pencil, NC.tileDescribe, 'Describe',
-            'Type what you ate', () => setState(() => _describing = true)),
-      tile(LucideIcons.search, NC.tileSearch, 'Search', 'Find a food',
-          () => Navigator.of(c).pop(const _OutSearch(FoodSearchTab.search))),
+        (
+          icon: LucideIcons.pencil,
+          title: 'Describe',
+          hint: 'Type what you ate',
+          onTap: () => setState(() => _describing = true),
+        ),
+      (
+        icon: LucideIcons.search,
+        title: 'Search',
+        hint: 'Find a food',
+        onTap: () => Navigator.of(c).pop(const _OutSearch(FoodSearchTab.search)),
+      ),
     ];
-    Widget grid;
-    if (bigText(c)) {
-      grid = Column(children: [
-        for (var i = 0; i < tiles.length; i++) ...[
-          if (i > 0) const SizedBox(height: S.x2),
-          tiles[i],
-        ],
-      ]);
-    } else {
-      grid = Column(children: [
-        for (var i = 0; i < tiles.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: S.x2),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: tiles[i]),
-            const SizedBox(width: S.x2),
-            Expanded(
-                child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
-          ]),
-        ],
-      ]);
-    }
+    Widget divider() => Divider(height: S.hair, thickness: S.hair, color: p.line);
+    final rows = <Widget>[
+      // Large text has no room for a row of round buttons: the ways in
+      // join the list instead, each with its hint.
+      if (bigText(c))
+        for (final w in ways)
+          _row(c, w.icon, w.title, w.onTap, hint: w.hint),
+      _row(c, LucideIcons.zap, 'Quick add',
+          () => Navigator.of(c).pop(const _OutQuick()),
+          hint: 'Just the calories and macros'),
+      _row(c, LucideIcons.bookmark, 'Saved foods',
+          () => Navigator.of(c).pop(const _OutSearch(FoodSearchTab.saved)),
+          hint: 'Foods and meals you saved'),
+      if (_yesterday.isNotEmpty)
+        _row(
+          c,
+          LucideIcons.copy,
+          "Copy yesterday's ${mealName(_meal).toLowerCase()}",
+          _copy,
+          trailing:
+              '${_yesterday.length} ${_yesterday.length == 1 ? 'item' : 'items'}',
+        ),
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      grid,
-      if (!ai) ...[
-        const SizedBox(height: S.x3),
-        const FoodAiOffCard(),
-      ],
-      const SizedBox(height: S.x3),
-      FoodCard(
-        pad: const EdgeInsets.symmetric(horizontal: S.x3),
-        child: Column(children: [
-          _row(c, LucideIcons.zap, 'Quick add',
-              () => Navigator.of(c).pop(const _OutQuick())),
-          Divider(height: S.hair, thickness: S.hair, color: p.line),
-          _row(c, LucideIcons.bookmark, 'Saved foods',
-              () => Navigator.of(c).pop(const _OutSearch(FoodSearchTab.saved))),
-          if (_yesterday.isNotEmpty) ...[
-            Divider(height: S.hair, thickness: S.hair, color: p.line),
-            _row(
-              c,
-              LucideIcons.copy,
-              "Copy yesterday's ${mealName(_meal).toLowerCase()}",
-              _copy,
-              trailing:
-                  '${_yesterday.length} ${_yesterday.length == 1 ? 'item' : 'items'}',
+      if (!bigText(c)) ...[
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < ways.length; i++)
+            Expanded(
+              child: _Way(
+                icon: ways[i].icon,
+                label: ways[i].title,
+                onTap: ways[i].onTap,
+                index: i,
+              ),
             ),
+        ]),
+        const SizedBox(height: S.x5),
+      ],
+      if (!ai) ...[
+        const FoodAiOffCard(),
+        const SizedBox(height: S.x3),
+      ],
+      FoodCard(
+        pad: const EdgeInsets.symmetric(horizontal: S.x4),
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) divider(),
+            rows[i],
           ],
         ]),
       ),
@@ -422,5 +439,59 @@ class _AddSheetState extends State<_AddSheet> {
       const SizedBox(height: S.x2),
       TextAction('Back', _busy ? null : () => setState(() => _describing = false)),
     ]);
+  }
+}
+
+/// One way in, money-app style: a round soft button with its name under it.
+/// They rise in one after another when the sheet opens.
+class _Way extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int index;
+  const _Way({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.index,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: motion(c, Motion.slow + Motion.fast * index),
+      curve: Ease.emphasized,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * S.x3),
+          child: Transform.scale(scale: .85 + .15 * t, child: child),
+        ),
+      ),
+      child: Pressable(
+        onTap: onTap,
+        pressScale: .92,
+        semanticLabel: label,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: S.x12 + S.x1,
+            height: S.x12 + S.x1,
+            decoration: BoxDecoration(
+              color: p.ink.withValues(alpha: .1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: I.lg, color: p.ink),
+          ),
+          const SizedBox(height: S.x2),
+          Text(label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: F.cap.copyWith(color: p.ink2, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
   }
 }
