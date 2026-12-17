@@ -71,7 +71,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       # Same pinned toolchain as test.yml: the repo does not build on newer
       # Flutter yet (see the note there).
