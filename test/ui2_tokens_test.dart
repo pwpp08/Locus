@@ -541,6 +541,8 @@ const _notComponents = {
   'BandGestures', 'BandGesturesView',
   // The exercise page's records card and its line (strength_records_test).
   'RecordsHero', 'OneRmLine',
+  // "I feel ill" on Home (illness_mode_test).
+  'IllnessHomeCard', 'IllnessCardView',
   // The goal app blocker: its settings page and the screen a blocked app
   // opens to (app_blocker_test renders the view).
   'AppBlockerSettings', 'AppBlockedScreen', 'AppBlockedView',

@@ -512,7 +512,18 @@ Map<String, dynamic> buildCrossDayBundle(
   // `_todayNum` is the stamped read: on a day whose derive has not run yet
   // there is no recovery, and the target is absent rather than built from
   // yesterday's readiness, which is the outcome the screens already render.
-  final recToday = _todayNum(days, 'readiness');
+  final recordedRec = _todayNum(days, 'readiness');
+  // "I feel ill" (the user's own word, IllnessMode): today's target is the
+  // recover band whatever the night scored, until they feel well again.
+  final illUntil = profile['ill_until'];
+  final todayDate = days.isEmpty ? null : days.last['date'] as String?;
+  final ill = illUntil is String &&
+      todayDate != null &&
+      days.last['is_today'] == true &&
+      todayDate.compareTo(illUntil) <= 0;
+  final recToday = ill && recordedRec != null
+      ? math.min(recordedRec, kWhoopRecoveryRedBelow - 1)
+      : recordedRec;
   final tgt = whoopStrainTarget(recToday);
   final strainTgt = tgt == null
       ? const ana.Metric<ana.StrainTarget>.absent(
@@ -526,7 +537,9 @@ Map<String, dynamic> buildCrossDayBundle(
                 : recToday < kWhoopRecoveryGreenFrom
                     ? 'maintain'
                     : 'push',
-            rationale: "Target sized by today's recovery.",
+            rationale: ill
+                ? 'Kept easy while you feel ill.'
+                : "Target sized by today's recovery.",
           ),
           confidence: 0.6,
           tier: ana.Tier.estimate,

@@ -44,6 +44,7 @@ import 'calibration.dart' show Calibration, CalibrationCard;
 import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
 import 'home/home_journal.dart' show HomeJournal;
+import 'home/illness_card.dart' show IllnessHomeCard;
 import '../plans/plan_home_card.dart' show HomeMyPlan;
 import '../../state/ai_master.dart';
 import 'coach.dart' show openCoachSheet;
@@ -1222,6 +1223,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       if (rebuilt != null) ...[rebuilt, const SizedBox(height: S.x3)],
       const SizedBox(height: S.x2 + S.half),
 
+      if (isToday) const IllnessHomeCard(),
       if (!bare && isToday)
         if (_phaseStatusCard(
           c,

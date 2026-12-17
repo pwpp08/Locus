@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../compute/whoop_scores.dart' show whoopStrainTarget;
 import '../data/day_label.dart' show todayLabel;
 import '../data/db.dart';
+import '../state/illness_mode.dart' show IllnessMode;
 
 enum BlockGoal { steps, strain }
 
@@ -137,10 +138,13 @@ class AppBlocker extends ChangeNotifier {
     await load();
     try {
       final pr = await progress();
+      // While the user feels ill every app opens (IllnessMode).
+      await IllnessMode.instance.load();
+      final open = pr.met || IllnessMode.instance.active;
       await _ch.invokeMethod('configure', {
         'enabled': enabled,
         'packages': apps.toList(),
-        'metDay': pr.met ? todayLabel() : null,
+        'metDay': open ? todayLabel() : null,
       });
       return pr;
     } catch (e) {

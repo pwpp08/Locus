@@ -47,6 +47,7 @@ import 'movement.dart' show movementBuckets;
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../data/live_coverage_policy.dart' show CoverageSpan;
 import '../data/step_calibration.dart';
+import '../state/illness_mode.dart' show IllnessMode;
 import '../state/prefs.dart' show Prefs;
 import '../state/travel_store.dart' show TravelStore;
 import 'accepted_naps.dart' show napsOutsideRecording;
@@ -6831,7 +6832,10 @@ class DerivationEngine {
         _log('crossday: only ${days.length} usable day(s) — skip');
         return true;
       }
-      final profileMap = profile.toMap();
+      final profileMap = {
+        ...profile.toMap(),
+        'ill_until': ?await IllnessMode.untilForDerive(),
+      };
       // Her own logged cycle starts. Read on the DB-owning isolate (sqflite),
       // passed in as plain strings so the bundle stays pure. Only `start`
       // markers — the other kinds are not what a cycle is counted from.

@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../ui2.dart';
 import 'coach.dart';
+import '../../state/illness_mode.dart';
+import 'home/illness_card.dart' show askFeelingIll;
 import 'home_screen.dart' show go;
 import 'log_weight_sheet.dart' show LogWeightSheet;
 import 'start_activity.dart' show StartActivityScreen;
@@ -39,6 +41,15 @@ Future<void> openActionSheet(BuildContext c) {
           // The same door My Day's + opens, not the bare picker.
           () => then(() => go(c, const StartActivityScreen())),
         ),
+        // While it runs, Home's card carries the way out; here it reads as
+        // already on.
+        if (!IllnessMode.instance.active)
+          _ActionRow(
+            LucideIcons.thermometer,
+            'I feel ill',
+            'Easy strain target and gentle advice for $kIllDays days',
+            () => then(() => askFeelingIll(c)),
+          ),
       ]);
     }),
   );

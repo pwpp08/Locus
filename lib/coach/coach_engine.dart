@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/local_repository.dart';
+import '../state/illness_mode.dart' show IllnessMode;
 import '../models/payloads.dart' show todayHeadlineOf;
 import 'coach_a2ui.dart';
 import 'coach_actions.dart';
@@ -813,6 +814,7 @@ class CoachEngine {
             if (memory.isNotEmpty) memory,
             if (recent.isNotEmpty) recent,
             if (snapshot.isNotEmpty) snapshot,
+            ?IllnessMode.instance.coachNote,
             'Today is ${_today()}, yesterday was '
                 '${_dayBefore(_today())} (device-local dates; all day-keyed '
                 'data uses these local dates). "Today" and "yesterday" in '
