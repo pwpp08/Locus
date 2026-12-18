@@ -4752,25 +4752,31 @@ class HI {
   /// Room the empty card's words leave for its picture.
   static const labsArtRoom = 108.0;
 
-  /// The labs empty card, measured off the reference card scaled to ours
-  /// (317 across): 14 in at the sides, the ring 70 by 83 sitting 16.5 under
-  /// the top and 23 in from the right, the button 34 tall and 15 off the foot.
-  static const labsPad = 14.0;
-  static const labsWords = 160.0;
-  static const labsTitleTop = 24.4;
-  static const labsBodyGap = 6.7;
-  static const labsArtTop = 16.5;
-  static const labsArtRight = 23.0;
-  static const labsArtH = 83.0;
+  /// The labs empty card, measured off the reference card at 3.06 px to the
+  /// dp (361 across): 23 in at the left, 22 at the right, the title's caps
+  /// 26 under the top, the words 164 wide, the ring 93 by 111 sitting 53
+  /// under the top and 39 in from the right, 36 under the link.
+  static const labsPadL = 23.0;
+  static const labsPadR = 15.0;
+  static const labsPadTop = 20.0;
+  /// The reference card's height: the ring never runs off the foot.
+  static const labsMinH = 188.0;
+  static const labsPadFoot = 34.0;
+  static const labsWords = 172.0;
+  static const labsTitleToBody = 18.0;
+  static const labsBodyToLink = 10.0;
+  static const labsArtTop = 53.0;
+  static const labsArtRight = 39.0;
+  static const labsArtH = 111.0;
   static const labsArtW = 70.4;
-  // The button keeps a 44 tap target, 5 more above and below its face:
-  // the gap and foot here are the reference's less that.
-  static const labsBtnGap = 5.0;
-  static const labsBtnH = 34.0;
-  static const labsBtnR = BorderRadius.all(Radius.circular(4.5));
-  static const labsFoot = 10.0;
-  static const labsBodyInk = Color(0xFFC6C9CE);
-  static const labsBtn = Color(0xFF41464A);
+  static const labsArtSrcH = 83.0;
+  static const labsRadius = 20.0;
+  static const labsBodyInk = Color(0xFFBDC0C3);
+  static const labsLink = DC.linkBlue;
+  /// The card's ground: dark grey at the left going to slate, with a green
+  /// glow from its top right corner.
+  static const labsGround = [Color(0xFF2A2D30), Color(0xFF323C45), Color(0xFF2F3840)];
+  static const labsGlow = [Color(0xFF1E7B5B), Color(0x661E7B5B), Color(0x001E7B5B)];
   static const pending = Color(0xFF4F555A);
   static const beta = Color(0xFF3A3F44);
   // ── type ──
@@ -4790,21 +4796,15 @@ class HI {
       fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6);
   static final toggle = opt.copyWith(fontSize: 11.2);
   static final cardHead = tour.copyWith(fontSize: 17, letterSpacing: -.2);
-  /// The labs empty card's own type, fitted to the reference by rendering
-  /// its words in Figtree at each weight: a semibold title, a semibold body
-  /// at 71% ink (labsBodyInk) on a line pitch kept at the reference's, and a
-  /// bold, widely tracked button label.
-  static final labsTitle = tour.copyWith(
-      fontSize: 14.4, fontWeight: FontWeight.w600, letterSpacing: .24);
+  /// The labs empty card's own type, off the reference: a bold caps title,
+  /// the words on a tight pitch, and a widely tracked link.
+  static final labsTitle = F.caps.copyWith(
+      fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: .3, height: 1.2);
   static final labsBody = F.dBody.copyWith(
-      fontSize: 12.26, height: 1.565, fontWeight: FontWeight.w600,
-      letterSpacing: .45);
-  static final labsBtnLabel = F.caps.copyWith(
-      fontSize: 10.4, fontWeight: FontWeight.w700, letterSpacing: 1.4);
-  /// The labs empty card's body and its small square button's label.
+      fontSize: 14.5, height: 1.33, fontWeight: FontWeight.w500, letterSpacing: 0);
+  static final labsLinkText = F.caps.copyWith(
+      fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.3, height: 1.2);
   static final cardBody = F.dBody.copyWith(fontSize: 14.5, height: 1.25);
-  static final cardBtn = F.caps.copyWith(
-      fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.8);
   // The Health tab labs card: bold status chips, condensed counts and ring.
   static final pill = F.body.copyWith(
       fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.2);
@@ -4831,4 +4831,104 @@ class HI {
       fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -.3);
   static final count = F.t2.copyWith(
       fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -.5);
+}
+
+/// ── ACHIEVEMENTS ── the badges, their grid and their page (lib/ui2/profile/
+/// achievements.dart, achievement_badge.dart). Each badge tone is three
+/// colours: the rim's light, the body's middle and the deep inside.
+class ACH {
+  /// A badge's glyph: the icon font's character at the badge's own size,
+  /// painted with [fg].
+  static TextStyle glyphStyle(IconData g, double size, Paint fg) => TextStyle(
+    fontFamily: g.fontFamily,
+    package: g.fontPackage,
+    fontSize: size,
+    height: 1,
+    foreground: fg,
+  );
+
+  ACH._();
+
+  // ── badge tones ──
+  static const sleep = [Color(0xFFD5E0F7), Color(0xFF8496C8), Color(0xFF161D2C)];
+  static const recovery = [Color(0xFF7DFF8C), Color(0xFF1FC23E), Color(0xFF07260F)];
+  static const strain = [Color(0xFF7FD0FF), Color(0xFF1F8DFF), Color(0xFF081C36)];
+  static const healthspan = [Color(0xFF9CF2E2), Color(0xFF26A893), Color(0xFF07231F)];
+  static const other = [Color(0xFFCFC4FF), Color(0xFF7D69F2), Color(0xFF181236)];
+  static const activity = [Color(0xFFA8C4FF), Color(0xFF5A78FF), Color(0xFF101839)];
+  static const red = [Color(0xFFFF8A80), Color(0xFFE5312F), Color(0xFF2E0707)];
+  static const bronze = [Color(0xFFF6CDB0), Color(0xFFB8775A), Color(0xFF2A1810)];
+  static const silver = [Color(0xFFF4F7FA), Color(0xFF9BA6B2), Color(0xFF1C2126)];
+  static const gold = [Color(0xFFFFE7A8), Color(0xFFD4A13C), Color(0xFF2E2008)];
+  static const prism = [Color(0xFFF1EBFF), Color(0xFFB09BFF), Color(0xFF1F1838)];
+  static const locked = [Color(0xFF4A5056), Color(0xFF24282C), Color(0xFF080A0C)];
+
+  // ── the badge's own colours ──
+  static const glyph = Color(0xFFFFFFFF);
+  static const glyphShade = Color(0xFF9AA3AD);
+  static const lockTop = Color(0xFF7B8187);
+  static const lockFoot = Color(0xFF41464B);
+  static const lockKey = Color(0xFF26292D);
+  static const shadow = Color(0xCC000000);
+  static const hole = Color(0xFF040506);
+
+  // ── rarity pyramid ──
+  static const pyramidStep = Color(0xFF545B62);
+  static const pyramidStepLow = Color(0xFF383E44);
+  static const rare = Color(0xFFE8ECF0);
+  static const epic = Color(0xFFA48BFF);
+  static const legendary = Color(0xFFC6B5FF);
+  static const legendaryGlow = Color(0x997C5CFF);
+
+  // ── page ──
+  static const page = Color(0xFF14191D);
+  static const pageTop = Color(0xFF263038);
+  static const chip = Color(0xFF2A3136);
+  static const chipOn = Color(0xFFFFFFFF);
+  static const chipInk = Color(0xFFFFFFFF);
+  static const chipOnInk = Color(0xFF0F1014);
+  static const rule = Color(0xFF2C3338);
+  static const statRule = Color(0xFF353C42);
+  static const sub = Color(0xFFA2A9AF);
+  static const lockedNum = Color(0xFF5E6368);
+  static const card = Color(0xFF1E252A);
+  static const track = Color(0xFF353D43);
+
+  // ── sizes (dp) ──
+  /// The badge in the grid, the profile row, the milestones and the page.
+  static const grid = 76.0;
+  static const row = 60.0;
+  static const mile = 44.0;
+  static const hero = 224.0;
+  /// The count's height as a share of the badge, and how far it climbs onto it.
+  static const numShare = .42;
+  static const numLift = .26;
+  static const chipH = 34.0;
+  static const statH = 64.0;
+
+  // ── type ──
+  static final stat = LV.numeral(32, color: DC.pure);
+  static final statLabel = F.body.copyWith(fontSize: 14, fontWeight: FontWeight.w500);
+  static final chipText = F.body.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600);
+  static final section = F.caps.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.8);
+  static final name = F.body.copyWith(
+      fontSize: 14, fontWeight: FontWeight.w600, height: 1.2);
+  static final under = F.body.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.25);
+  static final heroName = F.body.copyWith(
+      fontSize: 26, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -.3);
+  static final heroLine = F.body.copyWith(
+      fontSize: 15.5, fontWeight: FontWeight.w500, height: 1.35);
+  static final rarity = F.body.copyWith(
+      fontSize: 17, fontWeight: FontWeight.w700, height: 1.1);
+  static final rarityCaps = F.caps.copyWith(
+      fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.6);
+  static final heading = F.body.copyWith(
+      fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.2);
+  static final toNext = F.body.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.3);
+  static final toNextBold = F.body.copyWith(
+      fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.3);
+  static final date = F.body.copyWith(fontSize: 12.5, fontWeight: FontWeight.w500);
 }

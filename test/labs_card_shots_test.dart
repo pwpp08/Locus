@@ -32,8 +32,8 @@ Future<void> _loadFonts() async {
 void main() {
   testWidgets('labs card picture', (t) async {
     await _loadFonts();
-    const dpr = 3.5;
-    t.view.physicalSize = const Size(1216, 1000);
+    const dpr = 3.055;
+    t.view.physicalSize = const Size(1215, 760);
     t.view.devicePixelRatio = dpr;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
@@ -50,12 +50,12 @@ void main() {
         body: Align(
           alignment: Alignment.topLeft,
           child: Padding(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.fromLTRB(18, 15.7, 18, 0),
             child: RepaintBoundary(
               key: _shot,
               child: const ColoredBox(
                 color: Color(0xFF151B1F),
-                child: SizedBox(width: 1109 / dpr, child: LabsEmptyCard()),
+                child: SizedBox(width: 1103 / dpr, child: LabsEmptyCard()),
               ),
             ),
           ),

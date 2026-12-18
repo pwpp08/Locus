@@ -458,95 +458,125 @@ class _TickRingPainter extends CustomPainter {
       o.tested != tested || !mapEquals(o.counts, counts);
 }
 
-/// No results yet: a heading, then a card that says what labs do here and
-/// opens the upload. Measured off the reference (Whoop/refs/labs): a one-line
-/// title, three lines of body beside the ring picture, and a low square
-/// button across the card.
+/// No results yet: a card that says what labs do here and opens the upload.
+/// Measured off the reference (Whoop/refs/achievements/user_labs_card.jpg):
+/// a caps title with its chevron, four lines of words and a GET STARTED link
+/// at the left, the ring picture at the right, all on a slate ground with a
+/// green glow from the top right.
 class LabsEmptyCard extends StatelessWidget {
   const LabsEmptyCard({super.key});
 
   @override
-  Widget build(BuildContext c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(left: S.x1, bottom: S.x4),
-        child: Text('Labs', style: HI.big.copyWith(color: DC.pure)),
-      ),
-      Container(
-        padding: const EdgeInsets.fromLTRB(
-            HI.labsPad, 0, HI.labsPad, HI.labsFoot),
-        decoration: const BoxDecoration(
-          color: HM.card,
-          borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
+  Widget build(BuildContext c) => Pressable(
+    semanticLabel: 'Labs, upload your results',
+    onTap: () => openLabUpload(c),
+    child: Container(
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(HI.labsRadius)),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: HI.labsGround,
+          stops: [0, .55, 1],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The words beside the ring, in a block the ring's height, so the
-            // picture is never cut and the button keeps its place.
-            SizedBox(
-              height: HI.labsArtTop + HI.labsArtH,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    top: HI.labsTitleTop,
-                    left: 0,
-                    right: 0,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(HI.labsRadius)),
+          gradient: RadialGradient(
+            center: Alignment.topRight,
+            radius: 1.25,
+            colors: HI.labsGlow,
+            stops: [0, .4, 1],
+          ),
+        ),
+        child: ExcludeSemantics(
+          child: Stack(
+            children: [
+              const SizedBox(height: HI.labsMinH, width: double.infinity),
+              const Positioned(
+                top: HI.labsArtTop,
+                right: HI.labsArtRight,
+                child: LabsArt(size: HI.labsArtH),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HI.labsPadL,
+                  HI.labsPadTop,
+                  HI.labsPadR,
+                  HI.labsPadFoot,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          'Track Your Health Over Time',
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.visible,
-                          style: HI.labsTitle.copyWith(color: DC.pure),
-                        ),
-                        const SizedBox(height: HI.labsBodyGap),
-                        SizedBox(
-                          width: HI.labsWords,
+                        Expanded(
                           child: Text(
-                            'Add your blood test results and follow them '
-                            'next to your sleep and recovery.',
-                            style:
-                                HI.labsBody.copyWith(color: HI.labsBodyInk),
+                            'LABS',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HI.labsTitle.copyWith(color: DC.pure),
                           ),
+                        ),
+                        const Icon(
+                          LucideIcons.chevronRight,
+                          size: I.lg,
+                          color: HM.dash,
                         ),
                       ],
                     ),
-                  ),
-                  const Positioned(
-                    top: HI.labsArtTop,
-                    right: HI.labsArtRight - HI.labsPad,
-                    child: ExcludeSemantics(child: LabsArt(size: HI.labsArtH)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: HI.labsBtnGap),
-            Pressable(
-              semanticLabel: 'Upload lab results',
-              onTap: () => openLabUpload(c),
-              child: Container(
-                height: HI.labsBtnH,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: HI.labsBtn,
-                  borderRadius: HI.labsBtnR,
+                    const SizedBox(height: HI.labsTitleToBody),
+                    // The words keep clear of the ring, however wide the
+                    // card: never past its left edge.
+                    LayoutBuilder(
+                      builder: (c, box) => SizedBox(
+                        width: math.max(
+                          math.min(
+                            HI.labsWords,
+                            box.maxWidth - HI.labsArtRight - HI.labsArtH * HI.labsArtW / HI.labsArtSrcH,
+                          ),
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add your blood test results and see them next '
+                              'to your sleep, recovery and strain.',
+                              style: HI.labsBody.copyWith(color: HI.labsBodyInk),
+                            ),
+                            const SizedBox(height: HI.labsBodyToLink),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'GET STARTED',
+                                    style: HI.labsLinkText.copyWith(color: HI.labsLink),
+                                  ),
+                                ),
+                                const SizedBox(width: S.x1 + S.half),
+                                const Icon(
+                                  LucideIcons.arrowRight,
+                                  size: I.lg,
+                                  color: HI.labsLink,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  'UPLOAD LAB RESULTS',
-                  maxLines: 1,
-                  style: HI.labsBtnLabel.copyWith(color: DC.pure),
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ],
+    ),
   );
 }
 
@@ -560,7 +590,7 @@ class LabsArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) => SizedBox(
-    width: size * HI.labsArtW / HI.labsArtH,
+    width: size * HI.labsArtW / HI.labsArtSrcH,
     height: size,
     child: CustomPaint(painter: _LabsArtPainter()),
   );
@@ -653,12 +683,14 @@ class _LabsArtPainter extends CustomPainter {
       (.77, .26, 1.3, HI.fleckWhite),
       (.73, .34, 1.2, labColor(LabStatus.optimal)),
     ];
+    // The flecks were measured at the reference's 83 tall.
+    final k = s.height / HI.labsArtSrcH;
     for (final (x, y, r, c) in flecks) {
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(s.width * x, s.height * y),
-          width: r * 2.4,
-          height: r * 1.6,
+          width: r * 2.4 * k,
+          height: r * 1.6 * k,
         ),
         Paint()..color = c,
       );

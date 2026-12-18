@@ -334,6 +334,9 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // The achievements pages: routes over the store, drawn by
+  // achievement_shots_test.
+  'AchievementsScreen', 'AchievementScreen',
   // Integrations and the Strava pages: whole screens (strava_shots_test
   // photographs them against the reference flow); the health store's page
   'IntegrationsScreen',

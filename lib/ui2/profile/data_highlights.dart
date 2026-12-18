@@ -18,6 +18,7 @@ import '../screens/home/home_data.dart' show recoveryColor, thousands;
 import '../screens/home_screen.dart' show repoOf;
 import '../screens/trend_view.dart' show shiftDay;
 import '../ui2.dart';
+import 'achievements.dart' show ProfileAchievements;
 import 'my_profile.dart' show MyProfileHeader, ProfileGround;
 import 'profile.dart' show goto;
 import 'settings.dart' show EditProfile;
@@ -344,6 +345,10 @@ class _DataHighlightsScreenState extends State<DataHighlightsScreen> {
       trailing: own ? const _EditGear() : null,
       children: [
         if (own) widget.mine ?? const MyProfileHeader() else ...widget.header,
+        if (own && widget.series == null) ...[
+          const SizedBox(height: PF.toHeading),
+          const ProfileAchievements(),
+        ],
         if (nothing) ...[
           const SizedBox(height: PF.toHeading),
           Text(widget.emptyNote,

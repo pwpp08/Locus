@@ -90,6 +90,10 @@ import '../hormonal/hi_kit.dart';
 import '../hormonal/cycle_overlay.dart' show CyclePhaseStrip;
 import '../hormonal/health_cards.dart'
     show HormonalCard, LabsArt, LabsCardBody, LabsEmptyCard, LabTickRing;
+import 'achievement_badge.dart';
+import 'achievement_rules.dart';
+import 'achievements.dart'
+    show AchievementTile, BadgeWithFigure, ProfileAchievements, RarityPyramid;
 import '../hormonal/labs.dart'
     show
         LabMarkerCard,
@@ -3989,6 +3993,24 @@ Map<String, Widget> _nutritionCases() {
           first: DateTime(2026, 12, 11),
           last: DateTime(2027, 9, 17),
           onChanged: (_) {}),
+    ]),
+    'achievements': Column(children: [
+      const Wrap(spacing: S.x2, children: [
+        AchievementBadge(
+            shape: BadgeShape.hexagon, tone: ACH.sleep, glyph: ActIcons.mSleepPerf),
+        AchievementBadge(
+            shape: BadgeShape.shield, tone: ACH.bronze, glyph: ActIcons.mRecovery,
+            stars: 2),
+        AchievementBadge(shape: BadgeShape.diamond, tone: ACH.strain, locked: true),
+        RarityPyramid(Rarity.legendary),
+      ]),
+      BadgeWithFigure(def: kAchievements.first, figure: '12', count: 12),
+      AchievementTile(Achievement(kAchievements.first, const ['2026-01-01']),
+          onTap: _noop),
+      ProfileAchievements(achievements: [
+        Achievement(kAchievements.first, const ['2026-01-01']),
+        Achievement(kAchievements[1], const []),
+      ]),
     ]),
     'labs': Column(children: [
       const Wrap(spacing: S.x2, children: [
