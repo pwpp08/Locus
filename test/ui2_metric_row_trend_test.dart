@@ -97,20 +97,21 @@ void main() {
       expect(up.length, 2, reason: 'both rose, so both point up');
       // The verdict hues of DESIGN.md §2.4: optimal for good, poor for not.
       expect(up[0].color, C.optimal);
-      expect(up[1].color, C.poor);
+      expect(up[1].color, C.strainDown);
       final down = marks.singleWhere((m) => !m.up);
       expect(down.color, C.optimal);
     });
 
-    testWidgets('a metric with no settled better direction gets no hue',
+    // No better direction is never an improvement: orange, as every triangle.
+    testWidgets('a metric with no settled better direction is orange',
         (t) async {
-      final p = await pump(t, const [
+      await pump(t, const [
         MetricRow(LucideIcons.thermometer, C.strainDown, 'Skin temperature', '+0.3',
             unit: '°', series: rising),
       ]);
       final mark = t.widget<DeltaTriangle>(find.byType(DeltaTriangle));
       expect(mark.up, isTrue);
-      expect(mark.color, p.ink3);
+      expect(mark.color, C.strainDown);
     });
 
     testWidgets('a move inside the noise is flat and unjudged', (t) async {
