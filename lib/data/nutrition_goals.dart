@@ -188,20 +188,33 @@ class NutritionGoals {
   /// The stored goals, or the unset defaults (nothing computed, nothing
   /// invented) when none were saved or the blob is unreadable.
   static Future<NutritionGoals> load() async {
+    var g = const NutritionGoals();
     try {
       final sp = await SharedPreferences.getInstance();
       final raw = sp.getString(kNutritionGoalsKey);
-      if (raw == null) return const NutritionGoals();
-      final j = jsonDecode(raw);
-      if (j is! Map) return const NutritionGoals();
-      return fromJson(j.cast<String, Object?>());
-    } catch (_) {
-      return const NutritionGoals();
-    }
+      final j = raw == null ? null : jsonDecode(raw);
+      if (j is Map) g = fromJson(j.cast<String, Object?>());
+    } catch (_) {}
+    lastGoal = g.goal;
+    return g;
   }
 
   Future<void> save() async {
     final sp = await SharedPreferences.getInstance();
     await sp.setString(kNutritionGoalsKey, jsonEncode(toJson()));
+    lastGoal = goal;
   }
+
+  /// The goal last read or saved, for screens that colour a weight change
+  /// without waiting on storage. Null until [load] has run once.
+  static GoalKind? lastGoal;
+
+  /// Whether a weight change that went [up] is an improvement, by the macro
+  /// tab's goal: losing wants down, gaining wants up, maintaining (or no
+  /// goal) has no better way.
+  static bool? weightImproved(bool up) => switch (lastGoal) {
+        GoalKind.lose => !up,
+        GoalKind.gain => up,
+        _ => null,
+      };
 }

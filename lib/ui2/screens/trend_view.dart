@@ -22,6 +22,7 @@ import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/journal_fields.dart' show weightTrendEwma;
 import '../../data/local_repository.dart';
+import '../../data/nutrition_goals.dart' show NutritionGoals;
 import '../../l10n/app_localizations.dart';
 import '../../compute/profile.dart' show Profile, exactAgeOn;
 import '../../compute/vo2_norms.dart';
@@ -1373,6 +1374,7 @@ class TrendLoader {
 Color? _directionColor(TrendMetric m, double? value, double? against) {
   if (value == null || against == null || value == against) return null;
   final up = value > against;
+  if (m.id == 'weight') return deltaTone(NutritionGoals.weightImproved(up));
   return deltaTone(m.higherBetter == null ? null : up == m.higherBetter);
 }
 
@@ -2338,6 +2340,12 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     super.initState();
     // Every chart opens on the week, the day view included one tap away.
     _range = _homeRange;
+    // Weight's triangle follows the macro tab's goal.
+    if (NutritionGoals.lastGoal == null) {
+      NutritionGoals.load().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load();
       if (_picking) _centrePicked();

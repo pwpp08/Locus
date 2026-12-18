@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/journal_fields.dart';
+import '../../data/nutrition_goals.dart' show NutritionGoals;
 import '../../state/app_state.dart';
 import '../../state/units_controller.dart';
 import '../grammar.dart';
@@ -40,6 +41,8 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
   @override
   void initState() {
     super.initState();
+    // The change's triangle follows the macro tab's goal.
+    if (NutritionGoals.lastGoal == null) NutritionGoals.load();
     final app = context.read<AppState>();
     final currentKg = (app.user?['weight_kg'] as num?)?.toDouble() ?? 70.0;
     final initialStr = _units.weightField(currentKg);
@@ -151,7 +154,10 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (diff != 0) ...[
-                  DeltaTriangle(up: diff > 0, color: deltaTone(null), size: S.x2 + S.half),
+                  DeltaTriangle(
+                      up: diff > 0,
+                      color: deltaTone(NutritionGoals.weightImproved(diff > 0)),
+                      size: S.x2 + S.half),
                   const SizedBox(width: S.x1 + S.half),
                 ],
                 Text(
