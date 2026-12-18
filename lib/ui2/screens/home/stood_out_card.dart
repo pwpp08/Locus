@@ -2,13 +2,31 @@
 // own usual (compute/stood_out.dart). Each row draws the last 30 days' range
 // as a track, the usual (one swing either side of the mean) as a band on it,
 // and today's value as a dot that slides in from the middle of the band.
+// Rows use the Trend View dashboard's icons and capital labels; the card
+// swipes away for the rest of the day.
 
 import 'package:flutter/material.dart';
 
 import '../../../compute/stood_out.dart';
+import '../../../data/day_label.dart' show todayLabel;
+import '../../../state/prefs.dart';
 import '../../ui2.dart';
 
-class StoodOutCard extends StatelessWidget {
+/// The Trend View icon for a stood-out metric, so the card speaks the same
+/// picture language as the dashboard rows it opens.
+IconData stoodOutIcon(String key) => switch (key) {
+      'recovery' => ActIcons.mRecovery,
+      'hrv' => ActIcons.mHrv,
+      'resting_hr' => ActIcons.mRestingHr,
+      'resp_rate' => ActIcons.mRespRate,
+      'tst_min' => ActIcons.mHoursSlept,
+      'deep_min' || 'rem_min' => ActIcons.mRestorativeHours,
+      'strain' => ActIcons.mStrain,
+      _ => ActIcons.mSteps,
+    };
+
+/// Swipe it away and it stays away until tomorrow.
+class StoodOutCard extends StatefulWidget {
   final List<StoodOut> items;
 
   /// Opens the metric's trend, by its getChart key.
@@ -16,24 +34,43 @@ class StoodOutCard extends StatelessWidget {
   const StoodOutCard({super.key, required this.items, this.onOpen});
 
   @override
+  State<StoodOutCard> createState() => _StoodOutCardState();
+}
+
+class _StoodOutCardState extends State<StoodOutCard> {
+  late bool _gone =
+      Prefs.getString(Prefs.stoodOutDismissedOn, '') == todayLabel();
+
+  @override
   Widget build(BuildContext c) {
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (widget.items.isEmpty || _gone) return const SizedBox.shrink();
     final p = P.of(c);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x2),
-      decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('WHAT STOOD OUT', style: F.caps.copyWith(color: p.ink3)),
-          const SizedBox(height: S.x2),
-          for (final (i, o) in items.indexed) ...[
-            if (i > 0)
-              Divider(height: S.hair, color: p.ink.withValues(alpha: .06)),
-            _Row(o, i, onOpen == null ? null : () => onOpen!(o.metric.key)),
+    final onOpen = widget.onOpen;
+    return Dismissible(
+      key: const ValueKey('stood-out-card'),
+      onDismissed: (_) {
+        Prefs.setString(Prefs.stoodOutDismissedOn, todayLabel());
+        setState(() => _gone = true);
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x1),
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('WHAT STOOD OUT', style: F.caps.copyWith(color: p.ink)),
+            const SizedBox(height: S.half),
+            Text('Against your last 30 days',
+                style: F.cap.copyWith(color: p.ink3)),
+            const SizedBox(height: S.x1),
+            for (final (i, o) in widget.items.indexed) ...[
+              if (i > 0)
+                Divider(height: S.hair, color: p.ink.withValues(alpha: .06)),
+              _Row(o, i, onOpen == null ? null : () => onOpen(o.metric.key)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -60,44 +97,57 @@ class _Row extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic, children: [
+          // The dashboard row's grammar: metric icon, capital label, figure.
+          Row(children: [
+            Icon(stoodOutIcon(o.metric.key),
+                size: PH.metricIcon, color: PH.metricInk),
+            const SizedBox(width: S.x2),
             Expanded(
-              child: Text(o.metric.label,
+              child: Text(o.metric.label.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: F.body.copyWith(color: p.ink)),
+                  style: PH.metricLabel.copyWith(color: p.ink)),
             ),
             const SizedBox(width: S.x2),
             Text(stoodOutFigure(o.metric, o.value),
                 style: F.body.copyWith(
                     color: p.ink, fontWeight: FontWeight.w700)),
+            if (onTap != null) ...[
+              const SizedBox(width: S.x1),
+              Icon(LucideIcons.chevronRight, size: I.sm, color: p.ink3),
+            ],
           ]),
-          const SizedBox(height: S.half),
-          Row(children: [
-            Icon(o.above ? LucideIcons.arrowUp : LucideIcons.arrowDown,
-                size: I.sm, color: tone),
-            const SizedBox(width: S.x1),
-            Expanded(
-              child: Text(stoodOutLine(o),
-                  style: F.cap.copyWith(color: p.ink3)),
-            ),
-          ]),
+          const SizedBox(height: S.x1),
+          Padding(
+            padding: const EdgeInsets.only(left: PH.metricIcon + S.x2),
+            child: Row(children: [
+              Icon(o.above ? LucideIcons.arrowUp : LucideIcons.arrowDown,
+                  size: I.sm, color: tone),
+              const SizedBox(width: S.x1),
+              Expanded(
+                child: Text(stoodOutLine(o),
+                    style: F.cap.copyWith(color: p.ink2)),
+              ),
+            ]),
+          ),
           const SizedBox(height: S.x2),
           // Each row starts a beat after the one above it.
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: motion(c, Motion.hero) * (1 + index * .35),
-            curve: Ease.standard,
-            builder: (c, t, _) => SizedBox(
-              height: S.x3,
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: StoodOutBar(o, t,
-                    track: p.ink.withValues(alpha: .08),
-                    band: p.ink.withValues(alpha: .22),
-                    dot: tone,
-                    ring: p.card),
+          Padding(
+            padding: const EdgeInsets.only(left: PH.metricIcon + S.x2),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: motion(c, Motion.hero) * (1 + index * .35),
+              curve: Ease.standard,
+              builder: (c, t, _) => SizedBox(
+                height: S.x3,
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: StoodOutBar(o, t,
+                      track: p.ink.withValues(alpha: .08),
+                      band: p.ink.withValues(alpha: .22),
+                      dot: tone,
+                      ring: p.card),
+                ),
               ),
             ),
           ),

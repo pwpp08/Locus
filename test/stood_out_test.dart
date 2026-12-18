@@ -62,7 +62,11 @@ void main() {
         home: Scaffold(body: StoodOutCard(items: items))));
     await t.pumpAndSettle();
     expect(find.text('WHAT STOOD OUT'), findsOneWidget);
-    expect(find.text("Yesterday's steps"), findsOneWidget);
+    expect(find.text("YESTERDAY'S STEPS"), findsOneWidget);
+    // A swipe puts it away.
+    await t.drag(find.text('WHAT STOOD OUT'), const Offset(-500, 0));
+    await t.pumpAndSettle();
+    expect(find.text('WHAT STOOD OUT'), findsNothing);
     await shot(
         t,
         'stood_out',
