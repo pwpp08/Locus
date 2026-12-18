@@ -85,10 +85,11 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    // The trend view's direction colours: good, bad, or a plain direction.
     final tone = switch (o.better) {
       true => C.optimal,
-      false => C.rose,
-      null => C.dialStrain,
+      false => C.poor,
+      null => C.n400,
     };
     return Pressable(
       onTap: onTap,
@@ -121,8 +122,7 @@ class _Row extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: PH.metricIcon + S.x2),
             child: Row(children: [
-              Icon(o.above ? LucideIcons.arrowUp : LucideIcons.arrowDown,
-                  size: I.sm, color: tone),
+              DeltaTriangle(up: o.above, color: tone, size: S.x3),
               const SizedBox(width: S.x1),
               Expanded(
                 child: Text(stoodOutLine(o),
@@ -145,7 +145,7 @@ class _Row extends StatelessWidget {
                   painter: StoodOutBar(o, t,
                       track: p.ink.withValues(alpha: .08),
                       band: p.ink.withValues(alpha: .22),
-                      dot: tone,
+                      dot: p.ink,
                       ring: p.card),
                 ),
               ),
