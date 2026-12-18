@@ -361,7 +361,7 @@ class ImpactHeader extends StatelessWidget {
           child: DeltaTriangle(up: up, color: fg, size: S.x2),
         );
     return Row(children: [
-      chip(DC.hurtChip, C.poor, false),
+      chip(DC.hurtChip, deltaTone(false), false),
       const SizedBox(width: S.x2 + S.hair),
       Expanded(
         child: Text('HURTS',
@@ -384,7 +384,7 @@ class ImpactHeader extends StatelessWidget {
             style: F.dLabel.copyWith(color: DC.ink)),
       ),
       const SizedBox(width: S.x2 + S.hair),
-      chip(DC.helpChip, C.optimal, true),
+      chip(DC.helpChip, deltaTone(true), true),
     ]);
   }
 }

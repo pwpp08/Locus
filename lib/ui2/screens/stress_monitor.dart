@@ -932,7 +932,14 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
                   child: typ != null && typ > 0
                       ? Align(
                           alignment: Alignment.centerLeft,
-                          child: _VsTypical(today: mins.toDouble(), typical: typ))
+                          child: _VsTypical(
+                              today: mins.toDouble(),
+                              typical: typ,
+                              moreIsBetter: switch (lvl) {
+                                StressLevel.low => true,
+                                StressLevel.high => false,
+                                _ => null,
+                              }))
                       : null,
                 ),
                 const SizedBox(height: S.x2),
@@ -993,7 +1000,11 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
 /// Today's minutes at a level against a typical day's, as a percentage.
 class _VsTypical extends StatelessWidget {
   final double today, typical;
-  const _VsTypical({required this.today, required this.typical});
+
+  /// More minutes at this level is good (low), bad (high) or neither.
+  final bool? moreIsBetter;
+  const _VsTypical(
+      {required this.today, required this.typical, this.moreIsBetter});
 
   @override
   Widget build(BuildContext c) {
@@ -1004,7 +1015,11 @@ class _VsTypical extends StatelessWidget {
       decoration: BoxDecoration(color: p.card2, borderRadius: R.rSm),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (pct != 0) ...[
-          DeltaTriangle(up: pct > 0, color: p.ink, size: S.x3),
+          DeltaTriangle(
+              up: pct > 0,
+              color: deltaTone(
+                  moreIsBetter == null ? null : (pct > 0) == moreIsBetter),
+              size: S.x3),
           const SizedBox(width: S.x1),
         ],
         Text('${pct.abs()}%',

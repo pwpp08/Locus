@@ -999,9 +999,7 @@ class _AverageRow extends StatelessWidget {
       final up = a > b;
       mark = DeltaTriangle(
         up: up,
-        color: better == 0
-            ? DC.ink2
-            : (up == (better > 0) ? C.optimal : C.strainDown),
+        color: deltaTone(better == 0 ? null : up == (better > 0)),
         size: S.x2 + S.hair,
       );
     }

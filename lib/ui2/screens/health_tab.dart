@@ -479,7 +479,7 @@ class LocusAgeCard extends StatelessWidget {
           : d < 0
               ? const _Pill('slower vs. last week', up: false)
               : const _Pill('faster vs. last week',
-                  up: true, arrow: C.poor, fill: HT.bad);
+                  up: true, arrow: C.strainDown, fill: HT.bad);
     }
 
     final words = delta == null
@@ -830,7 +830,7 @@ class StressCard extends StatelessWidget {
       pill = const _Pill('vs. typical day', up: false);
     } else {
       pill = const _Pill('vs. typical day',
-          up: true, arrow: C.poor, fill: HT.bad);
+          up: true, arrow: C.strainDown, fill: HT.bad);
     }
 
     return _Card(

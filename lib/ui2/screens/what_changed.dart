@@ -251,10 +251,9 @@ class SweepFindingRow extends StatelessWidget {
             child: DeltaTriangle(
               up: f.high,
               size: S.x3,
-              // Direction, in plain ink. A red mark would be this screen
-              // deciding that up is bad, which it cannot know for strain,
-              // steps or time asleep.
-              color: p.ink3,
+              // This screen cannot know whether up is better, so it is
+              // never an improvement here: orange, as every such triangle.
+              color: deltaTone(null),
             ),
           ),
           const SizedBox(width: S.x3),

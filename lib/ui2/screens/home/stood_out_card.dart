@@ -85,12 +85,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    // The trend view's direction colours: good, bad, or a plain direction.
-    final tone = switch (o.better) {
-      true => C.optimal,
-      false => C.poor,
-      null => C.n400,
-    };
+    final tone = deltaTone(o.better);
     return Pressable(
       onTap: onTap,
       semanticLabel: '${o.metric.label}, ${stoodOutFigure(o.metric, o.value)}, '

@@ -151,7 +151,7 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (diff != 0) ...[
-                  DeltaTriangle(up: diff > 0, color: p.ink2, size: S.x2 + S.half),
+                  DeltaTriangle(up: diff > 0, color: deltaTone(null), size: S.x2 + S.half),
                   const SizedBox(width: S.x1 + S.half),
                 ],
                 Text(

@@ -1607,7 +1607,7 @@ class _VsPill extends StatelessWidget {
               decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
             )
           else
-            DeltaTriangle(up: up!, color: p.ink, size: S.x3 - S.hair),
+            DeltaTriangle(up: up!, color: deltaTone(null), size: S.x3 - S.hair),
           const SizedBox(width: S.x2),
           Text(
             text,

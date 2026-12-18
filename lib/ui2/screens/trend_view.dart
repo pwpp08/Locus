@@ -1373,8 +1373,7 @@ class TrendLoader {
 Color? _directionColor(TrendMetric m, double? value, double? against) {
   if (value == null || against == null || value == against) return null;
   final up = value > against;
-  if (m.higherBetter == null) return C.n400;
-  return up == m.higherBetter! ? C.optimal : C.poor;
+  return deltaTone(m.higherBetter == null ? null : up == m.higherBetter);
 }
 
 /// A metric's name on a dashboard tile: a word or two.

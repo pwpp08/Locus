@@ -1277,7 +1277,7 @@ class _TrendCardState extends State<TrendCard> {
     // With no baseline there is no way and no news — an arrow and a hue would
     // both be inventions, so neither is drawn and the label says nothing about
     // better or worse.
-    final dir = j == null ? p.ink3 : p.on(j ? C.optimal : C.strainDown);
+    final dir = p.on(deltaTone(j));
     final judgement = band != null
         ? '${usualWord(l, side!)}, $verdictDetail'
         : (j == null
@@ -1293,7 +1293,7 @@ class _TrendCardState extends State<TrendCard> {
         Text(
           w.delta,
           style: F.cap.copyWith(
-              color: j == true ? p.ink : dir, fontWeight: FontWeight.w600),
+              color: j == null ? p.ink3 : (j ? p.ink : dir), fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -1422,7 +1422,7 @@ class _TrendCardState extends State<TrendCard> {
                             child: Text(
                               w.delta,
                               style: F.cap.copyWith(
-                                color: dir,
+                                color: j == null ? p.ink3 : (j ? p.ink : dir),
                                 fontWeight: FontWeight.w700,
                               ),
                               textAlign: TextAlign.end,
@@ -2178,9 +2178,9 @@ Trend? trendOf(List<double?> series) {
 /// Steady is not good or bad news, and a metric with no settled direction has
 /// no news at all: both draw in ink.
 Color _trendHue(P p, Trend trend, Rising rising) {
-  if (trend == Trend.steady || rising == Rising.neither) return p.ink3;
-  final good = (trend == Trend.rising) == (rising == Rising.good);
-  return good ? C.optimal : C.poor;
+  if (trend == Trend.steady) return p.ink3;
+  if (rising == Rising.neither) return deltaTone(null);
+  return deltaTone((trend == Trend.rising) == (rising == Rising.good));
 }
 
 /// What the arrow says, in words, for the screen reader — including the case

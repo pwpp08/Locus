@@ -186,7 +186,7 @@ class ReadingVerdict extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final good = sideIsGood(side, higherBetter: higherBetter);
-    final ink = good == null ? p.ink2 : p.on(good ? C.optimal : C.strainDown);
+    final ink = p.on(deltaTone(good));
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: S.x1,
@@ -197,7 +197,7 @@ class ReadingVerdict extends StatelessWidget {
         Text(
           usualWord(l, side),
           style: F.cap.copyWith(
-              color: good == true ? p.ink : ink, fontWeight: FontWeight.w600),
+              color: good == null ? p.ink2 : (good ? p.ink : ink), fontWeight: FontWeight.w600),
         ),
         if (detail.isNotEmpty)
           Text('· $detail', style: F.cap.copyWith(color: p.ink3)),

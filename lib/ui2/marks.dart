@@ -8,8 +8,14 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
+/// Every triangle's colour (the user, 2026-12-18): green when the change is
+/// an improvement, orange when it is not — and a change with no better
+/// direction is not an improvement, so it is orange too.
+Color deltaTone(bool? improved) =>
+    improved == true ? C.optimal : C.strainDown;
+
 /// A solid triangle with softened corners: above (up) or below (down) a
-/// comparison. Green for good, orange for not, plain for neither.
+/// comparison, coloured by [deltaTone].
 class DeltaTriangle extends StatelessWidget {
   final bool up;
   final Color color;
