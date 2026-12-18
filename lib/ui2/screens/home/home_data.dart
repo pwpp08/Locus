@@ -552,11 +552,25 @@ class HomeData {
     final illness = today['illness'];
 
     final head = todayHeadlineOf(today);
-    final recoveryState = head['recovery_state'] as String?;
-    final readiness = recoveryState == 'provisional'
+    var recoveryState = head['recovery_state'] as String?;
+    var readiness = recoveryState == 'provisional'
         ? metricOf(d('readiness_provisional'))
         : overnightMetric(today, d('readiness'), l);
     final todayDay = (today['status'] as Map?)?['today_day']?.toString();
+    // The night's recovery as it was scored, while the night is still
+    // settling: the same derive that wrote the sleep score Home already shows
+    // wrote this, so the two appear together instead of recovery waiting
+    // half an hour longer on a dash. Marked "Finishing up" until it is final.
+    if (readiness.value == null &&
+        todayDay != null &&
+        (recoveryState == 'provisional' || recoveryState == null)) {
+      final stored = await _storedOn('readiness', todayDay);
+      if (stored is num &&
+          await _storedOn('sleep_performance', todayDay) is num) {
+        readiness = Metric.parse({'value': stored, 'unit': '%'});
+        recoveryState = 'provisional';
+      }
+    }
     final absentDiag = readiness.value != null
         ? null
         : await LocalDb.readinessAbsentDiag(todayDay);
