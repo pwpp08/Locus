@@ -11,6 +11,7 @@ import '../../../state/clock_format.dart';
 import '../../../state/prefs.dart';
 import '../../activity/catalogue.dart' show activityByName;
 import '../../ui2.dart';
+import 'home_hidden.dart';
 
 Color _tone(double level) => level >= 67
     ? C.recGreen
@@ -102,10 +103,20 @@ class _EnergyReserveCardState extends State<EnergyReserveCard> {
 
   Future<void> _chooseSize() async {
     HapticFeedback.selectionClick();
-    final got = await showSheetActions<bool>(context,
+    final pick = await showSheetActions<int>(context,
         title: 'Energy reserve',
-        actions: const [(false, 'Full card'), (true, 'Bar only')]);
-    if (got == null || !mounted || got == _compact) return;
+        actions: const [
+          (0, 'Full card'),
+          (1, 'Bar only'),
+          (2, 'Hide from Home'),
+        ]);
+    if (pick == null || !mounted) return;
+    if (pick == 2) {
+      HomeHidden.set(HomeSection.energy, hidden: true);
+      return;
+    }
+    final got = pick == 1;
+    if (got == _compact) return;
     Prefs.setBool(kEnergyCompactPref, got);
     setState(() {
       _compact = got;

@@ -424,10 +424,7 @@ class FoodCard extends StatelessWidget {
         child: Container(
           width: double.infinity,
           padding: pad,
-          decoration: const BoxDecoration(
-            color: HM.card,
-            borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
-          ),
+          decoration: NU.card,
           child: child,
         ),
       );

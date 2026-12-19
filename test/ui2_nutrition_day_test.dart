@@ -210,16 +210,20 @@ void main() {
     await _settle(t);
   }
 
-  testWidgets('empty day: dashed card, set-targets card, nothing invented',
+  testWidgets('empty day: a card per meal, set-targets card, nothing invented',
       (t) async {
     bigPhone(t, h: 900);
     await pumpScreen(t, (d) async => _view(const []));
-    expect(find.text('Tap + to log your first meal'), findsOneWidget);
+    // One card per meal, each with its own +; nothing to repeat.
+    for (final m in ['Breakfast', 'Lunch', 'Dinner', 'Snacks']) {
+      expect(find.text(m), findsOneWidget);
+    }
+    expect(find.text('Same as the day before'), findsNothing);
     expect(find.text('Set your targets'), findsOneWidget);
     // Nothing logged is 0 eaten; the ring numbers are real zeros, not blanks.
-    expect(find.text('Eaten today'), findsOneWidget);
-    expect(find.text('Set a target'), findsOneWidget);
-    expect(find.textContaining('burned'), findsNothing);
+    expect(find.text('CALORIES EATEN'), findsOneWidget);
+    expect(find.text('No target set'), findsOneWidget);
+    expect(find.text('Burned'), findsNothing);
     await _write(t, 'nutri_day_empty');
     expect(t.takeException(), isNull);
   });
@@ -234,8 +238,8 @@ void main() {
       ..start(config: CoachConfig(), date: _day, text: 'ready')
       ..start(config: CoachConfig(), date: _day, text: 'fail');
     await pumpScreen(t, (d) async => _view(_entries(), goals: _goals, burned: 2310));
-    expect(find.text('1,506 left of 2,400'), findsOneWidget);
-    expect(find.text('2,310 burned'), findsOneWidget);
+    expect(find.text('1,506'), findsOneWidget);
+    expect(find.text('2,310'), findsOneWidget);
     // 380 + 248 + 206 + 60 = 894 kcal, no "+" for the food without a figure;
     // the gauge says what is left of the target.
     expect(find.textContaining('894'), findsWidgets);
@@ -243,7 +247,7 @@ void main() {
     expect(find.text('Today’s food'), findsOneWidget);
     // Protein: 14 + 46 + 4 + 2 = 66 of 150, 84 left.
     expect(find.text('Protein'), findsOneWidget);
-    expect(find.text('66 / 150g'), findsOneWidget);
+    expect(find.textContaining('66 /150g', findRichText: true), findsOneWidget);
     expect(find.text('84g left'), findsOneWidget);
     // The three lunch foods are ONE card.
     expect(find.text('Chicken breast, Rice, Side salad'), findsOneWidget);
@@ -256,6 +260,22 @@ void main() {
     expect(find.text('Couldn’t analyze'), findsOneWidget);
     expect(find.text('Set your targets'), findsNothing);
     await _write(t, 'nutri_day_data');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('an empty meal offers the day before again', (t) async {
+    bigPhone(t, h: 1500);
+    await pumpScreen(
+        t,
+        (d) async => NutritionDayView(
+            day: _day,
+            entries: const [],
+            goals: _goals,
+            before: _entries()));
+    // Breakfast, lunch and the snack had something; dinner did not.
+    expect(find.text('Same as the day before'), findsNWidgets(3));
+    expect(find.textContaining('380 kcal'), findsOneWidget);
+    await _write(t, 'nutri_day_again');
     expect(t.takeException(), isNull);
   });
 

@@ -508,8 +508,7 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
     Widget chip(String big, String small) => Expanded(
           child: Container(
             padding: const EdgeInsets.all(S.x3),
-            decoration: BoxDecoration(
-                color: HM.card, borderRadius: R.rLg),
+            decoration: NU.card,
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1071,12 +1070,7 @@ class _GoalCard extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: S.x16),
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        decoration: BoxDecoration(
-          color: selected
-              ? Color.alphaBlend(p.ink.withValues(alpha: .12), HM.card)
-              : HM.card,
-          borderRadius: const BorderRadius.all(Radius.circular(HT.radius)),
-        ),
+        decoration: selected ? NU.cardOn : NU.card,
         child: Row(children: [
           IconChip(icon, p.ink2, neutral: true),
           const SizedBox(width: S.x3),

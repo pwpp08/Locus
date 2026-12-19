@@ -424,7 +424,7 @@ A `Stack` of three things, so the pager sits on the true centre of the screen:
 - **Trailing slot:** 48 wide.
 - `detailScaffold` wraps a `NavBar` and a `ListView` with 16 side padding and 48 at the bottom.
 
-The workout screen uses its own header: `BoldChevron` 20, the activity icon at I.lg+4, the name in `F.cap` w800 tracking 1.3, the date and time in `F.over` w500 ink3, and a **three-dot** button (three 10 px rings with a 2 px border, 4 apart, in a 52 × 44 box). That button opens a white popup menu (radius 8, items 64 tall, `F.t2` w400 in char: Share / Edit / Delete).
+The workout screen uses its own header: `BoldChevron` 20, the activity icon at I.lg+4, the name in `F.cap` w800 tracking 1.3, the date and times as `Nov 30, 10:45 – 11:42` in `F.over` w500 ink3 (no seconds; the year only when it is not this year), 16 of air on both sides of the words, and a **three-dot** button (three 10 px rings with a 2 px border, 4 apart, in a 52 × 44 box). That button opens a white popup menu (radius 8, items 64 tall, `F.t2` w400 in char: Share / Edit / Delete).
 
 ### 10.5 Cards
 
@@ -638,6 +638,10 @@ Home is a `CustomScrollView` with `kPullPhysics` (always scrollable, bouncing) a
 
 ---
 
+### 11.8 Hiding a section (`home/home_hidden.dart`)
+
+My Journal, Tonight's Sleep, Energy Reserve and My Plan hide with a **long press** → *Hide from Home*. While anything is hidden, a quiet `Hidden from Home (n)` link closes the page; it lists the hidden sections and a tap brings one back. Hiding only takes the card off Home: nothing is switched off or deleted. Stored in `Prefs` under `home.hidden_sections`.
+
 ## 12. The chart system (`lib/ui2/scrub.dart`)
 
 ### 12.1 One anatomy for every chart
@@ -680,6 +684,7 @@ Home is a `CustomScrollView` with `kPullPhysics` (always scrollable, bouncing) a
 | Typical range | a band, ink 7 %, radius 6, behind the data; only for line metrics on W and M |
 | Highlight column | the day the screen is about: ink 8 %, width 76 % of the slot (12 % inset), from 8 above the plot to its foot, radius 6 |
 | X labels | `F.num(F.over)` w600 ink3, line height 1.15, 4 below the plot, up to two lines (`Mon\n12`). The focused label (touched or highlighted) turns ink and w800. Labels near an edge are pulled inside it. `''` means no label. |
+| Figures | Every number or time painted on a chart goes through `chartFigure`: always one line, as wide as it needs, never limited to its column's width. In a gutter it shrinks to fit. It is painted after the bars, kept inside the canvas (`figureLeft`) and, where it can lie over a bar, stands on a dark plate (`figurePlate`). |
 | Gaps | `null` is never zero. A bar is simply not drawn. A line breaks when two points are more than `gap` slots apart (1 for daily lines, 3 for hourly, 25 minutes for minute lines). |
 
 ### 12.3 The finger
@@ -1134,6 +1139,16 @@ The Health tab (`health_tab.dart`) is two pages under a small `AGE | JOURNAL` sw
 ### 14.8a Energy reserve (`home/home_energy.dart`, Home)
 
 The level, a 46-tick bar, the wake level, the day's line on 0-100 with 33 / 67 guides (a compact chart, 102 tall; on today's chart a dotted line from now to midnight at today's own pace outside workouts and naps, `projectEnergy`, once an hour of ordinary minutes is known, with one `F.over` ink3 line under the chart giving the midnight level), CHARGED and DRAINED tiles and any effort listed under them. Green from 67, yellow from 34, red under it. Worked out minute by minute (`compute/energy_reserve.dart`), the way a body-battery reserve is described: it runs 5–100 and carries over from one day to the next. Asleep it charges up to 0.2 a minute, less the more stressed the night (0.11 a minute where sleep stress is not scored). Awake and calm (stress under 25 % of the scale) it charges up to 0.05 a minute; above that, stress drains it from 0.03 to 0.12 a minute; effort (heart-rate reserve over 40 %) drains at its own rate. Last night starts from where yesterday's reserve stood at sleep onset; without that, from the morning's recovery (25 + 0.7 × recovery). CHARGED and DRAINED count from midnight. Any missing input hides the card.
+
+Holding the card offers Full card, Bar only and Hide from Home (§11.8).
+
+### 14.8d Nutrition (`nutrition/`, tokens in `theme.dart` `NU`, `NC`)
+
+Every card is `NU.card`: the dark diagonal gradient of the app's other cards, never a flat veil. `NU.cardOn` is a chosen row.
+
+- **Day:** the week strip (a ring per day, filled by the share of that day's target, amber past 105 %), then **CALORIES LEFT**: the figure large on the left, a ring on the right split by the calories of protein, carbs and fat, and Eaten / Target / Burned under a hairline. The card opens the targets. Three macro cards follow, each a ring with its icon, the grams over the target and what is left. "Fibre, sugar, sodium" folds open.
+- **Meals:** one card each for Breakfast, Lunch, Dinner and Snacks, always there, each with its own plus. An empty meal that had something the day before offers **Same as the day before**, which copies it. A food row is its picture, name, time, P / C / F in their colours, calories and a cross.
+- **Trends:** calories (columns stacked by macro, the target as a labelled line), **Macros** (average over target and the days as small columns), **Days logged** (a square a day: full, partial, empty), weight with its 7 / 14 / 30 / 90 day changes (triangles coloured by the macro goal), energy and expenditure. Before the first full day the newest day's own figures stand in, named "Today so far" or by date, never as an average.
 
 ### 14.8b Reports (`screens/reports.dart`, `compute/period_report.dart`, More → Reports)
 

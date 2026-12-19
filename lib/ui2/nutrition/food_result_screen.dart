@@ -1046,10 +1046,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
     final p = P.of(c);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x3),
-      decoration: const BoxDecoration(
-        color: HM.card,
-        borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
-      ),
+      decoration: NU.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(

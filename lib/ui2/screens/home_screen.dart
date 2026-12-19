@@ -70,6 +70,7 @@ import 'behavior_insights.dart' show BehaviorInsightsData, BehaviorInsightsScree
 import '../../compute/insights_unlocked.dart';
 import 'home/home_daily_cards.dart';
 import 'home/home_healthspan.dart' show healthspanCard;
+import 'home/home_hidden.dart';
 import 'home/home_weekly_story.dart' show weeklyStoryCard;
 import 'home/day_recap.dart';
 import 'home/home_dashboard_edit.dart';
@@ -1457,11 +1458,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         onStart: isToday ? () => go(c, const StartActivityScreen()) : null,
         onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),
       ),
-      const SizedBox(height: S.x4),
-      HomeJournal(insightsDay: d.dayId),
-      if (isToday) ...[
-        const SizedBox(height: S.x4),
-        Builder(builder: (c) {
+      HideableSection(HomeSection.journal,
+          child: HomeJournal(insightsDay: d.dayId)),
+      if (isToday)
+        HideableSection(HomeSection.sleep, child: Builder(builder: (c) {
           final alarm = alarmArmOfContext(c);
           // The wake time is the first alarm when one is set (the same rule
           // the Sleep Planner plans by), else the recommended one.
@@ -1484,12 +1484,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               alarm: tonight,
             ),
           );
-        }),
-      ],
+        })),
 
-      if (isToday && _energy != null) ...[
-        const SizedBox(height: S.x4),
-        EnergyReserveCard(
+      if (isToday && _energy != null)
+        // Its own long press offers the size as well as hiding it.
+        HideableSection(HomeSection.energy, hold: false, child: EnergyReserveCard(
           data: _energy!,
           midnight: _energyMidnight,
           sleep: [
@@ -1504,8 +1503,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               if (n['start'] is num && n['end'] is num)
                 ((n['start'] as num).round(), (n['end'] as num).round()),
           ],
-        ),
-      ],
+        )),
 
       if (isToday && _insightTitles.isNotEmpty) ...[
         const SizedBox(height: S.x4),
@@ -1525,7 +1523,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       ],
 
       // My Plan sits above the dashboard, as the reference's does.
-      const HomeMyPlan(),
+      const HideableSection(HomeSection.plan, gap: 0, child: HomeMyPlan()),
 
       _SectionHead(
         'My Dashboard',
@@ -1609,6 +1607,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ),
         },
       ),
+      const HiddenSectionsLink(),
       ] else if (widget.data == null)
         // The first read of everything under the dials is still out: the
         // blocks it will fill, not an empty page (2026-12-11).

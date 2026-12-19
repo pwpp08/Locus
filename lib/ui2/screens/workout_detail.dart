@@ -707,16 +707,15 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   Widget _header(BuildContext c, P p, Activity a, int start, int end) {
     final s = DateTime.fromMillisecondsSinceEpoch(start * 1000);
     final e = DateTime.fromMillisecondsSinceEpoch(end * 1000);
-    // Seconds only when the bounds have them: a detected walk's edges are
-    // put on the second, a typed-in session's are whole minutes.
-    final secs = start % 60 != 0 || end % 60 != 0;
-    String clock(DateTime d) =>
-        formatClock(d.hour, d.minute, secs ? d.second : null);
-    final when =
-        '${_mo[s.month - 1]} ${s.day}, ${s.year} ${clock(s)} to ${clock(e)}';
+    // Hours and minutes, and the year only when it is not this one: to the
+    // second it ran the whole width of the bar, into the menu's dots. The
+    // length under the chart keeps the seconds.
+    String clock(DateTime d) => formatClock(d.hour, d.minute);
+    final year = s.year == DateTime.now().year ? '' : ', ${s.year}';
+    final when = '${_mo[s.month - 1]} ${s.day}$year, ${clock(s)} – ${clock(e)}';
     final menuKey = GlobalKey();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(S.x2, S.x4, S.x3, S.x4),
+      padding: const EdgeInsets.fromLTRB(S.x2, S.x4, S.x2, S.x4),
       child: Row(
         children: [
           Pressable(
@@ -730,9 +729,9 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(width: S.x3),
-          Icon(a.icon, size: S.x10 - S.x1, color: p.ink),
-          const SizedBox(width: S.x3),
+          const SizedBox(width: S.x1),
+          Icon(a.icon, size: S.x8 - S.half, color: p.ink),
+          const SizedBox(width: S.x4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -744,10 +743,11 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   style: F.body.copyWith(
                     color: p.ink,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 2.2,
+                    letterSpacing: 1.6,
                     height: 1.15,
                   ),
                 ),
+                const SizedBox(height: S.half),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -764,6 +764,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
               ],
             ),
           ),
+          const SizedBox(width: S.x4),
           Pressable(
             key: menuKey,
             onTap: () {
@@ -782,10 +783,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: S.x1 + S.half),
+                    if (i > 0) const SizedBox(width: S.x1 + S.hair),
                     Container(
-                      width: S.x2 - S.hair,
-                      height: S.x2 - S.hair,
+                      width: S.x1 + S.half,
+                      height: S.x1 + S.half,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: p.ink, width: S.hair + .3),
@@ -1278,28 +1279,39 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: S.x3),
-                Flexible(
-                  child: Text(
-                    range,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: F.caps.copyWith(
-                      color: active ? p.ink2 : ink,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.4,
+                // The range takes all the room the figures leave it and is set
+                // smaller before it is ever cut: a Spacer beside it took half
+                // of that room, and "141-161 BPM" read "141-161 BP…".
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          range,
+                          maxLines: 1,
+                          style: F.caps.copyWith(
+                            color: active ? p.ink2 : ink,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        const SizedBox(width: S.x3),
+                        Text(
+                          pct,
+                          style: F.caps.copyWith(
+                            color: pctColor,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .4,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(width: S.x3),
-                Text(
-                  pct,
-                  style: F.caps.copyWith(
-                    color: pctColor,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .4,
-                  ),
-                ),
-                const Spacer(),
                 Text(
                   hm,
                   style: F.num(F.head).copyWith(

@@ -609,11 +609,10 @@ class _ComparePainter extends CustomPainter {
       Rect plot,
       {required bool above, required bool on}) {
     if (s.isEmpty) return;
-    final tp = _text(
+    final tp = chartFigure(
       s,
       F.num(F.cap)
           .copyWith(color: on ? p.ink : colour, fontWeight: FontWeight.w700),
-      width: slot * 2,
     );
     // Under a point near the floor there is no room before the day names:
     // the value goes over it instead.

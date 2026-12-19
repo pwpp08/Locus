@@ -279,8 +279,8 @@ class _DualPainter extends CustomPainter {
     }
 
     void label(String s, double x, double y, Color color, bool below, bool focused) {
-      final tp = _text(s, F.num(F.cap).copyWith(color: focused ? p.ink : color, fontWeight: FontWeight.w700),
-          width: slot * 2);
+      final tp = chartFigure(
+          s, F.num(F.cap).copyWith(color: focused ? p.ink : color, fontWeight: FontWeight.w700));
       final dy = below ? S.x3 : -S.x3 - tp.height;
       tp.paint(canvas, Offset(x - tp.width / 2, y + dy));
     }

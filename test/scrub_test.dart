@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'support/strength_shots.dart';
 
 void main() {
   const plot = Rect.fromLTWH(10, 0, 80, 10);
@@ -94,5 +95,49 @@ void main() {
     await g.moveBy(const Offset(0, 30));
     await t.pump();
     expect(seen, [0, null]);
+  });
+
+  testWidgets('a month of nights writes its times on one line', (t) async {
+    // Two columns' width used to be all a time got: "23:43" broke in two.
+    const st = TextStyle(fontSize: 13);
+    final one = chartFigure('23:43', st);
+    expect(one.computeLineMetrics(), hasLength(1));
+    expect(one.width, greaterThan(22));
+    // Squeezed into a gutter it gets smaller, still on one line.
+    final tight = chartFigure('23:43', st, fit: 20);
+    expect(tight.computeLineMetrics(), hasLength(1));
+    expect(tight.width, lessThanOrEqualTo(20.5));
+    // The first and last column's figure stays on the canvas.
+    expect(figureLeft(4, 30, 300), 0);
+    expect(figureLeft(298, 30, 300), 270);
+
+    await shot(
+      t,
+      'ranges_month',
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(S.x4),
+          child: Center(
+            child: ScrubRanges(
+              ranges: [
+                for (var i = 0; i < 30; i++)
+                  (from: 660.0 + i * 7 % 60, to: 1060.0 + i * 11 % 80),
+              ],
+              xLabels: [for (var i = 0; i < 30; i++) i % 5 == 4 ? 'Dec\n$i' : ''],
+              lo: 600,
+              hi: 1200,
+              ticks: const [600, 800, 1000, 1200],
+              tickText: (v) => '${(v ~/ 60 + 12) % 24}:00',
+              timeText: (v) =>
+                  '${((v ~/ 60) + 12) % 24}:${(v % 60).round().toString().padLeft(2, '0')}',
+              color: C.dialStrain, labelAll: false,
+              emphasis: 14,
+              onScrub: (_) {},
+              label: 'Time in bed',
+            ),
+          ),
+        ),
+      ),
+    );
   });
 }

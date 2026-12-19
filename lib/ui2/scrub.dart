@@ -45,6 +45,34 @@ class HeartbeatHaptic {
   }
 }
 
+/// A figure on a chart (an axis tick, a value on a bar or a point), always on
+/// ONE line. Never lay one out to the width of its column: a month's columns
+/// are ten points wide, and "23:43" laid out to two of them broke into "23:"
+/// over "43". With [fit], a figure wider than its room is set smaller instead.
+TextPainter chartFigure(String s, TextStyle style, {double? fit}) {
+  TextPainter lay(TextStyle st) => TextPainter(
+        text: TextSpan(text: s, style: st),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+  final tp = lay(style);
+  if (fit == null || fit <= 0 || tp.width <= fit) return tp;
+  return lay(style.apply(fontSizeFactor: fit / tp.width));
+}
+
+/// Where a [w]-wide figure centred on [cx] starts, kept on the canvas.
+double figureLeft(double cx, double w, double canvasW) =>
+    (cx - w / 2).clamp(0.0, math.max(0.0, canvasW - w)).toDouble();
+
+/// The plate behind a figure that sits over other marks.
+void figurePlate(Canvas canvas, Offset at, TextPainter tp, Color ground) =>
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(at.dx - S.x1, at.dy - S.half, tp.width + S.x2,
+                tp.height + S.x1),
+            const Radius.circular(R.sm)),
+        Paint()..color = ground);
+
 /// The plot inside a chart's box, after its [EdgeInsets]. The painter and the
 /// guide both read it, which is the whole reason this is a function.
 Rect plotRect(Size s, EdgeInsets inset) => Rect.fromLTRB(
@@ -298,12 +326,19 @@ class ScrubReadout extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    final line = Text(caption.toUpperCase(),
+        style: (captionStyle ?? F.num(F.over)).copyWith(color: p.ink2));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(caption.toUpperCase(),
-            style: (captionStyle ?? F.num(F.over)).copyWith(color: p.ink2)),
+        // A date never breaks over two lines beside a chip; only the large
+        // text sizes may wrap it.
+        if (bigText(c)) line else
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: line),
         SizedBox(height: gap),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -562,8 +597,8 @@ class _ColumnsPainter extends CustomPainter {
       final y = yOf(t);
       canvas.drawLine(Offset(r.left, y), Offset(r.right, y), grid);
       if (inset.left <= 0) continue;
-      final tp = _text(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-          width: inset.left - S.x2, align: TextAlign.right);
+      final tp = chartFigure(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          fit: inset.left - S.x2);
       tp.paint(canvas, Offset(0, y - tp.height / 2));
     }
 
@@ -656,11 +691,11 @@ class _ColumnsPainter extends CustomPainter {
         final top = stack != null
             ? yOf(lo + stack.fold<double>(0, (a, b) => a + b))
             : yOf(v);
-        final tp = _text(valueLabels[i], F.num(F.cap).copyWith(
+        final tp = chartFigure(valueLabels[i], F.num(F.cap).copyWith(
           color: at == i ? p.ink : (labelColor ?? base),
           fontWeight: FontWeight.w700,
-        ), width: slot * 2);
-        tp.paint(canvas, Offset(x + bw / 2 - tp.width / 2, top - tp.height - S.half));
+        ));
+        tp.paint(canvas, Offset(figureLeft(x + bw / 2, tp.width, size.width), top - tp.height - S.half));
       }
     }
 
@@ -959,8 +994,8 @@ class _LinePainter extends CustomPainter {
       final y = yOf(t);
       canvas.drawLine(Offset(r.left, y), Offset(r.right, y), grid);
       if (inset.left <= 0) continue;
-      final tp = _text(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-          width: inset.left - S.x2, align: TextAlign.right);
+      final tp = chartFigure(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          fit: inset.left - S.x2);
       tp.paint(canvas, Offset(0, y - tp.height / 2));
     }
 
@@ -1317,8 +1352,8 @@ class _RangesPainter extends CustomPainter {
       final y = yOf(t);
       canvas.drawLine(Offset(r.left, y), Offset(r.right, y), grid);
       if (inset.left <= 0) continue;
-      final tp = _text(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-          width: inset.left - S.x2, align: TextAlign.right);
+      final tp = chartFigure(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          fit: inset.left - S.x2);
       tp.paint(canvas, Offset(0, y - tp.height / 2));
     }
 
@@ -1361,6 +1396,7 @@ class _RangesPainter extends CustomPainter {
     }
 
     final focus = at ?? emphasis;
+    final times = <(int, ({double from, double to}), TextStyle)>[];
     for (var i = 0; i < n; i++) {
       final rg = ranges[i];
       if (rg == null) continue;
@@ -1377,10 +1413,23 @@ class _RangesPainter extends CustomPainter {
       if (labelAll || i == focus) {
         final style = F.num(F.cap).copyWith(
             color: lit ? (emphasis != null ? color : p.ink2) : p.ink3, fontWeight: FontWeight.w700);
-        final above = _text(timeText(rg.from), style, width: slot * 2);
-        above.paint(canvas, Offset(x + bw / 2 - above.width / 2, top - above.height - S.x1));
-        final below = _text(timeText(rg.to), style, width: slot * 2);
-        below.paint(canvas, Offset(x + bw / 2 - below.width / 2, bottom + S.x1));
+        times.add((i, rg, style));
+      }
+    }
+
+    // The times go over every bar: in a month each is wider than its column,
+    // so it sits on a plate that hides the neighbours behind it.
+    for (final (i, rg, style) in times) {
+      final cx = r.left + (i + .5) * slot;
+      final above = chartFigure(timeText(rg.from), style);
+      final below = chartFigure(timeText(rg.to), style);
+      for (final (tp, y) in [
+        (above, yOf(rg.from) - above.height - S.x1),
+        (below, yOf(rg.to) + S.x1),
+      ]) {
+        final o = Offset(figureLeft(cx, tp.width, size.width), y);
+        if (tp.width > slot) figurePlate(canvas, o, tp, p.bg.withValues(alpha: .9));
+        tp.paint(canvas, o);
       }
     }
 
@@ -1402,11 +1451,15 @@ class _RangesPainter extends CustomPainter {
     // The tags sit last, over the axis labels they stand in for.
     for (final t in tags) {
       final y = yOf(t.at);
-      final tp = _text(t.text, F.num(F.cap).copyWith(color: p.bg, fontWeight: FontWeight.w800));
-      final box = Rect.fromLTWH(0, y - (tp.height + S.x2) / 2, tp.width + S.x4, tp.height + S.x2);
+      // As wide as the gutter at most, so it never covers the first night.
+      final room = math.max(S.x8, inset.left - S.half);
+      final tp = chartFigure(t.text, F.num(F.cap).copyWith(color: p.bg, fontWeight: FontWeight.w800),
+          fit: room - S.x2);
+      final wide = math.min(room, tp.width + S.x4);
+      final box = Rect.fromLTWH(0, y - (tp.height + S.x2) / 2, wide, tp.height + S.x2);
       canvas.drawRRect(
           RRect.fromRectAndRadius(box, const Radius.circular(R.sm)), Paint()..color = p.ink);
-      tp.paint(canvas, Offset(S.x2, y - tp.height / 2));
+      tp.paint(canvas, Offset((wide - tp.width) / 2, y - tp.height / 2));
     }
   }
 
@@ -1507,8 +1560,8 @@ class _PairPainter extends CustomPainter {
     for (final t in w.ticks) {
       final y = yOf(t);
       canvas.drawLine(Offset(r.left, y), Offset(r.right, y), grid);
-      final tp = _text(w.tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-          width: inset.left - S.x2, align: TextAlign.right);
+      final tp = chartFigure(w.tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          fit: inset.left - S.x2);
       tp.paint(canvas, Offset(0, y - tp.height / 2));
     }
 
@@ -1556,9 +1609,8 @@ class _PairPainter extends CustomPainter {
             ..strokeWidth = 3,
         );
         if (i < labels.length && labels[i].isNotEmpty) {
-          final tp = _text(labels[i],
-              F.num(F.cap).copyWith(color: at == i ? p.ink : color, fontWeight: FontWeight.w700),
-              width: r.width / n * 2);
+          final tp = chartFigure(labels[i],
+              F.num(F.cap).copyWith(color: at == i ? p.ink : color, fontWeight: FontWeight.w700));
           final o = i < other.length ? other[i] : null;
           final below = o == null ? isB : (v < o || (v == o && isB));
           final cy = below ? y + S.x5 + tp.height / 2 : y - S.x5 - tp.height / 2;
@@ -1796,8 +1848,8 @@ class _MonthsPainter extends CustomPainter {
     for (final t in ticks) {
       final y = yOf(t);
       canvas.drawLine(Offset(r.left, y), Offset(r.right, y), grid);
-      final tp = _text(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
-          width: inset.left - S.x2);
+      final tp = chartFigure(tickText(t), F.num(F.over).copyWith(color: p.ink3, fontWeight: FontWeight.w600),
+          fit: inset.left - S.x2);
       tp.paint(canvas, Offset(inset.left - S.x2 - tp.width, y - tp.height / 2));
     }
 

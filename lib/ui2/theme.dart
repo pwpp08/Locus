@@ -342,7 +342,43 @@ class NU {
 
   // ── cards ──
   static const r = BorderRadius.all(Radius.circular(14));
+
   static const pad = 16.0;
+
+  /// Every nutrition card: slate at the top left falling to near black at the
+  /// bottom right, the app's dark card gradient.
+  static const cardA = Color(0xFF2E3A41), cardB = Color(0xFF181E22);
+  static const card = BoxDecoration(
+    borderRadius: r,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [cardA, cardB],
+    ),
+  );
+
+  /// The picked one of a set of cards: the same fall, lifted.
+  static const cardOn = BoxDecoration(
+    borderRadius: r,
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFF55626A), Color(0xFF333D43)],
+    ),
+  );
+
+  // ── the day page (2026-12-19): calories with a macro-split ring, three
+  //    macro rings, a card per meal ──
+  static const ring = 108.0, ringStroke = 10.0;
+  static const macroRing = 60.0, macroStroke = 6.0;
+  static const dayRing = 32.0, dayStroke = 3.0;
+  static const week = 72.0;
+  static final big = F.t2.copyWith(
+      fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -1.2,
+      height: 1.05);
+  static final stat = F.t2.copyWith(
+      fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -.2,
+      height: 1.2);
   static const gap = 9.0;
   static final kicker = F.cap.copyWith(
       fontSize: 10.4, fontWeight: FontWeight.w600, letterSpacing: 1.05,

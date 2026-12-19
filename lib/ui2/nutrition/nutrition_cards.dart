@@ -17,16 +17,13 @@ import '../../ai/food_ai.dart' show FoodEstimate;
 import '../../ai/food_jobs.dart';
 import '../../data/nutrition_store.dart';
 import '../ui2.dart';
-import 'food_parts.dart' show FoodAnalyzingPill, foodGlyph;
+import 'food_parts.dart' show FoodAnalyzingPill, foodGlyph, foodLetter;
 
 // ══════════════════ the ground ══════════════════
 
-/// A card's ground, the Health tab's: a veil of white over the page, the
-/// same corner. Every card on the day page stands on this.
-const BoxDecoration kNutriCard = BoxDecoration(
-  color: HM.card,
-  borderRadius: BorderRadius.all(Radius.circular(HT.radius)),
-);
+/// A card's ground: the app's dark card gradient ([NU.card]). Every card in
+/// the nutrition pages stands on this.
+const BoxDecoration kNutriCard = NU.card;
 
 /// The Health tab's card heading: tracked capitals, white.
 TextStyle nutriKicker() => HM.kicker.copyWith(color: DC.pure);
@@ -269,10 +266,9 @@ class _CardRevealState extends State<CardReveal>
 /// A figure that counts up from nothing when it first shows and rolls to its
 /// new value when that changes. Null is "—".
 class _Count extends StatelessWidget {
-  const _Count(this.value, this.style, {this.suffix = ''});
+  const _Count(this.value, this.style);
   final double? value;
   final TextStyle style;
-  final String suffix;
 
   @override
   Widget build(BuildContext c) {
@@ -285,7 +281,7 @@ class _Count extends StatelessWidget {
       duration: motion(c, Motion.roll),
       curve: Curves.easeOutQuart,
       builder: (c, x, _) =>
-          Text('${nutriInt(x)}$suffix', maxLines: 1, style: style),
+          Text(nutriInt(x), maxLines: 1, style: style),
     );
   }
 }
@@ -312,9 +308,9 @@ class WeekStripDay {
   final bool today;
 }
 
-/// The week as seven day pills, the open one filled white with a bar under
-/// it. Swipe it to move a week; tap a day to open it. Today carries a dot;
-/// days to come are outlined and do not open.
+/// The week as seven day rings, each filled by what was eaten of the target;
+/// the open day stands on a lighter column. Swipe it to move a week; tap a day
+/// to open it. Today carries a dot; days to come have no ring and do not open.
 class NutritionWeekStrip extends StatefulWidget {
   const NutritionWeekStrip({
     super.key,
@@ -391,51 +387,64 @@ class _StripDay extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    const faint = NU.ink3;
+    final f = d.fraction;
+    final ink = d.future ? NU.ink3 : (selected ? p.ink : NU.ink2);
     return Pressable(
       onTap: onTap,
-      semanticLabel: '${d.letter} ${d.number}${d.today ? ', today' : ''}',
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(d.letter,
-            maxLines: 1,
-            style: (selected ? NU.dayNameOn : NU.dayName).copyWith(
-                color: d.future ? faint : (selected ? p.ink : NU.ink2))),
-        const SizedBox(height: S.x2),
-        AnimatedContainer(
-          duration: motion(c, Motion.base),
-          width: NU.pill,
-          height: NU.pill,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
+      semanticLabel: '${d.letter} ${d.number}${d.today ? ', today' : ''}'
+          '${f == null ? '' : ', ${(f * 100).round()}% of target'}',
+      child: AnimatedContainer(
+        duration: motion(c, Motion.base),
+        margin: const EdgeInsets.symmetric(horizontal: S.half),
+        padding: const EdgeInsets.symmetric(vertical: S.x2),
+        decoration: BoxDecoration(
             borderRadius: NU.pillR,
-            color: selected
-                ? NU.pillOn
-                : (d.future ? const Color(0x00000000) : NU.pillFill),
-            border: d.future ? Border.all(color: NU.pillEdge) : null,
-          ),
-          child: FittedBox(
+            color: selected ? NU.pillFill : const Color(0x00000000)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('${d.number}',
+            child: Text(d.letter,
                 maxLines: 1,
-                style: NU.dayNum.copyWith(
-                    color: selected
-                        ? NU.pillOnInk
-                        : (d.future ? faint : p.ink))),
+                style: (selected ? NU.dayNameOn : NU.dayName)
+                    .copyWith(color: ink)),
           ),
-        ),
-        const SizedBox(height: S.x1 + S.half),
-        // Under the open day, a short bar; under today, when another day is
-        // open, a dot.
-        AnimatedContainer(
-          duration: motion(c, Motion.base),
-          width: selected ? NU.mark.width : S.x1,
-          height: selected ? NU.mark.height : S.x1,
-          decoration: BoxDecoration(
-            borderRadius: R.rPill,
-            color: selected || d.today ? p.ink : const Color(0x00000000),
+          const SizedBox(height: S.x2),
+          // The day as a ring, filled by what was eaten of the target. Past
+          // the target it is full and amber.
+          SizedBox.square(
+            dimension: NU.dayRing,
+            child: CustomPaint(
+              painter: d.future
+                  ? null
+                  : Ring((f ?? 0).clamp(0, 1).toDouble(),
+                      f != null && f > 1.05 ? C.amber : p.ink, NC.track,
+                      stroke: NU.dayStroke, solid: true, softEnds: true),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(S.x1 + S.half),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('${d.number}',
+                        maxLines: 1,
+                        style: NU.dayNum.copyWith(
+                            color: d.future ? NU.ink3 : p.ink)),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
-      ]),
+          const SizedBox(height: S.x1 + S.half),
+          // Today's dot.
+          Container(
+            width: S.x1,
+            height: S.x1,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: d.today ? p.ink : const Color(0x00000000),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -465,9 +474,10 @@ class MacroCell {
   }
 }
 
-/// The page's hero, laid out as a money app shows a balance: the day's
-/// calories large and centred, what is left in a pill under them (it opens
-/// the targets), then the macros as one split card ([_MacroSplit]).
+/// The page's hero. One card with the calories: what is left, large, beside a
+/// ring split by where the eaten calories came from, and eaten, target and
+/// burned along its foot. Under it a card per macro, each with its own ring.
+/// Tapping any of them opens the targets.
 class CalorieCard extends StatefulWidget {
   const CalorieCard({
     super.key,
@@ -487,7 +497,7 @@ class CalorieCard extends StatefulWidget {
   /// The strap's measured day calories.
   final double? burned;
 
-  /// The pencil beside the target: open the targets page.
+  /// Open the targets page.
   final VoidCallback? onEdit;
 
   /// Protein, carbs, fat (three), and fibre, sugar, sodium under "More".
@@ -500,216 +510,341 @@ class CalorieCard extends StatefulWidget {
 class _CalorieCardState extends State<CalorieCard> {
   bool _more = false;
 
+  /// kcal per gram, by the macro's position: protein, carbs, fat.
+  static const _kcalPerGram = [4.0, 4.0, 9.0];
+
+  /// The ring's arcs: the share of the target eaten, split by macro calories.
+  /// With no macro reported it is one plain arc.
+  List<(double, Color)> _arcs(P p) {
+    final t = widget.target, e = widget.eaten;
+    if (t == null || t <= 0 || e == null || e <= 0) return const [];
+    final whole = (e / t).clamp(0.0, 1.0);
+    final ms = widget.macros.take(3).toList();
+    final kcal = [
+      for (var i = 0; i < ms.length; i++) (ms[i].eaten ?? 0) * _kcalPerGram[i],
+    ];
+    final sum = kcal.fold<double>(0, (a, b) => a + b);
+    if (sum <= 0) return [(whole, p.ink)];
+    return [
+      for (var i = 0; i < ms.length; i++)
+        if (kcal[i] > 0) (whole * kcal[i] / sum, ms[i].color),
+    ];
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final t = widget.target;
     final e = widget.eaten;
-    final has = t != null && t > 0 && e != null;
-    final over = has && e > t;
-    final String pill = !has
-        ? (t == null ? 'Set a target' : 'No calories logged')
-        : over
-            ? '${nutriInt(e - t)} over ${nutriInt(t)}'
-            : '${nutriInt(t - e)} left of ${nutriInt(t)}';
+    final big = bigText(c);
+    final has = t != null && t > 0;
+    final known = has && e != null;
+    final over = known && e > t;
+    final label = !has
+        ? 'Calories eaten'
+        : e == null
+            ? 'No calories logged'
+            : over
+                ? 'Calories over'
+                : 'Calories left';
+    final value = !has ? e : (e == null ? null : (t - e).abs());
 
-    // The balance: a label, the day's figure large with its unit small
-    // beside it, and what is left in a pill that opens the targets.
-    final hero = Column(children: [
-      Text('Eaten today',
-          maxLines: 1, style: NU.heroLabel.copyWith(color: NU.ink2)),
-      const SizedBox(height: S.x1),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            _Count(e, NU.heroKcal.copyWith(color: p.ink)),
-            Text(' kcal',
-                maxLines: 1, style: NU.heroUnit.copyWith(color: p.ink)),
-          ],
+    final figure = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label.toUpperCase(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: nutriKicker().copyWith(color: p.ink2)),
+        const SizedBox(height: S.x1),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: _Count(value, NU.big.copyWith(color: p.ink)),
         ),
-      ),
-      const SizedBox(height: S.x3),
-      Pressable(
-        onTap: widget.onEdit,
-        semanticLabel: widget.onEdit == null ? null : 'Nutrition targets',
-        child: AnimatedContainer(
-          duration: motion(c, Motion.base),
-          padding: const EdgeInsets.symmetric(
-              horizontal: S.x4, vertical: S.x2),
-          decoration: BoxDecoration(
-              color: over ? p.wash(C.poor) : NU.heroPillFill,
-              borderRadius: R.rPill),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(pill,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: NU.heroPill.copyWith(color: p.ink)),
-            ),
-            if (widget.onEdit != null) ...[
-              const SizedBox(width: S.x1 + S.half),
-              Icon(LucideIcons.pencil, size: I.sm, color: NU.ink2),
-            ],
-          ]),
-        ),
-      ),
-      if (widget.burned != null) ...[
-        const SizedBox(height: S.x2),
-        _Count(widget.burned, NU.macroSub.copyWith(color: NU.ink3),
-            suffix: ' burned'),
+        const SizedBox(height: S.x1),
+        Text(
+            !has
+                ? 'No target set'
+                : known
+                    ? '${(e / t * 100).round()}% of ${nutriInt(t)} kcal'
+                    : 'Target ${nutriInt(t)} kcal',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: NU.macroSub.copyWith(color: p.ink3)),
       ],
-    ]);
+    );
 
-    final macros = widget.macros.take(3).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: S.x2),
-      hero,
-      if (macros.isNotEmpty) ...[
-        const SizedBox(height: S.x6),
-        _MacroSplit(
-          macros,
-          more: widget.more,
-          open: _more,
-          onMore: widget.more.isEmpty
-              ? null
-              : () => setState(() => _more = !_more),
-        ),
-      ],
-    ]);
-  }
-}
-
-/// The macros as one card, as a money app shows where a balance sits: the
-/// title, the grams eaten, ONE bar split by each macro's share of the
-/// calories with a legend under it, then a row per macro with its own thin
-/// bar and what is left. Fibre, sugar and sodium fold out at the foot.
-class _MacroSplit extends StatelessWidget {
-  const _MacroSplit(this.cells,
-      {this.more = const [], this.open = false, this.onMore});
-  final List<MacroCell> cells, more;
-  final bool open;
-  final VoidCallback? onMore;
-
-  /// kcal per gram, by the macro's position: protein, carbs, fat.
-  static const _kcalPerGram = [4.0, 4.0, 9.0];
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    final kcal = [
-      for (var i = 0; i < cells.length; i++)
-        (cells[i].eaten ?? 0) * _kcalPerGram[i.clamp(0, 2)],
-    ];
-    final total = kcal.fold<double>(0, (a, b) => a + b);
-    final grams =
-        cells.fold<double>(0, (a, m) => a + (m.eaten ?? 0));
-    String pct(int i) =>
-        total <= 0 ? '0%' : '${(kcal[i] / total * 100).round()}%';
-
-    final bar = SizedBox(
-      height: NU.split,
+    final ring = SizedBox.square(
+      dimension: NU.ring,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: 1),
         duration: motion(c, Motion.roll),
         curve: _settle,
-        builder: (c, v, _) => total <= 0
-            ? const DecoratedBox(
-                decoration:
-                    BoxDecoration(color: NC.track, borderRadius: NU.barR))
-            : Row(children: [
-                for (var i = 0; i < cells.length; i++)
-                  if (kcal[i] > 0) ...[
-                    if (i > 0) const SizedBox(width: NU.splitGap),
-                    Expanded(
-                      flex: (kcal[i] / total * 1000).round().clamp(1, 1000),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: v,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                                color: cells[i].color,
-                                borderRadius: NU.barR),
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-              ]),
+        builder: (c, v, child) => CustomPaint(
+            painter: _SplitRing(_arcs(p), NC.track, v.clamp(0, 1).toDouble()),
+            child: child),
+        child: Center(
+          child: Icon(LucideIcons.flame, size: I.lg, color: p.ink),
+        ),
       ),
     );
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(NU.pad, NU.pad, NU.pad, S.x2),
-      decoration: const BoxDecoration(color: HM.card, borderRadius: NU.r),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Macros',
-            maxLines: 1, style: NU.cardTitle.copyWith(color: NU.ink2)),
-        const SizedBox(height: S.x1),
-        _Count(grams, NU.cardFigure.copyWith(color: p.ink), suffix: ' g'),
-        const SizedBox(height: S.x4),
-        bar,
-        const SizedBox(height: S.x3),
-        Wrap(spacing: S.x4, runSpacing: S.x1, children: [
-          for (var i = 0; i < cells.length; i++)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: NU.dot,
-                height: NU.dot,
-                decoration: BoxDecoration(
-                    color: cells[i].color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: S.x1 + S.half),
+    Widget stat(String name, double? v) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: NU.macroSub.copyWith(color: p.ink3)),
+            const SizedBox(height: S.half),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _Count(v, NU.stat.copyWith(color: p.ink)),
+            ),
+          ],
+        );
+    final stats = [
+      stat('Eaten', e),
+      if (has) stat('Target', t),
+      if (widget.burned != null) stat('Burned', widget.burned),
+    ];
+
+    final hero = _card(
+      onTap: widget.onEdit,
+      label: 'Nutrition targets',
+      pad: const EdgeInsets.all(NU.pad),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (big) ...[
+          figure,
+          const SizedBox(height: S.x3),
+          Align(alignment: Alignment.centerLeft, child: ring),
+        ] else
+          Row(children: [
+            Expanded(child: figure),
+            const SizedBox(width: S.x4),
+            ring,
+          ]),
+        if (stats.length > 1) ...[
+          const SizedBox(height: S.x4),
+          const Divider(color: NU.line, height: S.hair, thickness: S.hair),
+          const SizedBox(height: S.x3),
+          if (big)
+            for (final w in stats)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: S.x2), child: w)
+          else
+            Row(children: [for (final w in stats) Expanded(child: w)]),
+        ],
+      ]),
+    );
+
+    Widget cards(List<MacroCell> cells) => big
+        ? _card(
+            Column(children: [for (final m in cells) _MacroRow(m)]),
+            pad: const EdgeInsets.symmetric(horizontal: NU.pad),
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cells.length; i++) ...[
+                  if (i > 0) const SizedBox(width: S.x2),
+                  Expanded(child: _MacroCard(cells[i], onTap: widget.onEdit)),
+                ],
+              ],
+            ),
+          );
+
+    final macros = widget.macros.take(3).toList();
+    final more = widget.more.take(3).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      hero,
+      if (macros.isNotEmpty) ...[
+        const SizedBox(height: S.x2),
+        cards(macros),
+      ],
+      AnimatedSize(
+        duration: motion(c, Motion.base),
+        curve: Ease.standard,
+        alignment: Alignment.topCenter,
+        child: _more && more.isNotEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(top: S.x2), child: cards(more))
+            : const SizedBox(width: double.infinity),
+      ),
+      if (more.isNotEmpty)
+        Pressable(
+          onTap: () => setState(() => _more = !_more),
+          semanticLabel: _more ? 'Hide more nutrients' : 'More nutrients',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: S.tap),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Flexible(
-                child: Text('${cells[i].label} ${pct(i)}',
+                child: Text(_more ? 'Fewer nutrients' : 'Fibre, sugar, sodium',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: NU.legend.copyWith(color: NU.ink2)),
+                    style: NU.macroSub.copyWith(color: p.ink2)),
+              ),
+              const SizedBox(width: S.x1),
+              AnimatedRotation(
+                turns: _more ? .5 : 0,
+                duration: motion(c, Motion.base),
+                child:
+                    Icon(LucideIcons.chevronDown, size: I.sm, color: p.ink3),
               ),
             ]),
-        ]),
-        const SizedBox(height: S.x3),
-        const Divider(color: NU.line, height: S.hair, thickness: S.hair),
-        for (final m in cells) _MacroRow(m),
-        AnimatedSize(
-          duration: motion(c, Motion.base),
-          curve: Ease.standard,
-          alignment: Alignment.topCenter,
-          child: open
-              ? Column(children: [for (final m in more.take(3)) _MacroRow(m)])
-              : const SizedBox(width: double.infinity),
+          ),
         ),
-        if (onMore != null)
-          Pressable(
-            onTap: onMore,
-            semanticLabel: open ? 'Hide more nutrients' : 'More nutrients',
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: S.tap),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(open ? 'Fewer nutrients' : 'More nutrients',
-                    maxLines: 1,
-                    style: NU.macroSub.copyWith(color: p.ink)),
-                const SizedBox(width: S.x1),
-                AnimatedRotation(
-                  turns: open ? .5 : 0,
-                  duration: motion(c, Motion.base),
-                  child: Icon(LucideIcons.chevronDown,
-                      size: I.sm, color: p.ink3),
-                ),
-              ]),
+    ]);
+  }
+}
+
+/// The calorie ring: the track, then one arc per macro, end to end with a
+/// small gap, square ends with soft corners. [t] draws it in.
+class _SplitRing extends CustomPainter {
+  _SplitRing(this.arcs, this.track, this.t);
+  final List<(double, Color)> arcs;
+  final Color track;
+  final double t;
+
+  @override
+  void paint(Canvas cv, Size s) {
+    const stroke = NU.ringStroke;
+    final c = s.center(Offset.zero);
+    final r = s.shortestSide / 2 - stroke / 2;
+    cv.drawCircle(
+        c,
+        r,
+        Paint()
+          ..color = track
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke);
+    const gap = .035;
+    var at = -math.pi / 2;
+    for (final (f, color) in arcs) {
+      final sweep = f * math.pi * 2 * t;
+      final draw = arcs.length > 1 ? sweep - gap : sweep;
+      if (draw > 0) _arc(cv, c, r, stroke, at, draw, color);
+      at += sweep;
+    }
+  }
+
+  /// A thick arc whose ends are square with rounded corners.
+  static void _arc(Canvas cv, Offset c, double r, double w, double from,
+      double sweep, Color color) {
+    if (sweep >= math.pi * 2 - .001) {
+      cv.drawCircle(
+          c,
+          r,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w);
+      return;
+    }
+    // A round-joined outline drawn [k] inside the arc rounds its corners by k.
+    final k = math.min(w * .22, sweep * r / 4);
+    final ro = r + w / 2 - k, ri = r - w / 2 + k;
+    final a = from + k / r, d = math.max(.001, sweep - 2 * k / r);
+    final path = Path()
+      ..addArc(Rect.fromCircle(center: c, radius: ro), a, d)
+      ..arcTo(Rect.fromCircle(center: c, radius: ri), a + d, -d, false)
+      ..close();
+    cv.drawPath(path, Paint()..color = color);
+    cv.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = k * 2);
+  }
+
+  @override
+  bool shouldRepaint(_SplitRing o) =>
+      o.t != t || o.track != track || o.arcs.toString() != arcs.toString();
+}
+
+/// "84g left", "12g over", "No target".
+String _macroFoot(MacroCell cell) {
+  final t = cell.target, e = cell.eaten;
+  if (t == null || t <= 0) return 'No target';
+  if (e == null) return 'Not reported';
+  return e > t
+      ? '${nutriInt(e - t)}${cell.unit} over'
+      : '${nutriInt(t - e)}${cell.unit} left';
+}
+
+/// One macro: its grams over the target, the name, and a ring round its glyph.
+class _MacroCard extends StatelessWidget {
+  const _MacroCard(this.cell, {this.onTap});
+  final MacroCell cell;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final t = cell.target, e = cell.eaten;
+    return _card(
+      onTap: onTap,
+      label: '${cell.label}, ${_macroFoot(cell)}',
+      pad: const EdgeInsets.all(S.x3),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(cell.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NU.macroSub.copyWith(color: p.ink2)),
+        const SizedBox(height: S.half),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: nutriInt(e),
+                  style: NU.macroNum.copyWith(color: p.ink)),
+              TextSpan(
+                  text: t == null
+                      ? (e == null ? '' : ' ${cell.unit}')
+                      : ' /${nutriInt(t)}${cell.unit}',
+                  style: NU.macroOf.copyWith(color: p.ink3)),
+            ]),
+            maxLines: 1,
+          ),
+        ),
+        const SizedBox(height: S.x3),
+        Center(
+          child: SizedBox.square(
+            dimension: NU.macroRing,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: cell.fraction),
+              duration: motion(c, Motion.hero),
+              curve: Ease.standard,
+              builder: (c, v, child) => CustomPaint(
+                  painter: Ring(v, cell.color, NC.track,
+                      stroke: NU.macroStroke, solid: true, softEnds: true),
+                  child: child),
+              child: Center(
+                  child: Icon(cell.icon, size: I.md, color: cell.color)),
             ),
           ),
+        ),
+        const SizedBox(height: S.x3),
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(_macroFoot(cell),
+                maxLines: 1, style: NU.macroSub.copyWith(color: p.ink3)),
+          ),
+        ),
       ]),
     );
   }
 }
 
-/// One macro of the split card: its glyph in a soft round, the name and what
+/// One macro as a row (large text): its glyph in a soft round, the name and what
 /// is left under it, the grams over the target at the end, and a thin bar.
 class _MacroRow extends StatelessWidget {
   const _MacroRow(this.cell);
@@ -719,16 +854,7 @@ class _MacroRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final t = cell.target, e = cell.eaten;
-    final String foot;
-    if (t == null || t <= 0) {
-      foot = 'No target';
-    } else if (e == null) {
-      foot = 'Not reported';
-    } else if (e > t) {
-      foot = '${nutriInt(e - t)}${cell.unit} over';
-    } else {
-      foot = '${nutriInt(t - e)}${cell.unit} left';
-    }
+    final foot = _macroFoot(cell);
     final value = e == null
         ? '—'
         : t == null
@@ -847,30 +973,127 @@ class _Tile extends StatelessWidget {
   }
 }
 
-String _grams(NutrientTally t) =>
-    t.value == null ? '—' : '${nutriInt(t.value)}g';
-
-/// "Today's food": the day's meals and foods as rows of one card, in time
-/// order, each a picture, its name, P / C / F pills, the time, calories and
-/// a cross to remove it.
-class FoodLogCard extends StatelessWidget {
-  const FoodLogCard(this.items,
-      {super.key, this.onTap, this.onLongPress, this.onRemove, this.fresh});
+/// One meal of the day: its name and calories with a + that logs into it, then
+/// what was eaten. A meal with nothing in it is one line, and offers
+/// yesterday's again when there was one.
+class MealCard extends StatelessWidget {
+  const MealCard(
+    this.meal,
+    this.items, {
+    super.key,
+    this.onAdd,
+    this.before = const [],
+    this.onAgain,
+    this.onTap,
+    this.onLongPress,
+    this.onRemove,
+    this.fresh,
+  });
+  final String meal;
   final List<LogItem> items;
+
+  /// Log something into this meal.
+  final VoidCallback? onAdd;
+
+  /// The same meal the day before, offered while this one is empty.
+  final List<LogItem> before;
+  final VoidCallback? onAgain;
   final ValueChanged<LogItem>? onTap, onLongPress, onRemove;
 
   /// Rows just logged: they slide in with a light on them.
   final bool Function(LogItem)? fresh;
 
+  static double? _kcal(List<LogItem> items) => NutrientTally.of(
+      [for (final i in items) ...i.entries], (e) => e.kcal).value;
+
   @override
   Widget build(BuildContext c) {
+    final p = P.of(c);
+    final kcal = _kcal(items);
+    final name = mealName(meal);
+    final again = items.isEmpty && before.isNotEmpty && onAgain != null;
+    final againKcal = _kcal(before);
+    const line = Divider(color: NU.line, height: S.hair, thickness: S.hair);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: NU.pad),
-      decoration: const BoxDecoration(color: HM.card, borderRadius: NU.r),
+      decoration: NU.card,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Pressable(
+          onTap: onAdd,
+          semanticLabel: 'Add to ${name.toLowerCase()}',
+          pressScale: 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x3),
+            child: Row(children: [
+              Icon(mealIcon(meal), size: I.md, color: p.ink2),
+              const SizedBox(width: S.x3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NU.rowName.copyWith(color: p.ink)),
+                    // One food's calories are on its own row already.
+                    if (items.length > 1 && kcal != null)
+                      Text('${nutriInt(kcal)} kcal',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: NU.macroSub.copyWith(color: p.ink3)),
+                  ],
+                ),
+              ),
+              if (onAdd != null) ...[
+                const SizedBox(width: S.x3),
+                Container(
+                  width: S.x8 - S.half,
+                  height: S.x8 - S.half,
+                  decoration: const BoxDecoration(
+                      color: NU.heroPillFill, shape: BoxShape.circle),
+                  child: Icon(LucideIcons.plus, size: I.sm, color: p.ink),
+                ),
+              ],
+            ]),
+          ),
+        ),
+        if (again) ...[
+          line,
+          Pressable(
+            onTap: onAgain,
+            semanticLabel: 'Log the ${name.toLowerCase()} from the day before again',
+            pressScale: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x3),
+              child: Row(children: [
+                Icon(LucideIcons.repeat, size: I.md, color: p.ink3),
+                const SizedBox(width: S.x3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Same as the day before',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: NU.legend.copyWith(color: p.ink)),
+                      const SizedBox(height: S.half),
+                      Text(
+                          [
+                            if (againKcal != null) '${nutriInt(againKcal)} kcal',
+                            before.map((i) => i.title).join(', '),
+                          ].join(' · '),
+                          maxLines: bigText(c) ? 3 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: NU.rowSub.copyWith(color: p.ink3)),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ],
         for (var i = 0; i < items.length; i++) ...[
-          if (i > 0)
-            const Divider(color: NU.line, height: S.hair, thickness: S.hair),
+          line,
           CardReveal(
             key: ValueKey('entry-${items[i].first.id}'),
             index: i,
@@ -902,30 +1125,41 @@ class _FoodRow extends StatelessWidget {
             TimeOfDay.fromDateTime(
                 DateTime.fromMillisecondsSinceEpoch(ts * 1000)),
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c));
-    // One grey line under the name, as a statement row has: the time, then
-    // the macros that were reported. A food with no figures says what to do.
-    final parts = [
-      if (time.isNotEmpty) time,
-      if (item.protein.value != null) 'P ${_grams(item.protein)}',
-      if (item.carbs.value != null) 'C ${_grams(item.carbs)}',
-      if (item.fat.value != null) 'F ${_grams(item.fat)}',
-    ];
     final k = item.kcal.value;
     final noFigures = k == null &&
         item.protein.value == null &&
         item.carbs.value == null &&
         item.fat.value == null;
     final name = Text(item.title,
-        maxLines: bigText(c) ? 3 : 1,
-        overflow: TextOverflow.ellipsis,
-        style: NU.rowName.copyWith(color: p.ink));
-    final sub = Text(
-        noFigures
-            ? (time.isEmpty ? 'Tap to add numbers' : '$time · Tap to add numbers')
-            : parts.join(' · '),
         maxLines: bigText(c) ? 3 : 2,
         overflow: TextOverflow.ellipsis,
-        style: NU.rowSub.copyWith(color: NU.ink3));
+        style: NU.rowName.copyWith(color: p.ink));
+    // One line under the name: the time, then the macros that were reported,
+    // each letter in its colour. A food with no figures says what to do.
+    final macros = [
+      for (final (l, tone, t) in [
+        ('P', NC.protein, item.protein),
+        ('C', NC.carbs, item.carbs),
+        ('F', NC.fat, item.fat),
+      ])
+        if (t.value != null) (l, tone, t.value),
+    ];
+    final sub = Text.rich(
+        TextSpan(children: [
+          if (time.isNotEmpty)
+            TextSpan(
+                text: noFigures || macros.isNotEmpty ? '$time  ·  ' : time),
+          if (noFigures) const TextSpan(text: 'Tap to add numbers'),
+          for (var i = 0; i < macros.length; i++) ...[
+            foodLetter(c, macros[i].$1, macros[i].$2),
+            TextSpan(
+                text: ' ${nutriInt(macros[i].$3)}'
+                    '${i < macros.length - 1 ? '  ' : ''}'),
+          ],
+        ]),
+        maxLines: bigText(c) ? 3 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: NU.rowSub.copyWith(color: p.ink3));
     final amount = k == null
         ? null
         : Text('${nutriInt(k)} kcal',
@@ -1105,73 +1339,7 @@ class JobCard extends StatelessWidget {
   }
 }
 
-class _DashedBorder extends CustomPainter {
-  _DashedBorder(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas cv, Size s) {
-    final rr = RRect.fromRectAndRadius(
-        Offset.zero & s, const Radius.circular(R.xl));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final path = Path()..addRRect(rr);
-    for (final m in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < m.length) {
-        cv.drawPath(m.extractPath(d, math.min(d + 6, m.length)), paint);
-        d += 11;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder o) => o.color != color;
-}
-
-/// The log of a day with nothing in it.
-class LogEmptyCard extends StatelessWidget {
-  const LogEmptyCard(
-      {super.key, this.message = 'Tap + to log your first meal', this.art});
-  final String message;
-
-  /// A picture in place of the plate glyph (a clay illustration). It is
-  /// shown at 96 pt high; null keeps the glyph.
-  final Widget? art;
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    return CustomPaint(
-      painter: _DashedBorder(p.ink.withValues(alpha: .22)),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-            horizontal: S.x4, vertical: S.x6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (art != null)
-            SizedBox(height: S.x16 + S.x8, child: art)
-          else
-            Container(
-              width: S.x10,
-              height: S.x10,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle, color: p.ink.withValues(alpha: .08)),
-              child: Icon(LucideIcons.utensils, size: I.md, color: p.ink3),
-            ),
-          const SizedBox(height: S.x3),
-          Text(message,
-              textAlign: TextAlign.center,
-              style: F.cap.copyWith(color: p.ink2)),
-        ]),
-      ),
-    );
-  }
-}
-
-/// A neutral card with a line and a chevron: "Set your targets", "Trends".
+/// A neutral card with a line and a chevron: "Set your targets".
 class NutritionLinkCard extends StatelessWidget {
   const NutritionLinkCard({
     super.key,
@@ -1179,15 +1347,10 @@ class NutritionLinkCard extends StatelessWidget {
     required this.title,
     this.sub = '',
     this.onTap,
-    this.bars,
   });
   final IconData icon;
   final String title, sub;
   final VoidCallback? onTap;
-
-  /// Seven days as a small bar chart (1.0 is the day's target; null is a day
-  /// with nothing logged): the door to Trends carries this week's shape.
-  final List<double?>? bars;
 
   @override
   Widget build(BuildContext c) {
@@ -1219,10 +1382,6 @@ class NutritionLinkCard extends StatelessWidget {
             ],
           ),
         ),
-        if (bars != null) ...[
-          const SizedBox(width: S.x3),
-          _MiniBars(bars!),
-        ],
         const SizedBox(width: S.x2),
         Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
       ]),
@@ -1230,41 +1389,106 @@ class NutritionLinkCard extends StatelessWidget {
   }
 }
 
-/// Seven thin bars on a baseline, the day's calories against its target.
-class _MiniBars extends StatelessWidget {
-  const _MiniBars(this.v);
-  final List<double?> v;
+/// The week's calories as seven columns under the target's line: the door to
+/// Trends.
+class NutritionWeekCard extends StatelessWidget {
+  const NutritionWeekCard(
+      {super.key,
+      required this.days,
+      required this.kcal,
+      this.target,
+      this.onTap});
+  final List<WeekStripDay> days;
 
-  static const _h = S.x8;
+  /// Calories by day label; a day with none logged is absent.
+  final Map<String, double> kcal;
+  final double? target;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return SizedBox(
-      height: _h,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < v.length; i++) ...[
-            if (i > 0) const SizedBox(width: S.half * 3),
-            Container(
-              width: S.x1 + S.half,
-              height: v[i] == null
-                  ? S.x1 - S.half
-                  : (_h * v[i]!.clamp(.12, 1.0)).toDouble(),
-              decoration: BoxDecoration(
-                color: v[i] == null
-                    ? NC.track
-                    : (v[i]! > 1 ? C.poor : p.ink2),
-                borderRadius: R.rPill,
+    final t = target;
+    final logged = [for (final d in days) ?kcal[d.day]];
+    final top = [...logged, if (t != null && t > 0) t]
+        .fold<double>(0, (a, b) => b > a ? b : a);
+    return _card(
+      onTap: onTap,
+      label: 'Nutrition trends',
+      pad: const EdgeInsets.all(NU.pad),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('TRENDS', style: nutriKicker())),
+          Icon(LucideIcons.chevronRight, size: I.md, color: p.ink3),
+        ]),
+        Text(
+            logged.isEmpty
+                ? 'Nothing logged this week'
+                : '${logged.length} ${logged.length == 1 ? 'day' : 'days'} '
+                    'logged this week',
+            style: NU.macroSub.copyWith(color: p.ink3)),
+        const SizedBox(height: S.x4),
+        SizedBox(
+          height: NU.week,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _WeekBars([for (final d in days) kcal[d.day]], t, top,
+                p.ink, NC.track),
+          ),
+        ),
+        const SizedBox(height: S.x2),
+        Row(children: [
+          for (final d in days)
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(d.letter,
+                    style: NU.dayName.copyWith(color: d.today ? p.ink : p.ink3)),
               ),
             ),
-          ],
-        ],
-      ),
+        ]),
+      ]),
     );
   }
+}
+
+class _WeekBars extends CustomPainter {
+  _WeekBars(this.v, this.target, this.top, this.ink, this.track);
+  final List<double?> v;
+  final double? target;
+  final double top;
+  final Color ink, track;
+
+  @override
+  void paint(Canvas cv, Size s) {
+    final slot = s.width / v.length;
+    const w = S.x5;
+    RRect bar(int i, double h) => RRect.fromRectAndRadius(
+        Rect.fromLTWH(i * slot + (slot - w) / 2, s.height - h, w, h),
+        const Radius.circular(R.sm / 3));
+    final t = target;
+    for (var i = 0; i < v.length; i++) {
+      final x = v[i];
+      if (x == null || top <= 0) {
+        cv.drawRRect(bar(i, S.x1), Paint()..color = track);
+        continue;
+      }
+      final over = t != null && t > 0 && x > t * 1.05;
+      cv.drawRRect(bar(i, math.max(S.x1, x / top * s.height)),
+          Paint()..color = over ? C.amber : ink.withValues(alpha: .85));
+    }
+    if (t == null || t <= 0 || top <= 0) return;
+    final y = s.height - t / top * s.height;
+    final dash = Paint()
+      ..color = ink.withValues(alpha: .45)
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < s.width; x += S.x2) {
+      cv.drawLine(Offset(x, y), Offset(x + S.x1, y), dash);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WeekBars o) => true;
 }
 
 /// The floating + at the foot of the day page.

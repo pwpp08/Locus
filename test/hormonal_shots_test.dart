@@ -84,6 +84,20 @@ void main() {
     }
     await CycleStore.setPeriodDays(period);
     await HormonalStore.savePregnancy(HormonalStore.newPregnancy(_k(today)));
+    // One blood test, most of it in range.
+    const panel = <(String, double, String)>[
+      ('hemoglobin', 14.8, 'g/dL'), ('hematocrit', 44, '%'),
+      ('ferritin', 24, 'ng/mL'), ('hba1c', 5.2, '%'),
+      ('glucose_fasting', 88, 'mg/dL'), ('cholesterol_total', 182, 'mg/dL'),
+      ('ldl', 104, 'mg/dL'), ('hdl', 61, 'mg/dL'),
+      ('triglycerides', 78, 'mg/dL'), ('tsh', 1.8, 'mIU/L'),
+      ('vitamin_d', 26, 'ng/mL'), ('vitamin_b12', 540, 'pg/mL'),
+      ('crp_hs', .6, 'mg/L'), ('creatinine', .95, 'mg/dL'),
+    ];
+    for (final (marker, value, unit) in panel) {
+      await LocalDb.putLabResult(
+          marker: marker, takenOn: _k(today), value: value, unit: unit);
+    }
     HormonalPrefs.save(HormonalPrefs.settings.copyWith(
         on: true, setUp: true, mode: 'menstruating', goal: 'understand'));
   });
@@ -91,7 +105,8 @@ void main() {
   Future<void> shoot(WidgetTester t, String name, Widget screen,
       {Future<void> Function(WidgetTester t)? act}) async {
     if (_only != null && !RegExp(_only!).hasMatch(name)) return;
-    t.view.physicalSize = _phone * _ratio;
+    t.view.physicalSize =
+        (name.endsWith('_tall') ? Size(_phone.width, 1500) : _phone) * _ratio;
     t.view.devicePixelRatio = _ratio;
     addTearDown(t.view.reset);
     app = AppState.forTesting();
@@ -183,6 +198,7 @@ void main() {
             const LabsEmptyCard(),
           ]),
         ),
+    'labs_tall': () => const LabsSummaryScreen(),
     'labs_history': () => const LabHistoryScreen(),
     'biomarker': () => const BiomarkerDetailsScreen(markerKey: 'ferritin'),
   };

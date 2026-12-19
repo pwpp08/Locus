@@ -34,6 +34,7 @@ class NutritionDayView {
     required this.goals,
     this.burned,
     this.weekKcal = const {},
+    this.before = const [],
   });
 
   final String day;
@@ -46,6 +47,9 @@ class NutritionDayView {
   /// Calories eaten per day label for the week on show (days with no
   /// calorie figure are absent).
   final Map<String, double> weekKcal;
+
+  /// What was logged the day before, offered again meal by meal.
+  final List<FoodEntry> before;
 }
 
 typedef NutritionLoader = Future<NutritionDayView> Function(String day);
@@ -61,6 +65,8 @@ Future<NutritionDayView> loadNutritionDay(String day) async {
   final goals = await refreshAutoGoals();
   final entries = await NutritionDb.entriesForDay(db, day);
   final dt = DateTime.tryParse(day) ?? DateTime.now();
+  final before = await NutritionDb.entriesForDay(
+      db, dayLabelOf(DateTime(dt.year, dt.month, dt.day - 1)));
   final mon = nutritionWeekStart(dt);
   final sun = DateTime(mon.year, mon.month, mon.day + 6);
   final byDay = await NutritionDb.entriesSince(db, dayLabelOf(mon));
@@ -82,7 +88,8 @@ Future<NutritionDayView> loadNutritionDay(String day) async {
       entries: entries,
       goals: goals,
       burned: burned,
-      weekKcal: week);
+      weekKcal: week,
+      before: before);
 }
 
 class NutritionScreen extends StatefulWidget {
@@ -222,8 +229,17 @@ class _NutritionScreenState extends State<NutritionScreen> {
     return '${_weekdays[d.weekday - 1]}, $date';
   }
 
-  Future<void> _add() async {
-    await openAddFood(context, date: _day);
+  Future<void> _add([String? meal]) async {
+    await openAddFood(context, date: _day, meal: meal);
+    if (mounted) _reload();
+  }
+
+  /// The meal of the day before, copied into the open day.
+  Future<void> _again(List<LogItem> items) async {
+    HapticFeedback.lightImpact();
+    final db = await LocalDb.instance;
+    await NutritionDb.copyEntries(
+        db, [for (final i in items) for (final e in i.entries) e.id], _day);
     if (mounted) _reload();
   }
 
@@ -332,21 +348,6 @@ class _NutritionScreenState extends State<NutritionScreen> {
     ];
   }
 
-  /// This week's calories as bars: against the target when there is one, else
-  /// against the biggest day.
-  List<double?> _bars(NutritionDayView v) {
-    final strip = _strip(v);
-    final t = v.goals.kcal;
-    final top = v.weekKcal.values.fold<double>(0, (a, b) => b > a ? b : a);
-    final base = (t != null && t > 0) ? t : top;
-    return [
-      for (final d in strip)
-        (base <= 0 || v.weekKcal[d.day] == null)
-            ? null
-            : v.weekKcal[d.day]! / base,
-    ];
-  }
-
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -443,6 +444,8 @@ class _NutritionScreenState extends State<NutritionScreen> {
 
     final jobs = _jobs.jobsFor(_day);
     final log = groupLog(entries);
+    final before = groupLog(v.before);
+    final meals = {...kMeals, for (final i in log) i.meal};
     final isToday = _day == _today;
     var step = 0;
     Widget reveal(Widget w, {Key? key, bool fresh = false}) =>
@@ -522,26 +525,29 @@ class _NutritionScreenState extends State<NutritionScreen> {
                     key: ValueKey('job-${j.id}')),
                 const SizedBox(height: S.x2),
               ],
-              if (log.isEmpty && jobs.isEmpty)
-                reveal(LogEmptyCard(
-                    message: isToday
-                        ? 'Tap + to log your first meal'
-                        : 'Nothing logged this day. Tap + to add a meal')),
-              if (log.isNotEmpty)
-                FoodLogCard(
-                  log,
-                  onTap: _open,
-                  onLongPress: _actions,
-                  onRemove: _remove,
-                  fresh: (i) => i.entries.any((e) => _fresh.contains(e.id)),
-                ),
-              const SizedBox(height: S.x4),
-              reveal(NutritionLinkCard(
-                icon: LucideIcons.chartColumn,
-                title: 'Trends',
-                sub: 'Calories and macros',
+              for (final m in meals) ...[
+                reveal(
+                    MealCard(
+                      m,
+                      [for (final i in log) if (i.meal == m) i],
+                      onAdd: () => _add(m),
+                      before: [for (final i in before) if (i.meal == m) i],
+                      onAgain: () =>
+                          _again([for (final i in before) if (i.meal == m) i]),
+                      onTap: _open,
+                      onLongPress: _actions,
+                      onRemove: _remove,
+                      fresh: (i) => i.entries.any((e) => _fresh.contains(e.id)),
+                    ),
+                    key: ValueKey('meal-$m')),
+                const SizedBox(height: S.x2),
+              ],
+              const SizedBox(height: S.x3),
+              reveal(NutritionWeekCard(
+                days: _strip(v),
+                kcal: v.weekKcal,
+                target: goals.kcal,
                 onTap: _trends,
-                bars: _bars(v),
               )),
             ]),
           ),

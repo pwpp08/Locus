@@ -183,7 +183,7 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.text('6 of 7'), findsOneWidget);
       expect(find.text('Measured by your band'.toUpperCase()), findsOneWidget);
-      expect(find.text('Calories'), findsOneWidget);
+      expect(find.text('Averages from 4 full days.'), findsOneWidget);
       await _shoot(t, 'nutri_d2_trends_7');
       await t.tap(find.text('30 days').first);
       await t.pump();
@@ -202,6 +202,30 @@ void main() {
       expect(find.text('No meals logged in this range'), findsOneWidget);
       expect(find.text('0 of 7'), findsOneWidget);
       await _shoot(t, 'nutri_d2_trends_empty');
+    });
+
+    testWidgets('one day so far shows that day, not a dash', (t) async {
+      t.view.physicalSize = const Size(780, 3000);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final full = fixture();
+      final days = [
+        for (final d in full.window.days)
+          d.date == _today ? d : rollupDay(d.date, const [], today: _today),
+      ];
+      await t.pumpWidget(_app(NutritionTrendsScreen(
+          data: TrendsData(
+              window: NutritionWindow(days),
+              today: _today,
+              strap: full.strap,
+              weightRaw: const {},
+              expenditure: full.expenditure,
+              goals: full.goals))));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.text('TODAY SO FAR'), findsOneWidget);
+      expect(find.text('640'), findsOneWidget);
+      await _shoot(t, 'nutri_d2_trends_first');
     });
 
     for (final scale in [3.0, 3.1]) {

@@ -132,6 +132,7 @@ import '../../compute/stress_monitor.dart' show StressBaseline;
 import '../../compute/inputs/source_order.dart' show SourceUse;
 import 'settings_tree.dart'
     show DashedRule, DetectionPicture, InfoCard, SwitchHead;
+import '../screens/home/home_hidden.dart';
 
 /// A deterministic series — a gallery cannot depend on random data.
 final _series =
@@ -3855,6 +3856,9 @@ Map<String, Widget> _nutritionCases() {
     ..state = FoodJobState.failed
     ..error = 'The AI service did not answer. Check your key and try again.';
   return {
+    'home section': const HideableSection(HomeSection.plan,
+        child: SizedBox(height: S.tap)),
+    'home hidden link': const HiddenSectionsLink(),
     'nutrition week strip': NutritionWeekStrip(
       selected: '2026-12-02',
       onDay: (_) {},
@@ -4041,14 +4045,25 @@ Map<String, Widget> _nutritionCases() {
               takenOn: '2026-04-04',
               status: 'analyzing')),
     ]),    'nutrition log': Column(children: [
-      FoodLogCard([LogItem([long]), const LogItem([bare])],
-          onRemove: (_) {}),
+      MealCard('lunch', [LogItem([long]), const LogItem([bare])],
+          onAdd: _noop, onRemove: (_) {}),
+      const SizedBox(height: S.x2),
+      MealCard('dinner', const [],
+          onAdd: _noop, before: [LogItem([long])], onAgain: _noop),
       const SizedBox(height: S.x2),
       JobCard(job),
       const SizedBox(height: S.x2),
       JobCard(failed),
       const SizedBox(height: S.x2),
-      const LogEmptyCard(),
+      const NutritionWeekCard(
+        target: 2400,
+        kcal: {'2026-11-30': 2200, '2026-12-01': 2650},
+        days: [
+          WeekStripDay(day: '2026-11-30', number: 30, letter: 'Mon'),
+          WeekStripDay(day: '2026-12-01', number: 1, letter: 'Tue', today: true),
+          WeekStripDay(day: '2026-12-02', number: 2, letter: 'Wed', future: true),
+        ],
+      ),
       const SizedBox(height: S.x2),
       const NutritionLinkCard(
           icon: LucideIcons.target,
