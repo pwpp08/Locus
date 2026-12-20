@@ -191,6 +191,24 @@ DateTime alarmRearmFrom(DateTime now, int? firedEpoch) {
   return after.isAfter(now) ? after : now;
 }
 
+/// How long after its armed moment the band may still be buzzing. A SET or
+/// DISABLE written in that time replaces the ringing alarm and the band stops
+/// buzzing: on 2026-12-20 the re-arm for the next morning went out the second
+/// the 12:00 alarm fired, the band reported the alarm cleared (event 59) and
+/// the buzz was over within seconds.
+const Duration kAlarmRingTail = Duration(minutes: 3);
+
+/// Whether any of [epochs] (unix sec) rang within [kAlarmRingTail] before
+/// [now], so a write to the band now could cut that ring short.
+bool alarmMayBeRinging(DateTime now, Iterable<int?> epochs) {
+  for (final e in epochs) {
+    if (e == null) continue;
+    final at = DateTime.fromMillisecondsSinceEpoch(e * 1000);
+    if (!now.isBefore(at) && now.isBefore(at.add(kAlarmRingTail))) return true;
+  }
+  return false;
+}
+
 /// Result of [armNextScheduledOccurrence]. [epoch] is the newly-armed unix
 /// instant, or null when nothing changed on the strap (no enabled day and
 /// already unarmed, the target already matches what's armed, or the write

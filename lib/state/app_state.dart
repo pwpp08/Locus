@@ -1840,6 +1840,8 @@ class AppState extends ChangeNotifier {
     _sync.dispose();
     _alarmGraceTimer?.cancel();
     _alarmGraceTimer = null;
+    _postRingRearm?.cancel();
+    _postRingRearm = null;
     _shakeWatchOpen?.cancel();
     _shakeWatchClose?.cancel();
     alarmManager.removeListener(_onAlarmManagerChanged);
@@ -3066,6 +3068,8 @@ class AppState extends ChangeNotifier {
     };
     engine.onHapticsTerminated = (cause) {
       if (cause == 'user_double_tap') unawaited(_phoneSoundAnswered());
+      // The ring is over: the next alarm can go to the band now.
+      if (_postRingRearm != null) _finishRing();
     };
     // Band-gesture mapping: load the saved action + query native capabilities so the
     // settings UI knows what this platform supports. Best-effort, non-blocking.
@@ -5001,7 +5005,7 @@ class AppState extends ChangeNotifier {
       if (_disposed || engine.hapticsTerminations != before) return;
       _log('[alarm] no end-of-buzz from the band — cancelling the alarm');
       await engine.disableAlarm();
-      await _armNextAlarmOccurrence(force: true);
+      await _armNextAlarmOccurrence(force: true, stopsRing: true);
     } catch (e) {
       _log('[alarm] stopping the buzz failed: $e');
     } finally {
@@ -5054,8 +5058,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// [stopsRing]: the write is meant to silence a ringing alarm (shake to
+  /// stop). Every other call holds off while the band may be ringing.
   Future<void> _armNextAlarmOccurrence(
-      {int? firedEpoch, bool force = false, bool fromUser = false}) async {
+      {int? firedEpoch,
+      bool force = false,
+      bool fromUser = false,
+      bool stopsRing = false}) async {
     if (!isConnected) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -5069,6 +5078,16 @@ class AppState extends ChangeNotifier {
           _alarm.disable();
         }
         notifyListeners();
+      }
+
+      // Any SET or DISABLE while the band rings replaces the ringing alarm
+      // and the buzz stops. That is how a morning was lost (2026-12-20: the
+      // re-arm for tomorrow went out the second the alarm fired). A reconnect,
+      // a sync or a list change during the ring waits until it is over.
+      final ringing = _ringingEpoch ?? _savedAlarm ?? device.alarmEpoch;
+      if (!stopsRing && alarmMayBeRinging(DateTime.now(), [ringing])) {
+        if (_postRingRearm == null) _rearmAfterRing(ringing);
+        return;
       }
 
       if (alarmManager.isLoaded) {
@@ -5111,7 +5130,16 @@ class AppState extends ChangeNotifier {
           return;
         }
 
-        final targetEpoch = plan.time.millisecondsSinceEpoch ~/ 1000;
+        // A goal alarm whose wake is already worked out keeps the band on
+        // that wake: putting it back on the set time would undo the one arm
+        // that wakes you at the goal with the phone out of reach.
+        final planEpoch = plan.time.millisecondsSinceEpoch ~/ 1000;
+        final targetEpoch = plan.sourceAlarm == null ||
+                plan.sourceAlarm!.mode == AlarmMode.exact
+            ? planEpoch
+            : goalArmEpoch(planEpoch, prefs.getString(kGoalArmKey),
+                DateTime.now().millisecondsSinceEpoch ~/ 1000);
+        final target = DateTime.fromMillisecondsSinceEpoch(targetEpoch * 1000);
         final currentArmed = _savedAlarm ?? device.alarmEpoch;
         // Custom buzz patterns are gone; every alarm is the band's own wake
         // buzz. A slot armed by an older build with a pattern is re-written
@@ -5125,7 +5153,7 @@ class AppState extends ChangeNotifier {
           return;
         }
 
-        final armed = await engine.setAlarm(plan.time);
+        final armed = await engine.setAlarm(target);
         if (armed != null) {
           await prefs.remove('alarm_armed_buzz');
           await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000, confirmedImmediately: true);
@@ -5153,6 +5181,37 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The alarm (unix sec) that is ringing now, from its fire to the end of
+  /// the ring, and the timer that arms the next one once the ring is over.
+  int? _ringingEpoch;
+  Timer? _postRingRearm;
+
+  /// Arm the next alarm once the ring of [epoch] is over: when the band says
+  /// the buzz ended, or [kAlarmRingTail] after [epoch], whichever comes
+  /// first. Until then nothing is written to the band.
+  void _rearmAfterRing(int? epoch) {
+    final e = epoch ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    _ringingEpoch = e;
+    _postRingRearm?.cancel();
+    var wait = DateTime.fromMillisecondsSinceEpoch(e * 1000)
+            .add(kAlarmRingTail)
+            .difference(DateTime.now()) +
+        const Duration(seconds: 1);
+    if (wait.isNegative) wait = Duration.zero;
+    _log('[alarm] ringing — the next arm waits up to ${wait.inSeconds}s, '
+        'until the buzz is over.');
+    _postRingRearm = Timer(wait, _finishRing);
+  }
+
+  void _finishRing() {
+    final epoch = _ringingEpoch;
+    _postRingRearm?.cancel();
+    _postRingRearm = null;
+    _ringingEpoch = null;
+    if (_disposed) return;
+    unawaited(_armNextAlarmOccurrence(firedEpoch: epoch));
+  }
+
   /// The armed epoch (unix sec) a Smart Wake Window early-fire already ran
   /// for, so a re-arm of the SAME occurrence on every 30 s tick does not buzz
   /// the band again on every tick once light sleep is first seen.
@@ -5174,12 +5233,17 @@ class AppState extends ChangeNotifier {
       if (!isConnected) return;
       final epoch = alarmEpoch;
       if (epoch == null || epoch == _smartWakeFiredForEpoch) return;
+      if (_ringingEpoch != null) return;
+      // The band may hold a goal's wake rather than the set time: the alarm
+      // it belongs to is the one due at the set time behind it.
+      final prefs = await SharedPreferences.getInstance();
+      final deadline = goalArmDeadline(epoch, prefs.getString(kGoalArmKey));
       final item = alarmManager.isLoaded
           ? alarmManager.alarmArmedFor(
-              DateTime.fromMillisecondsSinceEpoch(epoch * 1000))
+              DateTime.fromMillisecondsSinceEpoch(deadline * 1000))
           : null;
       if (item != null && item.mode != AlarmMode.exact) {
-        await _checkGoalWake(item, epoch);
+        await _checkGoalWake(item, deadline, epoch);
         return;
       }
       final armed = _armedWakeWindow(epoch);
@@ -5255,33 +5319,97 @@ class AppState extends ChangeNotifier {
     return _goalInBedMin;
   }
 
-  /// A goal alarm (Sleep goal, In the green): once the time in bed the goal
-  /// needs has passed since the night's onset, inside the window before the
-  /// set time, buzz early. Like Smart Wake this is an EARLY extra buzz only
-  /// (`runAlarm`); the band's armed alarm at the set time is never touched.
-  Future<void> _checkGoalWake(AlarmItem item, int epoch) async {
-    final end = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+  DateTime? _goalCheckedAt;
+  int? _goalCheckedFor;
+
+  /// A goal alarm (Sleep goal, In the green), due at [deadlineEpoch] with the
+  /// band armed for [armedEpoch].
+  ///
+  /// Once the night's onset is seen, the goal's wake is worked out and the
+  /// band's own alarm is MOVED there (never before the window, never after
+  /// the set time). From then on the band wakes you at the goal by itself,
+  /// with the phone asleep, killed or out of range; the set time is armed
+  /// again after that ring, as the fallback. Read again every 10 minutes, so
+  /// a later, better onset moves the arm again while the phone is near.
+  ///
+  /// Only when the band could not be moved in time (a refused write, a link
+  /// that came back inside the window) does the phone buzz it early here.
+  Future<void> _checkGoalWake(
+      AlarmItem item, int deadlineEpoch, int armedEpoch) async {
+    final end = DateTime.fromMillisecondsSinceEpoch(deadlineEpoch * 1000);
     final now = DateTime.now();
-    final start = end.subtract(const Duration(minutes: kGoalWindowMin));
-    if (now.isBefore(start) || !now.isBefore(end)) return;
+    final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+    if (!now.isBefore(end)) return;
+    final prefs = await SharedPreferences.getInstance();
+    final held = decodeGoalArm(prefs.getString(kGoalArmKey));
+    // The goal's wake already rang this morning: the set time is only the
+    // fallback now, with no second early buzz.
+    if (held != null && held.deadline == deadlineEpoch && held.wake <= nowSec) {
+      return;
+    }
     final inBed = await _inBedMinForGoal();
-    if (goalInBedMin(item.mode, inBed) == null) return;
+    final goal = goalInBedMin(item.mode, inBed);
+    if (goal == null) return;
+    final from = goalOnsetSearchFrom(deadline: end, goalMin: goal);
+    // No onset can be told before twenty still minutes have passed.
+    if (now.isBefore(from.add(const Duration(minutes: 20)))) return;
+    final checked = _goalCheckedAt;
+    final inWindow = !now.isBefore(
+        end.subtract(const Duration(minutes: kGoalWindowMin)));
+    if (!inWindow &&
+        _goalCheckedFor == deadlineEpoch &&
+        checked != null &&
+        now.difference(checked) < const Duration(minutes: 10)) {
+      return;
+    }
+    _goalCheckedFor = deadlineEpoch;
+    _goalCheckedAt = now;
     final rows = await LocalDb.onehzHrAccelBetween(
-      now.subtract(const Duration(hours: 14)).millisecondsSinceEpoch ~/ 1000,
-      now.millisecondsSinceEpoch ~/ 1000,
+      from.millisecondsSinceEpoch ~/ 1000,
+      nowSec,
     );
     final onset = estimateSleepOnset([
       for (final r in rows)
-        (
-          t: (r['rec_ts'] as num).toInt(),
-          hr: (r['hr'] as num).toDouble(),
-          motion: (math.sqrt(math.pow((r['ax'] as num).toDouble(), 2) +
-                      math.pow((r['ay'] as num).toDouble(), 2) +
-                      math.pow((r['az'] as num).toDouble(), 2)) -
-                  1)
-              .abs(),
-        ),
+        if (r['hr'] is num && r['ax'] is num && r['ay'] is num && r['az'] is num)
+          (
+            t: (r['rec_ts'] as num).toInt(),
+            hr: (r['hr'] as num).toDouble(),
+            motion: (math.sqrt(math.pow((r['ax'] as num).toDouble(), 2) +
+                        math.pow((r['ay'] as num).toDouble(), 2) +
+                        math.pow((r['az'] as num).toDouble(), 2)) -
+                    1)
+                .abs(),
+          ),
     ]);
+    if (onset == null) return;
+    final wake = goalWakeAt(
+        mode: item.mode, deadline: end, onset: onset, inBedMin: inBed);
+    final wakeSec = wake.millisecondsSinceEpoch ~/ 1000;
+
+    // Put the band on the goal's wake while there is time for it to take.
+    if (wakeSec > nowSec + 120 && (wakeSec - armedEpoch).abs() >= 120) {
+      final armed = await engine.setAlarm(wake);
+      if (armed == null) {
+        _log('[goal-wake] moving the band to ${formatClockOf(wake)} was '
+            'refused — it stays on ${formatClockOf(DateTime.fromMillisecondsSinceEpoch(armedEpoch * 1000))}.');
+        return;
+      }
+      if (wakeSec < deadlineEpoch) {
+        await prefs.setString(kGoalArmKey,
+            encodeGoalArm(deadlineSec: deadlineEpoch, wakeSec: wakeSec));
+      } else {
+        await prefs.remove(kGoalArmKey);
+      }
+      await _onArmed(armed, wakeSec, confirmedImmediately: true);
+      _scheduleAlarmShakeWatch(wakeSec);
+      _log('[goal-wake] ${item.mode.name}: asleep since ${formatClockOf(onset)} '
+          '— band armed for ${formatClockOf(wake)} (set time '
+          '${formatClockOf(end)}); it rings on its own from here.');
+      return;
+    }
+
+    // The band is about to ring by itself, or already holds the goal.
+    if (armedEpoch <= nowSec + 60) return;
     if (!goalBuzzDue(
         mode: item.mode,
         deadline: end,
@@ -5290,7 +5418,7 @@ class AppState extends ChangeNotifier {
         inBedMin: inBed)) {
       return;
     }
-    _smartWakeFiredForEpoch = epoch; // before the write, as Smart Wake does
+    _smartWakeFiredForEpoch = armedEpoch; // before the write, as Smart Wake does
     _onAlarmBuzzing();
     unawaited(_ringPhoneEarly());
     await engine.runAlarm();
@@ -5614,8 +5742,18 @@ class AppState extends ChangeNotifier {
         // re-arms until the next reconnect, so a link that stays up all day
         // leaves tomorrow unarmed and Home saying "Set an alarm". Computed
         // past the slot that just fired (see [alarmRearmFrom]) so a strap
-        // running slightly fast doesn't re-arm the spent slot.
-        unawaited(_armNextAlarmOccurrence(firedEpoch: firedEpoch));
+        // running slightly fast doesn't re-arm the spent slot. Not before the
+        // ring is over, though: a SET now would silence it.
+        _rearmAfterRing(firedEpoch ?? ts);
+        // A goal's wake rang on the band: the phone's sound comes with it.
+        if (firedEpoch != null) {
+          unawaited(SharedPreferences.getInstance().then((p) {
+            if (goalArmDeadline(firedEpoch, p.getString(kGoalArmKey)) !=
+                firedEpoch) {
+              return _ringPhoneEarly();
+            }
+          }).catchError((Object _) {}));
+        }
         break;
       case AlarmEffect.buzzed:
         _log('[alarm] RUN_ALARM buzz (event $id), armed slot unchanged.');
