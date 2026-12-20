@@ -32,8 +32,9 @@ Future<void> askFeelingIll(BuildContext c) async {
     c,
     builder: (d) => CardDialog(
       title: 'Feeling ill?',
-      body: 'For the next $kIllDays days your strain target stays easy, the '
-          'coach keeps its advice gentle and blocked apps open. Rest up.',
+      body: 'Until you say you feel well again, your strain target stays '
+          'easy, the coach keeps its advice gentle and blocked apps open. Your '
+          'sick days are left out of your normal. Rest up.',
       actions: [
         CardButton('I feel ill', onTap: () => Navigator.of(d).pop(true)),
         CardButton('Cancel',
