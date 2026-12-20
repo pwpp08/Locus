@@ -125,3 +125,41 @@ String stoodOutLine(StoodOut o) {
   final pct = o.mean.abs() < 1e-9 ? 0 : ((o.value - o.mean) / o.mean * 100).abs().round();
   return '$pct% $dir your usual';
 }
+
+/// What a standout tends to mean, in a sentence: the "why it matters" under
+/// its figure. Plain, hedged and never a diagnosis.
+String stoodOutMeaning(StoodOut o) {
+  final up = o.above;
+  return switch (o.metric.key) {
+    'recovery' => up
+        ? 'Your body came into today better rested than it usually does.'
+        : 'Your body has less in reserve than usual, so a lighter day helps.',
+    'hrv' => up
+        ? 'A higher HRV usually means your nervous system is well recovered.'
+        : 'A lower HRV can follow stress, a late meal, alcohol or a hard day.',
+    'resting_hr' => up
+        ? 'A raised resting heart rate can follow stress, alcohol, heat or '
+            'an oncoming cold.'
+        : 'A lower resting heart rate usually points to good recovery.',
+    'resp_rate' => up
+        ? 'Breathing faster at night than usual can come with illness, heat '
+            'or a hard day before.'
+        : 'Slower breathing at night often comes with calmer, deeper sleep.',
+    'tst_min' => up
+        ? 'Extra sleep helps pay back any debt you have built up.'
+        : 'Shorter nights add to sleep debt, so an earlier bedtime helps.',
+    'deep_min' => up
+        ? 'Deep sleep is when your body does most of its physical repair.'
+        : 'Less deep sleep can follow a late night, alcohol or a warm room.',
+    'rem_min' => up
+        ? 'REM sleep supports memory, learning and mood.'
+        : 'Less REM can follow a short night or a late, heavy meal.',
+    'strain' => up
+        ? 'A harder day than usual asks for a bit more sleep tonight.'
+        : 'An easier day than usual leaves more room to recover.',
+    'steps' => up
+        ? 'You moved a lot more than you usually do.'
+        : 'You moved less than you usually do.',
+    _ => '',
+  };
+}

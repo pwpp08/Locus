@@ -546,8 +546,8 @@ const _notComponents = {
   'RecordsHero', 'OneRmLine',
   // "I feel ill" on Home (illness_mode_test).
   'IllnessHomeCard', 'IllnessCardView',
-  // Home's "What stood out" card and its bar (stood_out_test).
-  'StoodOutCard', 'StoodOutBar',
+  // Home's "What stood out" card's rows (stood_out_test).
+  'StoodOutRows',
   // Year in review, the health report and Reports' doors (year_review_test,
   // health_report_test).
   'YearReviewScreen', 'YearCard', 'HealthReportPicker', 'ReportDoor',
