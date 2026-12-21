@@ -183,22 +183,16 @@ class NotificationCenter {
     return shown;
   }
 
-  static const int recapWeekday = DateTime.sunday;
-  static const int recapHour = 18; // Sunday 18:00
-  static const int recapMinute = 0;
-
   /// Bring the OS scheduler in line with the user's prefs.
   ///
   /// This used to arm a wind-down nudge and an UNCONDITIONAL weekly recap on
   /// every foreground resume. What is armed now is only what the user asked for
-  /// by name: the weekly lookback for a week that actually contained something
-  /// ([weeklyFinding] is the whole condition — null means it isn't armed), and
-  /// the hydration slots while the water reminder is on.
+  /// by name. The weekly lookback is gone with the What changed screen it
+  /// opened; its slot is still cancelled so an older install stops ringing.
   ///
   /// The cancels are not conditional and must stay that way: they are what
   /// clears whatever an older build — or the user's own switch, a moment ago —
-  /// left standing. They also run BEFORE the permission check, deliberately —
-  /// see the note in [_armWeeklyLookback] for why the check moved down there.
+  /// left standing. They also run BEFORE the permission check, deliberately.
   ///
   /// [bedtimeMinOfDay] is no longer read: it timed the wind-down nudge. Kept so
   /// the existing caller compiles unchanged; drop both together.
@@ -213,7 +207,7 @@ class NotificationCenter {
   /// unrelated toggle, or a read that threw — and the armed doses are then
   /// left exactly as they are. An EMPTY list is an answer: there are no
   /// medications, and the old slots go. They stay parameters rather than a query
-  /// in here for the same reason [weeklyFinding] does: this method is the
+  /// in here because this method is the
   /// policy, and a policy that opens the database cannot be tested without
   /// one.
   ///
@@ -230,7 +224,6 @@ class NotificationCenter {
   Future<void> scheduleStandingReminders(
     NotificationPrefs prefs, {
     double? bedtimeMinOfDay,
-    String? weeklyFinding,
     bool? checkInDoneToday,
     List<MedDef>? medDefs,
     Map<String, Map<int, Map<String, Object?>>> medDosesToday = const {},
@@ -239,7 +232,6 @@ class NotificationCenter {
       _synchronized(() => _scheduleStandingReminders(
             prefs,
             bedtimeMinOfDay: bedtimeMinOfDay,
-            weeklyFinding: weeklyFinding,
             checkInDoneToday: checkInDoneToday,
             medDefs: medDefs,
             medDosesToday: medDosesToday,
@@ -249,7 +241,6 @@ class NotificationCenter {
   Future<void> _scheduleStandingReminders(
     NotificationPrefs prefs, {
     double? bedtimeMinOfDay,
-    String? weeklyFinding,
     bool? checkInDoneToday,
     List<MedDef>? medDefs,
     Map<String, Map<int, Map<String, Object?>>> medDosesToday = const {},
@@ -323,7 +314,6 @@ class NotificationCenter {
     // Water reminders went with the meal tracker that logged them; the slots
     // above are still cancelled so an old install stops ringing.
     const water = <int>[];
-    final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
     final now = DateTime.now();
     final checkIn = checkInDoneToday == null
         ? null
@@ -334,7 +324,6 @@ class NotificationCenter {
     final nightCheck = alarmNightCheckSlot(prefs,
         armedTonight: armedTonight, nowMin: now.hour * 60 + now.minute);
     if (water.isEmpty &&
-        !wantWeekly &&
         windDownMin == null &&
         checkIn == null &&
         meds.isEmpty &&
@@ -346,7 +335,6 @@ class NotificationCenter {
     // keep arming Sunday 18:00 in the zone the app first launched in.
     await svc.ensureTimezone();
     await _armWaterSlots(svc, water);
-    if (wantWeekly) await _armWeeklyLookback(svc, weeklyFinding);
     if (windDownMin != null) {
       await _armWindDown(svc, windDownMin, bedtimeMinOfDay!);
     }
@@ -592,80 +580,6 @@ class NotificationCenter {
   static String _hhmm(int minuteOfDay) => formatClockMinute(minuteOfDay);
 
   // ── the weekly lookback finding ─────────────────────────────────────────
-
-  /// What Sunday's lookback says, or null when the week was quiet enough that
-  /// NOTHING should interrupt the user. PURE over the crossday rollup's
-  /// `recent[]` rows ({date, rhr, unsettled, illness, anomaly, temp}).
-  ///
-  /// The bar is deliberately high: most weeks must produce null. A weekly
-  /// notification that fires every Sunday is the recap problem all over again
-  /// — the reason the slot sat unwired for so long was that nothing honest
-  /// could fill it. Priority: medical flags first (they are the sanctioned
-  /// detections), then a plainly-stated resting-HR drift, then silence.
-  static String? weeklyLookbackFinding(
-      List<Map<String, dynamic>> recentDays) {
-    // `recent[]` is the whole rollup window (90 days, oldest first); the
-    // lookback is the last week of it.
-    // ponytail: last 7 rows, not 7 calendar days; a gappy week reaches a bit
-    // further back.
-    final week = recentDays.length > 7
-        ? recentDays.sublist(recentDays.length - 7)
-        : recentDays;
-    final days = week
-        .where((d) => d['unsettled'] != true)
-        .toList(growable: false);
-    if (days.isEmpty) return null;
-
-    // Medical flags, counted per kind. These reuse the same detectors the
-    // daily health exception fires on — the weekly note only SUMMARIZES them.
-    final illness = days.where((d) => d['illness'] == true).length;
-    final anomaly = days.where((d) => d['anomaly'] == true).length;
-    final temp = days.where((d) => d['temp'] == true).length;
-    final parts = <String>[];
-    if (illness > 0) parts.add('resting heart rate raised ×$illness');
-    if (anomaly > 0) parts.add('unusual physiology ×$anomaly');
-    if (temp > 0) parts.add('elevated skin temperature ×$temp');
-    if (parts.isNotEmpty) {
-      return 'This week flagged: ${parts.join(', ')}. See Health for details.';
-    }
-
-    // Resting-HR drift across the week: mean of the last three nights vs the
-    // first three. Plain arithmetic on stored nightly values, stated as such
-    // — no trend test dressed up as science. Needs ≥5 settled nights with an
-    // RHR on both ends, which is also what keeps this silent most weeks.
-    final rhrs = [
-      for (final d in days)
-        if (d['rhr'] is num) (d['rhr'] as num).toDouble(),
-    ];
-    if (rhrs.length >= 5) {
-      double mean(List<double> xs) => xs.reduce((a, b) => a + b) / xs.length;
-      final early = mean(rhrs.sublist(0, 3));
-      final late = mean(rhrs.sublist(rhrs.length - 3));
-      final delta = late - early;
-      if (delta >= 3) {
-        return 'Resting heart rate ran about ${delta.round()} bpm higher '
-            'late in the week than early.';
-      }
-      if (delta <= -3) {
-        return 'Resting heart rate ran about ${(-delta).round()} bpm lower '
-            'late in the week than early.';
-      }
-    }
-    return null;
-  }
-
-  Future<void> _armWeeklyLookback(
-      NotificationService svc, String finding) async {
-    await svc.scheduleOnce(
-      id: NotificationService.idWeeklyRecap,
-      category: NotifCategory.reminders,
-      title: 'Weekly review',
-      body: finding,
-      at: svc.nextWeeklyInstant(recapWeekday, recapHour, recapMinute),
-      // A week of sleep, strain and recovery lives on Health.
-      route: kRouteRecap,
-    );
-  }
 
   // Default waking window when quiet hours are off (so we never buzz at 3am).
   static const int _waterDayStartMin = 8 * 60; // 08:00

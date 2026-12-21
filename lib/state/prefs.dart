@@ -125,6 +125,14 @@ class Prefs {
   /// Activity; the band buzzes above it. Empty when none.
   static const String activityZoneLimit = 'activity.zone_limit';
 
+  /// The distance target set on Start Activity, km as text ('5.0'); empty
+  /// when none.
+  static const String activityDistanceTarget = 'activity.distance_target';
+
+  /// The time-in-zones target set on Start Activity: 'zone|minutes', the
+  /// minutes to spend in that zone or above; empty when none.
+  static const String activityZoneTarget = 'activity.zone_target';
+
   /// A sleep or a nap started by hand and not yet ended: 'sleep|(epoch ms)' or
   /// 'nap|(epoch ms)'. Empty when none is running.
   static const String restPending = 'rest.pending';

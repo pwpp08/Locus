@@ -267,6 +267,13 @@ class Substrate {
   /// analytics band_offset.dart. Read it through [bandSleepStateSlice].
   final List<int> bandSleepState;
 
+  /// The strap's own blood-oxygen result per second, as a percentage, `0`
+  /// where the second carried none (most of them: the band samples a few times
+  /// a night). Already filtered through `bandSpo2Percent` at load, so any
+  /// nonzero entry is a reading. Empty on a substrate built before this field
+  /// existed or by a path that reads no such column.
+  final List<int> bandSpo2;
+
   /// WHICH STRAP MEASURED THIS SUBSTRATE — `'gen4'`, `'gen5'`, or null.
   ///
   /// Stamped at ingest into `decoded_onehz.device_family` and carried here so
@@ -329,6 +336,7 @@ class Substrate {
     List<int> stepCount = const [],
     List<int> hrValid = const [],
     List<int> bandSleepState = const [],
+    List<int> bandSpo2 = const [],
     String? deviceFamily,
     Set<String> deviceIds = const {},
   }) =>
@@ -349,6 +357,7 @@ class Substrate {
         stepCount: stepCount,
         hrValid: hrValid,
         bandSleepState: bandSleepState,
+        bandSpo2: bandSpo2,
       );
 
   const Substrate._({
@@ -366,6 +375,7 @@ class Substrate {
     this.stepCount = const [],
     this.hrValid = const [],
     this.bandSleepState = const [],
+    this.bandSpo2 = const [],
     this.deviceFamily,
     this.deviceIds = const {},
   });
@@ -521,6 +531,7 @@ class Substrate {
       stepCount: _stepSlice(lo, hi),
       hrValid: _perSecSlice(hrValid, lo, hi),
       bandSleepState: _perSecSlice(bandSleepState, lo, hi),
+      bandSpo2: _perSecSlice(bandSpo2, lo, hi),
       deviceFamily: deviceFamily,
       deviceIds: deviceIds,
       rrTsMs: rr.$1,
@@ -551,6 +562,7 @@ class Substrate {
       stepCount: _stepSlice(lo, hi),
       hrValid: _perSecSlice(hrValid, lo, hi),
       bandSleepState: _perSecSlice(bandSleepState, lo, hi),
+      bandSpo2: _perSecSlice(bandSpo2, lo, hi),
       deviceFamily: deviceFamily,
       deviceIds: deviceIds,
       rrTsMs: rr.$1,
@@ -618,6 +630,7 @@ class Substrate {
         'step_count': stepCount,
         'hr_valid': hrValid,
         'band_sleep_state': bandSleepState,
+        'band_spo2': bandSpo2,
         // Null (unknown provenance) is a real answer — emit the key regardless.
         'device_family': deviceFamily,
         'device_ids': deviceIds.toList(),
@@ -680,6 +693,11 @@ class Substrate {
       bandSleepState: () {
         final l = ints(m, 'band_sleep_state');
         return l.length == n ? l : List<int>.filled(n, -1);
+      }(),
+      // 0 is the absent marker here (0 % is never a reading).
+      bandSpo2: () {
+        final l = ints(m, 'band_spo2');
+        return l.length == n ? l : const <int>[];
       }(),
       deviceFamily: m['device_family'] as String?,
       deviceIds: ((m['device_ids'] as List?) ?? const [])

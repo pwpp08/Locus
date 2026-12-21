@@ -9,6 +9,7 @@ import '../data/models.dart' show gen4SkinTempC;
 import 'movement.dart' show movementBuckets;
 import 'personal_learning.dart' show SleepShift;
 import 'sleep_latency.dart';
+import 'band_spo2.dart';
 import 'substrate.dart';
 import 'vendor_sleep.dart';
 
@@ -558,6 +559,7 @@ class _PrepareAccumulator {
   final List<int> stepCount = [];
   final List<int> hrValid = [];
   final List<int> bandSleepState = [];
+  final List<int> bandSpo2 = [];
 
   /// The DISTINCT non-null `device_family` stamps seen across every page fed in
   /// (see [Substrate.deviceFamily]). Exactly one ⇒ that is the substrate's
@@ -672,6 +674,10 @@ class _PrepareAccumulator {
     bandSleepState.addAll(sub.bandSleepState.length == sub.length
         ? sub.bandSleepState
         : List<int>.filled(sub.length, -1));
+    // Raw-hex replay reads no SpO2 byte: every second absent (0).
+    bandSpo2.addAll(sub.bandSpo2.length == sub.length
+        ? sub.bandSpo2
+        : List<int>.filled(sub.length, 0));
   }
 
   void addDecodedPage(
@@ -772,6 +778,12 @@ class _PrepareAccumulator {
       // second this is the hr1Hz owner's row (composeOneHzFrames keeps base
       // columns) — fine for one WHOOP 5.
       bandSleepState.add(_num(row?['band_sleep_state'])?.toInt() ?? -1);
+      // The strap's own SpO2 result (gen4 inner[82] / gen5 inner[74]), as a
+      // percentage or 0. See compute/band_spo2.dart for which bytes count.
+      bandSpo2.add(bandSpo2PercentOfRow(
+        g4Byte82: _num(row?['g4_u8_82'])?.toInt(),
+        g5Byte74: _num(row?['g5_u8_74'])?.toInt(),
+      ));
       final beats = rrByRecTs[recTs];
       if (beats == null) continue;
       for (final beat in beats) {
@@ -831,6 +843,7 @@ class _PrepareAccumulator {
       stepCount: stepCount,
       hrValid: hrValid,
       bandSleepState: bandSleepState,
+      bandSpo2: bandSpo2,
       deviceFamily: deviceFamily,
       deviceIds: _deviceIds,
     );

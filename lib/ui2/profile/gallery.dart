@@ -37,7 +37,6 @@ import 'level_badge.dart';
 import 'streak_flame.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
-import '../../ai/nightly_sweep.dart' show SweepFinding;
 import '../../compute/findings.dart';
 import '../../models/metric.dart';
 import '../../models/activity_suggestion.dart';
@@ -2797,13 +2796,8 @@ Map<String, Widget> _listCases() => {
           );
         },
       ),
-      'sweep_finding_row': Surface(
-        child: Column(
-            children: [for (final f in _wcFindings) SweepFindingRow(f)]),
-      ),
       ..._dayTimelineCases(),
       ..._monthGridCases(),
-      ..._whatChangedCases(),
     };
 
 // ── the day, in order ─────────────────────────────────────────────────────
@@ -2943,59 +2937,6 @@ Map<String, Widget> _monthGridCases() => {
         gridRow('readiness', _gridPoints(38, 55, days: 6)),
         gridRow('strain', _gridPoints(4, 12, days: 2)),
       ]),
-    };
-
-// ── what changed ──────────────────────────────────────────────────────────
-
-const _wcFindings = [
-  SweepFinding(
-      key: 'rhr',
-      text: 'resting heart rate 68 bpm — the highest in 45 days '
-          '(usually 53–55 bpm)',
-      z: 3.4,
-      high: true),
-  SweepFinding(
-      key: 'rmssd',
-      text: 'HRV 32 ms — below your usual range (usually 41–58 ms)',
-      z: -2.7,
-      high: false),
-];
-
-Map<String, Widget> _whatChangedCases() => {
-      'what_changed': Builder(
-        builder: (c) => Column(
-          children: whatChangedBody(
-            c,
-            WhatChangedData(
-              day: '2026-08-14',
-              findings: _wcFindings,
-              longestHistory: 45,
-              hadToday: true,
-              grid: [gridRow('readiness', _gridPoints(38, 55))],
-            ),
-          ),
-        ),
-      ),
-      // The normal night, and the one the screen is most likely to get wrong
-      // by padding it out with numbers to look like more.
-      'what_changed_quiet': Builder(
-        builder: (c) => Column(
-          children: whatChangedBody(
-            c,
-            const WhatChangedData(
-                day: '2026-08-14', longestHistory: 45, hadToday: true),
-          ),
-        ),
-      ),
-      'what_changed_calibrating': Builder(
-        builder: (c) => Column(
-          children: whatChangedBody(
-            c,
-            const WhatChangedData(
-                day: '2026-08-14', longestHistory: 6, hadToday: true),
-          ),
-        ),
-      ),
     };
 
 /// Onboarding and import — the two flows a user sees exactly once, which is

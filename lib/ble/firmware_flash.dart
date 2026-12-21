@@ -4,12 +4,95 @@
 // sent only by an explicit [commit] call after the user confirms. Nothing here
 // retries a command: a repeated commit is not safe, and a dropped link means
 // start over from the top.
+import 'dart:io' show gzip;
+
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 
 import 'ble_engine.dart';
 import 'ble_state.dart';
+
+/// A picked file that is not a usable firmware image. [message] is shown to the
+/// user, so the destructive flash never starts on the wrong bytes.
+class FirmwareImageError implements Exception {
+  FirmwareImageError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+const int _zbinHeaderSize = 0x200;
+
+int _u32le(Uint8List d, int o) =>
+    d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24);
+
+// cli.load_zbin / straplab's `gunzip` tolerate a few zero bytes after the gzip
+// stream (stock-50.41.1.0.zbin carries 2); dart:io's gzip, like the browser's
+// DecompressionStream, rejects any trailing bytes, so trim up to 16 trailing
+// zeros and retry. The gzip CRC32 + ISIZE still validate the result.
+Uint8List _gunzip(Uint8List u8) {
+  try {
+    return Uint8List.fromList(gzip.decode(u8));
+  } catch (_) {
+    for (var k = 1; k <= 16 && k < u8.length && u8[u8.length - k] == 0; k++) {
+      try {
+        return Uint8List.fromList(
+            gzip.decode(Uint8List.sublistView(u8, 0, u8.length - k)));
+      } catch (_) {}
+    }
+    throw FirmwareImageError('That file could not be decompressed.');
+  }
+}
+
+// The inner image is a 512-byte header + payload: the payload CRC32 sits in two
+// slots (0x000 and 0x1FC) that must agree with each other and with crc32 of the
+// payload (from 0x200); the header CRC32 at 0x1F8 covers bytes 0x008..0x1F8.
+// Mirror of straplab's checkInnerHeader.
+void _checkInnerHeader(Uint8List d) {
+  if (d.length < _zbinHeaderSize + 4) {
+    throw FirmwareImageError('That image is truncated.');
+  }
+  final p1 = _u32le(d, 0x000), p2 = _u32le(d, 0x1FC), hdr = _u32le(d, 0x1F8);
+  final calcP = crc32(Uint8List.sublistView(d, _zbinHeaderSize));
+  final calcH = crc32(Uint8List.sublistView(d, 0x008, 0x1F8));
+  if (p1 != p2 || p1 != calcP) {
+    throw FirmwareImageError('That image failed its payload checksum.');
+  }
+  if (hdr != calcH) {
+    throw FirmwareImageError('That image failed its header checksum.');
+  }
+}
+
+/// Validate a user-picked file and return the exact bytes to stage — the port
+/// of straplab's `loadImage` (the reference flasher at straplab.org). A `.zbin`
+/// transport file (512-byte header + gzip payload at 0x200) is unwrapped to its
+/// inner image; the inner image's own CRC32 slots are checked; and the result
+/// must be 4-byte aligned, which the strap's 0x53 verify requires. Throws
+/// [FirmwareImageError] with a human reason otherwise. Without this the app
+/// staged whatever bytes were picked, so a real distributed `.zbin` was sent
+/// still gzip-wrapped and the strap rejected it at verify.
+Uint8List prepareFirmwareImage(Uint8List bytes) {
+  var d = Uint8List.fromList(bytes);
+  if (d.length < _zbinHeaderSize + 4) {
+    throw FirmwareImageError('That file is too small to be an image.');
+  }
+  // Transport .zbin: 512-byte header, then a gzip stream (0x1F 0x8B) at 0x200.
+  if (d[_zbinHeaderSize] == 0x1F && d[_zbinHeaderSize + 1] == 0x8B) {
+    final comp = _u32le(d, 0x004), total = _u32le(d, 0x114), hsz = _u32le(d, 0x11C);
+    if (comp + hsz != total || total != d.length) {
+      throw FirmwareImageError('That file is damaged (size mismatch).');
+    }
+    final inner = _gunzip(Uint8List.sublistView(d, _zbinHeaderSize));
+    _checkInnerHeader(inner);
+    d = inner;
+  }
+  _checkInnerHeader(d);
+  if (d.length % 4 != 0) {
+    throw FirmwareImageError('That image is not 4-byte aligned.');
+  }
+  return d;
+}
 
 enum FlashPhase {
   idle,
@@ -246,6 +329,14 @@ class FirmwareFlashController extends ChangeNotifier {
     final sent = _link.lastCommandSent;
     if (r == _Reply.none && sent) {
       _link.markCommitUnresolved();
+    }
+    // The committed image only runs after a reboot. Some firmware reboots on
+    // PROCESS_FW itself (then r is `none` — the strap dropped the link), so
+    // this is sent only on a clean, answered commit and is best-effort: the
+    // strap restarts and may never reply, so its result is ignored. Mirrors
+    // straplab's REBOOT after PROCESS_FW.
+    if (r == _Reply.ok && !_disposed) {
+      await _cmd(Cmd.rebootStrap, const []);
     }
     _release();
     if (_disposed) return;

@@ -25,6 +25,7 @@ import '../../state/alarm_mode.dart';
 import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../profile/alarm.dart' show AlarmArmState, AlarmScreen;
+import '../../data/local_repository.dart' show LocalRepository;
 import '../../data/day_label.dart' show dayLabelOf;
 import '../ui2.dart';
 import 'alarm_mode_sheet.dart';
@@ -56,6 +57,10 @@ class SleepPlan {
   /// recorded nights (three at least). Null under that.
   final int? habitBedMin, habitWakeMin;
 
+  /// The average wake time of your last three recorded nights. The planner's
+  /// wake time when no alarm is set for the morning.
+  final int? recentWakeMin;
+
   const SleepPlan({
     this.needMin,
     this.baselineMin,
@@ -65,6 +70,7 @@ class SleepPlan {
     this.usualWakeMin,
     this.habitBedMin,
     this.habitWakeMin,
+    this.recentWakeMin,
   });
 
   /// Sleep debt, as it ACTUALLY landed in [needMin]: the need less every
@@ -107,10 +113,43 @@ class SleepPlan {
     return v is Map ? v.cast<String, dynamic>() : null;
   }
 
-  /// Read off the cross-day rollup (`getInsights()`).
-  static SleepPlan of(Map<String, dynamic> insights) {
+  /// The rollup and the newest nights' wake times, read for the planner and
+  /// Home alike. A repository that cannot list nights still gives a plan.
+  static Future<SleepPlan> load(LocalRepository repo,
+      [Map<String, dynamic>? insights]) async {
+    final cd = insights ?? await repo.getInsights();
+    var windows = const <Map<String, dynamic>>[];
+    try {
+      windows = await repo.sleepWindows(days: 14);
+    } catch (_) {}
+    return of(cd, windows: windows);
+  }
+
+  /// The average of the newest three wake times on [windows] (rows of
+  /// `sleepWindows`, newest first), minute of day. A wake late in the evening
+  /// counts as just before midnight, so 23:50 and 00:10 average to midnight.
+  static int? averageRecentWakeMin(List<Map<String, dynamic>> windows,
+      {int nights = 3}) {
+    final mins = <int>[];
+    for (final w in windows) {
+      final ts = w['wake_ts'];
+      if (ts is! num) continue;
+      final t = DateTime.fromMillisecondsSinceEpoch(ts.toInt() * 1000);
+      final m = t.hour * 60 + t.minute;
+      mins.add(m >= 18 * 60 ? m - 1440 : m);
+      if (mins.length == nights) break;
+    }
+    if (mins.isEmpty) return null;
+    return (mins.reduce((a, b) => a + b) / mins.length).round() % 1440;
+  }
+
+  /// Read off the cross-day rollup (`getInsights()`), and the wake times of
+  /// the newest nights ([windows], rows of `sleepWindows`).
+  static SleepPlan of(Map<String, dynamic> insights,
+      {List<Map<String, dynamic>> windows = const []}) {
+    final recentWake = averageRecentWakeMin(windows);
     final coach = insights['sleep_coach'];
-    if (coach is! Map) return const SleepPlan();
+    if (coach is! Map) return SleepPlan(recentWakeMin: recentWake);
     final needSec = _value(coach['need'])?['need_sec'] as num?;
     final bed = _value(coach['bedtime'])?['bedtime_min_of_day'] as num?;
     final wake = _value(coach['wake'])?['wake_min_of_day'] as num?;
@@ -129,6 +168,7 @@ class SleepPlan {
       usualWakeMin: wake?.round(),
       habitBedMin: _min(coach['habit_bed_min']),
       habitWakeMin: _min(coach['habit_wake_min']),
+      recentWakeMin: recentWake,
     );
   }
 }
@@ -223,13 +263,14 @@ void setTypedWakeMin(int? min, DateTime now) {
 
 /// The wake time the planner plans to. An alarm wins: the first one set is
 /// the wake time, on the planner and on Home alike. With no alarm that
-/// morning (none set, or skipped), one typed here for it, else the wake time
-/// that keeps you consistent: your usual one.
+/// morning (none set, or skipped), one typed here for it, else the average
+/// wake time of the last three nights, else your usual one.
 int? plannedWakeMin(SleepPlan plan, (DateTime?, AlarmArmState)? alarm,
     {Iterable<AlarmItem>? items, DateTime? now}) {
   final at = now ?? DateTime.now();
   return firstAlarmWakeMin(alarm, items: items, now: at) ??
       typedWakeMin(at) ??
+      plan.recentWakeMin ??
       plan.consistentWakeMin;
 }
 
@@ -288,7 +329,7 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
     var plan = const SleepPlan();
     if (repo != null) {
       try {
-        plan = SleepPlan.of(await repo.getInsights());
+        plan = await SleepPlan.load(repo);
       } catch (_) {
         // A failed read is an empty plan: every number a dash.
       }

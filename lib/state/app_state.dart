@@ -3223,9 +3223,6 @@ class AppState extends ChangeNotifier {
       await NotificationCenter.instance.scheduleStandingReminders(
         prefs,
         bedtimeMinOfDay: cd.bedtimeMin,
-        weeklyFinding: prefs.remindersEnabled
-            ? NotificationCenter.weeklyLookbackFinding(cd.recent)
-            : null,
         checkInDoneToday: await _checkInDoneToday(),
         medDefs: meds.defs,
         medDosesToday: meds.doses,

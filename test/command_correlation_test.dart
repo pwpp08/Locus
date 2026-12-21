@@ -277,7 +277,7 @@ void main() {
     test('every other command completes on the FIRST matching response',
         () async {
       // SET_CLOCK(10), GET_ADVERTISING_NAME(141), 22, 23 and 20 all take the
-      // base policy. Only 145 and 34 are listed as waiting past PENDING.
+      // base policy. Only 145/34 and the image-update opcodes wait past PENDING.
       for (final opcode in [
         Cmd.setClock,
         Cmd.getCustomAdvertisingName,
@@ -297,7 +297,8 @@ void main() {
         );
         expect((await p.response)!.status, CommandAwaiter.statusPending);
       }
-      expect(CommandAwaiter.pendingIsNonTerminal, {145, 34});
+      expect(CommandAwaiter.pendingIsNonTerminal,
+          {145, 34, 0x8E, 0x8F, 0x53, 0x90});
     });
 
     test('UNSUPPORTED is terminal for everything', () async {
