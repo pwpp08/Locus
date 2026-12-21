@@ -144,4 +144,59 @@ void main() {
     expect(old.mode, AlarmMode.exact);
     expect(old.earlyWindowMinutes, 30);
   });
+
+  group('goal wake held on the band', () {
+    final noon = DateTime(2026, 12, 20, 12, 0);
+    int sec(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+
+    test('the onset search starts where an earlier onset changes nothing', () {
+      // In the green with 8:30 in bed: goal 9:00, window 1:00, so from 02:00.
+      expect(goalOnsetSearchFrom(deadline: noon, goalMin: 540),
+          DateTime(2026, 12, 20, 2, 0));
+      // Asleep at 22:00 or at the search start: the same wake, the window's.
+      DateTime at(DateTime onset) => goalWakeAt(
+          mode: AlarmMode.inTheGreen,
+          deadline: noon,
+          onset: onset,
+          inBedMin: 510);
+      expect(at(DateTime(2026, 12, 19, 22, 0)), at(DateTime(2026, 12, 20, 2, 0)));
+    });
+
+    test('asleep at 04:41 for a 12:00 In the green: the goal is past noon', () {
+      // The 2026-12-20 night: no early ring was due, the set time rang.
+      expect(
+          goalWakeAt(
+              mode: AlarmMode.inTheGreen,
+              deadline: noon,
+              onset: DateTime(2026, 12, 20, 4, 41),
+              inBedMin: 510),
+          noon);
+    });
+
+    test('a stored wake is read back only for its own set time, ahead', () {
+      final stored =
+          encodeGoalArm(deadlineSec: sec(noon), wakeSec: sec(noon) - 1800);
+      final now = sec(noon) - 4 * 3600;
+      expect(goalArmEpoch(sec(noon), stored, now), sec(noon) - 1800);
+      // Another alarm: its own set time.
+      expect(goalArmEpoch(sec(noon) + 86400, stored, now), sec(noon) + 86400);
+      // The wake has passed (it rang): back to the set time as the fallback.
+      expect(goalArmEpoch(sec(noon), stored, sec(noon) - 1700), sec(noon));
+      expect(goalArmEpoch(sec(noon), null, now), sec(noon));
+      expect(goalArmDeadline(sec(noon) - 1800, stored), sec(noon));
+      expect(goalArmDeadline(sec(noon), stored), sec(noon));
+    });
+
+    test('a wake outside the window before its set time is not trusted', () {
+      expect(
+          decodeGoalArm(encodeGoalArm(
+              deadlineSec: sec(noon), wakeSec: sec(noon) - 2 * 3600)),
+          isNull);
+      expect(
+          decodeGoalArm(
+              encodeGoalArm(deadlineSec: sec(noon), wakeSec: sec(noon) + 60)),
+          isNull);
+      expect(decodeGoalArm('garbage'), isNull);
+    });
+  });
 }
