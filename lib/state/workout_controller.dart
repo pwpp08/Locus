@@ -294,6 +294,13 @@ class WorkoutController {
   /// off" affordance instead of silently skipping the map.
   GpsPermissionStatus? routeLocationIssue;
 
+  /// Seconds the session has spent in [zone] or above; null with no zone.
+  static int? _zoneSecAbove(LiveWorkoutState w, int? zone) => zone == null
+      ? null
+      : [for (var z = zone; z < w.zoneSeconds.length; z++) w.zoneSeconds[z]]
+          .fold<double>(0, (a, b) => a + b)
+          .round();
+
   /// HR → zone 0..5, through THE app's zone set ([trainingZones]).
   ///
   /// The set is the LIVE SESSION's, not the profile's: it is fixed at start
@@ -1319,14 +1326,22 @@ class WorkoutController {
     // plunge, meditation…): the band says so once each.
     if (_alertsFor != w.workoutId) {
       _alertsFor = w.workoutId;
+      final zoneGoal = WorkoutAlerts.zoneGoalOf(
+          Prefs.getString(Prefs.activityZoneTarget, ''));
       _alerts = WorkoutAlerts(
         strainGoal:
             double.tryParse(Prefs.getString(Prefs.activityStrainTarget, '')),
         timerSec: WorkoutAlerts.timerFor(
             Prefs.getString(Prefs.activityTimer, ''), w.type),
+        distanceGoalKm: double.tryParse(
+            Prefs.getString(Prefs.activityDistanceTarget, '')),
+        zoneGoalSec: zoneGoal?.$2,
+        zoneGoalZone: zoneGoal?.$1 ?? 1,
         resumed: w.elapsed.inSeconds > 5,
         elapsedSec: w.elapsed.inSeconds,
         strain: w.strain,
+        distanceKm: liveDistanceKm,
+        zoneSec: _zoneSecAbove(w, zoneGoal?.$1),
       );
       final zl = ZoneLimitAlert.parse(Prefs.getString(Prefs.activityZoneLimit, ''));
       _zoneLimit = zl == null ? null : ZoneLimitAlert(limitZone: zl);
@@ -1338,7 +1353,11 @@ class WorkoutController {
       unawaited(beats != null ? beats(3, false) : _buzz());
       _log('Workout alert: above zone ${_zoneLimit!.limitZone}.');
     }
-    final due = _alerts?.onTick(elapsedSec: w.elapsed.inSeconds, strain: w.strain);
+    final due = _alerts?.onTick(
+        elapsedSec: w.elapsed.inSeconds,
+        strain: w.strain,
+        distanceKm: liveDistanceKm,
+        zoneSec: _zoneSecAbove(w, _alerts?.zoneGoalZone));
     if (due != null) {
       final (count, long) = WorkoutAlerts.pattern(due);
       final beats = _buzzBeats;

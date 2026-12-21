@@ -52,6 +52,19 @@ class C {
   static const char = Color(0xFF0F1014);
   static const cream = Color(0xFFF2F1EC);
 
+  // Start Activity, measured off its reference screens: a near-black ground
+  // with a little blue in it, the target card and squares a step up, the
+  // disc's navy and the map's ground before tiles arrive.
+  static const startGround = Color(0xFF111619);
+  static const startCard = Color(0xFF1E2326);
+  static const startSquare = Color(0xFF2A2F33);
+  static const startBox = Color(0xFF2F3438);
+  static const startGridTop = Color(0xFF0D3752);
+  static const startGridMid = Color(0xFF0C2738);
+  static const startDisc = Color(0xFF0F2C40);
+  static const startDiscEdge = Color(0xFF0B1F2D);
+  static const startMap = Color(0xFF1A1F23);
+
   // ── the data palette ── domain hues for charts, aurora, hero glow.
   // Every one clears 4.5:1 as text on card2 and as a fill under dark ink.
   /// The Total sleep hero's aurora (the one aurora left in the app) and the
@@ -849,6 +862,26 @@ class F {
 
   /// The small grey note under a chart.
   static final trendNote = cap.copyWith(fontSize: 11);
+
+  // Start Activity, measured off its reference screens (411 pt wide).
+  static final saTitle = caps.copyWith(
+      fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 2.2);
+  static final saLabel = caps.copyWith(
+      fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.8);
+  static final saName = t1.copyWith(
+      fontSize: 27, fontWeight: FontWeight.w600, letterSpacing: -.3);
+  static final saCardHead =
+      head.copyWith(fontSize: 18, fontWeight: FontWeight.w500);
+  static final saRow =
+      head.copyWith(fontSize: 17.5, fontWeight: FontWeight.w500);
+  static final saValue =
+      num(head).copyWith(fontSize: 21, fontWeight: FontWeight.w700);
+  static final saBpm =
+      n64.copyWith(fontSize: 56, fontWeight: FontWeight.w700, height: 1.05);
+  static final saBpmSide =
+      n48.copyWith(fontSize: 46, fontWeight: FontWeight.w700, height: 1.05);
+  static final saButton = body.copyWith(
+      fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2);
 
   // The Strength Trainer hub, measured off its reference screens
   // (480 px = 393 pt, so 1 pt = 1.22 px).
@@ -4794,16 +4827,18 @@ class HI {
   /// under the top and 39 in from the right, 36 under the link.
   static const labsPadL = 23.0;
   static const labsPadR = 15.0;
-  static const labsPadTop = 20.0;
-  /// The reference card's height: the ring never runs off the foot.
-  static const labsMinH = 188.0;
-  static const labsPadFoot = 34.0;
-  static const labsWords = 172.0;
-  static const labsTitleToBody = 18.0;
+  static const labsPadTop = 16.0;
+  /// The Journal card's height above it on Health, so the two read as a
+  /// pair: the words run three lines and the ring is a size smaller than the
+  /// reference to fit.
+  static const labsMinH = 161.0;
+  static const labsPadFoot = 18.0;
+  static const labsWords = 205.0;
+  static const labsTitleToBody = 12.0;
   static const labsBodyToLink = 10.0;
-  static const labsArtTop = 53.0;
+  static const labsArtTop = 40.0;
   static const labsArtRight = 39.0;
-  static const labsArtH = 111.0;
+  static const labsArtH = 92.0;
   static const labsArtW = 70.4;
   static const labsArtSrcH = 83.0;
   static const labsRadius = 20.0;

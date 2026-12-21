@@ -31,6 +31,28 @@ Map<String, dynamic> _insights({
     };
 
 void main() {
+  test('with no alarm, the wake time is the last three nights averaged', () {
+    int ts(int h, int m, [int day = 20]) =>
+        DateTime(2026, 12, day, h, m).millisecondsSinceEpoch ~/ 1000;
+    final windows = [
+      {'date': 'd', 'wake_ts': ts(6, 30)},
+      {'date': 'c', 'wake_ts': null}, // a night with no sleep is skipped
+      {'date': 'b', 'wake_ts': ts(7, 0)},
+      {'date': 'a', 'wake_ts': ts(7, 30)},
+      {'date': 'z', 'wake_ts': ts(11, 0)}, // a fourth night does not count
+    ];
+    final p = SleepPlan.of(_insights(habitWake: 410), windows: windows);
+    expect(p.recentWakeMin, 7 * 60);
+    expect(SleepPlan.averageRecentWakeMin(const []), isNull);
+    // Either side of midnight averages to midnight, not to noon.
+    expect(
+        SleepPlan.averageRecentWakeMin([
+          {'wake_ts': ts(23, 50, 19)},
+          {'wake_ts': ts(0, 10)},
+        ]),
+        0);
+  });
+
   test('the parts add up to the need', () {
     final p = SleepPlan.of(_insights());
     expect(p.needMin, 523);

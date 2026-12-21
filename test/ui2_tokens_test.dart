@@ -621,12 +621,11 @@ const _notComponents = {
   // 120 s network call and the keychain. `CoachFigure` — the part a gallery can
   // actually hold — IS in it.
   'CoachScreen', 'CoachSetup', 'AiBriefingScreen',
-  // The two day-scoped Scaffold routes: each resolves a day, then reads the
-  // bundle plus three or four stores to fill it. Their BODIES are what a
-  // gallery can hold and both are in it as cases — `timeline_day`,
-  // `what_changed` and their empty and calibrating states — along with the one
-  // row component each is built out of.
-  'DayTimelineScreen', 'WhatChangedScreen',
+  // The day-scoped Scaffold route: it resolves a day, then reads the bundle
+  // plus three or four stores to fill it. Its BODY is what a gallery can hold
+  // and is in it as a case — `timeline_day` and its empty and calibrating
+  // states — along with the row component it is built out of.
+  'DayTimelineScreen',
   // Two more day/history Scaffold routes. `NapsScreen` resolves a day, reads
   // the bundle AND `sleep_nap`, and every control on it writes an edit and
   // forces a re-derive; `FindingsLog` is a Scaffold over a recomputed history.

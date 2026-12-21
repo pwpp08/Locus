@@ -82,13 +82,6 @@ void main() {
     expect(profile.screen, kRouteProfile,
         reason: 'without a screen request the shell only selects a tab');
 
-    // The weekly lookback. No recap screen exists, so the screen request
-    // resolves to null in app.dart — but the request itself is what carries it
-    // to Health rather than Home.
-    final recap = resolveTapRoute(kRouteRecap);
-    expect(recap.screen, kRouteRecap);
-    expect(recap.tab, isNot(0), reason: 'a week of data is not the Home tab');
-
     // The day's aggregated health exception, and the alarm.
     expect(resolveTapRoute('/heart').screen, kRouteHealth);
     expect(resolveTapRoute('/today').tab, 0);

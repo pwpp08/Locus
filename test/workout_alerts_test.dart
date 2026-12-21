@@ -31,7 +31,12 @@ void main() {
 
   test('a resumed session does not buzz again for what passed', () {
     final a = WorkoutAlerts(
-        strainGoal: 8, timerSec: 600, resumed: true, elapsedSec: 700, strain: 9);
+      strainGoal: 8,
+      timerSec: 600,
+      resumed: true,
+      elapsedSec: 700,
+      strain: 9,
+    );
     expect(a.onTick(elapsedSec: 701, strain: 9.5), isNull);
   });
 
@@ -40,5 +45,22 @@ void main() {
     expect(WorkoutAlerts.timerFor('sauna|15', 'running'), isNull);
     expect(WorkoutAlerts.timerFor('', 'sauna'), isNull);
     expect(WorkoutAlerts.timerFor('sauna|0', 'sauna'), isNull);
+  });
+
+  test('the distance target buzzes once, when the route reaches it', () {
+    final a = WorkoutAlerts(distanceGoalKm: 5);
+    expect(a.onTick(elapsedSec: 60, distanceKm: 4.9), isNull);
+    expect(a.onTick(elapsedSec: 61, distanceKm: 5.0), WorkoutBuzz.distanceGoal);
+    expect(a.onTick(elapsedSec: 62, distanceKm: 5.2), isNull);
+  });
+
+  test('the time-in-zones target buzzes once its minutes are in', () {
+    final a = WorkoutAlerts(zoneGoalSec: 600, zoneGoalZone: 3);
+    expect(a.onTick(elapsedSec: 900, zoneSec: 599), isNull);
+    expect(a.onTick(elapsedSec: 901, zoneSec: 600), WorkoutBuzz.zoneGoal);
+    expect(a.onTick(elapsedSec: 902, zoneSec: 601), isNull);
+    expect(WorkoutAlerts.zoneGoalOf('3|20'), (3, 1200));
+    expect(WorkoutAlerts.zoneGoalOf(''), isNull);
+    expect(WorkoutAlerts.zoneGoalOf('6|20'), isNull);
   });
 }
