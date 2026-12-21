@@ -400,7 +400,11 @@ class _BarPaint extends CustomPainter {
 
 /// The colours sessions are told apart by, busiest first: blue, teal,
 /// orange, violet, rose; anything after is grey.
-const kSessionTones = [C.dialStrain, CMK.teal, C.strainDown, CMK.violet, CMK.rose];
+/// One hue for every session type: the strain blue, a step lighter per rank,
+/// so the card reads as training and not as a rainbow.
+final kSessionTones = [
+  for (final a in const [1.0, .7, .5, .35]) C.dialStrain.withValues(alpha: a)
+];
 
 Color sessionTone(int i) =>
     i >= 0 && i < kSessionTones.length ? kSessionTones[i] : DC.ink3;
