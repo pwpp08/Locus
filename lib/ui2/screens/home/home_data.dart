@@ -531,6 +531,7 @@ class HomeData {
     final today = await repo.getToday();
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
+    final plan = await SleepPlan.load(repo, cd);
 
     final daily = today['daily'];
     final sleep = today['sleep'];
@@ -620,7 +621,7 @@ class HomeData {
       strainTarget: strain is Map && strain['strain_target'] is Map
           ? (strain['strain_target'] as Map).cast<String, dynamic>()
           : null,
-      plan: SleepPlan.of(cd),
+      plan: plan,
     );
   }
 }

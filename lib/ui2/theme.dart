@@ -4794,16 +4794,18 @@ class HI {
   /// under the top and 39 in from the right, 36 under the link.
   static const labsPadL = 23.0;
   static const labsPadR = 15.0;
-  static const labsPadTop = 20.0;
-  /// The reference card's height: the ring never runs off the foot.
-  static const labsMinH = 188.0;
-  static const labsPadFoot = 34.0;
-  static const labsWords = 172.0;
-  static const labsTitleToBody = 18.0;
+  static const labsPadTop = 16.0;
+  /// The Journal card's height above it on Health, so the two read as a
+  /// pair: the words run three lines and the ring is a size smaller than the
+  /// reference to fit.
+  static const labsMinH = 161.0;
+  static const labsPadFoot = 18.0;
+  static const labsWords = 205.0;
+  static const labsTitleToBody = 12.0;
   static const labsBodyToLink = 10.0;
-  static const labsArtTop = 53.0;
+  static const labsArtTop = 40.0;
   static const labsArtRight = 39.0;
-  static const labsArtH = 111.0;
+  static const labsArtH = 92.0;
   static const labsArtW = 70.4;
   static const labsArtSrcH = 83.0;
   static const labsRadius = 20.0;
