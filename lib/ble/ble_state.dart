@@ -1705,10 +1705,23 @@ class CommandAwaiter {
   static const int statusPending = 2;
   static const int statusUnsupported = 3;
 
-  /// The only commands whose `PENDING` is NON-terminal: GET_HELLO(145) and GET_DATA_RANGE(34) keep waiting for a
-  /// terminal failure/success/unsupported. Every other command completes on
-  /// the first matching response, PENDING included.
-  static const Set<int> pendingIsNonTerminal = <int>{0x91, 0x22};
+  /// The commands whose `PENDING` is NON-terminal: GET_HELLO(145),
+  /// GET_DATA_RANGE(34), and the four image-update opcodes
+  /// START_FW(0x8E)/LOAD_FW(0x8F)/VERIFY_FW(0x53)/PROCESS_FW(0x90). These keep
+  /// waiting for a terminal failure/success/unsupported. The strap answers
+  /// PENDING before the terminal result on its long verify and commit steps
+  /// (straplab's reference flasher waits through PENDING on every command); a
+  /// terminal read here would fail the flash on a staging step that actually
+  /// succeeded. Every other command completes on the first matching response,
+  /// PENDING included.
+  static const Set<int> pendingIsNonTerminal = <int>{
+    0x91,
+    0x22,
+    0x8E,
+    0x8F,
+    0x53,
+    0x90,
+  };
 
   /// Whether to honour the optional sequence-zero compatibility path:
   /// a response whose originating sequence is 0 may match a nonzero request by
