@@ -73,6 +73,8 @@ List<_Row> _buildRows() {
 int _gen4Hr(int recTs) => 60 + (recTs % 7);
 int _gen4RrMs(int recTs) => 1000 - (recTs % 5) * 10;
 int _gen4SkinTempRaw(int recTs) => 30000 + (recTs % 11);
+// gen4's real skin sensor, the inner[72] word in tenths of °C (33.0-34.0 °C).
+int _gen4Word72(int recTs) => 330 + (recTs % 11);
 double _ouraSkinTempC(int recTs) => 33.0 + (recTs % 9) / 10;
 
 /// Decoded-page row maps (what `substrateFromDecodedPage` reads), gen4 only —
@@ -91,6 +93,7 @@ double _ouraSkinTempC(int recTs) => 33.0 + (recTs % 9) / 10;
       'ay': 0.0,
       'az': 1.0,
       'skin_temp_raw': _gen4SkinTempRaw(r.recTs),
+      'g4_i16_72': _gen4Word72(r.recTs),
     });
     rrRows.add({'rec_ts': r.recTs, 'rr_ms': _gen4RrMs(r.recTs)});
   }
@@ -281,14 +284,13 @@ void main() {
     });
   });
 
-  group('case 3: the skin-temp unit gate over both devices', () {
-    test('gen4 raw ADC counts and oura centi-C never mix in one skinTemp[]',
+  group('case 3: skin temperature over both devices', () {
+    test('gen4\'s u16 @68 count never lands in skinTemp[]; oura centi-°C does',
         () {
       // Bypasses derivableSourceSql's `source IS NULL` admission filter on
-      // purpose: commitSyncBatch never writes `source` (only oura_link._commit
-      // and hrs_link._flush do), so building the substrate straight from both
-      // devices' decoded-page rows exercises the mixing branch the admission
-      // filter otherwise makes unreachable today (spec-m0-m2.md §0.2/§7.3).
+      // purpose, so both devices' decoded-page rows reach one substrate.
+      // The gen4 rows carry only the deprecated @68 count (no inner[72]
+      // word), which is not a temperature and must read as absent.
       final frames = <Map<String, dynamic>>[];
       final rrRows = <Map<String, dynamic>>[];
       for (final r in rows) {
@@ -325,16 +327,11 @@ void main() {
         }
       }
       final sub = substrateFromDecodedPage(frames, rrRows);
-      // Region A/E/F (gen4) established 'raw' as the day's unit; region D's
-      // oura seconds must land on the ABSENT sentinel (0), never converted.
       final rawRange = sub.skinTemp.where((v) => v >= 30000 && v <= 30010);
       final centiCRange = sub.skinTemp.where((v) => v > 3000 && v < 3500);
-      expect(rawRange, isNotEmpty, reason: 'gen4 raw ADC counts present');
-      expect(centiCRange, isEmpty,
-          reason:
-              'no oura centi-°C value may appear in a skinTemp[] whose '
-              'unit was established as raw ADC — that is the fabricated '
-              '10x-step-change fever this gate exists to prevent');
+      expect(rawRange, isEmpty,
+          reason: 'the @68 count is not a temperature and is never read');
+      expect(centiCRange, isNotEmpty, reason: 'oura centi-°C present');
     });
   });
 }

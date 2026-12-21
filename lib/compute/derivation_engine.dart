@@ -1927,7 +1927,14 @@ import 'vendor_sleep.dart';
 // own 1 Hz motion (minutes that look like walking × the cadence the day's
 // counted minutes ran at), carried beside the count and never in it
 // (band_motion_steps.dart). The published step value is unchanged.
-const int kAlgoVersion = 124;
+//
+// v125 — WHOOP 4 skin temperature is read from the real skin sensor: the i16
+// at inner[72] in tenths of °C (gen4SkinTempC; firmware trace, NOOP Forge #82,
+// OpenStrap/edge #935), not the u16 @68 count, which protocol marks as not a
+// temperature. A gen4 night now carries a centi-°C mean like gen5, gets the
+// same `skin_temp_dev_c`, and band baselines keep only 20-45 °C nights, so the
+// old @68 nights drop out and the baseline refills in °C.
+const int kAlgoVersion = 125;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2499,7 +2506,7 @@ List<Map<String, dynamic>> composeOneHzFrames(
             const ['spo2_red_raw', 'spo2_ir_raw'],
           ),
           skinTempSpans,
-          const ['skin_temp_raw', 'skin_temp_c'],
+          const ['skin_temp_c', 'g4_i16_72'],
         ),
   ];
 }
@@ -6771,7 +6778,18 @@ class DerivationEngine {
     // NOT the z-score series. Feeding z-scores back as the baseline was a unit
     // mismatch that left z permanently null. The raw mean is stored every day so
     // this series fills and z starts computing once ≥3 days exist.
-    m['skin_temp_adc_history'] = before('skin_temp_adc');
+    //
+    // A band's history keeps only nights in centi-°C (20-45 °C). Before v125 a
+    // WHOOP 4 night stored the mean of the u16 @68 count (~500-2047), which is
+    // not a temperature; scored against today's °C mean it would read as a
+    // huge swing. Those nights drop out and the baseline refills in °C.
+    final skinHistory = before('skin_temp_adc');
+    m['skin_temp_adc_history'] = isWearableFamily(input.deviceFamily)
+        ? skinHistory
+        : [
+            for (final v in skinHistory)
+              if (v >= kSkinTempMinCenti && v <= kSkinTempMaxCenti) v,
+          ];
     // TS-03/TS-04 — the observed ceiling this day's ZONES are banded on. A max,
     // not a window (see [maxBefore]), and strictly before today so a day is
     // never banded on a ceiling its own session set.

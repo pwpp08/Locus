@@ -103,6 +103,8 @@ Iterable<(List<RawRecord>, List<Sample>)> _batches(
           recTs: t,
         ));
         final (ax, ay, az) = d.accel[t]!;
+        int skinDeci(int t) =>
+            d.stage.containsKey(t) ? 340 + t % 3 : 315 + t % 4;
         samples.add(Sample(
           tsEpoch: t,
           counter: counter,
@@ -111,8 +113,10 @@ Iterable<(List<RawRecord>, List<Sample>)> _batches(
           ax: ax,
           ay: ay,
           az: az,
-          skinTempRaw:
-              d.stage.containsKey(t) ? 30400 + t % 13 : 30150 + t % 7,
+          // The skin sensor in tenths of °C: gen4's inner[72] word, gen5's
+          // own °C. 34.0-34.2 °C asleep, 31.5-31.8 °C awake.
+          g4Word72: family == 'gen4' ? skinDeci(t) : null,
+          skinTempC: family == 'gen5' ? skinDeci(t) / 10 : null,
           stepCount: family == 'gen5' ? steps % 65536 : null,
         ));
       }
@@ -171,7 +175,7 @@ Future<void> _seedHistory(String family) async {
       await LocalDb.putMetricSeriesValue(date, 'rhr', 51.0 - 0.6 * w);
     }
     await LocalDb.putMetricSeriesValue(date, 'resp_rate', 13.6 + 0.1 * w);
-    await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 30395.0 + 2 * w);
+    await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 3395.0 + 2 * w);
     await LocalDb.putMetricSeriesValue(
         date, 'hr_ceiling_bpm', (gen4 ? 190.0 : 171.0) + w);
     await LocalDb.putMetricSeriesValue(date, 'dyn_p90', 0.11 + 0.01 * w);

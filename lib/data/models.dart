@@ -296,6 +296,21 @@ class Sample {
   return (word72: u >= 0x8000 ? u - 0x10000 : u, byte82: b);
 }
 
+/// WHOOP 4 skin temperature in °C from [Sample.g4Word72], or null.
+///
+/// The word is the strap's skin sensor in tenths of a degree: °C = word / 10.
+/// Three public sources agree on the field and the scale: the firmware 41.17.4.0
+/// trace (alex-holovach/life, docs/TEMPERATURE.md), NOOP Forge PR #82 and
+/// OpenStrap/edge #935 (frame[76] = inner[72]). On worn nights it reads
+/// 33.5–35.4 °C, settles over ~20 minutes after the strap goes on and falls
+/// to room temperature off the wrist. No one has yet checked it against a
+/// reference thermometer, so it is trended against the wearer's own nights.
+///
+/// Outside 20.0–45.0 °C is not a skin reading (700 is the firmware's "no
+/// reading" value) and comes back null.
+double? gen4SkinTempC(int? word72) =>
+    word72 != null && word72 >= 200 && word72 <= 450 ? word72 / 10 : null;
+
 /// A raw historical record exactly as it came off the band — the source of truth.
 /// We keep this even when decode succeeds so the cloud can re-decode opaque bytes.
 class RawRecord {

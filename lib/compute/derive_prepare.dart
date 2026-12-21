@@ -5,6 +5,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import '../ble/adapters/signals.dart';
 import '../data/coverage_resolver.dart';
+import '../data/models.dart' show gen4SkinTempC;
 import 'movement.dart' show movementBuckets;
 import 'personal_learning.dart' show SleepShift;
 import 'sleep_latency.dart';
@@ -596,6 +597,8 @@ class _PrepareAccumulator {
 
   /// Which column supplied this day's skin temperature: `'raw'` (a relative
   /// ADC count) or `'c'` (centi-°C). Null until the first row carries one.
+  /// The decoded-page path only ever passes °C now (gen4's @68 count is not
+  /// a temperature); the gate stays for any caller that still hands a raw.
   ///
   /// ONE UNIT PER DAY, AND THE FIRST ROW PICKS IT. `skinTemp` is a positional
   /// array with no unit tag and the two columns are different quantities —
@@ -733,20 +736,18 @@ class _PrepareAccumulator {
       az.add(_num(row?['az'])?.toDouble() ?? 0);
       spo2Red.add(_num(row?['spo2_red_raw'])?.toInt() ?? 0);
       spo2Ir.add(_num(row?['spo2_ir_raw'])?.toInt() ?? 0);
-      // gen4 stores skin temp as a raw ADC count (`skin_temp_raw`); gen5 v18
-      // decodes it to °C and stores THAT (`skin_temp_c`), leaving skin_temp_raw
-      // NULL on every row. Reading only the gen4 column meant a WHOLE gen5
-      // install never produced a skin-temp reading and readiness ran on three
-      // drivers forever, with the band delivering the measurement all along.
-      // Both are only ever used RELATIVE to the user's own baseline (a z), so
-      // carry whichever the row has, in centi-°C to stay integral and positive
-      // through the `v > 0` gate every ADC consumer uses. A user who swaps
-      // gen4 → gen5 mid-history steps the baseline once; the z re-settles.
-      // See [_skinTempFor]/[_skinTempUnit] for the ONE-UNIT-PER-DAY guard
-      // that stops a second device's other unit from mixing into this array.
-      final tempRaw = _num(row?['skin_temp_raw'])?.toInt();
-      final tempC = _num(row?['skin_temp_c'])?.toDouble();
-      skinTemp.add(_skinTempFor(tempRaw, tempC));
+      // Skin temperature, centi-°C. gen5 v18 decodes it to °C on the band
+      // (`skin_temp_c`). gen4's real skin sensor is the i16 at inner[72] in
+      // tenths of °C (`g4_i16_72`, see gen4SkinTempC); rows decoded since this
+      // change carry it in `skin_temp_c` too, older rows only in `g4_i16_72`.
+      // gen4's `skin_temp_raw` (u16 @68) is NOT a temperature (protocol
+      // deprecates it; it moves 5-80 counts a second and tracks ambient), so
+      // it is never read: a gen4 row without the inner[72] word has no skin
+      // temperature. The structural test in skin_temp_unit_test still holds
+      // — nothing here writes one column from the other.
+      final tempC = _num(row?['skin_temp_c'])?.toDouble() ??
+          gen4SkinTempC(_num(row?['g4_i16_72'])?.toInt());
+      skinTemp.add(_skinTempFor(null, tempC));
       // NO skin contact on the decoded path, and no column to read: the byte the
       // name refers to is the sign+exponent half of a float32, never a contact
       // measurement. The array stays 1:1 with tsSec, all-zero ⇒ absent.

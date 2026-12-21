@@ -19,6 +19,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 
 import '../data/day_label.dart';
+import '../data/models.dart' show gen4ResearchFields, gen4SkinTempC;
 import 'personal_learning.dart' show SleepShift;
 import 'vendor_sleep.dart';
 
@@ -758,12 +759,13 @@ Substrate decodeSubstrate(List<String> hexes) {
     }
     spo2Red[i] = r.spo2RedRaw;
     spo2Ir[i] = r.spo2IrRaw;
-    // both deprecated: neither field is what its name says. still filled here so
-    // the substrate keeps round-tripping, but _daySkinTempCurve and the
-    // fit_quality diagnostic both derive from them and shouldn't — separate fix,
-    // it moves user-facing output and needs an algo version bump.
-    // ignore: deprecated_member_use
-    skinTemp[i] = r.skinTempRaw;
+    // Skin temperature in centi-°C from the real skin sensor (inner[72], see
+    // gen4SkinTempC), the same unit the decoded-page path builds. The
+    // deprecated `skinTempRaw` (u16 @68) is not a temperature and is not read.
+    final tempC = gen4SkinTempC(gen4ResearchFields(r.histVersion, r.rawTail).word72);
+    skinTemp[i] = tempC == null ? 0 : (tempC * 100).round();
+    // deprecated: not what its name says. Still filled so the substrate keeps
+    // round-tripping; the fit_quality diagnostic derives from it.
     // ignore: deprecated_member_use
     skinContact[i] = r.skinContact;
     // RR beats: placed at their MEASURED instant (`beatTimesMs` — the record's

@@ -388,7 +388,7 @@ void main() {
           'device_id': deviceId,
           'hr': ?hr,
           if (ax != null) ...{'ax': ax, 'ay': 0.0, 'az': 1.0},
-          'skin_temp_raw': ?skinTempRaw,
+          'g4_i16_72': ?skinTempRaw,
         };
 
     test('skinTempRaw priority is honored independently of the hr1Hz owner',
@@ -405,11 +405,11 @@ void main() {
       };
       final frames = composeOneHzFrames(rows, ownership);
       // Exactly one frame survives for the second — the hr1Hz owner's row —
-      // with skin_temp_raw re-attributed from the skinTempRaw owner.
+      // with the skin-temp word (g4_i16_72) re-attributed from the skinTempRaw owner.
       expect(frames.length, 1);
       expect(frames.single['device_id'], _ring);
       expect(frames.single['hr'], 100, reason: 'hr always follows hr1Hz');
-      expect(frames.single['skin_temp_raw'], 500,
+      expect(frames.single['g4_i16_72'], 500,
           reason: 'skinTempRaw priority names the primary — before the fix '
               'this read 900 (the hr1Hz owner\'s own value), because the '
               'whole row was gated on hr1Hz alone');
@@ -427,7 +427,7 @@ void main() {
       };
       final frames = composeOneHzFrames(rows, ownership);
       expect(frames.single['ax'], 0.1, reason: 'accel1Hz names the primary');
-      expect(frames.single['skin_temp_raw'], 900,
+      expect(frames.single['g4_i16_72'], 900,
           reason: 'skinTempRaw names the ring, same as the hr1Hz owner here '
               '— no splice needed, base value passes through');
     });
@@ -485,7 +485,7 @@ void main() {
       final frames = composeOneHzFrames(rows, ownership);
       expect(frames.length, 1);
       expect(frames.single['device_id'], _ring);
-      expect(frames.single['skin_temp_raw'], 900);
+      expect(frames.single['g4_i16_72'], 900);
     });
   });
 

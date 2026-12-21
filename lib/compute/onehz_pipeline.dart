@@ -99,8 +99,13 @@ double? rhrFallbackFromHistory(List<double> history) {
 
 const int rhrFallbackMinNights = 3;
 
-/// Prior nights a WHOOP 5 skin-temperature deviation needs.
+/// Prior nights a WHOOP 5 / WHOOP 4 skin-temperature deviation needs.
 const int kSkinTempDevMinNights = 14;
+
+/// The centi-°C range a band's nightly skin-temperature mean must sit in to
+/// join its baseline (20-45 °C, the same band gen4SkinTempC admits per second).
+const double kSkinTempMinCenti = 2000;
+const double kSkinTempMaxCenti = 4500;
 
 /// WHOOP 4's `skin_temp_raw` moves with the band's ambient channel: across the
 /// contributed nights their minute-to-minute changes correlated at about 0.95.
@@ -890,14 +895,16 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
     if (sd != null && sd >= 1) skinTempZ = (skinTempAdc - base) / sd;
   }
 
-  // WHOOP 5 stores skin temperature in real °C (centi-°C in this array), so
+  // WHOOP 5 and 4 store skin temperature in real °C (centi-°C in this array), so
   // its nightly value can be read as degrees away from the user's usual: the
   // median of up to [kSkinTempDevMinNights]..28 prior nightly means. On the
   // contributed nights the channel was clean (0.01 °C steps, no sentinels)
   // with a night-to-night spread near 0.3 °C, so a fever-sized +0.5-1 °C
   // stands out. Mean against a median of means, one statistic on both sides.
   double? skinTempDevC;
-  if (d.deviceFamily == 'gen5' &&
+  // WHOOP 4's inner[72] word is the same kind of reading in tenths of a
+  // degree (gen4SkinTempC), so it gets the same °C deviation.
+  if ((d.deviceFamily == 'gen5' || d.deviceFamily == 'gen4') &&
       skinTempAdc != null &&
       d.skinTempAdcHistory.length >= kSkinTempDevMinNights) {
     final usual = median(d.skinTempAdcHistory);
@@ -1462,14 +1469,13 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
       'confidence': skinTempZ == null ? 0 : (tempProvisional ? 0.25 : 0.5),
       if (skinTempZ != null && tempProvisional) 'provisional': true,
       'tier': Tier.relative,
-      // Both columns: gen4 stores a raw ADC count, gen5 centi-°C. Either way
-      // this is only ever a deviation from the user's OWN baseline. The two
-      // never mix within one day's array — see derive_prepare.dart's
-      // _skinTempFor / _skinTempUnit for the read-side gate.
-      'inputs_used': const ['skin_temp_raw', 'skin_temp_c'],
+      // Centi-°C from the skin sensor: gen5's own °C, gen4's inner[72] word
+      // (see gen4SkinTempC). Still a deviation from the user's OWN baseline:
+      // nobody has checked either against a reference thermometer.
+      'inputs_used': const ['skin_temp_c', 'g4_i16_72'],
       'note':
-          'relative deviation (z) vs your baseline; raw sensor units, '
-          'never an absolute °C',
+          'relative deviation (z) vs your baseline; skin sensor in °C, '
+          'not checked against a reference thermometer',
     },
   };
 

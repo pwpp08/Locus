@@ -257,7 +257,7 @@
         "n_valid": 0,
         "nights_since_update": 0,
         "status": "calibrating",
-        "value": 30005.0,
+        "value": 3350.0,
         "z": null,
         "delta": null,
         "ratio": null,
@@ -1446,10 +1446,10 @@
         "confidence": 0,
         "tier": "RELATIVE",
         "inputs_used": [
-          "skin_temp_raw",
-          "skin_temp_c"
+          "skin_temp_c",
+          "g4_i16_72"
         ],
-        "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
+        "note": "relative deviation (z) vs your baseline; skin sensor in °C, not checked against a reference thermometer"
       }
     },
     "stress": {
@@ -3922,7 +3922,7 @@
       "temp": {
         "value": true,
         "baseline_n": 0,
-        "settled_frac": 1.0
+        "settled_frac": 0.9090909090909091
       },
       "note": "need_baseline:have=0,need=5"
     },
@@ -3938,9 +3938,9 @@
       "ln_rmssd": 2.9907163251902045,
       "resp_rate": 12.265550239234448,
       "skin_temp_z": null,
-      "skin_temp_adc": 30005.0,
+      "skin_temp_adc": 3350.0,
       "skin_temp_coverage_frac": 1.0,
-      "skin_temp_settled_frac": 1.0,
+      "skin_temp_settled_frac": 0.9091,
       "sdnn": 14.14213555551533,
       "sdnn_window": 14.164940954653554,
       "prsa_dc": 15.0,

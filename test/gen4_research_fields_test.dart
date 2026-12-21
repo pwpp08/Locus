@@ -3,7 +3,7 @@
 // off-by-one here would quietly record a neighbouring field instead.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_edge/data/models.dart' show gen4ResearchFields;
+import 'package:openstrap_edge/data/models.dart' show gen4ResearchFields, gen4SkinTempC;
 
 /// A v24 tail (inner[13..99]) with [word] at inner[72] and [byte] at inner[82].
 String tail({required int word, required int byte}) {
@@ -31,5 +31,15 @@ void main() {
     expect(gen4ResearchFields(12, tail(word: 337, byte: 97)),
         (word72: null, byte82: null));
     expect(gen4ResearchFields(24, 'aabb'), (word72: null, byte82: null));
+  });
+
+  test('gen4SkinTempC: tenths of °C inside 20-45 °C, else nothing', () {
+    expect(gen4SkinTempC(337), closeTo(33.7, 1e-9));
+    expect(gen4SkinTempC(200), closeTo(20.0, 1e-9));
+    expect(gen4SkinTempC(450), closeTo(45.0, 1e-9));
+    expect(gen4SkinTempC(700), isNull); // firmware "no reading"
+    expect(gen4SkinTempC(199), isNull);
+    expect(gen4SkinTempC(-12), isNull);
+    expect(gen4SkinTempC(null), isNull);
   });
 }
