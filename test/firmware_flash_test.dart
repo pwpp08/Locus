@@ -305,7 +305,9 @@ void main() {
     // (and straplab's loadImage) require.
     Uint8List validInner(int payloadLen) {
       final d = Uint8List(0x200 + payloadLen);
-      for (var i = 0; i < payloadLen; i++) d[0x200 + i] = (i * 7 + 3) & 0xFF;
+      for (var i = 0; i < payloadLen; i++) {
+        d[0x200 + i] = (i * 7 + 3) & 0xFF;
+      }
       void put(int o, int v) {
         d[o] = v & 0xFF;
         d[o + 1] = (v >> 8) & 0xFF;
