@@ -307,6 +307,8 @@ Sample? sampleFromGen5Historical(Gen5HistoricalRecord? g) {
     // enum: a stored name freezes a meaning, a stored 2-bit code does not.
     // Corroboration only, never a stage — see Sample.bandSleepState.
     bandSleepState: g.sleepStateRawNibble,
+    // The strap's own overnight SpO2 result. Raw; see Sample.g5Byte74.
+    g5Byte74: g.spo2CandidateRaw,
   );
 }
 

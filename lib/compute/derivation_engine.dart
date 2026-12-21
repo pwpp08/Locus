@@ -1927,7 +1927,16 @@ import 'vendor_sleep.dart';
 // own 1 Hz motion (minutes that look like walking × the cadence the day's
 // counted minutes ran at), carried beside the count and never in it
 // (band_motion_steps.dart). The published step value is unchanged.
-const int kAlgoVersion = 124;
+//
+// v125 — blood oxygen from the band. WHOOP 4.0 (v24 inner[82]) and 5.0/MG
+// (v18 inner[74]) write their OWN overnight SpO2 result into the 1 Hz record;
+// it was stored (gen4) or dropped (gen5) and never read. The nightly value is
+// now the median of those readings over the sleep window (band_spo2.dart:
+// 70-100 only, error-flagged bytes and the firmware's ambiguous 98 withheld),
+// published as `sleep.spo2.value` / `scalars.spo2` and the `spo2` series. A
+// night with no band reading writes no `spo2` row, so an imported value for
+// that date stands. Nothing is computed from the red/IR ADCs; ODI stays null.
+const int kAlgoVersion = 125;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -5493,6 +5502,7 @@ class DerivationEngine {
       sleepRrTsMs: sleepSub.rrTsMs,
       sleepRrMs: sleepSub.rrMs,
       sleepSkinTemp: sleepSub.skinTemp,
+      sleepBandSpo2: sleepSub.bandSpo2,
       sleepJson: day.sleepJson,
       hypnoStages: day.hypnoStages,
       sleepOnsetSec: day.sleepOnsetSec,
@@ -6272,12 +6282,18 @@ class DerivationEngine {
         // per-day load a CTL/ATL training-load read takes, where gross `trimp`
         // would count being awake as training.
         'trimp_net': sc('trimp_net'),
+        // The strap's own nightly SpO2. ONLY when present: unlike the keys
+        // above, a null must not overwrite an imported WHOOP value for the
+        // same date (metric_series is REPLACE on (date, key)).
+        if (sc('spo2') != null) 'spo2': sc('spo2'),
         // `strain_effort`, `spo2` and `odi_per_hour` used to be listed here.
         // Nothing in the tree ever produced them (12 rows, 0 values per key on
         // a real install), so they were three permanently-null series with a
         // card-less key in the coach's contract. A metric this app does not
         // produce has no entry and no key — the same rule metric_detail.dart
         // states and the UI already followed.
+        // (`spo2` came back at v125, above, once the band's own value was
+        // read.)
         // New metrics → trends (day/week/month/3M).
         'stress': sc('stress'),
         'calories': sc('calories'),

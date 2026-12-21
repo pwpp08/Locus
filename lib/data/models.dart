@@ -166,6 +166,13 @@ class Sample {
   final int? g4Word72;
   final int? g4Byte82;
 
+  /// GEN5/MG v18 ONLY: the strap's own SpO2 byte at inner[74] (protocol's
+  /// `spo2CandidateRaw`). Zero outside band-declared sleep, 95-99 on the
+  /// seconds it fires; bit 7 is an error flag. Stored raw; the nightly
+  /// percentage is read through `bandSpo2Percent` (compute/band_spo2.dart),
+  /// which is also how [g4Byte82] becomes one.
+  final int? g5Byte74;
+
   Sample({
     required this.tsEpoch,
     required this.counter,
@@ -193,6 +200,7 @@ class Sample {
     this.bandSleepState,
     this.g4Word72,
     this.g4Byte82,
+    this.g5Byte74,
   });
 
   /// Copy with an overridden [tsEpoch] — used by the clock-offset salvage path
@@ -226,6 +234,7 @@ class Sample {
     bandSleepState: bandSleepState,
     g4Word72: g4Word72,
     g4Byte82: g4Byte82,
+    g5Byte74: g5Byte74,
   );
 
   bool get hasDecodedOneHz =>
@@ -273,6 +282,7 @@ class Sample {
       bandSleepState: (m['band_sleep_state'] as num?)?.toInt(),
       g4Word72: (m['g4_i16_72'] as num?)?.toInt(),
       g4Byte82: (m['g4_u8_82'] as num?)?.toInt(),
+      g5Byte74: (m['g5_u8_74'] as num?)?.toInt(),
     );
   }
 }

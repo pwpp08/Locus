@@ -315,9 +315,9 @@ const _specs = <String, MetricSpec>{
     citation: 'Within-user dispersion',
     requires: {InputSignal.rrIntervals},
   ),
-  // Only the WHOOP importer writes this key today; the band derive does not.
-  // The old cloud_v2 importer's relative index under the same key is kept
-  // out on read (LocalDb.metricSeries).
+  // Written by the band derive (the strap's own nightly result, v125) and by
+  // the WHOOP importer. The old cloud_v2 importer's relative index under the
+  // same key is kept out on read (LocalDb.metricSeries).
   'spo2': MetricSpec(
     chartKey: 'spo2',
     title: 'Blood oxygen',
@@ -325,9 +325,11 @@ const _specs = <String, MetricSpec>{
     color: C.rose,
     icon: LucideIcons.droplet,
     higherBetter: true,
-    method: 'WHOOP\'s own nightly value, read from the blood oxygen column of '
-        'an imported export and stored as-is.',
-    citation: 'Imported from WHOOP',
+    method: 'The strap\'s own overnight reading: the band measures blood '
+        'oxygen a few times while you sleep and stores the result; the '
+        'night\'s value is the median of those readings. Nights imported '
+        'from a WHOOP export keep WHOOP\'s value.',
+    citation: 'Measured by the band',
   ),
   // Both of these were written to `metric_series` on every derive since v55 and
   // had no spec, so nothing could open them — `specOf` fell through to a
