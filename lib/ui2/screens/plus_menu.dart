@@ -1,13 +1,14 @@
 // THE PLUS MENU — what the + beside "My Day" opens: a dark panel floating over
 // the page, anchored to the button, which turns into a cross while it is open.
-// Four doors: start an activity, add one, the strength trainer, the journal.
+// Five doors: start an activity, add one, the strength trainer, the journal
+// and the sick period.
 // It records nothing itself; it hands back which door was taken.
 
 import 'package:flutter/material.dart';
 
 import '../ui2.dart';
 
-enum PlusChoice { start, add, strength, journal }
+enum PlusChoice { start, add, strength, journal, sick }
 
 /// Opens the menu over [anchor] (the + button's rectangle, in the screen's own
 /// coordinates). Resolves to the door taken, or null when it was dismissed.
@@ -57,7 +58,7 @@ class PlusButton extends StatelessWidget {
       onTap: onTap,
       semanticLabel: open
           ? 'Close the menu'
-          : 'Start an activity, add one, strength trainer or journal',
+          : 'Start an activity, add one, strength trainer, journal or sick period',
       child: Container(
         width: size,
         height: size,
@@ -87,6 +88,7 @@ class PlusMenu<T> extends StatelessWidget {
     (PlusChoice.add, LucideIcons.plus, 'Add activity'),
     (PlusChoice.strength, LucideIcons.dumbbell, 'Strength trainer'),
     (PlusChoice.journal, LucideIcons.notebookPen, 'Add to my journal'),
+    (PlusChoice.sick, LucideIcons.thermometer, 'Sick period'),
   ];
 
   /// One row's height, and the panel's padding above and below the rows.

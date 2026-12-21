@@ -1,118 +1,76 @@
-// YOUR PATTERNS — the shape of the person's own weeks, from the Health tab:
-// this week against their usual, their weekday rhythm, their body clock and
-// when they train (compute/personal_patterns.dart). Every figure is a mean of
-// their own days; a section without enough days says what it is waiting for.
+// YOUR PATTERNS — from the Health tab: what tomorrow's recovery is likely to
+// be with today's strain and tonight's sleep, what moves the person's HRV and
+// resting heart rate the next morning, and where their training hours went
+// week by week. Every figure is read off their own days (health_recap.dart);
+// sick days they logged are left out, and a card without enough days says
+// what it is waiting for.
 
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../compute/personal_patterns.dart';
+import '../../compute/health_recap.dart';
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
-import '../../state/duration_format.dart';
+import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
+import 'activity_history.dart' show ActivityHistoryScreen;
 import 'dial_parts.dart';
-import 'home_screen.dart' show repoOf;
-import 'home/home_data.dart' show envValue;
-import 'trend_view.dart' show shiftDay, trendRecoveryColor;
+import 'home_screen.dart' show go, repoOf;
+import 'home/home_data.dart' show recoveryColor, weekdayShortName;
+import 'recap_parts.dart';
+import 'reports.dart' show ScoreRing, loadRecapSessions, loadSickDays;
+import 'trend_view.dart' show TrendViewScreen, kCompareTile;
 
 /// Everything the screen shows, loaded once.
 class PatternsData {
-  final List<WeekVsUsual> week;
-  final Map<PatternMetric, WeekdayRhythm> rhythm;
-  final TrainingTimes? training;
+  final String today;
+  final Map<String, Map<String, double>> series;
+  final List<RecapSession> sessions;
+  final Set<String> sick;
 
-  /// The analytics rollup's body clock: its chronotype label, mid-sleep on
-  /// free and work days (hours after midnight) and social jetlag (hours).
-  final String? chronotype;
-  final double? midFreeH, midWorkH, jetlagH;
-
-  /// The fun ones: recovery after hard against easy days, after long against
-  /// short nights, weekday against weekend sleep, the strain mix, and twelve
-  /// weeks of recovery.
-  final GroupMeans? afterHard, afterLongSleep, weekendSleep;
-  final List<int>? strainBands;
-  final List<double?>? recoveryWeeks;
+  /// The usual wake time, minutes after midnight; null without nights.
+  final double? usualWake;
 
   const PatternsData({
-    this.week = const [],
-    this.rhythm = const {},
-    this.training,
-    this.chronotype,
-    this.midFreeH,
-    this.midWorkH,
-    this.jetlagH,
-    this.afterHard,
-    this.afterLongSleep,
-    this.weekendSleep,
-    this.strainBands,
-    this.recoveryWeeks,
+    required this.today,
+    this.series = const {},
+    this.sessions = const [],
+    this.sick = const {},
+    this.usualWake,
   });
 
   static Future<PatternsData> load(LocalRepository repo, String today) async {
     final series = {
-      PatternMetric.recovery: await dialSeries(repo, 'recovery'),
-      PatternMetric.sleep: await dialSeries(repo, 'tst_min'),
-      PatternMetric.strain: await dialSeries(repo, 'strain'),
+      for (final k in const [
+        'recovery',
+        'strain',
+        'tst_min',
+        'hrv',
+        'resting_hr',
+        'nap_min',
+      ])
+        k: await dialSeries(repo, k),
     };
-    final from = DateTime.parse(shiftDay(today, -kPatternWeeks * 7));
-    final to = DateTime.parse(shiftDay(today, 1));
-    final starts = [
-      for (final s in await repo.getSessions(
-          from: from.millisecondsSinceEpoch ~/ 1000,
-          to: to.millisecondsSinceEpoch ~/ 1000,
-          includeDetected: false))
-        if (s['start_ts'] is num) (s['start_ts'] as num).toInt(),
-    ];
-    Map<String, dynamic>? chrono, sjl;
+    double? wake;
     try {
-      final cd = await repo.getInsights();
-      chrono = envValue(cd['chronotype']);
-      sjl = envValue(cd['social_jetlag']);
+      final nights = await bedAndWake(repo, day: today, nights: 14);
+      if (nights.isNotEmpty) {
+        // Minutes after noon, past midnight into the morning.
+        final m = nights.values.map((n) => n.wake).reduce((a, b) => a + b) /
+            nights.length;
+        wake = (m + 720) % 1440;
+      }
     } catch (_) {}
-    final label = chrono?['type_label']?.toString();
     return PatternsData(
-      week: [
-        for (final m in PatternMetric.values) ?weekVsUsual(m, series[m]!, today),
-      ],
-      rhythm: {
-        for (final m in PatternMetric.values)
-          m: ?weekdayRhythm(m, series[m]!, today),
-      },
-      training: trainingTimes(starts, series[PatternMetric.recovery]!),
-      chronotype: label == null || label.isEmpty ? null : label,
-      midFreeH: (sjl?['mid_sleep_free_h'] as num?)?.toDouble(),
-      midWorkH: (sjl?['mid_sleep_work_h'] as num?)?.toDouble(),
-      jetlagH: (sjl?['abs_hours'] as num?)?.toDouble(),
-      afterHard: recoveryAfterStrain(series[PatternMetric.strain]!,
-          series[PatternMetric.recovery]!, today),
-      afterLongSleep: recoveryBySleep(series[PatternMetric.sleep]!,
-          series[PatternMetric.recovery]!, today),
-      weekendSleep: sleepWeekdayVsWeekend(series[PatternMetric.sleep]!, today),
-      strainBands: strainMix(series[PatternMetric.strain]!, today),
-      recoveryWeeks: weeklyMeans(series[PatternMetric.recovery]!, today),
+      today: today,
+      series: series,
+      sessions: await loadRecapSessions(repo, days: 400),
+      sick: await loadSickDays(repo),
+      usualWake: wake,
     );
   }
-}
-
-/// The Home dials' finish for a bar [t] thick: square ends with the corners
-/// rounded to 28% of the thickness (Ring's softEnds).
-BorderRadius _endR(double t) => BorderRadius.circular(t * .28);
-
-/// A metric's value as the screen writes it.
-String patternValue(PatternMetric m, double v) => switch (m) {
-      PatternMetric.recovery => '${v.round()}%',
-      PatternMetric.sleep => durationText(v.round()),
-      PatternMetric.strain => v.toStringAsFixed(1),
-    };
-
-/// "04:30" for 4.5 hours after midnight.
-String _clockH(double h) {
-  final m = ((h % 24) * 60).round();
-  return '${(m ~/ 60).toString().padLeft(2, '0')}:'
-      '${(m % 60).toString().padLeft(2, '0')}';
 }
 
 class YourPatternsScreen extends StatefulWidget {
@@ -125,7 +83,6 @@ class YourPatternsScreen extends StatefulWidget {
 
 class _YourPatternsScreenState extends State<YourPatternsScreen> {
   PatternsData? _d;
-  PatternMetric _metric = PatternMetric.recovery;
 
   @override
   void initState() {
@@ -138,13 +95,14 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
 
   Future<void> _load() async {
     final repo = repoOf(context);
+    final today = todayLabel();
     PatternsData d;
     try {
       d = repo == null
-          ? const PatternsData()
-          : await PatternsData.load(repo, todayLabel());
+          ? PatternsData(today: today)
+          : await PatternsData.load(repo, today);
     } catch (_) {
-      d = const PatternsData();
+      d = PatternsData(today: today);
     }
     if (mounted) setState(() => _d = d);
   }
@@ -155,640 +113,860 @@ class _YourPatternsScreenState extends State<YourPatternsScreen> {
     return DialScaffold(
       title: 'Your Patterns',
       children: [
-        const SizedBox(height: S.x10),
-        Text('How your weeks run',
-            style: F.dTitle.copyWith(color: DC.ink)),
-        const SizedBox(height: S.x1 + S.hair),
-        Text(
-          'Read from your own last $kPatternWeeks weeks. Each section waits '
-          'until it has enough of your days to say something.',
-          style: F.dBody.copyWith(color: DC.ink3),
-        ),
-        const SizedBox(height: S.x6),
+        const SizedBox(height: S.x4),
         if (d == null)
           const Padding(
             padding: EdgeInsets.all(S.x8),
             child: Center(child: CircularProgressIndicator()),
           )
         else ...[
-          _section('THIS WEEK'),
-          _card(d.week.isEmpty
-              ? _waiting('Needs four days this week and two weeks before it.')
-              : IntrinsicHeight(
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < d.week.length; i++) ...[
-                          if (i > 0)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: S.x3),
-                              child: VerticalDivider(
-                                  width: 1, thickness: 1, color: DC.line),
-                            ),
-                          Expanded(child: _weekTile(d.week[i])),
-                        ],
-                      ]),
-                )),
-          const SizedBox(height: S.x6),
-          _section('YOUR WEEKDAYS'),
-          _card(Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RangeSegments(
-                [for (final m in PatternMetric.values) m.label],
-                _metric.index,
-                (i) => setState(() => _metric = PatternMetric.values[i]),
-                width: null,
-              ),
-              const SizedBox(height: S.x4),
-              if (d.rhythm[_metric] case final r?) ...[
-                SizedBox(
-                  height: S.x16 + S.x8,
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _WeekdayPaint(r),
-                  ),
-                ),
-                const SizedBox(height: S.x2),
-                Row(children: [
-                  for (final n in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                    Expanded(
-                      child: Text(n,
-                          textAlign: TextAlign.center,
-                          style: F.dLegend.copyWith(color: DC.ink3)),
-                    ),
-                ]),
-                const SizedBox(height: S.x3),
-                Text(_rhythmWords(r), style: F.dBody.copyWith(color: DC.ink2)),
-              ] else
-                _waiting('Needs $kWeekdayMinDays of each of five weekdays.'),
-            ],
-          )),
-          const SizedBox(height: S.x6),
-          _section('LAST $kPatternWeeks WEEKS'),
-          _card(d.recoveryWeeks == null
-              ? _waiting('Needs four weeks of Recovery.')
-              : _twelveWeeks(d.recoveryWeeks!)),
-          const SizedBox(height: S.x6),
-          _section('YOUR BODY CLOCK'),
-          _card(d.chronotype == null && d.jetlagH == null
-              ? _waiting('Needs a few work nights and a few free nights.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (d.chronotype case final t?)
-                      Text(t, style: F.dHead.copyWith(color: DC.ink)),
-                    if (d.midFreeH != null && d.midWorkH != null) ...[
-                      const SizedBox(height: S.x2),
-                      Text(
-                        'The middle of your sleep falls at '
-                        '${_clockH(d.midFreeH!)} on free days and '
-                        '${_clockH(d.midWorkH!)} on work days.',
-                        style: F.dBody.copyWith(color: DC.ink2),
-                      ),
-                    ],
-                    if (d.jetlagH case final j?) ...[
-                      const SizedBox(height: S.x2),
-                      Text(
-                        j < .5
-                            ? 'Your weekends barely move your clock.'
-                            : 'Your weekends shift your clock by '
-                                '${durationText((j * 60).round())}: like flying '
-                                'a time zone and back each week.',
-                        style: F.dBody.copyWith(color: DC.ink2),
-                      ),
-                    ],
-                  ],
-                )),
-          const SizedBox(height: S.x6),
-          _section('WHEN YOU TRAIN'),
-          _card(d.training == null
-              ? _waiting('Needs $kSlotMinSessions logged sessions.')
-              : _training(d.training!)),
-          const SizedBox(height: S.x6),
-          _section('SLEEP AND RECOVERY'),
-          _card(d.afterLongSleep == null
-              ? _waiting('Needs $kGroupMinDays days after long nights and '
-                  '$kGroupMinDays after short ones.')
-              : _compare(
-                  d.afterLongSleep!,
-                  'After 7 h or more',
-                  'After under 7 h',
-                  recovery: true,
-                  words: (g) => _gapWords(
-                      g, 'Your Recovery', 'after a long night than a short one'))),
-          const SizedBox(height: S.x6),
-          _section('AFTER HARD DAYS'),
-          _card(d.afterHard == null
-              ? _waiting('Needs $kGroupMinDays hard days (strain 14 or more) '
-                  'and $kGroupMinDays easy ones (under 10).')
-              : _compare(
-                  d.afterHard!,
-                  'After hard days',
-                  'After easy days',
-                  recovery: true,
-                  words: (g) => _gapWords(
-                      g, 'Your next-morning Recovery', 'after a hard day than an easy one'))),
-          const SizedBox(height: S.x6),
-          _section('WEEKDAYS AND WEEKENDS'),
-          _card(d.weekendSleep == null
-              ? _waiting('Needs $kGroupMinDays weekdays and $kGroupMinDays '
-                  'weekend days of sleep.')
-              : _compare(d.weekendSleep!, 'Mon to Fri', 'Sat and Sun',
-                  recovery: false, words: _weekendWords)),
-          const SizedBox(height: S.x6),
-          _section('YOUR STRAIN MIX'),
-          _card(d.strainBands == null
-              ? _waiting('Needs two weeks of strain.')
-              : _strainMix(d.strainBands!)),
+          _ForecastCard(d),
+          _MovesCard(d),
+          _WeeklyHoursCard(d),
           const SizedBox(height: S.x8),
         ],
       ],
     );
   }
+}
 
-  Widget _section(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: S.x3),
-        child: Text(t, style: F.dNav.copyWith(color: DC.ink)),
-      );
+Widget _waiting(String why) =>
+    Text(why, style: F.dBody.copyWith(color: DC.ink3, height: 1.45));
 
-  Widget _card(Widget child) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(kDialPad),
-        decoration: dialCard(),
-        child: child,
-      );
+String _bandWord(double v) => v >= 67 ? 'Green' : (v >= 34 ? 'Yellow' : 'Red');
 
-  Widget _waiting(String why) =>
-      Text(why, style: F.dBody.copyWith(color: DC.ink3));
+// ══════════════════ TOMORROW'S RECOVERY ══════════════════
 
-  /// A metric's colour, as its own screens draw it: Recovery in its band's
-  /// colour, Sleep and Strain in their dial blues.
-  Color _toneOf(WeekVsUsual w) => switch (w.metric) {
-        PatternMetric.recovery => trendRecoveryColor(w.week),
-        PatternMetric.sleep => C.dialSleep,
-        PatternMetric.strain => C.dialStrain,
-      };
+class _ForecastCard extends StatefulWidget {
+  final PatternsData d;
+  const _ForecastCard(this.d);
 
-  /// One metric of the week, side by side with the others: its name, the
-  /// week's figure, a meter with the week filled in its colour and a white
-  /// tick where the usual sits, then the change.
-  Widget _weekTile(WeekVsUsual w) {
-    final tone = _toneOf(w);
-    final top = math.max(w.week, w.usual) * 1.25;
-    final fill = top <= 0 ? 0.0 : (w.week / top).clamp(0.0, 1.0);
-    final usualAt = top <= 0 ? 0.0 : (w.usual / top).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(w.metric.label.toUpperCase(),
-            maxLines: 1, style: F.caps.copyWith(color: DC.ink3)),
-        const SizedBox(height: S.x2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(patternValue(w.metric, w.week),
-              style: F.nRow.copyWith(color: DC.ink)),
-        ),
-        const SizedBox(height: S.x3),
-        SizedBox(
-          height: S.x2,
-          child: LayoutBuilder(builder: (c, box) {
-            final wd = box.maxWidth;
-            return Stack(clipBehavior: Clip.none, children: [
-              Container(
-                decoration:
-                    BoxDecoration(color: DC.track, borderRadius: _endR(S.x2)),
-              ),
-              Positioned(
-                left: (wd * usualAt - 1).clamp(0.0, wd - 2),
-                top: -S.x1,
-                bottom: -S.x1,
-                child: Container(
-                    width: 2,
-                    decoration: BoxDecoration(
-                        color: DC.ink3, borderRadius: _endR(2))),
-              ),
-              Container(
-                width: wd * fill,
-                decoration:
-                    BoxDecoration(color: tone, borderRadius: _endR(S.x2)),
-              ),
-            ]);
-          }),
-        ),
-        const SizedBox(height: S.x3),
-        PatternDeltaChip(w),
-        const SizedBox(height: S.x1),
-        Text('usual ${patternValue(w.metric, w.usual)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: F.dText.copyWith(color: DC.ink3)),
-      ],
-    );
-  }
+  @override
+  State<_ForecastCard> createState() => _ForecastCardState();
+}
 
-  // ── the fun ones ──────────────────────────────────────────────────────
+class _ForecastCardState extends State<_ForecastCard> {
+  late final ForecastModel? _m = fitForecast(
+      series: widget.d.series,
+      sick: widget.d.sick,
+      before: shiftLabel(widget.d.today, 1));
+  late final ForecastCheck? _check = _m == null
+      ? null
+      : checkForecast(
+          series: widget.d.series, sick: widget.d.sick, today: widget.d.today);
 
-  /// Two groups as two bars from zero, the larger filling the row.
-  Widget _compare(GroupMeans g, String a, String b,
-      {required bool recovery,
-      required String Function(GroupMeans g) words}) {
-    final top = g.a > g.b ? g.a : g.b;
-    String value(double v) => recovery
-        ? '${v.round()}%'
-        : durationText(v.round());
-    Widget bar(String label, double v, int n) {
-      final tone = recovery ? trendRecoveryColor(v) : C.dialSleep;
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: S.x2),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic, children: [
-            Expanded(
-                child: Text.rich(TextSpan(children: [
-              TextSpan(text: label),
-              TextSpan(
-                  text: '  $n days',
-                  style: F.dLegend.copyWith(color: DC.ink3)),
-            ]), style: F.dText.copyWith(color: DC.ink2))),
-            Text(value(v), style: F.nRow.copyWith(color: DC.ink)),
-          ]),
-          const SizedBox(height: S.x2),
-          LayoutBuilder(
-            builder: (_, box) => Stack(children: [
-              Container(
-                  height: S.x3,
-                  decoration: BoxDecoration(
-                      color: DC.track, borderRadius: _endR(S.x3))),
-              Container(
-                height: S.x3,
-                width: box.maxWidth * (top <= 0 ? 0 : v / top),
-                decoration:
-                    BoxDecoration(color: tone, borderRadius: _endR(S.x3)),
-              ),
-            ]),
-          ),
-        ]),
-      );
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      bar(a, g.a, g.na),
-      bar(b, g.b, g.nb),
-      const SizedBox(height: S.x2),
-      Text(words(g), style: F.dBody.copyWith(color: DC.ink2)),
-    ]);
-  }
-
-  String _gapWords(GroupMeans g, String who, String than) {
-    final d = (g.a - g.b).abs().round();
-    if (d < 3) return '$who is about the same either way.';
-    return '$who runs $d points ${g.a > g.b ? 'higher' : 'lower'} $than.';
-  }
-
-  String _weekendWords(GroupMeans g) {
-    final d = (g.b - g.a).round();
-    if (d.abs() < 15) return 'You sleep about the same on weekends as on weekdays.';
-    return 'You sleep ${durationText(d.abs())} ${d > 0 ? 'more' : 'less'} on '
-        'weekends than on weekdays.';
-  }
-
-  /// Twelve weekly means as columns, the best lit, the mean dashed behind.
-  Widget _twelveWeeks(List<double?> weeks) {
-    final vals = weeks.whereType<double>();
-    final best = vals.reduce((a, b) => a > b ? a : b);
-    final bestAt = weeks.indexOf(best);
-    final ago = weeks.length - 1 - bestAt;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: S.x16 + S.x8,
-        child: CustomPaint(size: Size.infinite, painter: _WeeksPaint(weeks)),
-      ),
-      const SizedBox(height: S.x2),
-      Row(children: [
-        Text('$kPatternWeeks weeks ago',
-            style: F.dLegend.copyWith(color: DC.ink3)),
-        const Spacer(),
-        Text('This week', style: F.dLegend.copyWith(color: DC.ink3)),
-      ]),
-      const SizedBox(height: S.x3),
-      Text(
-        ago == 0
-            ? 'This is your best week: Recovery ${best.round()}% on average.'
-            : 'Your best week averaged ${best.round()}% Recovery, '
-                '${ago == 1 ? 'last week' : '$ago weeks ago'}.',
-        style: F.dBody.copyWith(color: DC.ink2),
-      ),
-    ]);
-  }
-
-  /// Days by strain band as one segmented bar and its key.
-  Widget _strainMix(List<int> bands) {
-    final total = bands.fold(0, (a, b) => a + b);
-    const names = ['Light, under 10', 'Moderate, 10 to 14',
-        'Strenuous, 14 to 18', 'All out, 18 and over'];
-    final tones = [
-      C.dialStrain.withValues(alpha: .3),
-      C.dialStrain.withValues(alpha: .55),
-      C.dialStrain.withValues(alpha: .8),
-      C.dialStrain,
+  /// Today's strain so far, and the usual night.
+  late final double _soFar =
+      widget.d.series['strain']?[widget.d.today] ?? 0;
+  late final double _usual = () {
+    final t = widget.d.series['tst_min'] ?? const {};
+    final v = [
+      for (var i = 0; i < 28; i++) ?t[shiftLabel(widget.d.today, -i)],
     ];
-    final hard = bands[2] + bands[3];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ClipRRect(
-        borderRadius: _endR(S.x4),
-        child: SizedBox(
-          height: S.x4,
-          child: Row(children: [
-            for (var i = 0; i < 4; i++)
-              if (bands[i] > 0)
-                Expanded(
-                  flex: bands[i],
-                  child: Container(
-                    margin: EdgeInsets.only(right: i < 3 ? S.half : 0),
-                    color: tones[i],
-                  ),
-                ),
-          ]),
-        ),
-      ),
-      const SizedBox(height: S.x3),
-      for (var i = 0; i < 4; i++)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: S.half + S.hair),
-          child: Row(children: [
-            Container(
-                width: S.x3,
-                height: S.x3,
-                decoration: BoxDecoration(color: tones[i], borderRadius: _endR(S.x3))),
-            const SizedBox(width: S.x2),
-            Expanded(child: Text(names[i], style: F.dText.copyWith(color: DC.ink2))),
-            Text('${bands[i]}', style: F.nSmall.copyWith(color: DC.ink2)),
-          ]),
-        ),
-      const SizedBox(height: S.x2),
-      Text(
-        hard == 0
-            ? 'None of your last $total days were strenuous.'
-            : '$hard of your last $total days were strenuous or harder.',
-        style: F.dBody.copyWith(color: DC.ink2),
-      ),
-    ]);
-  }
-
-  String _rhythmWords(WeekdayRhythm r) {
-    final name = r.metric == PatternMetric.sleep
-        ? 'You sleep'
-        : 'Your ${r.metric.label}';
-    if (r.best == null) {
-      return '$name about the same every day of the week: '
-          '${patternValue(r.metric, r.mean)} on average.';
-    }
-    final hi = r.byWeekday[r.best! - 1]!, lo = r.byWeekday[r.worst! - 1]!;
-    return switch (r.metric) {
-      PatternMetric.sleep => '$name longest on ${weekdayName(r.best!)}s '
-          '(${patternValue(r.metric, hi)}) and shortest on '
-          '${weekdayName(r.worst!)}s (${patternValue(r.metric, lo)}).',
-      PatternMetric.strain => 'Your hardest day is usually '
-          '${weekdayName(r.best!)} (${patternValue(r.metric, hi)}), your '
-          'easiest ${weekdayName(r.worst!)} (${patternValue(r.metric, lo)}).',
-      PatternMetric.recovery => '$name is highest on ${weekdayName(r.best!)}s '
-          '(${patternValue(r.metric, hi)}) and lowest on '
-          '${weekdayName(r.worst!)}s (${patternValue(r.metric, lo)}).',
-    };
-  }
-
-  Widget _training(TrainingTimes t) {
-    final total = t.counts.values.fold(0, (a, b) => a + b);
-    final m = t.morningNext, e = t.eveningNext;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'You train most in the ${t.usual.label.toLowerCase()}: '
-          '${(t.usualShare * 100).round()}% of $total sessions.',
-          style: F.dBody.copyWith(color: DC.ink2),
-        ),
-        const SizedBox(height: S.x3),
-        for (final s in TrainSlot.values)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: S.x1),
-            child: Row(children: [
-              SizedBox(
-                width: S.x16 + S.x4,
-                child: Text(s.label, style: F.dText.copyWith(color: DC.ink2)),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (_, box) => Align(
-                    alignment: Alignment.centerLeft,
-                    child: Stack(children: [
-                      Container(
-                        height: S.x2,
-                        width: box.maxWidth,
-                        decoration: BoxDecoration(
-                            color: DC.track, borderRadius: _endR(S.x2)),
-                      ),
-                      Container(
-                        height: S.x2,
-                        width: box.maxWidth * (t.counts[s] ?? 0) / total,
-                        decoration: BoxDecoration(
-                          color: s == t.usual ? C.dialStrain : DC.ink3,
-                          borderRadius: _endR(S.x2),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: S.x8,
-                child: Text('${t.counts[s] ?? 0}',
-                    textAlign: TextAlign.right,
-                    style: F.nSmall.copyWith(color: DC.ink2)),
-              ),
-            ]),
-          ),
-        if (m != null && e != null) ...[
-          const SizedBox(height: S.x3),
-          Text(
-            (m - e).abs() < 3
-                ? 'Your Recovery the next morning is about the same after '
-                    'morning and evening sessions.'
-                : 'Your Recovery the next morning averages '
-                    '${(m - e).abs().round()} points higher after '
-                    '${m > e ? 'morning' : 'evening'} sessions '
-                    '(${m.round()}% against ${e.round()}%).',
-            style: F.dBody.copyWith(color: DC.ink2),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Seven columns, Monday first, from a common floor; the best day lit, a
-/// dashed line at the overall mean behind them (the user, 2026-12-03).
-class _WeekdayPaint extends CustomPainter {
-  final WeekdayRhythm r;
-  _WeekdayPaint(this.r);
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final vals = r.byWeekday.whereType<double>();
-    final hi = vals.reduce((a, b) => a > b ? a : b);
-    final lo = vals.reduce((a, b) => a < b ? a : b);
-    // A floor below the lowest day so the differences show, never below 0.
-    final floor = (lo - (hi - lo) * 1.2).clamp(0.0, double.infinity);
-    final span = (hi - floor) <= 0 ? 1.0 : hi - floor;
-    final y = s.height - s.height * ((r.mean - floor) / span).clamp(0.0, 1.0);
-    _dashed(canvas, y, s.width);
-    final col = s.width / 7;
-    final w = col * .46;
-    for (var i = 0; i < 7; i++) {
-      final v = r.byWeekday[i];
-      if (v == null) continue;
-      final h = s.height * ((v - floor) / span).clamp(.04, 1.0);
-      final lit = r.best == i + 1;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
-          Radius.circular(w * .28),
-        ),
-        Paint()..color = lit ? C.dialStrain : _column,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WeekdayPaint o) => o.r != r;
-}
-
-/// The unlit column: the old 45 % grey flattened onto the card, so it is
-/// opaque and the dashed mean really sits behind it instead of showing through.
-final Color _column = Color.alphaBlend(DC.ink3.withValues(alpha: .45), DC.card);
-
-/// A dashed horizontal rule across [width] at [y], in the mean's grey.
-void _dashed(Canvas canvas, double y, double width) {
-  final p = Paint()
-    ..color = DC.ink3.withValues(alpha: .5)
-    ..strokeWidth = S.hair
-    ..strokeCap = StrokeCap.round;
-  for (var x = 0.0; x < width; x += S.x2 + S.x1) {
-    canvas.drawLine(Offset(x, y), Offset(math.min(x + S.x2, width), y), p);
-  }
-}
-
-/// Twelve weekly columns from a common floor, the best lit, a dashed mean
-/// behind them.
-class _WeeksPaint extends CustomPainter {
-  final List<double?> weeks;
-  _WeeksPaint(this.weeks);
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final vals = weeks.whereType<double>().toList();
-    final hi = vals.reduce((a, b) => a > b ? a : b);
-    final lo = vals.reduce((a, b) => a < b ? a : b);
-    final mean = vals.reduce((a, b) => a + b) / vals.length;
-    final floor = (lo - (hi - lo) * 1.2).clamp(0.0, double.infinity);
-    final span = (hi - floor) <= 0 ? 1.0 : hi - floor;
-    _dashed(canvas,
-        s.height - s.height * ((mean - floor) / span).clamp(0.0, 1.0), s.width);
-    final col = s.width / weeks.length;
-    final w = col * .56;
-    for (var i = 0; i < weeks.length; i++) {
-      final v = weeks[i];
-      if (v == null) continue;
-      final h = s.height * ((v - floor) / span).clamp(.04, 1.0);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(col * i + (col - w) / 2, s.height - h, w, h),
-          Radius.circular(w * .28),
-        ),
-        Paint()..color = v == hi ? C.dialStrain : _column,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WeeksPaint o) => o.weeks != weeks;
-}
-
-/// This week against the usual, as Trend View's chip: a solid triangle and
-/// the difference. Worse is amber; better keeps a mint triangle on white
-/// figures (never green words); strain, neither good nor bad, stays grey,
-/// and so does a change too small to name.
-class PatternDeltaChip extends StatelessWidget {
-  final WeekVsUsual w;
-  const PatternDeltaChip(this.w, {super.key});
+    return v.isEmpty ? 450.0 : v.reduce((a, b) => a + b) / v.length;
+  }();
+  late double _strain = _soFar;
+  late double _sleep = (_usual / 15).round() * 15.0;
+  bool _plan = false, _doing = false;
 
   @override
   Widget build(BuildContext c) {
-    final p = P.of(c);
-    final diff = w.week - w.usual;
-    final flat = diff.abs() < w.metric.minGap / 2;
-    final up = diff > 0;
-    final bool? better =
-        flat || w.metric == PatternMetric.strain ? null : up;
-    final text = switch (w.metric) {
-      PatternMetric.recovery => '${diff.abs().round()}%',
-      PatternMetric.sleep => durationText(diff.abs().round()),
-      PatternMetric.strain => diff.abs().toStringAsFixed(1),
-    };
-    final tone = better == null ? p.ink2 : (better ? C.optimal : TV.worseInk);
-    return Semantics(
-      label: flat
-          ? 'about your usual'
-          : '$text ${up ? 'above' : 'below'} your usual',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: S.x1 + S.half, vertical: S.half),
-        decoration: BoxDecoration(
-          color: better == false ? TV.worse : p.card2,
-          borderRadius: R.rSm,
+    final m = _m;
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text("TOMORROW'S RECOVERY",
+            style: F.dNav.copyWith(color: DC.ink, letterSpacing: 2)),
+        const SizedBox(height: S.x2),
+        Row(children: [
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.x1),
+            decoration:
+                const BoxDecoration(color: DC.weekCard, borderRadius: R.rSm),
+            child: Text('FORECAST',
+                style: F.dTiny.copyWith(
+                    color: DC.ink2,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2)),
+          ),
+        ]),
+        const SizedBox(height: S.x4),
+        if (m == null)
+          _waiting('Needs $kForecastMinDays healthy mornings with the strain '
+              'of the day before and the night\'s sleep.')
+        else
+          ..._body(c, m),
+      ]),
+    );
+  }
+
+  List<Widget> _body(BuildContext c, ForecastModel m) {
+    final mean = m.predict(_strain, _sleep / 60);
+    final ch = m.chances(mean);
+    final tone = recoveryColor(mean);
+    final parts = [
+      (ch.red, C.recRed, 'red'),
+      (ch.yellow, C.recYellow, 'yellow'),
+      (ch.green, C.recGreen, 'green'),
+    ];
+    return [
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        ScoreRing(
+          size: S.x16 * 2,
+          frac: mean / 100,
+          color: tone,
+          value: '${mean.round()}',
+          unit: '%',
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!flat) ...[
-            CustomPaint(
-              size: const Size(S.x2 + S.half, S.x2),
-              painter: _Tri(tone, up),
-            ),
-            const SizedBox(width: S.x1),
-          ],
-          Text(flat ? 'usual' : text,
-              maxLines: 1,
-              style: F.num(F.over).copyWith(
-                  color: better == false ? TV.worseInk : p.ink,
-                  fontWeight: FontWeight.w700)),
+        const SizedBox(width: S.x8),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('most likely', style: F.dBody.copyWith(color: DC.ink2)),
+            Text(_bandWord(mean),
+                style:
+                    F.dHead.copyWith(color: tone, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: S.x4),
+      Center(
+        child: Text.rich(
+          TextSpan(children: [
+            const TextSpan(text: 'With '),
+            TextSpan(
+                text: _strain.toStringAsFixed(1),
+                style: const TextStyle(color: DC.ink, fontWeight: FontWeight.w700)),
+            const TextSpan(text: ' strain and '),
+            TextSpan(
+                text: hoursClock(_sleep),
+                style: const TextStyle(color: DC.ink, fontWeight: FontWeight.w700)),
+            const TextSpan(text: ' sleep'),
+          ]),
+          style: F.dBody.copyWith(color: DC.ink2),
+        ),
+      ),
+      const SizedBox(height: S.x4),
+      SizedBox(
+        height: S.x3,
+        child: Row(children: [
+          for (final (i, (p, color, _)) in parts.indexed)
+            if (p >= .01)
+              Expanded(
+                flex: (p * 1000).round(),
+                child: Container(
+                  margin: EdgeInsets.only(left: i == 0 ? 0 : S.half),
+                  decoration: BoxDecoration(color: color, borderRadius: R.rSm),
+                ),
+              ),
         ]),
       ),
+      const SizedBox(height: S.x2),
+      Wrap(spacing: S.x5, runSpacing: S.x1, children: [
+        for (final (p, _, name) in parts)
+          if (p >= .05)
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: '${(p * 100).round()}%',
+                    style: F.nSmall.copyWith(color: DC.ink)),
+                TextSpan(text: ' $name'),
+              ]),
+              style: F.dText.copyWith(color: DC.ink2),
+            ),
+      ]),
+      const SizedBox(height: S.x5),
+      _sliderRow(
+        "Today's strain",
+        _strain.toStringAsFixed(1),
+        '${_soFar.toStringAsFixed(1)} so far',
+        Slider(
+          value: _strain.clamp(_soFar, 21.0),
+          min: _soFar.clamp(0.0, 20.9),
+          max: 21,
+          onChanged: (v) => setState(() => _strain = (v * 10).round() / 10),
+          semanticFormatterCallback: (v) => 'Strain ${v.toStringAsFixed(1)}',
+        ),
+      ),
+      _sliderRow(
+        'Sleep tonight',
+        hoursClock(_sleep),
+        'usual ${hoursClock(_usual)}',
+        Slider(
+          value: _sleep.clamp(240.0, 660.0),
+          min: 240,
+          max: 660,
+          divisions: 28,
+          onChanged: (v) => setState(() => _sleep = v),
+          semanticFormatterCallback: (v) => 'Sleep ${hoursClock(v)}',
+        ),
+      ),
+      const SizedBox(height: S.x2),
+      const Divider(height: S.hair, thickness: S.hair, color: DC.line),
+      _fold('Your plan for tomorrow', _plan, () => setState(() => _plan = !_plan)),
+      if (_plan) _planBody(c, m, mean),
+      const Divider(height: S.hair, thickness: S.hair, color: DC.line),
+      _fold("How it's been doing", _doing, () => setState(() => _doing = !_doing),
+          badge: _check?.inside),
+      if (_doing) _doingBody(c),
+    ];
+  }
+
+  Widget _sliderRow(String label, String value, String note, Widget slider) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+          Expanded(
+              child: Text(label, style: F.dBody.copyWith(color: DC.ink2))),
+          Flexible(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: value, style: F.nRow.copyWith(color: DC.ink)),
+                TextSpan(text: ' · $note'),
+              ]),
+              textAlign: TextAlign.right,
+              style: F.dText.copyWith(color: DC.ink2),
+            ),
+          ),
+        ]),
+        // The track runs the card's width; the row keeps a finger's height.
+        SizedBox(
+          height: S.x10,
+          child: SliderTheme(
+          data: SliderThemeData(
+            trackHeight: S.x1 + S.half / 2,
+            activeTrackColor: DC.pure,
+            inactiveTrackColor: DC.track,
+            thumbColor: DC.pure,
+            overlayColor: DC.pure.withValues(alpha: .08),
+            trackShape: const RoundedRectSliderTrackShape(),
+            padding: EdgeInsets.zero,
+            showValueIndicator: ShowValueIndicator.never,
+            activeTickMarkColor: Colors.transparent,
+            inactiveTickMarkColor: Colors.transparent,
+          ),
+          child: slider,
+        ),
+        ),
+      ]);
+
+  Widget _fold(String title, bool open, VoidCallback onTap, {int? badge}) =>
+      Pressable(
+        onTap: onTap,
+        semanticLabel: '$title, ${open ? 'open' : 'closed'}',
+        child: SizedBox(
+          height: S.x16,
+          child: Row(children: [
+            Expanded(
+              child: Text(title.toUpperCase(),
+                  style: F.dLabel.copyWith(color: DC.ink, letterSpacing: 1.8)),
+            ),
+            if (badge != null) ...[
+              SizedBox.square(
+                dimension: S.x8,
+                child: CustomPaint(
+                  painter: Ring((badge / 14).clamp(0.0, 1.0), C.optimal,
+                      DC.track,
+                      stroke: S.half + S.hair / 2, solid: true),
+                  child: Center(
+                    child: Text('$badge',
+                        style: F.dTiny.copyWith(
+                            color: DC.ink, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: S.x3),
+            ],
+            Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                size: I.md, color: DC.ink2),
+          ]),
+        ),
+      );
+
+  Widget _planBody(BuildContext c, ForecastModel m, double mean) {
+    final cap = m.greenStrainCap(_sleep / 60);
+    final need = m.greenSleep(_strain);
+    final green = mean >= 67;
+    final reach = need != null && need * 60 <= 660;
+    final goal = green
+        ? 'Stay green'
+        : reach
+            ? 'Get to green'
+            : (mean >= 34 ? 'Stay out of the red' : 'Rest up');
+    final goalTone = green || reach ? C.recGreen : C.recYellow;
+    final chips = <(IconData, String)>[];
+    if (cap != null) {
+      chips.add(cap <= _soFar + .3
+          ? (LucideIcons.zap, 'Stop now')
+          : (LucideIcons.zap,
+              'Keep strain under ${math.min(cap, 21.0).toStringAsFixed(1)}'));
+    }
+    if (need != null && reach) {
+      final sleepMin = (math.max(need * 60, _sleep) / 15).ceil() * 15;
+      final w = widget.d.usualWake;
+      String by = '';
+      if (w != null) {
+        final bed = ((w - sleepMin) % 1440 + 1440) % 1440;
+        by = ' · by ${MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay(hour: bed ~/ 60, minute: (bed % 60).round()), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c))}';
+      }
+      chips.add((LucideIcons.moon, 'Sleep ${hoursClock(sleepMin)}$by'));
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+              width: S.x2 + S.half,
+              height: S.x2 + S.half,
+              decoration: BoxDecoration(color: goalTone, shape: BoxShape.circle)),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Text(goal,
+                style: F.dBody.copyWith(color: DC.ink, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        for (final (icon, text) in chips)
+          Padding(
+            padding: const EdgeInsets.only(left: S.x5, top: S.x2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: S.x3, vertical: S.x2),
+              decoration: const BoxDecoration(
+                  color: DC.weekCard, borderRadius: R.rPill),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: I.sm, color: DC.ink2),
+                const SizedBox(width: S.x2),
+                Flexible(child: Text(text, style: F.dText.copyWith(color: DC.ink))),
+              ]),
+            ),
+          ),
+        if (chips.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: S.x2),
+            child: Text(
+                'Your own days do not show strain or sleep moving your '
+                'recovery enough to plan around.',
+                style: F.dText.copyWith(color: DC.ink2)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _doingBody(BuildContext c) {
+    final k = _check;
+    if (k == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: S.x4),
+        child: _waiting('Needs a week of healthy mornings it could have '
+            'forecast to show how close it gets.'),
+      );
+    }
+    final l = AppLocalizations.of(c);
+    final last = k.points.last;
+    final lo = k.points.map((p) => p.lo).reduce(math.min).round();
+    final hi = k.points.map((p) => p.hi).reduce(math.max).round();
+    final diff = k.offByAverage - k.offBy;
+    final compare = diff.abs() < 1.5
+        ? 'About as close as guessing your average.'
+        : diff > 0
+            ? 'Closer than guessing your average.'
+            : 'Not yet closer than guessing your average.';
+    final at = DateTime.parse(last.day);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          'Likely range tomorrow: $lo-$hi%. Last ${k.points.length} healthy '
+          'mornings: ${k.inside} landed inside the likely range; off by '
+          '${k.offBy.round()} points on average.',
+          style: F.dBody.copyWith(color: DC.ink2, height: 1.45),
+        ),
+        const SizedBox(height: S.x1),
+        Text('$compare Fitted on your last ${_m!.n} healthy mornings.',
+            style: F.dBody.copyWith(color: DC.ink2, height: 1.45)),
+        const SizedBox(height: S.x4),
+        SizedBox(
+          height: S.x16 * 2 + S.x8,
+          child: CustomPaint(
+              size: Size.infinite, painter: _CheckPaint(k.points)),
+        ),
+        const SizedBox(height: S.x2),
+        Row(children: [
+          Expanded(
+            child: Text(dayMonth(k.points.first.day, l),
+                style: F.dTiny.copyWith(color: DC.ink3)),
+          ),
+          Expanded(
+            child: Text(dayMonth(last.day, l),
+                textAlign: TextAlign.right,
+                style: F.dTiny.copyWith(color: DC.ink3)),
+          ),
+        ]),
+        const SizedBox(height: S.x3),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: '${weekdayShortName(at.weekday, l)} ${dayMonth(last.day, l)} · actual '),
+            TextSpan(
+                text: '${last.actual.round()}%',
+                style: TextStyle(color: recoveryColor(last.actual), fontWeight: FontWeight.w700)),
+            const TextSpan(text: ' · forecast '),
+            TextSpan(
+                text: '${last.forecast.round()}%',
+                style: const TextStyle(color: DC.ink, fontWeight: FontWeight.w700)),
+            TextSpan(text: ' · off by ${(last.actual - last.forecast).abs().round()}'),
+          ]),
+          style: F.dBody.copyWith(color: DC.ink2),
+        ),
+        Text('your average ${last.average.round()}%',
+            style: F.dBody.copyWith(color: DC.ink2)),
+        const SizedBox(height: S.x3),
+        Wrap(spacing: S.x4, runSpacing: S.x1, children: [
+          _legend(const _Dash(dotted: false), 'forecast'),
+          _legend(Container(width: S.x3, height: S.x2, color: DC.weekCard), 'likely range'),
+          _legend(Container(width: S.x2, height: S.x2, decoration: const BoxDecoration(color: C.recGreen, shape: BoxShape.circle)), 'actual'),
+          _legend(const _Dash(dotted: true), 'your average'),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _legend(Widget mark, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+        mark,
+        const SizedBox(width: S.x1 + S.half),
+        Flexible(child: Text(text, style: F.dText.copyWith(color: DC.ink2))),
+      ]);
+}
+
+class _Dash extends StatelessWidget {
+  final bool dotted;
+  const _Dash({required this.dotted});
+
+  @override
+  Widget build(BuildContext c) => CustomPaint(
+      size: const Size(S.x4, S.x2), painter: _DashPaint(dotted));
+}
+
+class _DashPaint extends CustomPainter {
+  final bool dotted;
+  _DashPaint(this.dotted);
+
+  @override
+  void paint(Canvas canvas, Size s) => _dashLine(canvas, Offset(0, s.height / 2),
+      Offset(s.width, s.height / 2), dotted ? CMK.blue : DC.ink2,
+      dash: dotted ? S.hair : S.x1, gap: dotted ? S.half : S.half);
+
+  @override
+  bool shouldRepaint(_DashPaint o) => false;
+}
+
+void _dashLine(Canvas canvas, Offset a, Offset b, Color color,
+    {double dash = S.x1, double gap = S.half, double width = S.half}) {
+  final p = Paint()
+    ..color = color
+    ..strokeWidth = width;
+  final len = (b - a).distance;
+  if (len <= 0) return;
+  final dir = (b - a) / len;
+  for (var t = 0.0; t < len; t += dash + gap) {
+    canvas.drawLine(a + dir * t, a + dir * math.min(t + dash, len), p);
+  }
+}
+
+/// The last mornings: the likely range as a band, the forecast dashed, the
+/// person's average dotted, each actual morning a dot in its colour.
+class _CheckPaint extends CustomPainter {
+  final List<ForecastPoint> pts;
+  _CheckPaint(this.pts);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (pts.length < 2) return;
+    const left = S.x6;
+    final w = s.width - left - S.x2;
+    final step = w / (pts.length - 1);
+    double x(int i) => left + i * step;
+    double y(double v) => S.x2 + (1 - v / 100) * (s.height - S.x4);
+
+    // The red floor, under 34.
+    canvas.drawRect(Rect.fromLTRB(left, y(33), left + w, y(0)),
+        Paint()..color = C.recRed.withValues(alpha: .12));
+    final band = Path()..moveTo(x(0), y(pts[0].hi));
+    for (var i = 1; i < pts.length; i++) {
+      band.lineTo(x(i), y(pts[i].hi));
+    }
+    for (var i = pts.length - 1; i >= 0; i--) {
+      band.lineTo(x(i), y(pts[i].lo));
+    }
+    band.close();
+    canvas.drawPath(band, Paint()..color = DC.weekCard);
+
+    for (var i = 0; i < pts.length - 1; i++) {
+      _dashLine(canvas, Offset(x(i), y(pts[i].forecast)),
+          Offset(x(i + 1), y(pts[i + 1].forecast)), DC.ink2);
+      _dashLine(canvas, Offset(x(i), y(pts[i].average)),
+          Offset(x(i + 1), y(pts[i + 1].average)), CMK.blue,
+          dash: S.hair, gap: S.half);
+    }
+    final line = Paint()
+      ..color = DC.ink3
+      ..strokeWidth = S.hair;
+    for (var i = 0; i < pts.length - 1; i++) {
+      canvas.drawLine(Offset(x(i), y(pts[i].actual)),
+          Offset(x(i + 1), y(pts[i + 1].actual)), line);
+    }
+    for (var i = 0; i < pts.length; i++) {
+      final c = Offset(x(i), y(pts[i].actual));
+      canvas.drawCircle(c, S.x1, Paint()..color = DC.bgFoot);
+      canvas.drawCircle(
+          c,
+          S.x1,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = S.half
+            ..color = recoveryColor(pts[i].actual));
+    }
+    // The axis figures.
+    for (final v in const [100.0, 67.0, 34.0]) {
+      final tp = TextPainter(
+        text: TextSpan(
+            text: '${v.round()}', style: F.dTiny.copyWith(color: DC.ink3)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(0, y(v) - tp.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckPaint o) => o.pts != pts;
+}
+
+// ══════════════════ WHAT MOVES YOUR NUMBERS ══════════════════
+
+class _MovesCard extends StatefulWidget {
+  final PatternsData d;
+  const _MovesCard(this.d);
+
+  @override
+  State<_MovesCard> createState() => _MovesCardState();
+}
+
+class _MovesCardState extends State<_MovesCard> {
+  int _outcome = 0; // HRV, RHR
+  int _tab = 0; // sessions, sleep, recovery
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final d = widget.d;
+    final key = _outcome == 0 ? 'hrv' : 'resting_hr';
+    final outcome = d.series[key] ?? const <String, double>{};
+    final dataDays = {...outcome.keys};
+    final rows = switch (_tab) {
+      0 => movesAfter(
+          outcome: outcome,
+          groups: sessionGroups(d.sessions,
+              today: d.today, isRecovery: isRecoveryType, dataDays: dataDays),
+          sick: d.sick),
+      1 => movesAfter(
+          outcome: outcome,
+          groups: sleepGroups(d.series['tst_min'] ?? const {}, today: d.today),
+          sick: d.sick,
+          sameDay: true),
+      _ => movesAfter(
+          outcome: outcome,
+          groups: recoveryGroups(d.sessions,
+              today: d.today,
+              isRecovery: isRecoveryType,
+              dataDays: dataDays,
+              naps: d.series['nap_min'] ?? const {}),
+          sick: d.sick),
+    };
+    // Sleep reads shortest first, like the clock.
+    if (_tab == 1) {
+      const order = ['<6', '6-7', '7-8', '8+'];
+      rows.sort((a, b) => order.indexOf(a.key).compareTo(order.indexOf(b.key)));
+    }
+    final shown = rows.take(8).toList();
+    final top = shown.fold<double>(.1, (a, r) => math.max(a, r.delta.abs()));
+    String name(String k) => switch (k) {
+          '<6' => 'Under 6 h',
+          '6-7' => '6-7 h',
+          '7-8' => '7-8 h',
+          '8+' => '8+ h',
+          _ => sessionName(k, l),
+        };
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const RecapTitle('What moves your numbers'),
+        Row(children: [
+          RangeSegments(const ['HRV', 'RHR'], _outcome,
+              (i) => setState(() => _outcome = i),
+              width: S.x16 * 2, height: S.x10),
+        ]),
+        const SizedBox(height: S.x3),
+        Text(
+            _outcome == 0
+                ? 'Avg. change in next-morning HRV (ms)'
+                : 'Avg. change in next-morning RHR (bpm)',
+            style: F.dText.copyWith(color: DC.ink2)),
+        const SizedBox(height: S.x4),
+        RangeSegments(const ['Sessions', 'Sleep', 'Recovery'], _tab,
+            (i) => setState(() => _tab = i),
+            width: null,
+            labelStyle: F.dText.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: S.x5),
+        Text(
+            switch (_tab) {
+              0 => 'AFTER EACH SESSION TYPE',
+              1 => "AFTER EACH NIGHT'S SLEEP LENGTH",
+              _ => 'AFTER RECOVERY ACTIVITIES',
+            },
+            style: F.dLabel.copyWith(color: DC.ink2, letterSpacing: 1.6)),
+        const SizedBox(height: S.x3),
+        if (shown.isEmpty)
+          _waiting(_outcome == 0
+              ? 'Needs a few weeks of HRV with sessions logged around it.'
+              : 'Needs a few weeks of resting heart rate with sessions logged '
+                  'around it.')
+        else
+          for (final r in shown) _row(name(r.key), r, top),
+        const SizedBox(height: S.x3),
+        const Divider(height: S.hair, thickness: S.hair, color: DC.line),
+        Pressable(
+          onTap: () => go(c, const TrendViewScreen(initial: kCompareTile)),
+          semanticLabel: 'See how things move together',
+          child: SizedBox(
+            height: S.x12 + S.x1,
+            child: Row(children: [
+              Expanded(
+                child: Text('SEE HOW THINGS MOVE TOGETHER',
+                    style: F.dLabel.copyWith(color: DC.ink, letterSpacing: 1.8)),
+              ),
+              const Icon(LucideIcons.chevronRight, size: I.md, color: DC.ink2),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(String label, MoveRow r, double top) {
+    final reliable = r.days >= kMoveMinDays;
+    // HRV up is good; resting HR down is.
+    final good = _outcome == 0 ? r.delta >= 0 : r.delta <= 0;
+    final tone = (good ? C.optimal : C.strainDown)
+        .withValues(alpha: reliable ? 1 : .55);
+    final ink = reliable ? DC.ink : DC.ink3;
+    final shownDelta = r.delta.abs() < .05 ? 0.0 : r.delta;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: S.x2),
+      child: Row(children: [
+        Expanded(
+          flex: 5,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                maxLines: 2,
+                style: F.dBody.copyWith(color: ink)),
+            if (!reliable)
+              Text('not reliable yet', style: F.dTiny.copyWith(color: DC.ink3)),
+          ]),
+        ),
+        Expanded(
+          flex: 4,
+          child: SizedBox(
+            height: S.x4,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _ZeroBarPaint(r.delta / top, tone),
+            ),
+          ),
+        ),
+        SizedBox(
+          width: S.x16 + S.x2,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(
+                '${shownDelta > 0 ? '+' : (shownDelta < 0 ? '−' : '')}'
+                '${shownDelta.abs().toStringAsFixed(1)}',
+                style: F.nSmall.copyWith(color: ink)),
+            Text('${r.days} days', style: F.dTiny.copyWith(color: DC.ink3)),
+          ]),
+        ),
+      ]),
     );
   }
 }
 
-class _Tri extends CustomPainter {
+/// A bar out from the middle: right for a rise, left for a fall.
+class _ZeroBarPaint extends CustomPainter {
+  final double frac;
   final Color color;
-  final bool up;
-  _Tri(this.color, this.up);
+  _ZeroBarPaint(this.frac, this.color);
 
   @override
   void paint(Canvas canvas, Size s) {
-    final path = up
-        ? (Path()
-          ..moveTo(s.width / 2, 0)
-          ..lineTo(s.width, s.height)
-          ..lineTo(0, s.height))
-        : (Path()
-          ..moveTo(0, 0)
-          ..lineTo(s.width, 0)
-          ..lineTo(s.width / 2, s.height));
-    canvas.drawPath(path..close(), Paint()..color = color);
+    final mid = s.width / 2;
+    canvas.drawLine(Offset(mid, 0), Offset(mid, s.height),
+        Paint()
+          ..color = DC.line
+          ..strokeWidth = S.hair);
+    final w = math.max(S.half, (s.width / 2) * frac.abs().clamp(0.0, 1.0));
+    final r = frac >= 0
+        ? Rect.fromLTWH(mid, 0, w, s.height)
+        : Rect.fromLTWH(mid - w, 0, w, s.height);
+    canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(S.half)),
+        Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_Tri o) => o.color != color || o.up != up;
+  bool shouldRepaint(_ZeroBarPaint o) => o.frac != frac || o.color != color;
+}
+
+// ══════════════════ WEEKLY HOURS BY SESSION ══════════════════
+
+class _WeeklyHoursCard extends StatelessWidget {
+  final PatternsData d;
+  const _WeeklyHoursCard(this.d);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final weeks = weeklyHours(
+        [for (final s in d.sessions) if (!isRecoveryType(s.type)) s],
+        today: d.today);
+    final types = topTypes(weeks);
+    final hasOther = weeks.any((w) => w.$2.keys.any((k) => !types.contains(k)));
+    final keys = [...types, if (hasOther) 'other'];
+    final stacks = [
+      for (final (_, m) in weeks)
+        [
+          for (final t in types) m[t] ?? 0.0,
+          if (hasOther)
+            m.entries
+                .where((e) => !types.contains(e.key))
+                .fold<double>(0, (a, e) => a + e.value),
+        ],
+    ];
+    final top = stacks.map((s) => s.fold<double>(0, (a, b) => a + b)).fold<double>(0, math.max);
+    void open() => go(c, const ActivityHistoryScreen());
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Pressable(
+          onTap: open,
+          semanticLabel: 'Weekly hours by session, see all sessions',
+          child: RecapTitle('Weekly hours by session',
+              sub: 'Last ${weeks.length} weeks, weeks start Monday.',
+              trailing: const Icon(LucideIcons.chevronRight,
+                  size: I.lg, color: DC.ink2)),
+        ),
+        if (top <= 0)
+          _waiting('Your saved sessions show here, stacked by type, once you '
+              'log some.')
+        else ...[
+          Wrap(spacing: S.x4, runSpacing: S.x2, children: [
+            for (final (i, k) in keys.indexed)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                    width: S.x3,
+                    height: S.x3,
+                    decoration: BoxDecoration(
+                        color: k == 'other' ? DC.ink3 : sessionTone(i),
+                        borderRadius: R.rSm)),
+                const SizedBox(width: S.x1 + S.half),
+                Flexible(
+                  child: Text(sessionName(k, l),
+                      style: F.dBody.copyWith(color: DC.ink2)),
+                ),
+              ]),
+          ]),
+          const SizedBox(height: S.x4),
+          SizedBox(
+            height: S.x16 * 3 + S.x6,
+            child: CustomPaint(
+              size: Size.infinite,
+              painter: _HoursPaint(
+                stacks,
+                [
+                  for (final (i, k) in keys.indexed)
+                    k == 'other' ? DC.ink3 : sessionTone(i)
+                ],
+                [for (final (from, _) in weeks) dayMonth(from, l)],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: S.x4),
+        const Divider(height: S.hair, thickness: S.hair, color: DC.line),
+        Pressable(
+          onTap: open,
+          semanticLabel: 'See all sessions',
+          child: SizedBox(
+            height: S.x12 + S.x1,
+            child: Row(children: [
+              Expanded(
+                child: Text('SEE ALL SESSIONS',
+                    style: F.dLabel.copyWith(color: DC.ink, letterSpacing: 1.8)),
+              ),
+              const Icon(LucideIcons.chevronRight, size: I.md, color: DC.ink2),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Twelve weeks of stacked columns, hours up the side and every third week's
+/// Monday along the foot.
+class _HoursPaint extends CustomPainter {
+  final List<List<double>> stacks;
+  final List<Color> tones;
+  final List<String> labels;
+  _HoursPaint(this.stacks, this.tones, this.labels);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final total = stacks.map((x) => x.fold<double>(0, (a, b) => a + b)).fold<double>(0, math.max);
+    final stepH = total <= 5 ? 1.0 : (total <= 10 ? 5.0 : (total / 2 / 5).ceil() * 5.0);
+    final top = math.max(stepH * 2, (total / stepH).ceil() * stepH);
+    const left = S.x8;
+    const foot = S.x6;
+    final h = s.height - foot;
+    final w = s.width - left;
+    double y(double v) => h - v / top * (h - S.x2);
+    TextPainter text(String t) => TextPainter(
+          text: TextSpan(text: t, style: F.dTiny.copyWith(color: DC.ink3)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+    for (var v = 0.0; v <= top + 1e-6; v += stepH) {
+      canvas.drawLine(Offset(left, y(v)), Offset(s.width, y(v)),
+          Paint()
+            ..color = DC.grid
+            ..strokeWidth = S.hair);
+      final tp = text('${v.round()}h');
+      tp.paint(canvas, Offset(0, y(v) - tp.height / 2));
+    }
+    final col = w / stacks.length;
+    for (var i = 0; i < stacks.length; i++) {
+      var base = 0.0;
+      for (var k = 0; k < stacks[i].length; k++) {
+        final v = stacks[i][k];
+        if (v <= 0) continue;
+        final r = Rect.fromLTRB(left + i * col + col * .14, y(base + v),
+            left + (i + 1) * col - col * .14, y(base) - (base > 0 ? S.hair : 0));
+        canvas.drawRect(r, Paint()..color = tones[k]);
+        base += v;
+      }
+      if ((stacks.length - 1 - i) % 3 == 0) {
+        final tp = text(labels[i]);
+        final cx = left + (i + .5) * col;
+        tp.paint(
+            canvas,
+            Offset((cx - tp.width / 2).clamp(left, s.width - tp.width),
+                h + S.x2));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HoursPaint o) => o.stacks != stacks;
 }

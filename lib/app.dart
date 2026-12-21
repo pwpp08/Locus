@@ -32,7 +32,6 @@ import 'ui2/screens/action_sheet.dart';
 import 'ui2/screens/ai_briefing.dart';
 import 'ui2/screens/app_blocked_screen.dart';
 import 'ui2/screens/calm_breathing.dart';
-import 'ui2/screens/what_changed.dart';
 import 'ui2/screens/home_screen.dart';
 import 'ui2/screens/journal_compose.dart';
 import 'ui2/screens/detected_activities.dart';
@@ -439,7 +438,6 @@ ShellDomain domainForRoute(String route) => switch (routePath(route)) {
       kRouteWorkoutIdle => ShellDomain.today,
       kRouteProfile => ShellDomain.more,
       kRouteAlarm => ShellDomain.today,
-      kRouteRecap => ShellDomain.today,
       _ => ShellDomain.today,
     };
 
@@ -494,11 +492,6 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       // The alarm safety notifications land where either can actually be
       // fixed — the schedule itself.
       kRouteAlarm => const AlarmScreen(),
-      // The weekly recap used to land on the Health tab and push nothing,
-      // because there was no recap screen to push. There is now: the sweep's
-      // findings, which the app has been computing every night and delivering
-      // only as a notification you could dismiss into nothing.
-      kRouteRecap => const WhatChangedScreen(),
       kRouteRecovery => const ReadinessDetail(),
       kRouteSteps || kRouteMovement => const DayStepsDetail(),
       kRouteHealth => const HealthMonitorScreen(),

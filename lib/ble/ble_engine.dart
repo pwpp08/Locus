@@ -5276,6 +5276,12 @@ class BleEngine {
       FwUpdate.loadData,
       FwUpdate.verifyImage,
       FwUpdate.processImage,
+      // The reboot that restarts the strap into the committed image, sent once
+      // by the flash flow after a clean PROCESS_FW (see FirmwareFlashController
+      // .commit); straplab's reference flasher ends the same way. Still a
+      // dangerous opcode — reachable only under an active flash claim, never
+      // auto-sent (invariant 15).
+      Cmd.rebootStrap,
     }.contains(opcode)) {
       return null;
     }

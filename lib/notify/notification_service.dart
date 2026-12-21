@@ -590,12 +590,6 @@ class NotificationService {
       nextInstanceOf(tz.TZDateTime.now(tz.local), hour, minute,
           weekday: weekday);
 
-  /// The next [weekday] at [hour]:[minute] in local wall-clock time. For
-  /// arming the lookback as a ONE-SHOT: a `dayOfWeekAndTime` repeat would go on
-  /// re-firing the same week's finding every Sunday forever.
-  DateTime nextWeeklyInstant(int weekday, int hour, int minute) =>
-      _nextInstanceOf(hour, minute, weekday: weekday);
-
   /// The next [hour]:[minute] in local wall-clock time — today if it is still
   /// ahead, else tomorrow. For arming a slot whose BODY is about one specific
   /// day (the nightly sweep) as a one-shot; the caller checks which day it

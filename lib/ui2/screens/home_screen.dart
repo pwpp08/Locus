@@ -98,6 +98,7 @@ import 'sleep_planner.dart'
 import 'start_activity.dart';
 import 'strain_recovery_card.dart';
 import 'strength_trainer.dart';
+import 'sick_period.dart' show SickPeriodScreen;
 import 'stress_monitor.dart';
 import 'compare_metrics.dart';
 import 'trend_view.dart';
@@ -1339,6 +1340,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 go(c, const StrengthTrainerScreen());
               case PlusChoice.journal:
                 go(c, const JournalCompose());
+              case PlusChoice.sick:
+                go(c, const SickPeriodScreen());
             }
           });
         }),
