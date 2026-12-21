@@ -21,6 +21,7 @@ import '../trend_view.dart' show TrendViewScreen;
 import 'home_daily_cards.dart';
 import 'home_healthspan.dart';
 import 'home_weekly_story.dart' show markWeeklyStorySeen;
+import 'stood_out_card.dart' show StoodOutRows, stoodOutTrendId;
 import '../your_patterns.dart' show YourPatternsScreen;
 import '../locus_age.dart' show LocusAgeScreen;
 
@@ -269,7 +270,14 @@ class _DailyCardDeckState extends State<DailyCardDeck>
                         go(c, const YourPatternsScreen());
                         _throw(1, 0);
                       }
-                    : () => go(c, TrendViewScreen(initial: card.kind.trendId)),
+                    : () => go(
+                        c,
+                        TrendViewScreen(
+                            initial: switch (card.standouts) {
+                          [final first, ...] =>
+                            stoodOutTrendId(first.metric.key),
+                          _ => card.kind.trendId,
+                        })),
       );
       return Positioned.fill(
         key: ValueKey(card.kind),
@@ -386,6 +394,7 @@ class DailyCardFace extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final art = _artOf(card);
+    final rows = card.standouts;
     // Clamped like the tab labels: a badge that grew with the words would
     // sit on top of them.
     final badge = MediaQuery.withClampedTextScaling(
@@ -479,8 +488,10 @@ class DailyCardFace extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(
                 S.x5,
                 art?.pad ?? S.x5,
-                art?.right ?? S.x12 + S.x2,
-                art?.pad ?? S.x5,
+                // Rows run to the card's edge; only the words above them
+                // keep clear of the badge.
+                rows != null ? S.x5 : art?.right ?? S.x12 + S.x2,
+                rows != null ? S.x2 : art?.pad ?? S.x5,
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -488,7 +499,10 @@ class DailyCardFace extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  Row(
+                  Padding(
+                  padding: EdgeInsets.only(
+                      right: rows != null ? S.x12 + S.x2 - S.x5 : 0),
+                  child: Row(
                   children: [
                     Expanded(
                       child: Column(
@@ -511,6 +525,11 @@ class DailyCardFace extends StatelessWidget {
                     if (art != null) ...[SizedBox(width: art.gap), art.picture],
                   ],
                 ),
+                ),
+                  if (rows != null) ...[
+                    const SizedBox(height: S.x1),
+                    StoodOutRows(rows, open: onOpen != null),
+                  ],
                   if (card.kind == DailyCardKind.healthspan) ...[
                     const SizedBox(height: S.x3),
                     Row(children: [

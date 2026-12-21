@@ -45,7 +45,6 @@ import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
 import 'home/home_journal.dart' show HomeJournal;
 import 'home/illness_card.dart' show IllnessHomeCard;
-import 'home/stood_out_card.dart' show StoodOutCard;
 import '../../compute/stood_out.dart';
 import '../plans/plan_home_card.dart' show HomeMyPlan;
 import '../../state/ai_master.dart';
@@ -879,6 +878,16 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     // The deck and the energy reserve need the series but not each other.
     if (day == todayLabel()) {
       await Future.wait([readCards(), readEnergy(), readStandouts()]);
+      // What stood out joins the deck after the week's specials (Locus Age,
+      // the weekly story) and ahead of the day's own cards.
+      if (stoodOutDailyCard(standouts) case final so?) {
+        final lead = cards
+            .takeWhile((k) =>
+                k.kind == DailyCardKind.healthspan ||
+                k.kind == DailyCardKind.weeklyStory)
+            .length;
+        cards = [...cards.take(lead), so, ...cards.skip(lead)];
+      }
     }
     if (!mounted) return;
     unawaited(_refreshInsights(repo, day));
@@ -890,7 +899,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     _energy = energy;
     _energyMidnight = midnight;
     _cards = cards;
-    _standouts = standouts;
     _layers = layers;
     _spans = spans;
     _loader = loader;
@@ -1058,7 +1066,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   /// VO₂ max tile; null until the profile has an age.
   double? _vo2Target;
   List<DailyCard> _cards = const [];
-  List<StoodOut> _standouts = const [];
   Map<String, List<Map<String, double>>> _layers = const {};
   Map<String, ({double bed, double wake})>? _spans;
   TrendLoader? _loader;
@@ -1281,20 +1288,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         if (isToday && !_extrasPending) ...[
           // The Health and Stress Monitor cards live on the Health tab.
           DailyCardDeck(cards: _cards, day: todayLabel()),
-          if (_standouts.isNotEmpty) ...[
-            const SizedBox(height: S.x3),
-            StoodOutCard(
-              items: _standouts,
-              onOpen: (k) => go(
-                  c,
-                  TrendViewScreen(
-                      initial: switch (k) {
-                    'tst_min' => 'hvn_hours',
-                    'deep_min' || 'rem_min' => 'restorative_hours',
-                    final other => other,
-                  })),
-            ),
-          ],
         ],
         if (firstWeeks) ...[
           const _SectionHead('Welcome to Locus'),
