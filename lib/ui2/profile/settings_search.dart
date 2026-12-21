@@ -413,7 +413,6 @@ final List<SettingsEntry> kSettingsIndex = [
   for (final (t, k) in const [
     ('Health exceptions', 'anomaly alert'),
     ('Recovery ready', 'morning'),
-    ('Weekly lookback', 'recap summary'),
     ('Band alerts', 'battery disconnected'),
     ('Alarm not confirmed', ''),
     ('No-alarm check-in', ''),
