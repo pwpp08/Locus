@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../blocker/app_blocker.dart' show AppBlocker;
 import '../screens/heart_rate_settings.dart' show HeartRateSettingsScreen;
 import '../ui2.dart';
 import 'alarm.dart' show AlarmScreen;
@@ -224,12 +225,13 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const FindBandScreen(),
     keys: 'lost locate',
   ),
-  _page(
-    'App blocker',
-    _app,
-    () => const AppBlockerSettings(),
-    keys: 'block apps goal steps strain focus',
-  ),
+  if (AppBlocker.supported)
+    _page(
+      'App blocker',
+      _app,
+      () => const AppBlockerSettings(),
+      keys: 'block apps goal steps strain focus',
+    ),
   _page(
     'Double-tap',
     _dev,

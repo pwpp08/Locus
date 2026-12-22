@@ -982,7 +982,7 @@ const kHrBrands = <HrBrand>[
   (
     id: 'samsung',
     name: 'Samsung Galaxy',
-    line: 'Galaxy Watch & Galaxy Ring · Health Connect / Bluetooth HR'
+    line: 'Galaxy Watch & Galaxy Ring · Health app or Bluetooth HR'
   ),
   (id: 'oura', name: 'Oura Ring', line: 'Oura Ring · Read directly over Bluetooth'),
   (id: 'ultrahuman', name: 'Ultrahuman Ring', line: 'Ring Air · Read directly over Bluetooth'),

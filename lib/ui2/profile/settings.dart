@@ -1164,10 +1164,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                                         'extra. Without it any app on the phone '
                                         'could buzz your band.')
                                 : (l?.settingsBuzzFromShortcutIosBody ??
-                                    'This direction works on iOS: a shortcut you '
-                                        'run yourself can reach the app. What it '
-                                        'cannot do is run itself when the band '
-                                        'syncs.'),
+                                    'In the Shortcuts app, add Locus’s Buzz Band action to any shortcut or automation, or ask Siri to buzz your band. The band buzzes at once when it is connected.'),
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
                           if (android) ...[

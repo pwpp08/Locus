@@ -17,6 +17,7 @@
 // Nothing read here is stored or fed into any derived metric. It is a
 // side-by-side view and nothing else.
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -182,19 +183,40 @@ class HrAgreement {
   }
 }
 
+/// Sleep records joined into nights: a gap of over an hour starts a new one.
+/// For a store that keeps stages but no sessions (Apple Health).
+@visibleForTesting
+List<(DateTime, DateTime)> nightsOf(List<(DateTime, DateTime)> spans) {
+  final out = <(DateTime, DateTime)>[];
+  for (final s in [...spans]..sort((a, b) => a.$1.compareTo(b.$1))) {
+    if (out.isEmpty ||
+        s.$1.difference(out.last.$2) > const Duration(hours: 1)) {
+      out.add(s);
+    } else if (s.$2.isAfter(out.last.$2)) {
+      out.last = (out.last.$1, s.$2);
+    }
+  }
+  return out;
+}
+
 class WatchCompareReader {
   WatchCompareReader({Health? health}) : _health = health ?? Health();
 
   final Health _health;
 
-  static const List<HealthDataType> types = [
+  /// Apple Health has neither RMSSD (only SDNN, a different number) nor sleep
+  /// sessions, only stages.
+  static final List<HealthDataType> types = [
     HealthDataType.HEART_RATE,
     HealthDataType.RESTING_HEART_RATE,
-    HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+    if (!Platform.isIOS) HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
     HealthDataType.BLOOD_OXYGEN,
     HealthDataType.RESPIRATORY_RATE,
     HealthDataType.STEPS,
-    HealthDataType.SLEEP_SESSION,
+    if (Platform.isIOS)
+      HealthDataType.SLEEP_ASLEEP
+    else
+      HealthDataType.SLEEP_SESSION,
     HealthDataType.SLEEP_DEEP,
     HealthDataType.SLEEP_LIGHT,
     HealthDataType.SLEEP_REM,
@@ -280,27 +302,35 @@ class WatchCompareReader {
 
     final sessions = [
       for (final p in pts)
-        if (p.type == HealthDataType.SLEEP_SESSION) p,
-    ]..sort((a, b) => a.dateFrom.compareTo(b.dateFrom));
+        if (p.type == HealthDataType.SLEEP_SESSION) (p.dateFrom, p.dateTo),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
     const stageKeys = {
       HealthDataType.SLEEP_DEEP: 'deep',
       HealthDataType.SLEEP_LIGHT: 'light',
       HealthDataType.SLEEP_REM: 'rem',
       HealthDataType.SLEEP_AWAKE: 'awake',
     };
+    if (sessions.isEmpty) {
+      sessions.addAll(nightsOf([
+        for (final p in pts)
+          if (stageKeys.containsKey(p.type) ||
+              p.type == HealthDataType.SLEEP_ASLEEP)
+            (p.dateFrom, p.dateTo),
+      ]));
+    }
     final nights = <WatchNight>[];
-    for (final s in sessions) {
+    for (final (from, to) in sessions) {
       final mins = <String, int>{};
       for (final p in pts) {
         final key = stageKeys[p.type];
         if (key == null) continue;
-        if (p.dateTo.isBefore(s.dateFrom) || p.dateFrom.isAfter(s.dateTo)) {
+        if (p.dateTo.isBefore(from) || p.dateFrom.isAfter(to)) {
           continue;
         }
         mins[key] =
             (mins[key] ?? 0) + p.dateTo.difference(p.dateFrom).inMinutes;
       }
-      nights.add(WatchNight(start: s.dateFrom, end: s.dateTo, stageMin: mins));
+      nights.add(WatchNight(start: from, end: to, stageMin: mins));
     }
 
     return WatchWindow(

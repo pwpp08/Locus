@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../health/health_import_state.dart' show storeName;
 import '../../data/hormonal_store.dart';
 import '../../health/hc_cycle.dart';
 import '../../hormonal/cycle_model.dart' show dayKey;
@@ -80,7 +81,7 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
     final n = await importCycleFromHealthConnect();
     if (!mounted) return;
     setState(() => _imported = n == null
-        ? 'Locus may not read cycle data from Health Connect yet. Allow it '
+        ? 'Locus may not read cycle data from $storeName yet. Allow it '
             'there, then try again.'
         : n == 0
             ? 'Connected. No period days were found in the last four months.'
@@ -265,11 +266,11 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Spacer(),
-                Text('Connect to Health Connect',
+                Text('Connect to $storeName',
                     style: HI.q.copyWith(color: p.ink)),
                 const SizedBox(height: S.x2),
                 Text(
-                    'Connect your cycle tracking data from Health Connect to '
+                    'Connect your cycle tracking data from $storeName to '
                     'enhance your menstrual cycle insights.',
                     style: HI.body.copyWith(color: p.ink2)),
                 const SizedBox(height: S.x12 + S.x2),

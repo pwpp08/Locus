@@ -4,6 +4,14 @@
 // in `HealthDataPoint.sourceName` on Android; `sourceId` is empty there. The
 // importers store that raw string as the row's `source`, which keeps it a
 // stable key. This file turns it into a name for people, at display time only.
+//
+// HealthKit is the other way round: `sourceId` is the writer's bundle id and
+// `sourceName` what the app calls itself. [healthSourceKey] is the one key
+// that works for both.
+
+import 'dart:io' show Platform;
+
+import 'package:health/health.dart';
 
 /// Package -> what people call the app.
 const Map<String, String> kHealthAppNames = {
@@ -34,6 +42,46 @@ const Map<String, String> kHealthAppNames = {
   'com.peloton.callisto': 'Peloton',
 };
 
+/// What an app calls itself in Apple Health -> its Android package, so a ring
+/// or watch has the same key on both phones (kHcAppFor, saved device rows).
+const Map<String, String> _packageOfAppleName = {
+  'oura': 'com.ouraring.oura',
+  'connect': 'com.garmin.android.apps.connectmobile',
+  'garmin connect': 'com.garmin.android.apps.connectmobile',
+  'zepp': 'com.huami.watch.hmwatchmanager',
+  'zepp life': 'com.xiaomi.hm.health',
+  'ultrahuman': 'com.ultrahuman.android',
+  'fitbit': 'com.fitbit.FitbitMobile',
+  'google health': 'com.fitbit.FitbitMobile',
+  'google fit': 'com.google.android.apps.fitness',
+  'polar flow': 'fi.polar.polarflow',
+  'withings': 'com.withings.wiscale2',
+  'health mate': 'com.withings.wiscale2',
+  'coros': 'com.coros.coros',
+  'suunto': 'com.suunto.android',
+  'samsung health': 'com.sec.android.app.shealth',
+  'huawei health': 'com.huawei.health',
+  'mi fitness': 'com.xiaomi.wearable',
+  'strava': 'com.strava',
+  'whoop': 'com.whoop.android',
+};
+
+/// Names seen on Apple Health records whose app is not in the table above.
+final Map<String, String> _appleNames = {};
+
+/// The stable key of the app that wrote [p]: its package on Android; on iPhone
+/// the same package for an app we know, its bundle id for any other.
+String healthSourceKey(HealthDataPoint p, {bool? apple}) {
+  if (!(apple ?? Platform.isIOS)) return p.sourceName;
+  final known = _packageOfAppleName[p.sourceName.trim().toLowerCase()];
+  if (known != null) return known;
+  if (p.sourceId.isEmpty) return p.sourceName;
+  if (p.sourceName.trim().isNotEmpty) {
+    _appleNames[p.sourceId] = p.sourceName.trim();
+  }
+  return p.sourceId;
+}
+
 bool _looksLikePackage(String s) =>
     s.contains('.') && !s.contains(' ') && !s.endsWith('.');
 
@@ -43,7 +91,7 @@ bool _looksLikePackage(String s) =>
 String healthSourceName(String? raw) {
   final s = (raw ?? '').trim();
   if (s.isEmpty) return 'Unknown app';
-  final known = kHealthAppNames[s];
+  final known = kHealthAppNames[s] ?? _appleNames[s];
   if (known != null) return known;
   if (!_looksLikePackage(s)) return s;
   const skip = {

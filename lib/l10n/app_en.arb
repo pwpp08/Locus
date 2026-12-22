@@ -11167,7 +11167,7 @@
   "@settingsBuzzFromShortcutAndroidBody": {
     "description": "Section body on Android explaining how to trigger the band buzz"
   },
-  "settingsBuzzFromShortcutIosBody": "This direction works on iOS: a shortcut you run yourself can reach the app. What it cannot do is run itself when the band syncs.",
+  "settingsBuzzFromShortcutIosBody": "In the Shortcuts app, add Locus’s Buzz Band action to any shortcut or automation, or ask Siri to buzz your band. The band buzzes at once when it is connected.",
   "@settingsBuzzFromShortcutIosBody": {
     "description": "Section body on iOS explaining the inbound band-buzz endpoint"
   },

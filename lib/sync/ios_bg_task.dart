@@ -34,6 +34,7 @@ import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
 import '../ble/ios_ble_restore.dart';
 import '../data/local_repository_impl.dart';
+import '../health/hc_wearable.dart';
 import '../widget/widget_service.dart';
 import 'background_sync.dart';
 import 'headless_gate.dart';
@@ -84,6 +85,10 @@ class IosBgTask {
             debugPrint('[ios-bgtask] foreground pull failed (ignored): $e');
           }
         }
+        // Wearables read through Apple Health, before the derive that uses them
+        // (Android has its own worker for this, hc_background.dart). A locked
+        // phone refuses the read; the next wake picks it up.
+        await HcWearable.readAll();
         if (!syncOnly) {
           // Heavy derive pass (full sleep staging + 24h spectra, stale days).
           try {

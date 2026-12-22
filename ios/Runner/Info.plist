@@ -163,7 +163,7 @@
 	     step clause back into this string — it is review-visible, and it would
 	     be describing something the app no longer does. -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>Locus reads your height, weight, date of birth and sex to set up your profile; your resting heart rate so it has a starting baseline; any blood pressure, blood glucose or body temperature readings, so a device that is cleared to measure those can sit beside your own data with that device's name on it — never blended into a Locus number; and your workouts and their routes, so a run recorded by another app can be listed and drawn on a map here, named with the app that recorded it and never counted as one Locus measured. It also reads back its own recent samples so it never writes duplicates.</string>
+	<string>Locus reads your height, weight, date of birth and sex to set up your profile; your resting heart rate so it has a starting baseline; any blood pressure, blood glucose or body temperature readings, so a device that is cleared to measure those can sit beside your own data with that device's name on it — never blended into a Locus number; and your workouts and their routes, so a run recorded by another app can be listed and drawn on a map here, named with the app that recorded it and never counted as one Locus measured. It reads heart rate, sleep and steps that a ring or watch app you connect wrote, and period days when you choose to import your cycle. It also reads back its own recent samples so it never writes duplicates.</string>
 	<!-- REQUIRED, not optional: Apple documents that calling CoreMotion without
 	     this key CRASHES the app. See ios/Runner/AppDelegate.swift
 	     (PedometerBridge). -->

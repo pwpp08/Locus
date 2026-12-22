@@ -3,6 +3,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'blocker/app_blocker.dart';
 import 'telemetry/telemetry_service.dart';
 import 'ble/ios_ble_restore.dart';
 import 'notify/notification_service.dart';
@@ -135,6 +136,8 @@ Future<void> main() async {
   // background-sync/analyze isolate collision with AppState's own
   // persistent-connection background session. don't re-add this without
   // understanding why it was pulled first.
+  // iPhone: whether this build may block apps (Screen Time).
+  await _safeInit('AppBlocker', AppBlocker.init);
   // Cache SharedPreferences so UI screens can synchronously RESTORE saved
   // selections (tab, range toggles) in initState with no async flash.
   await _safeInit('Prefs', Prefs.ensureLoaded);

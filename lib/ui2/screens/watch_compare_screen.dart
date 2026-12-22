@@ -3,6 +3,7 @@
 // (see lib/health/watch_compare.dart) and are shown under that app's name; they
 // are never blended into anything the band measured.
 
+import '../../health/health_import_state.dart' show storeName;
 import '../../state/duration_format.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -207,11 +208,11 @@ class _WatchCompareScreenState extends State<WatchCompareScreen>
       const SizedBox(height: S.x4),
       if (_permitted == false)
         StatusCard(
-          'Health Connect access needed',
-          'Allow this app to read heart rate, sleep and steps in Health '
-              'Connect. The app your watch uses must also be set to sync there, '
+          '$storeName access needed',
+          'Allow this app to read heart rate, sleep and steps in '
+              '$storeName. The app your watch uses must also be set to sync there, '
               'in its own settings.',
-          fix: 'Open Health Connect',
+          fix: 'Open $storeName',
           onFix: _openHealthConnect,
           icon: LucideIcons.heartHandshake,
         )
@@ -222,7 +223,7 @@ class _WatchCompareScreenState extends State<WatchCompareScreen>
         )
       else if (_error != null)
         StatusCard(
-          'Could not read Health Connect',
+          'Could not read $storeName',
           _error!,
           fix: 'Retry',
           onFix: _load,
@@ -231,9 +232,9 @@ class _WatchCompareScreenState extends State<WatchCompareScreen>
       else if (_watch == null)
         StatusCard(
           'No other watch data for this day',
-          'Nothing from another app is in Health Connect for this day. In '
+          'Nothing from another app is in $storeName for this day. In '
               'the app your watch uses (Samsung Health, Google Health, Garmin '
-              'Connect), turn on Health Connect sync, then open it once so '
+              'Connect), turn on $storeName sync, then open it once so '
               'it pushes the latest data.',
           icon: LucideIcons.watch,
         )

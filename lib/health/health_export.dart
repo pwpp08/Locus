@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:url_launcher/url_launcher.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/series_codec.dart';
@@ -723,9 +724,14 @@ class HealthExporter {
 
   /// Open the Health Connect app / settings so the user can enable Locus's
   /// access manually — the reliable path when the in-app request dialog is locked
-  /// out. Android-only. API 34+ folds HC into system settings; older uses the HC
+  /// out. On iPhone, the Health app, whose Sharing tab holds the same switches.
+  /// API 34+ folds HC into system settings; older uses the HC
   /// app, so try the modern action first then fall back.
   Future<void> openSettings() async {
+    if (Platform.isIOS) {
+      await launchUrl(Uri.parse('x-apple-health://'));
+      return;
+    }
     if (!Platform.isAndroid) return;
     for (final action in const [
       'android.health.connect.action.HEALTH_HOME_SETTINGS',
