@@ -1817,6 +1817,22 @@ class LiveWorkoutState {
   /// when the first tick should already be allowed to ask.
   final WorkoutIdleWatch idleWatch;
 
+  /// The heart rate every [traceStepS] seconds of the session, null where
+  /// nothing arrived: the live screen's line, which a per-minute mean is too
+  /// coarse for. Drawn only, never scored, and not kept across a relaunch.
+  static const traceStepS = 3;
+  final List<int?> _trace = [];
+
+  /// The last ten minutes of [_trace], up to now, so a silent band leaves a
+  /// gap at the end rather than an old line at the edge.
+  List<double?> recentHr() {
+    final end = elapsed.inSeconds ~/ traceStepS + 1;
+    return [
+      for (var i = math.max(0, end - 600 ~/ traceStepS); i < end; i++)
+        i < _trace.length ? _trace[i]?.toDouble() : null,
+    ];
+  }
+
   /// Feed a live HR sample; updates the spike-suppressed [maxHrSeen], the
   /// per-minute accumulator behind strain, the per-bpm second counts behind
   /// calories, and both derived figures.
@@ -1828,6 +1844,11 @@ class LiveWorkoutState {
   /// filtered out of the stream it re-scores.
   void accrueHr(int hr) {
     if (hr <= 0) return;
+    final slot = elapsed.inSeconds ~/ traceStepS;
+    while (_trace.length <= slot) {
+      _trace.add(null);
+    }
+    _trace[slot] = hr;
     _hrPeak.add(hr);
     if (_hrPeak.max > maxHrSeen) maxHrSeen = _hrPeak.max;
 

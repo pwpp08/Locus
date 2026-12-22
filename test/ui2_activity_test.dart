@@ -156,6 +156,18 @@ class _StrainRepo extends LocalRepository {
 }
 
 
+/// The flag pauses, End & Save asks, Save ends. Timed pumps, not
+/// pumpAndSettle: a breath ring never settles.
+Future<void> _endAndSave(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel(RegExp('^Pause')));
+  await tester.pump();
+  await tester.tap(find.text('End & Save'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.text('SAVE'));
+  await tester.pump();
+}
+
 /// The strength logger's "⋯" sheet: swap, add, skip and the rest of what used
 /// to be chips and rows on the screen itself.
 /// One set on the redesigned logger: START SET opens it, FINISH SET logs the
@@ -1281,7 +1293,7 @@ void main() {
       // Live: two taps, two laps, two pool lengths.
       expect(find.text('2 laps · Free'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _endAndSave(tester);
       await tester.pumpAndSettle();
 
       // And the summary agrees. `lapSecs` used to hold the GAPS between taps,
@@ -1321,7 +1333,7 @@ void main() {
         await tester.tap(find.text('PREVIOUS'));
         await tester.pump();
       }
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _endAndSave(tester);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 

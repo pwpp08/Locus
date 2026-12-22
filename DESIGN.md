@@ -1103,6 +1103,18 @@ Laid out like the Sleep screen: the header on the LEFT (back chevron, the lounge
 - Progress reloads whenever the app's session ends (finished here, from the minimised bar, or from a saved workout), so its sets count in the volume and records at once.
 - Exercise photos from the bundled Free Exercise DB are cover-cropped thumbnails. A placeholder dumbbell tile stands in when there is no photo.
 
+### 14.8 Live activity (`activity/live.dart`, `LiveShell` + `LiveMeasured`, tokens `LVA`)
+
+Read off the reference (480 px = 393 pt). Every live screen but the strength one shares the header; route, journey, power and basic activities have the three pages.
+
+- **Header:** solid `dialStrain`, 81 under the status bar. Running: a white flag and the clock `HH:MM:SS` in `LVA.clock`, centred, one button that pauses; a set timer or a session's own line sits under it in `F.over`. The dim chevron on the left puts the screen away. Paused: `Discard` and `End & Save` side by side, over a 33 tall black bar with ▶ and the clock, which resumes.
+- **Dialog** (`_askLive`): a white card (radius 4, 353 wide at most) high on a near-black scrim: the title in black spaced caps, a grey body, CANCEL and the action as two outlined pills. Asked for End workout and Discard workout.
+- **Ground:** `LVA.ground`, slate to near-black, to the bottom edge. Three pages, swiped: Heart Rate, Activity Strain (opens here), Map (route activities). At the foot, the neighbours' names with a small arrow, and dots between.
+- **Activity Strain:** a ring 73.7 % of the width, stroke 6.3 %, the arc square-ended from `LVA.arcA` to `LVA.arcB`, a white tick at the strain target; inside, the label, the strain in `LVA.hero`, and `GOAL n`, or the level word, or the calibration countdown. Under it the heart rate in `LVA.value` and `ZoneKnobBar`: a 5 tall bar, an 11 white dot, zone names with the live one lit.
+- **Heart Rate:** a black disc 51 % of the width in a wide halo, with the reading and its zone in the zone's colour. The last ten minutes (`LiveFeed.hrTrace`, one point every 3 s) run across the full width over the disc, filled to the foot; a dropout longer than 15 s leaves a gap.
+- **Map:** `LiveMap` edge to edge, no gestures.
+- **Figures** (`_LiveStats`): three columns between hairlines, a dim icon over the label over the number in `LVA.value`; units in `LVA.unit`.
+
 ### 14.8a Live strength workout (`activity/live.dart`, `LiveStrength`)
 
 The whole session as exercise cards, each with its own set table. Sizes are the compact reference's.

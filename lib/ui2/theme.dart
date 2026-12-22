@@ -1156,6 +1156,79 @@ class F {
       style.copyWith(fontFamily: _n, fontFamilyFallback: _nb);
 }
 
+/// ── THE LIVE SCREEN ── read off its reference (480 px = 393 pt, so 1 pt =
+/// 1.22 px): the blue header, the three pages, the paused bar, the dialog.
+class LVA {
+  LVA._();
+
+  /// The page's ground, top to foot.
+  static const ground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [groundTop, Color(0xFF1B2428), Color(0xFF0F1317), Color(0xFF182022)],
+    stops: [0, .29, .66, 1],
+  );
+  static const groundTop = Color(0xFF2E3840);
+
+  /// The strain ring: its arc from the top round to its end, and its track.
+  static const arcA = Color(0xFF122B5B);
+  static const arcB = Color(0xFF0263AC);
+  static const track = Color(0xFF141A1D);
+
+  /// The heart-rate page's wide halo behind the black disc.
+  static const halo = Color(0x33101619);
+
+  /// Labels, stat icons and the names of the other pages.
+  static const soft = Color(0xFF969C9F);
+  static const icon = Color(0xFF606467);
+  static const rule = Color(0xFF32383B);
+
+  /// The dialog: white, black type, a grey body and a grey Cancel.
+  static const black = Color(0xFF000000);
+  static const card = Color(0xFFFFFFFF);
+  static const cardInk = Color(0xFF0B0D0E);
+  static const cardSoft = Color(0xFF7E8285);
+
+  /// The header under the status bar; the black bar at its foot when paused.
+  static const headH = 81.0;
+  static const pausedH = 33.0;
+  static const statH = 97.0;
+  static const barH = 5.0;
+  static const knob = 11.0;
+  static const line = 1.4;
+  static const statIcon = 28.0;
+  static const cardW = 353.0;
+  static const cardR = 4.0;
+  static const buttonH = 40.0;
+
+  static final clock = F.num(F.head).copyWith(
+      fontSize: 21, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: .3);
+  static final action = F.body.copyWith(
+      fontSize: 15, height: 1.2, fontWeight: FontWeight.w600);
+  static final title = F.caps.copyWith(
+      fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static final sub = F.caps.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static final hero = F.n64.copyWith(fontSize: 76, fontWeight: FontWeight.w700);
+  static final zone =
+      F.num(F.head).copyWith(fontSize: 17.5, fontWeight: FontWeight.w700);
+  static final zoneTick = F.num(F.over).copyWith(
+      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .1);
+  static final label = F.caps.copyWith(
+      fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1);
+  static final value = F.n34.copyWith(fontSize: 37, fontWeight: FontWeight.w700);
+  static final unit = F.num(F.head).copyWith(
+      fontSize: 19, height: 1, fontWeight: FontWeight.w700);
+  static final nav = F.body.copyWith(
+      fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w500);
+  static final cardTitle = F.caps.copyWith(
+      fontSize: 18.5, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: 1.9);
+  static final cardBody = F.body.copyWith(
+      fontSize: 15.5, height: 1.34, fontWeight: FontWeight.w500);
+  static final cardButton = F.caps.copyWith(
+      fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 1.3);
+}
+
 /// ── THE DIAL DETAIL SCREENS ── (Sleep, Recovery, Behavior Insights)
 ///
 /// Measured off the reference recordings (590 px across = 393 dp, so 1.5 px to

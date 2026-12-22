@@ -123,6 +123,7 @@ class LucideIcons {
   static const IconData database = base.LucideIcons.database300;
   static const IconData databaseBackup = base.LucideIcons.databaseBackup300;
   static const IconData databaseZap = base.LucideIcons.databaseZap300;
+  static const IconData save = base.LucideIcons.save300;
   static const IconData delete = base.LucideIcons.delete300;
   static const IconData dog = base.LucideIcons.dog300;
   static const IconData dot = base.LucideIcons.dot300;
