@@ -85,7 +85,7 @@ private struct ZoneTrack: View {
         var p = Path()
         p.move(to: CGPoint(x: x + line / 2, y: y))
         p.addLine(to: CGPoint(x: x + seg - line / 2, y: y))
-        c.stroke(p, with: .color(i == state.zone ? state.tint : track),
+        c.stroke(p, with: .color(state.hr != nil && i == state.zone ? state.tint : track),
                  style: StrokeStyle(lineWidth: line, lineCap: .round))
       }
       guard state.hr != nil else { return }

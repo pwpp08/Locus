@@ -96,15 +96,21 @@ final class Shots: XCTestCase {
   func test3Workout() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
     tap("Start a workout"); shot("menu", after: 1); labels("menu")
-    tap("Track a workout live")
+    tap("Track a workout live"); Thread.sleep(forTimeInterval: 2); tapExact("Walking")
     shot("start-1"); labels("start")
     // The page's title says the same: the button is at the foot.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.92)).tap()
     alerts(); shot("live-app", after: 5); labels("live")
-    island("run"); lock("run"); shot("run-lock-later", after: 15)
-    // End on the card: the app opens and asks.
-    let end = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'End'")).firstMatch
-    if end.waitForExistence(timeout: 3) { end.tap(); shot("run-end", after: 5); labels("run-end") } else { print("NOT FOUND End") }
+    island("run"); lock("run")
+    let allow = springboard.buttons["Allow"].firstMatch
+    if allow.waitForExistence(timeout: 3) { allow.tap() }; shot("run-lock-allowed", after: 2)
+    app.activate(); Thread.sleep(forTimeInterval: 3)
+    XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 2); press(0.5, 0.03, 1.2)
+    let end = any("End", in: springboard)
+    if end.waitForExistence(timeout: 3) { end.tap() } else { print("NOT FOUND End") }
+    shot("end-1", after: 5); labels("end-1")
+    for l in ["End & Save", "End workout", "Save"] { if tap(l, wait: 3) { shot("end-\(l.prefix(5))", after: 3); labels("end \(l)") } }
+    XCUIDevice.shared.press(.home); shot("after-end", after: 4)
   }
 
   func test4Strength() {
@@ -113,7 +119,10 @@ final class Shots: XCTestCase {
     shot("strength-1"); labels("strength-1")
     tap("Got it", wait: 2); tap("Quick start"); alerts(); shot("strength-2", after: 3); labels("strength-2")
     tap("Add exercise"); shot("strength-3", after: 3); labels("strength-3")
-    tap("Got it", wait: 2); tap("Bench Press"); shot("strength-4", after: 1); tap("Add (1)")
+    for _ in 0..<3 where any("Exercise Library").exists || any("NEXT").exists || any("Got it").exists {
+      if any("Got it").exists { tap("Got it") } else { tap("NEXT", wait: 1) }
+    }
+    tapExact("Ab Crunch Machine\nAb Crunch Machine"); shot("strength-4", after: 1); tap("Add (1)")
     shot("strength-5", after: 3); labels("strength-5")
     island("set")
     for l in ["One rep more", "More weight", "Complete Set"] {
