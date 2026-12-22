@@ -65,8 +65,8 @@ you were doing.
   background service, so the OS decides when sync tasks run. Android has no such limit.
 - Metrics are approximations based on published research. They are not medical-grade,
   not validated against a lab, and not a diagnosis.
-- Not on the App Store or Play Store yet. iOS is a public TestFlight beta; Android is an
-  APK from GitHub Releases.
+- Not on the App Store or Play Store yet. Android is an APK and iOS an IPA,
+  both from GitHub Releases.
 - WHOOP 5.0 and MG support is newer than 4.0's and has had less daily wear. Open an
   issue when something looks wrong.
 - Don't switch back and forth between this app and the device maker's app. A firmware

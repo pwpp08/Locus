@@ -1,6 +1,6 @@
 # iOS Installation
 
-This guide covers the iOS setup needed to build and run Edge from a public
+This guide covers the iOS setup needed to build and run Locus from a public
 checkout. The project uses widgets, Live Activities, and an App Group, so every
 developer needs Apple identifiers that belong to their own Apple Developer
 account.
@@ -30,14 +30,7 @@ cp .env.example .env
 flutter pub get
 ```
 
-Edit `.env` and set your backend URL:
-
-```text
-BACKEND_URL=https://your-backend.example
-```
-
-The app can ask for a backend URL during onboarding if no value is provided, but
-using `.env` keeps local builds repeatable.
+`.env` may stay as it is: Locus needs no server.
 
 ## Local iOS Signing Config
 
@@ -54,18 +47,18 @@ cp ios/Config/Signing.xcconfig.example ios/Config/Signing.xcconfig
 Edit `ios/Config/Signing.xcconfig`:
 
 ```text
-APP_BUNDLE_IDENTIFIER = com.yourname.openstrapEdge
+APP_BUNDLE_IDENTIFIER = com.yourname.locus
 APP_WIDGET_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).OpenStrapWidget
-APP_GROUP_IDENTIFIER = group.com.yourname.openstrap
+APP_GROUP_IDENTIFIER = group.com.yourname.locus
 APPLE_DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
 Default committed values live in `ios/Config/Signing.defaults.xcconfig`:
 
 ```text
-APP_BUNDLE_IDENTIFIER = com.example.openstrapEdge
+APP_BUNDLE_IDENTIFIER = wtf.openstrap.locus
 APP_WIDGET_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).OpenStrapWidget
-APP_GROUP_IDENTIFIER = group.com.example.openstrap
+APP_GROUP_IDENTIFIER = group.wtf.openstrap.locus
 APPLE_DEVELOPMENT_TEAM =
 ```
 
@@ -136,15 +129,21 @@ flutter run --release -d <device-id> --dart-define-from-file=.env
 it does not set a `MARKETING_VERSION` build setting at all — the marketing
 version comes solely from the `Info.plist` key above.
 
-The **`OpenStrapWidget`/`OpenStrapWidgetExtension`** and **`OpenStrapWatch Watch
-App`** targets are NOT wired to that mechanism — they don't include
-`Generated.xcconfig`, so those Flutter variables aren't available to them, and
-`MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` are hardcoded per-target in
-`project.pbxproj` instead. **Bump these by hand to match `pubspec.yaml`'s
-`version:` every time it changes** — App Store Connect validates that a host
-app's embedded extensions and companion Watch app carry compatible version
-numbers, so letting these drift is a real upload-time risk, not just cosmetic
-inconsistency.
+The widget extension, the Watch app and the app blocker's extensions take the same two
+values, because `Signing.defaults.xcconfig` includes `Generated.xcconfig`. Apple refuses an
+extension whose version is not the app's.
+
+## The app blocker (Screen Time)
+
+It needs Apple's Family Controls entitlement, which a free account cannot sign, so it is off
+by default and the app hides it. With a paid account add this to `Signing.xcconfig`:
+
+```text
+SCREEN_TIME = YES
+```
+
+Installing on your own phone works at once. Giving that build to other people also needs
+[Apple's approval](https://developer.apple.com/contact/request/family-controls-distribution).
 
 ## Debug Builds and Home-Screen Relaunch
 

@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/pwpp08/Locus/releases/latest"><img alt="Download for Android" src="https://img.shields.io/badge/Download-Android_APK-ffffff?style=for-the-badge&labelColor=0b0d0f"></a>
+  <a href="guides/IOS_SIDELOAD.md"><img alt="Install on an iPhone" src="https://img.shields.io/badge/Install-iPhone_IPA-ffffff?style=for-the-badge&labelColor=0b0d0f"></a>
   <a href="https://pwpp08.github.io/Locus/"><img alt="Website" src="https://img.shields.io/badge/Website-pwpp08.github.io%2FLocus-ffffff?style=for-the-badge&labelColor=0b0d0f"></a>
 </p>
 
@@ -97,6 +98,10 @@ pairing it with Locus.
 
 - [Development: build and run from source](docs/DEVELOPMENT.md)
 - [Features](docs/FEATURES.md)
+- [Install on an iPhone](guides/IOS_SIDELOAD.md)
+- [Build for iPhone yourself](guides/IOS_INSTALLATION.md)
+- [iPhone Shortcuts](guides/IOS_SHORTCUTS.md)
+- [Apple Watch](guides/WATCH_SETUP.md)
 - [AI coach](guides/AI_COACH.md)
 - [Tasker integration](guides/TASKER_INTEGRATION.md)
 - [Buzz meanings](guides/BUZZ_MEANINGS.md)
