@@ -130,7 +130,7 @@ class _DialScaffoldState extends State<DialScaffold> {
   @override
   Widget build(BuildContext c) {
     final page = Stack(children: [
-          const Positioned.fill(child: DecoratedBox(decoration: kDialGround)),
+          const Positioned.fill(child: PageGround(decoration: kDialGround)),
           ?widget.backdrop,
           if (widget.band)
             Positioned(
@@ -138,7 +138,7 @@ class _DialScaffoldState extends State<DialScaffold> {
               right: 0,
               top: 0,
               height: MediaQuery.paddingOf(c).top + widget.barHeight,
-              child: const ColoredBox(color: DC.bgTop),
+              child: PageGround.flat(DC.bgTop),
             ),
           SafeArea(
             bottom: false,

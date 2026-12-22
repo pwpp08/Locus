@@ -548,8 +548,8 @@ Future<bool> showHiConfirm(
     transitionDuration: motion(c, Motion.base),
     pageBuilder: (d, _, _) {
       final p = P.of(d);
-      return Center(
-        child: Padding(
+      return CardColumn(
+        child: Center(child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: S.x10 - S.x1),
           child: Material(
             color: HI.dialog,
@@ -600,7 +600,7 @@ Future<bool> showHiConfirm(
               ]),
             ),
           ),
-        ),
+        )),
       );
     },
     transitionBuilder: (_, a, _, child) => FadeTransition(

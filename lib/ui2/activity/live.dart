@@ -45,6 +45,7 @@ import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../theme.dart';
+import '../wide.dart';
 import '../sheet_parts.dart' show IconActionSheet, showCardDialog, CardDialog, CardButton;
 import 'catalogue.dart';
 import 'live_map.dart';
@@ -923,8 +924,8 @@ class LiveShellState extends State<LiveShell> {
             child: Icon(i, size: I.md, color: solid ? C.dialStrain : C.white),
           ),
         );
-    return ColoredBox(
-      color: C.dialStrain,
+    return PageGround(
+      decoration: const BoxDecoration(color: C.dialStrain),
       child: Padding(
         padding: EdgeInsets.fromLTRB(S.x2, top + S.x1, S.x4, S.x4),
         child: Column(children: [
@@ -1585,8 +1586,8 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
     final tabs = ['ACTIVITY STRAIN', 'HEART RATE', if (map) 'MAP'];
     final i = _tab.clamp(0, tabs.length - 1);
     return Column(children: [
-      ColoredBox(
-        color: p.card,
+      PageGround(
+        decoration: BoxDecoration(color: p.card),
         child: Row(children: [
           for (var k = 0; k < tabs.length; k++)
             Expanded(
@@ -1772,7 +1773,10 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
     return Column(children: [
       Expanded(
         child: Stack(fit: StackFit.expand, children: [
-          LiveMap(route: f.routeGeo),
+          PageBleed(
+            behind: LiveMap(route: f.routeGeo),
+            child: const SizedBox.expand(),
+          ),
           if (!f.gpsActive)
             Positioned(
               left: S.x4,

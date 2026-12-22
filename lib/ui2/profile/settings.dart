@@ -493,7 +493,7 @@ Widget settingsPage(BuildContext c, String title, List<Widget> children) =>
 /// The settings pages' ground: [ST.ground], under a safe area.
 Widget settingsGround(BuildContext c, Widget child) {
   return Scaffold(
-    body: DecoratedBox(
+    body: PageGround(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topCenter,

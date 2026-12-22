@@ -4,6 +4,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../ui2/wide.dart' show WidePageRoute;
+
 /// The route every screen is pushed with.
 ///
 /// NAVIGATION CONTRACT — this MUST stay a [MaterialPageRoute] (or another
@@ -18,12 +20,18 @@ import 'package:flutter/material.dart';
 /// falls back to a generic `MaterialPageRoute<...>` label, which isn't useful
 /// for figuring out which screen a report actually happened on. Pass the
 /// destination screen's name at each call site.
+/// [wide]: the page takes the whole window on a tablet too, instead of the
+/// centred column every other page is (ui2/wide.dart).
 PageRoute<T> themedRoute<T>(
   WidgetBuilder builder, {
   bool fullscreenDialog = false,
+  bool wide = false,
   String? name,
-}) => MaterialPageRoute<T>(
-  fullscreenDialog: fullscreenDialog,
-  settings: RouteSettings(name: name),
-  builder: builder,
-);
+}) => wide
+    ? WidePageRoute<T>(
+        settings: RouteSettings(name: name), builder: builder)
+    : MaterialPageRoute<T>(
+        fullscreenDialog: fullscreenDialog,
+        settings: RouteSettings(name: name),
+        builder: builder,
+      );

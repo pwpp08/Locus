@@ -400,7 +400,7 @@ class _StravaScreenState extends State<StravaScreen> {
     final bottom = MediaQuery.paddingOf(c).bottom;
     return Scaffold(
       backgroundColor: DC.bgFoot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -823,7 +823,7 @@ class _StravaActivitiesScreenState extends State<StravaActivitiesScreen> {
         ?_all.where((a) => activityKeyOf(a.name) == k).firstOrNull,
     ].where(match).toList();
     final az = _all.where(match).toList();
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: DC.bgFoot,
       body: SafeArea(
         bottom: false,

@@ -600,7 +600,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     final lift = d != null && d.strength.sets.isNotEmpty;
     final tab = lift ? _tab : 1;
     return Scaffold(
-      body: DecoratedBox(
+      body: PageGround(
         // The page ground: lighter slate at the top, settling into the dark
         // by the chart and staying there.
         decoration: BoxDecoration(
@@ -1842,7 +1842,7 @@ class _AllSets extends StatelessWidget {
         ? 'Bodyweight'
         : '${_trim(kg * k)} ${imperial ? 'lb' : 'kg'}';
     return Scaffold(
-      body: DecoratedBox(
+      body: PageGround(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

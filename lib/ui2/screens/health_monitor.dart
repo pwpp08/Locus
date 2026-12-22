@@ -44,7 +44,12 @@ import 'calibration.dart' show CalibrationStrip, Milestone;
 import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart';
 import 'trend_view.dart'
-    show TrendViewScreen, kSkinTempTrend, trendMetricOf;
+    show
+        TrendLoader,
+        TrendViewScreen,
+        kSkinTempTrend,
+        realSkinTempNights,
+        trendMetricOf;
 
 /// The usual range, whether the reading is flagged, and where flagging starts
 /// (null when the range has no such edge: blood oxygen's fixed 95 %).
@@ -132,7 +137,15 @@ class _MonitorData {
     // flagged (whoopMonitorReading); just outside the middle half stays green.
     Future<_Range?> rangeOf(String key, double? v, {required bool harmfulUp}) async {
       if (v == null) return null;
-      final stored = seriesOf(await repo.getChart(key));
+      final loader = TrendLoader(repo);
+      final stored = key == kSkinTempTrend.id
+          // Never against nights that hold no temperature.
+          ? [
+              ...realSkinTempNights(await loader.series(key),
+                      await loader.series('skin_temp_adc'))
+                  .values,
+            ]
+          : seriesOf(await repo.getChart(key));
       if (stored.isEmpty) return null;
       final prior = stored.sublist(0, stored.length - 1);
       final r = whoopMonitorReading(v, prior, harmfulUp: harmfulUp);
@@ -469,7 +482,7 @@ class _HealthMonitorScreenState extends State<HealthMonitorScreen> {
         body: CoachHere(
           topic: () => null,
           screen: 'Health monitor',
-          child: DecoratedBox(
+          child: PageGround(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -704,6 +717,7 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
           child: RepaintBoundary(
             child: CustomPaint(
               painter: _GridPaint(
+                fadeEnds: insetPage(c) || twoPane(c),
                 trace: hr == null ? const [] : trace,
                 clock: _clock,
                 live: moving,
@@ -863,7 +877,13 @@ class _GridPaint extends CustomPainter {
   final List<int> trace;
   final _Clock clock;
   final bool live;
-  _GridPaint({required this.trace, required this.clock, required this.live})
+  /// The grid's ends fade out: on a wide window it stops short of the edge.
+  final bool fadeEnds;
+  _GridPaint(
+      {required this.trace,
+      required this.clock,
+      required this.live,
+      this.fadeEnds = false})
       : super(repaint: clock);
 
   /// Readings across the line, and the most a reading moves it.
@@ -874,7 +894,17 @@ class _GridPaint extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final grid = Paint()
-      ..color = HM.grid
+      // A shader is drawn through the colour's own alpha: solid under one.
+      ..color = fadeEnds ? C.white : HM.grid
+      ..shader = fadeEnds
+          ? LinearGradient(colors: [
+              HM.grid.withValues(alpha: 0),
+              HM.grid,
+              HM.grid,
+              HM.grid.withValues(alpha: 0),
+            ], stops: const [0, .12, .88, 1])
+              .createShader(Rect.fromLTWH(0, 0, size.width, 1))
+          : null
       ..strokeWidth = S.hair;
     for (var x = 0.0; x <= w; x += _cell) {
       canvas.drawLine(Offset(x, _gridTop), Offset(x, _gridBottom), grid);
@@ -956,6 +986,7 @@ class _GridPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPaint old) =>
+      old.fadeEnds != fadeEnds ||
       !identical(old.trace, trace) || old.live != live || old.clock != clock;
 }
 
@@ -1135,7 +1166,7 @@ Future<void> _showVitalCard(BuildContext c, _Vital v) => showGeneralDialog<void>
           child: child,
         ),
       ),
-      pageBuilder: (dc, _, _) => _VitalCard(v),
+      pageBuilder: (dc, _, _) => CardColumn(max: 480, child: _VitalCard(v)),
     );
 
 class _VitalCard extends StatelessWidget {

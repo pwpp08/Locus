@@ -9100,8 +9100,9 @@ class LocalDb {
 
   /// Per served day, the day-bundle figures Trend View charts that have no
   /// `metric_series` key: waking heart-rate-zone minutes (`zones`, a JSON
-  /// object z1..z5), the day's mean heart rate (`hr_stats.avg`) and the
-  /// night's time in bed (`sleep.window.value.spt_sec`). Pulled with
+  /// object z1..z5), the day's mean heart rate (`hr_stats.avg`), the
+  /// night's time in bed (`sleep.window.value.spt_sec`) and its skin
+  /// temperature in °C from usual (`scalars.skin_temp_dev_c`). Pulled with
   /// json_extract, so a six-month view never decodes whole bundles on the UI
   /// isolate. A figure the day did not produce is NULL.
   static Future<List<Map<String, Object?>>> dayTrendFigures() async {
@@ -9111,7 +9112,8 @@ class LocalDb {
       "json_extract(r.payload_json, '\$.zones') AS zones, "
       "json_extract(r.payload_json, '\$.hr_stats.avg') AS hr_avg, "
       "json_extract(r.payload_json, '\$.hr_stats.max') AS hr_max, "
-      "json_extract(r.payload_json, '\$.sleep.window.value.spt_sec') AS spt_sec "
+      "json_extract(r.payload_json, '\$.sleep.window.value.spt_sec') AS spt_sec, "
+      "json_extract(r.payload_json, '\$.scalars.skin_temp_dev_c') AS skin_dev_c "
       'FROM day_result r $_servedDayJoin '
       'WHERE json_valid(r.payload_json) ORDER BY r.day_id',
     );

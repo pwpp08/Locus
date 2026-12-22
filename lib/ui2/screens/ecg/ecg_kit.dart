@@ -272,7 +272,7 @@ class EcgPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
     backgroundColor: EG.foot,
-    body: DecoratedBox(
+    body: PageGround(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,

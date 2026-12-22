@@ -323,12 +323,16 @@ class _Gate extends StatelessWidget {
         final Widget resolved = switch (route) {
           // Plain background for the instant AppState is still initializing.
           AppRoute.loading => const _Loading(),
-          AppRoute.failed => const _InitFailed(),
-          AppRoute.welcome => const SetupFlow(),
-          AppRoute.pairing => DevicePickerScreen(
-              onSkip: () => OnboardingBypass.mark(OnboardingBypass.kPairing)),
-          AppRoute.profile => ProfileSetupScreen(
-              onDone: () => OnboardingBypass.mark(OnboardingBypass.kProfile)),
+          AppRoute.failed => const PageColumn(child: _InitFailed()),
+          AppRoute.welcome => const PageColumn(child: SetupFlow()),
+          AppRoute.pairing => PageColumn(
+              child: DevicePickerScreen(
+                  onSkip: () =>
+                      OnboardingBypass.mark(OnboardingBypass.kPairing))),
+          AppRoute.profile => PageColumn(
+              child: ProfileSetupScreen(
+                  onDone: () =>
+                      OnboardingBypass.mark(OnboardingBypass.kProfile))),
           AppRoute.shell => const _Shell(),
         };
         // No logo cover: the app opens straight on its page; while init runs

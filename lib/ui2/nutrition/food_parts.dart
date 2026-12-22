@@ -385,7 +385,7 @@ class FoodPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final h = MediaQuery.sizeOf(c).height;
-    return DecoratedBox(
+    return PageGround(
       decoration: BoxDecoration(
         color: HT.foot,
         gradient: LinearGradient(

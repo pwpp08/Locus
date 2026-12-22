@@ -759,7 +759,7 @@ class UpdateNoticeCard extends StatelessWidget {
           width: S.x2,
           height: S.x2,
           decoration:
-              const BoxDecoration(color: C.dialStrain, shape: BoxShape.circle),
+              const BoxDecoration(color: C.recGreen, shape: BoxShape.circle),
         ),
         const SizedBox(width: S.x3),
         Expanded(
@@ -935,7 +935,7 @@ class ProfileHomeView extends StatelessWidget {
     // screen: the settings ground runs up behind the status bar, as on the
     // reference. The pushed screen brings its own.
     if (tab) {
-      return DecoratedBox(
+      return PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

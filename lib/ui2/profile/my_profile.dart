@@ -154,7 +154,8 @@ class ProfileGround extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) => Positioned.fill(
-        child: ColoredBox(
+        child: PageBleed(
+          behind: ColoredBox(
           color: PF.page,
           child: Align(
             alignment: Alignment.topCenter,
@@ -175,6 +176,8 @@ class ProfileGround extends StatelessWidget {
               ),
             ),
           ),
+          ),
+          child: const SizedBox.expand(),
         ),
       );
 }

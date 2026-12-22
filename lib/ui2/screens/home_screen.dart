@@ -131,7 +131,8 @@ const pad = EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16 + S.x8);
 
 /// Push a detail screen.
 void go(BuildContext c, Widget w) => Navigator.of(c)
-    .push(themedRoute((_) => w, name: w.runtimeType.toString()));
+    .push(themedRoute((_) => w,
+        name: w.runtimeType.toString(), wide: w is DayHeartScreen));
 
 /// The repo, or null when there is no AppState above us.
 LocalRepository? repoOf(BuildContext c) {
@@ -1247,6 +1248,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       if (rebuilt != null) ...[rebuilt, const SizedBox(height: S.x3)],
       const SizedBox(height: S.x2 + S.half),
 
+      const PaneMark.start(),
       if (isToday) const IllnessHomeCard(),
       if (!bare && isToday)
         if (_phaseStatusCard(
@@ -1518,6 +1520,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         ),
       ],
 
+      const PaneMark.split(),
       // My Plan sits above the dashboard, as the reference's does.
       const HideableSection(HomeSection.plan, gap: 0, child: HomeMyPlan()),
 
@@ -1732,7 +1735,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                 opacity: bar,
                 child: Transform.translate(
                   offset: Offset(0, -(1 - bar) * S.x2),
-                  child: DecoratedBox(
+                  child: PageGround(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -1879,7 +1882,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           PullToRefresh(onRefresh: _pullToSync),
           SliverPadding(
             padding: padding,
-            sliver: SliverList(delegate: SliverChildListDelegate(children)),
+            sliver: SliverList(
+                delegate: SliverChildListDelegate(panes(context, children))),
           ),
         ],
       );

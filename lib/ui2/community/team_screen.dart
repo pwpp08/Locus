@@ -142,8 +142,8 @@ class _TeamScreenState extends State<TeamScreen> {
       _Tab.strain || _Tab.recovery || _Tab.sleep => _boardInk,
       _ => p.ink,
     };
-    return Scaffold(
-      backgroundColor: info ? null : TB.page,
+    return FlatScaffold(
+      backgroundColor: info ? const Color(0x00000000) : TB.page,
       body: Stack(children: [
         Positioned.fill(
           child: info

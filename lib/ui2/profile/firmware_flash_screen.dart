@@ -156,7 +156,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
     // Connection, sync and battery state gate the Send button; the controller
     // does not hear about those, the app state does.
     c.watch<AppState>();
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [

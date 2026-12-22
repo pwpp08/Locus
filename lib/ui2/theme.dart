@@ -29,6 +29,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'wide.dart';
+
 /// ── COLOUR ────────────────────────────────────────────────────────────────
 ///
 /// Raw pigment. These are *not* safe to paint text with directly — most of
@@ -3335,6 +3337,9 @@ class S {
   /// The floating tab bar's height.
   static const navBar = 64.0;
 
+  /// The widest it gets, on a tablet or an unfolded foldable.
+  static const navBarMax = 480.0;
+
   /// Bottom padding for a tab's scroll view so its last row clears the
   /// floating bar: the bar, its gap above the safe area, and air above it.
   /// A function, not a constant — the safe area is the phone's.
@@ -3548,7 +3553,11 @@ class _Gated extends PageTransitionsBuilder {
       Animation<double> animation, Animation<double> secondary, Widget child) {
     // The backdrop travels with the page (inside the transition), so a push
     // slides a whole page, ground and all, over the old one.
-    final page = _PageBackdrop(child: child);
+    // On a wide window the page is a centred column over it (wide.dart). The
+    // app's root lays its own out: the tabs share the window with the bar.
+    final whole = route is WidePageRoute ||
+        route.settings.name == Navigator.defaultRouteName;
+    final page = _PageBackdrop(child: whole ? child : PageColumn(child: child));
     if (!Motion.enabled(c)) return page;
     return inner.buildTransitions(route, c, animation, secondary, page);
   }
@@ -3685,6 +3694,7 @@ ThemeData buildTheme() {
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.card,
       modalBackgroundColor: p.card,
+      constraints: const BoxConstraints(maxWidth: kPageWidth),
       surfaceTintColor: const Color(0x00000000),
       shape: const RoundedRectangleBorder(borderRadius: sheetTop),
       dragHandleColor: p.line,

@@ -16,7 +16,7 @@ class StrengthInfoScreen extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: ListView(

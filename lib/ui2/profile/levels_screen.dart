@@ -78,12 +78,12 @@ class _LevelsScreenState extends State<LevelsScreen> {
   @override
   Widget build(BuildContext c) {
     final stand = LevelStanding(widget.recoveries ?? _loaded ?? 0);
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: LV.grid,
       body: Column(
         children: [
-          ColoredBox(
-            color: LV.hero,
+          PageGround(
+            decoration: const BoxDecoration(color: LV.hero),
             child: SafeArea(
               bottom: false,
               child: SizedBox(

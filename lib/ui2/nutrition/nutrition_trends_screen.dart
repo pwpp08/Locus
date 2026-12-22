@@ -43,7 +43,7 @@ Widget nutritionPage(BuildContext c, Widget child) {
   final h = MediaQuery.sizeOf(c).height;
   return Scaffold(
     backgroundColor: HT.foot,
-    body: DecoratedBox(
+    body: PageGround(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,

@@ -91,11 +91,27 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
 
   DateTime get _now => widget.now ?? DateTime.now();
 
+  bool _turned = false;
+
+  /// A phone is turned on its side for the chart; a tablet or an unfolded
+  /// foldable has the width whichever way it is held.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final turn = !bigScreen(context);
+    if (turn == _turned) return;
+    _turned = turn;
+    SystemChrome.setPreferredOrientations(turn
+        ? const [
+            DeviceOrientation.landscapeLeft,
+            DeviceOrientation.landscapeRight
+          ]
+        : const []);
+  }
+
   @override
   void initState() {
     super.initState();
-    SystemChrome.setPreferredOrientations(
-        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     final d = DateTime.tryParse(widget.day) ?? _now;
     final dayStart = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
     final dayEnd =

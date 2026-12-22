@@ -53,6 +53,12 @@ edit, and GPX export.
   window that catches you in light sleep
 - Languages: English, German, Spanish, French, Hindi, Russian and Chinese
 
+## Tablets and foldables
+
+Every screen fits a tablet, an unfolded foldable and a phone on its side; Home and
+Health use two columns where there is room. Folding or turning the device keeps what
+you were doing.
+
 ## Known limits
 
 - iOS background sync is best-effort. Apple doesn't give third-party apps a real

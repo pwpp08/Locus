@@ -24,7 +24,7 @@ class FlowWelcomeView extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
         backgroundColor: OV.foot,
-        body: DecoratedBox(
+        body: PageGround(
           decoration: OV.ground,
           child: SafeArea(
             child: Padding(
@@ -1227,7 +1227,7 @@ class FlowConnectingView extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
         backgroundColor: OV.foot,
-        body: DecoratedBox(
+        body: PageGround(
           decoration: OV.ground,
           child: SafeArea(
             child: Column(children: [

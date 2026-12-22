@@ -207,7 +207,7 @@ class _StrengthTrainerScreenState extends State<StrengthTrainerScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Scaffold(
-      body: DecoratedBox(
+      body: PageGround(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

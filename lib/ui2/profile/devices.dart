@@ -2729,7 +2729,7 @@ class DeviceDetailView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: DS.foot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

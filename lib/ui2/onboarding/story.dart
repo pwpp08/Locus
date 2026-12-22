@@ -54,7 +54,7 @@ class _FlowStoryViewState extends State<FlowStoryView> {
     final last = _page == _pages - 1;
     return Scaffold(
       backgroundColor: OV.foot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: OV.ground,
         child: SafeArea(
           child: Column(children: [

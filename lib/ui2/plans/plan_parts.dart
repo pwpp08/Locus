@@ -100,7 +100,7 @@ class PlanPage extends StatelessWidget {
       body: Stack(
         children: [
           const Positioned.fill(
-            child: DecoratedBox(
+            child: PageGround(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,

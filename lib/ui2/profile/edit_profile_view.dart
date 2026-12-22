@@ -218,7 +218,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     final imperial = _u.isImperial;
     return Scaffold(
       backgroundColor: PF.editFoot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

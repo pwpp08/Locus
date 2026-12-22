@@ -83,6 +83,10 @@ class _Repo extends LocalRepository {
 
 /// A gen5 night: skin temperature shown in °C, its range held in SD.
 class _SkinRepo extends _Repo {
+  /// Leading nights whose stored mean is the pre-v126 count, no temperature.
+  final int oldNights;
+  _SkinRepo({this.oldNights = 0});
+
   @override
   Future<Map<String, dynamic>> getToday() async => {
         ...await super.getToday(),
@@ -94,9 +98,12 @@ class _SkinRepo extends _Repo {
   @override
   Future<Map<String, dynamic>> getChart(String metric,
           {int? from, int? to, Set<String> signals = const {}}) async =>
-      metric == 'skin_temp'
-          ? _chart(_nights(0, .8, .2))
-          : super.getChart(metric, from: from, to: to, signals: signals);
+      switch (metric) {
+        'skin_temp' => _chart(_nights(0, .8, .2)),
+        'skin_temp_adc' =>
+          _chart([for (var i = 0; i < 21; i++) i < oldNights ? 805 : 3450]),
+        _ => super.getChart(metric, from: from, to: to, signals: signals),
+      };
 }
 
 String _range(List<double> s, {required bool up, int places = 0}) {
@@ -224,6 +231,20 @@ void main() {
     expect(find.text('°C'), findsOneWidget);
     expect(find.text('within usual range'), findsOneWidget);
     expect(find.textContaining('SD'), findsNothing);
+  });
+
+  testWidgets('skin temperature is never held against old-unit nights',
+      (t) async {
+    // 20 nights before tonight: 14 real ones make a range, 13 do not.
+    for (final (old, ranged) in [(6, true), (7, false)]) {
+      final app = AppState.forTesting()..repo = _SkinRepo(oldNights: old);
+      addTearDown(app.dispose);
+      await t.pumpWidget(const SizedBox());
+      await _pump(t, app);
+      expect(find.text('+0.5'), findsOneWidget);
+      expect(find.text('within usual range'),
+          ranged ? findsOneWidget : findsNothing);
+    }
   });
 
   testWidgets('no live beat: the last recorded rate, labelled, and a still heart',

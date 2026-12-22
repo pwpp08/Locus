@@ -663,7 +663,7 @@ class _JournalComposeState extends State<JournalCompose> {
       },
       child: Scaffold(
         backgroundColor: JC.foot,
-        body: AnimatedContainer(
+        body: PageGround(
           // Today is warm; any other day is violet. The page cross-fades.
           duration: motion(c, Motion.slow),
           decoration: BoxDecoration(

@@ -469,12 +469,14 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
     final headH = inset.top + _kHead;
     const button = 54.0;
     final barH = button + S.x5 + S.x4 + inset.bottom;
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: _kGround,
       body: Stack(
         children: [
           Positioned.fill(
             child: SingleChildScrollView(
+              // The ground runs wider than the page on a tablet.
+              clipBehavior: Clip.none,
               padding: EdgeInsets.only(bottom: barH + S.x4),
               child: Stack(
                 children: [
@@ -484,9 +486,12 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
                     right: 0,
                     top: 0,
                     height: headH + (map ? 96 : 40),
-                    child: map
-                        ? _MapGround(here: _here)
-                        : _GridGround(centerY: inset.top + 192),
+                    child: PageBleed(
+                      behind: map
+                          ? _MapGround(here: _here)
+                          : _GridGround(centerY: inset.top + 192),
+                      child: const SizedBox.expand(),
+                    ),
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

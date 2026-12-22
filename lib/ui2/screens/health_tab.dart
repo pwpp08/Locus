@@ -266,7 +266,10 @@ class HealthTabView extends StatelessWidget {
   Widget build(BuildContext c) {
     final d = data;
     final h = MediaQuery.sizeOf(c).height;
-    return DecoratedBox(
+    Widget inset(Widget w) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: S.x4 - S.hair),
+        child: w);
+    return PageGround(
       decoration: BoxDecoration(
         color: HT.foot,
         gradient: LinearGradient(
@@ -287,55 +290,52 @@ class HealthTabView extends StatelessWidget {
           padding: EdgeInsets.only(
               bottom: S.navClear(c) +
                   (_aiAboveBar() ? AiButtonPrefs.side + S.x3 : 0)),
-          children: [
+          children: panes(c, gap: 0, [
             SizedBox(
               height: S.x12,
               child: Center(
                 child: Text('HEALTH', style: HM.title.copyWith(color: DC.pure)),
               ),
             ),
+            const PaneMark.start(),
             heart ?? const HealthHeartRate(),
             const SizedBox(height: S.x5),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: S.x4 - S.hair),
-              child: Column(children: [
-                LocusAgeCard(now: d.age, lastWeek: d.lastWeek, onTap: onAge),
-                const SizedBox(height: S.x4),
-                HealthMonitorCard(vitals: d.vitals, onTap: onHealth),
-                const SizedBox(height: S.x4),
-                if (heartScreener != null) ...[
-                  heartScreener!,
-                  const SizedBox(height: S.x4),
-                ],
-                StressCard(data: d.stress, onTap: onStress),
-                const SizedBox(height: S.x4),
-                JournalCard(week: d.journal, onTap: onJournal),
-                const SizedBox(height: S.x4),
-                if (hormonal) const HormonalHealthCards(),
-                _Card(
-                  'YOUR PATTERNS',
-                  'Your patterns: your weekdays, your body clock and when you train',
-                  onPatterns,
-                  Padding(
-                    padding: const EdgeInsets.only(top: S.x2),
-                    child: Text(
-                      'Your weekdays, your body clock and when you train, '
-                      'read from your own last 12 weeks.',
-                      style: F.dBody.copyWith(color: DC.ink2),
-                    ),
-                  ),
-                  review: true,
+            inset(LocusAgeCard(now: d.age, lastWeek: d.lastWeek, onTap: onAge)),
+            const SizedBox(height: S.x4),
+            inset(HealthMonitorCard(vitals: d.vitals, onTap: onHealth)),
+            const SizedBox(height: S.x4),
+            const PaneMark.split(),
+            if (heartScreener != null) ...[
+              inset(heartScreener!),
+              const SizedBox(height: S.x4),
+            ],
+            inset(StressCard(data: d.stress, onTap: onStress)),
+            const SizedBox(height: S.x4),
+            inset(JournalCard(week: d.journal, onTap: onJournal)),
+            const SizedBox(height: S.x4),
+            if (hormonal) inset(const HormonalHealthCards()),
+            inset(_Card(
+              'YOUR PATTERNS',
+              'Your patterns: your weekdays, your body clock and when you train',
+              onPatterns,
+              Padding(
+                padding: const EdgeInsets.only(top: S.x2),
+                child: Text(
+                  'Your weekdays, your body clock and when you train, '
+                  'read from your own last 12 weeks.',
+                  style: F.dBody.copyWith(color: DC.ink2),
                 ),
-                if (heartScreener != null) ...[
-                  const SizedBox(height: S.x5),
-                  Text(
-                    AppLocalizations.of(c)?.ecgHealthDisclaimer ?? '',
-                    style: F.cap.copyWith(color: HM.footnote, height: 1.35),
-                  ),
-                ],
-              ]),
-            ),
-          ],
+              ),
+              review: true,
+            )),
+            if (heartScreener != null) ...[
+              const SizedBox(height: S.x5),
+              inset(Text(
+                AppLocalizations.of(c)?.ecgHealthDisclaimer ?? '',
+                style: F.cap.copyWith(color: HM.footnote, height: 1.35),
+              )),
+            ],
+          ]),
         ),
       ),
     );
