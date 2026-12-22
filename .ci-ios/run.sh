@@ -5,6 +5,7 @@ set -x
 B=wtf.openstrap.locus
 U=$(xcrun simctl list devices available | grep "iPhone 17 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+flutter -d $U build ios --simulator --debug --dart-define-from-file=.env || exit 1
 xcrun simctl install $U build/ios/iphonesimulator/Runner.app || exit 1
 D=$(xcrun simctl get_app_container $U $B data)
 mkdir -p $D/Library/Preferences /tmp/shots

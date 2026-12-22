@@ -719,7 +719,9 @@ dev_dependencies:
 # it is build-time input only.
 flutter_launcher_icons:
   android: "launcher_icon"
+  ios: true
   image_path: "assets/images/icon.png"
+  remove_alpha_ios: true
   # The icon's own plate, so the ring the mask leaves around the artwork is the
   # same black as the mark's own artwork.
   adaptive_icon_background: "#000000"

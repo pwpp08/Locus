@@ -8,8 +8,29 @@
 // on the read side: one refused type made a combined read throw, and the
 // importers then reported an empty store.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:health/health.dart';
+
+/// Whether this copy may use the health store at all. False only on an iPhone
+/// where the tool that signed the app left Apple Health out.
+Future<bool> healthSigned() async {
+  if (!Platform.isIOS) return true;
+  try {
+    return await const MethodChannel('openstrap/ios_config')
+            .invokeMethod<bool>('healthSigned') ??
+        true;
+  } catch (_) {
+    return true;
+  }
+}
+
+/// What to say then.
+const String kHealthNotSigned =
+    'This copy of Locus was installed without Apple Health access: the app '
+    'that signed it (AltStore, SideStore) leaves it out. Everything else works.';
 
 /// True when at least one of [types] may be read after asking.
 Future<bool> requestAnyHealthRead(

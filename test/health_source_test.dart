@@ -69,4 +69,37 @@ void main() {
     expect(seedSourceLabel({'a.b.c', 'd.e.f'}), 'Health Connect');
     expect(seedSourceLabel({}), 'Health Connect');
   });
+
+  group('Apple Health names the writer by bundle id', () {
+    HealthDataPoint from(String id, String name) => HealthDataPoint(
+          uuid: 'h1',
+          value: NumericHealthValue(numericValue: 60),
+          type: HealthDataType.HEART_RATE,
+          unit: HealthDataUnit.BEATS_PER_MINUTE,
+          dateFrom: DateTime(2026, 12, 1),
+          dateTo: DateTime(2026, 12, 1),
+          sourcePlatform: HealthPlatformType.appleHealth,
+          sourceDeviceId: 'dev',
+          sourceId: id,
+          sourceName: name,
+        );
+
+    test('a known app has the key it has on Android', () {
+      final key = healthSourceKey(from('com.ouraring.x', 'Oura'), apple: true);
+      expect(key, kHcAppFor['oura']);
+      expect(healthSourceKey(from('c', 'Connect'), apple: true),
+          kHcAppFor['garmin']);
+    });
+
+    test('any other keeps its bundle id and shows its own name', () {
+      final watch = from('com.apple.health.ABC', 'Apple Watch');
+      expect(healthSourceKey(watch, apple: true), 'com.apple.health.ABC');
+      expect(hcAppName('com.apple.health.ABC'), 'Apple Watch');
+    });
+
+    test('on Android the package is in the name', () {
+      expect(healthSourceKey(from('', 'com.other.app'), apple: false),
+          'com.other.app');
+    });
+  });
 }

@@ -107,11 +107,6 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "AccessorySetup") {
       AccessorySetup.register(messenger: registrar.messenger())
     }
-    // Home-screen icon switching (setAlternateIconName). iOS only — see the
-    // bridge below for the system-alert cost it carries.
-    if let registrar = registry.registrar(forPlugin: "AppIconBridge") {
-      AppIconBridge.register(messenger: registrar.messenger())
-    }
     // Build-time iOS configuration exposed to Dart without requiring --dart-define.
     if let registrar = registry.registrar(forPlugin: "ConfigBridge") {
       ConfigBridge.register(messenger: registrar.messenger())
@@ -159,12 +154,23 @@ import flutter_local_notifications
 enum ConfigBridge {
   private static let channelName = "openstrap/ios_config"
 
+  /// Whether this copy may use Apple Health. AltStore and SideStore sign with
+  /// a profile that leaves the entitlement out, and HealthKit then only fails.
+  /// A copy without a profile (TrollStore, the simulator) keeps its own.
+  private static let healthSigned: Bool = {
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+          let profile = try? Data(contentsOf: url) else { return true }
+    return profile.range(of: Data("com.apple.developer.healthkit".utf8)) != nil
+  }()
+
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "appGroupIdentifier":
         result(AppGroup.identifier)
+      case "healthSigned":
+        result(healthSigned)
       case "syncWatch":
         // Dart calls this right after writing the widget snapshot; mirror it to
         // the paired Apple Watch. Best-effort, never fails the Dart caller.
@@ -340,50 +346,6 @@ enum ActionBridge {
       }
     default:
       return false
-    }
-  }
-}
-
-/// Switching the home-screen icon.
-///
-/// `setAlternateIconName` is the only public way to do this, and it comes with
-/// a cost the UI has to be honest about: iOS puts up its own "You have changed
-/// the icon for Locus" alert on every change, and there is no way to
-/// suppress it. The icons themselves are compiled into the asset catalog
-/// (AppIcon / AppIconBW) and named by ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
-/// in the Runner target — nothing here can invent one that was not built in.
-///
-/// `available` is asked rather than assumed: alternate icons are refused on some
-/// managed/enterprise configurations, and a settings row that cannot work should
-/// not be drawn.
-enum AppIconBridge {
-  private static let channelName = "openstrap/app_icon"
-
-  static func register(messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
-    channel.setMethodCallHandler { call, result in
-      switch call.method {
-      case "available":
-        result(UIApplication.shared.supportsAlternateIcons)
-      case "current":
-        // nil means the primary icon. iOS owns this state — nothing is mirrored
-        // into prefs, so the app can never disagree with the home screen.
-        result(UIApplication.shared.alternateIconName)
-      case "set":
-        guard UIApplication.shared.supportsAlternateIcons else {
-          result(false)
-          return
-        }
-        let name = (call.arguments as? [String: Any])?["name"] as? String
-        UIApplication.shared.setAlternateIconName(name) { error in
-          if let error = error {
-            NSLog("[app_icon] setAlternateIconName(\(name ?? "nil")) failed: \(error)")
-          }
-          result(error == nil)
-        }
-      default:
-        result(FlutterMethodNotImplemented)
-      }
     }
   }
 }

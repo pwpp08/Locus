@@ -18,6 +18,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../health/health_export.dart' show HealthLinkState;
+import '../../health/health_import_state.dart' show isAppleHealth;
+import '../../health/health_read_access.dart' show kHealthNotSigned;
 import '../../l10n/app_localizations.dart';
 import '../../platform/tasker_bridge.dart';
 import '../../notify/notification_prefs.dart';
@@ -153,8 +155,6 @@ Future<void> toggleHealthSync(AppState app) async {
     case HealthLinkState.needsUpdate:
       await app.installHealthConnect();
     case HealthLinkState.needsPermission:
-      // Android only sends the user to Health Connect's own screen; on iOS
-      // there is nothing to open, and `openSettings` is a no-op there.
       await app.openHealthConnect();
     case HealthLinkState.ready:
     case HealthLinkState.unsupported:
@@ -182,6 +182,7 @@ String healthSyncSub(
             'get it',
     HealthLinkState.needsUpdate => l?.settingsHealthSyncNeedsUpdate ??
         'Health Connect is too old to write to. Tap to update it',
+    HealthLinkState.unsupported when isAppleHealth => kHealthNotSigned,
     HealthLinkState.unsupported => l?.settingsHealthSyncUnsupported ??
         'This device has no health store to write to',
     HealthLinkState.unknown =>

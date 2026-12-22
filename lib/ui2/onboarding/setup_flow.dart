@@ -33,7 +33,7 @@ import '../../health/health_measurement_import.dart';
 import '../../health/health_source.dart'
     show healthSourceKey, healthSourceName;
 import '../../health/health_read_access.dart'
-    show readEachHealthType, requestAnyHealthRead;
+    show healthSigned, readEachHealthType, requestAnyHealthRead;
 import '../../health/health_workout_import.dart';
 import '../../notify/notification_service.dart';
 import '../../state/app_state.dart';
@@ -401,6 +401,11 @@ class _SetupFlowState extends State<SetupFlow> {
 
   Future<void> _askHealth() async {
     setState(() => _busy = true);
+    if (!await healthSigned()) {
+      if (mounted) _healthLater();
+      return;
+    }
+    if (!mounted) return;
     final health = Health();
     if (!_apple) {
       // No Health Connect on the phone (or too old to use): its set-up page,

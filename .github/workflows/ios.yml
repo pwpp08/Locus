@@ -34,7 +34,10 @@ jobs:
       - run: dart pub global activate flutterfire_cli 1.4.0
       - if: matrix.kind == 'device'
         run: flutter build ios --release --no-codesign --dart-define-from-file=.env && cat ios/Podfile.lock
-      - if: matrix.kind == 'simulator'
-        run: flutter build ios --simulator --debug --dart-define-from-file=.env
+      - if: matrix.kind == 'device'
+        run: |
+          .github/scripts/package_ipa.sh dist/locus-1.4.0.1-0000000.ipa
+          python3 .github/scripts/gen_altstore_source.py dist/*.ipa apps.json pwpp08/Locus latest
+          cat apps.json; unzip -l dist/*.ipa | grep -E 'appex/$|Watch|Info.plist' | head -30
       - if: matrix.kind == 'simulator'
         run: bash .ci-ios/run.sh

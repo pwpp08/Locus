@@ -1,84 +1,102 @@
 #!/usr/bin/env python3
-"""Generate an AltStore-format source (apps.json) describing the just-built
-unsigned .ipa, so sideload users can subscribe to a URL and get update
-notifications instead of manually checking Releases.
+"""Writes apps.json, the feed SideStore and AltStore read: people add its URL
+once and are offered every new build.
 
-Reads the real Info.plist baked into the .ipa (bundle id, version, min OS)
-instead of re-parsing pubspec.yaml separately, so this can never drift from
-what actually shipped.
+Everything about the app is read from the .ipa itself, so the feed cannot
+drift from what shipped. That matters for the permissions: AltStore refuses an
+app whose entitlements or privacy strings are not all listed.
 
-Usage: gen_altstore_source.py <path-to-ipa> <output-path> <repo> <tag>
-  repo: "owner/name" (for the release download URL)
-  tag:  the git tag being released, e.g. "v0.9.29"
+Usage: gen_altstore_source.py <ipa> <out.json> <owner/repo> <tag> [notes-file]
 """
 import datetime
 import json
 import os
 import plistlib
+import re
 import sys
 import zipfile
 
+SITE = "https://raw.githubusercontent.com/{repo}/main/assets/images/icon.png"
 
-def read_info_plist(ipa_path: str) -> dict:
-    with zipfile.ZipFile(ipa_path) as z:
-        info_plist_names = [
-            n for n in z.namelist()
-            if n.startswith("Payload/") and n.endswith(".app/Info.plist")
-            and n.count("/") == 2  # the app's own Info.plist, not a nested extension's
-        ]
-        if not info_plist_names:
-            raise SystemExit(f"no app Info.plist found inside {ipa_path}")
-        with z.open(info_plist_names[0]) as f:
-            return plistlib.load(f)
+
+def plists(ipa: str) -> list[dict]:
+    """The app's Info.plist, then its extensions'."""
+    with zipfile.ZipFile(ipa) as z:
+        names = [n for n in z.namelist()
+                 if re.fullmatch(r"Payload/[^/]+\.app/(PlugIns/[^/]+\.appex/)?Info\.plist", n)]
+        names.sort(key=len)
+        if not names:
+            raise SystemExit(f"no app Info.plist found inside {ipa}")
+        return [plistlib.loads(z.read(n)) for n in names]
+
+
+def entitlements(ipa: str) -> set[str]:
+    """What the signatures package_ipa.sh put on the app and widgets state."""
+    found: set[str] = set()
+    with zipfile.ZipFile(ipa) as z:
+        for info, folder in ((n, n.rsplit("/", 1)[0]) for n in z.namelist()
+                             if re.fullmatch(r"Payload/[^/]+\.app/(PlugIns/[^/]+\.appex/)?Info\.plist", n)):
+            exe = plistlib.loads(z.read(info))["CFBundleExecutable"]
+            binary = z.read(f"{folder}/{exe}")
+            for m in re.finditer(rb"<\?xml.{0,400}?<plist.*?</plist>", binary, re.S):
+                try:
+                    d = plistlib.loads(m.group())
+                except Exception:
+                    continue
+                if isinstance(d, dict):
+                    found |= {k for k in d if k.startswith("com.apple.")}
+    return found
 
 
 def main() -> None:
-    if len(sys.argv) != 5:
-        raise SystemExit(f"usage: {sys.argv[0]} <ipa> <out.json> <owner/repo> <tag>")
-    ipa_path, out_path, repo, tag = sys.argv[1:5]
+    if len(sys.argv) not in (5, 6):
+        raise SystemExit(__doc__)
+    ipa, out, repo, tag = sys.argv[1:5]
+    notes = ""
+    if len(sys.argv) == 6:
+        with open(sys.argv[5]) as f:
+            notes = f.read().strip()
 
-    info = read_info_plist(ipa_path)
-    bundle_id = info["CFBundleIdentifier"]
-    version = info["CFBundleShortVersionString"]
-    min_os = info.get("MinimumOSVersion", "15.0")
-    size = os.path.getsize(ipa_path)
-    ipa_filename = os.path.basename(ipa_path)
-    download_url = f"https://github.com/{repo}/releases/download/{tag}/{ipa_filename}"
-    date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT00:00:00Z")
-
+    infos = plists(ipa)
+    app = infos[0]
+    version = app["CFBundleShortVersionString"]
+    privacy = {k: v for i in infos for k, v in i.items() if k.endswith("UsageDescription")}
     source = {
-        "name": "OpenStrap Edge",
-        "identifier": f"{bundle_id}.altstore-source",
-        "apps": [
-            {
-                "name": "OpenStrap Edge",
-                "bundleIdentifier": bundle_id,
-                "developerName": "OpenStrap",
-                "subtitle": "Open-source, local-first WHOOP 4.0 companion",
-                "localizedDescription": (
-                    "Open-source, local-first fitness tracking companion for "
-                    "WHOOP 4.0 hardware. Not affiliated with WHOOP, Inc. "
-                    "Unsigned sideload build — see IOS_SIDELOAD.md."
-                ),
-                "size": size,
-                "versions": [
-                    {
-                        "version": version,
-                        "date": date,
-                        "localizedDescription": f"OpenStrap Edge {version}. See the GitHub release notes for details.",
-                        "downloadURL": download_url,
-                        "size": size,
-                        "minOSVersion": min_os,
-                    }
-                ],
-            }
-        ],
+        "name": "Locus",
+        "subtitle": "Your recovery, strain and sleep, kept on your phone",
+        "iconURL": SITE.format(repo=repo),
+        "website": f"https://github.com/{repo}",
+        "apps": [{
+            "name": "Locus",
+            "bundleIdentifier": app["CFBundleIdentifier"],
+            "developerName": "Locus",
+            "subtitle": "Recovery, strain and sleep from your own band",
+            "localizedDescription":
+                "Recovery, strain and sleep from the band, ring or watch you "
+                "already have, worked out and kept on your phone. Free and "
+                "open source. Not affiliated with WHOOP or any other maker.",
+            "iconURL": SITE.format(repo=repo),
+            "category": "lifestyle",
+            "versions": [{
+                "version": version,
+                "buildVersion": app["CFBundleVersion"],
+                "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "localizedDescription": notes or f"Locus {version}",
+                "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/{os.path.basename(ipa)}",
+                "size": os.path.getsize(ipa),
+                "minOSVersion": app.get("MinimumOSVersion", "15.0"),
+            }],
+            "appPermissions": {
+                "entitlements": sorted(entitlements(ipa)),
+                "privacy": privacy,
+            },
+        }],
+        "news": [],
     }
-
-    with open(out_path, "w") as f:
-        json.dump(source, f, indent=2)
+    with open(out, "w") as f:
+        json.dump(source, f, indent=2, ensure_ascii=False)
         f.write("\n")
-    print(f"wrote {out_path}: {bundle_id} {version}, {size} bytes, min iOS {min_os}")
+    print(json.dumps(source["apps"][0]["appPermissions"], indent=1))
 
 
 if __name__ == "__main__":

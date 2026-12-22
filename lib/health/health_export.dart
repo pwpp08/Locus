@@ -31,6 +31,7 @@ import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/series_codec.dart';
 import 'health_heart_rate_batch.dart';
+import 'health_read_access.dart' show healthSigned;
 import 'health_sleep_session.dart';
 
 /// What we can do with the health store right now.
@@ -685,6 +686,7 @@ class HealthExporter {
   /// writable-in-principle; we can't reliably know the per-type grant, so the
   /// app attempts writes regardless. Never throws.
   Future<HealthLinkState> check() async {
+    if (!await healthSigned()) return HealthLinkState.unsupported;
     await _ensureConfigured();
     try {
       return await _androidUnavailable() ?? HealthLinkState.ready;
@@ -698,6 +700,7 @@ class HealthExporter {
   /// Call from a user gesture. Returns availability; we never block on the
   /// (unreliable) post-grant permission read.
   Future<HealthLinkState> request() async {
+    if (!await healthSigned()) return HealthLinkState.unsupported;
     await _ensureConfigured();
     final un = await _androidUnavailable();
     if (un != null) return un;
