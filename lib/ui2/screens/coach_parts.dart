@@ -13,7 +13,7 @@ import '../../coach/coach_files.dart' show CoachFileChip;
 import 'coach_ask.dart' show CoachFileChipView;
 import '../../coach/coach_model_router.dart' show ModelPair, modelLabel;
 import '../../coach/coach_prompt.dart'
-    show kChartLinkIds, withoutChartLinks;
+    show dropEchoedLinks, kChartLinkIds, withoutChartLinks;
 import '../../coach/coach_sections.dart';
 import '../../coach/coach_style.dart' show CoachMarkColor, CoachStyle;
 import '../ui2.dart';
@@ -37,11 +37,14 @@ BoxDecoration aiSurface({double radius = R.xxl, bool pill = false}) =>
     );
 
 /// The review bar's words: white, semibold, 1.35 lines, at the bar's 13.
-/// [long] is long prose: `F.body` (15), a step lighter, 1.5 lines.
-TextStyle aiTextStyle({bool long = false}) => (long ? F.body : F.cap).copyWith(
-    color: long ? const P().ink2 : C.white,
-    fontWeight: long ? FontWeight.w400 : FontWeight.w600,
-    height: long ? 1.6 : 1.35);
+/// [long] is long prose: `F.dBody` (15, medium, open spacing) in near-white
+/// at 1.55 lines. It used to be a regular-weight grey with tight spacing,
+/// which washed out on the light top of the coach's ground (2026-12-20).
+TextStyle aiTextStyle({bool long = false}) => long
+    ? F.dBody.copyWith(
+        color: const P().ink.withValues(alpha: .9), height: 1.55)
+    : F.cap.copyWith(
+        color: C.white, fontWeight: FontWeight.w600, height: 1.35);
 
 /// The coach's ground: warm taupe under the header, through slate and navy,
 /// into the near-black floor. The fall is a fixed [C.coachDusk] deep, so a
@@ -545,8 +548,9 @@ String joinBoldRuns(String line) {
 
 /// [md] laid out to be skimmed, outside code fences: one blank line between
 /// blocks and round a list, none between a list's own items. Bold around or
-/// inside a chart link is dropped (the link is bold already), and adjacent
-/// bold runs join into one ([joinBoldRuns]).
+/// inside a chart link is dropped (the link is bold already), a link that
+/// only repeats the words beside it is folded into them ([dropEchoedLinks]),
+/// and adjacent bold runs join into one ([joinBoldRuns]).
 String spacedParagraphs(String md) {
   final out = StringBuffer();
   var fenced = false;
@@ -562,7 +566,7 @@ String spacedParagraphs(String md) {
     // An indented line under an item belongs to it.
     final continues = wasItem && !item && line.startsWith('  ');
     if (!fenced && !fence) {
-      line = joinBoldRuns(line
+      line = joinBoldRuns(dropEchoedLinks(line)
           .replaceAllMapped(_boldRoundLink, (m) => m[1]!)
           .replaceAllMapped(_boldInLink, (m) => '[${m[1]}]'));
     }

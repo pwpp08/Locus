@@ -45,6 +45,7 @@ import '../notify/notification_prefs.dart' show NotificationPrefs;
 import '../notify/notification_service.dart' show NotificationService;
 import '../platform/system_alarm.dart';
 import '../state/alarm_manager.dart' show AlarmManager;
+import '../state/alarm_mode.dart' show goalArmEpoch, kGoalArmKey;
 import '../state/alarm_schedule.dart';
 import 'band_ownership.dart';
 import 'high_freq_wake_window.dart';
@@ -266,6 +267,14 @@ Future<void> rearmHeadlessAlarm(BleEngine engine) async {
         AlarmScheduleEntry.fromRow(r),
     ]);
     final prefs = await SharedPreferences.getInstance();
+    // Never write to the band while it may be ringing: any SET or DISABLE
+    // then replaces the ringing alarm and the buzz stops. The next sync after
+    // the ring arms the next one.
+    if (alarmMayBeRinging(DateTime.now(),
+        [prefs.getInt('alarm_epoch'), prefs.getInt('alarm_fired_at')])) {
+      debugPrint('[bgsync] alarm may be ringing — re-arm left for later.');
+      return;
+    }
     // The alarms are the AlarmManager's list. The weekly table above is what
     // came before it and the alarm screen no longer writes it, so arming from
     // it (as this did) put back whatever it last held on every headless sync:
@@ -286,8 +295,15 @@ Future<void> rearmHeadlessAlarm(BleEngine engine) async {
         await svc.init();
         await armAlarmNotifications(svc, stored);
       } catch (_) {}
-      final next = AlarmManager.nextFromStored(stored, DateTime.now(),
-          systemAlarm: system);
+      final now = DateTime.now();
+      var next = AlarmManager.nextFromStored(stored, now, systemAlarm: system);
+      // A goal alarm whose wake the phone already worked out keeps the band
+      // on that wake, not the set time.
+      if (next != null) {
+        final at = goalArmEpoch(next.millisecondsSinceEpoch ~/ 1000,
+            prefs.getString(kGoalArmKey), now.millisecondsSinceEpoch ~/ 1000);
+        next = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+      }
       await headlessArmAndConfirm(
         () => armOccurrence(
           engine: engine,

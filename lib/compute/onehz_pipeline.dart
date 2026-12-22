@@ -26,6 +26,7 @@ import 'dart:typed_data';
 
 import 'package:openstrap_analytics/onehz.dart';
 import 'whoop_scores.dart';
+import 'band_spo2.dart' show nightlyBandSpo2;
 
 // Pure value helper only — no DB, no IO, no Flutter binding — so importing it
 // does not compromise this file's isolate safety. It is here so the sex
@@ -99,8 +100,13 @@ double? rhrFallbackFromHistory(List<double> history) {
 
 const int rhrFallbackMinNights = 3;
 
-/// Prior nights a WHOOP 5 skin-temperature deviation needs.
+/// Prior nights a WHOOP 5 / WHOOP 4 skin-temperature deviation needs.
 const int kSkinTempDevMinNights = 14;
+
+/// The centi-°C range a band's nightly skin-temperature mean must sit in to
+/// join its baseline (20-45 °C, the same band gen4SkinTempC admits per second).
+const double kSkinTempMinCenti = 2000;
+const double kSkinTempMaxCenti = 4500;
 
 /// WHOOP 4's `skin_temp_raw` moves with the band's ambient channel: across the
 /// contributed nights their minute-to-minute changes correlated at about 0.95.
@@ -339,6 +345,10 @@ class DayBundleInput {
   final List<double> sleepRrTsMs;
   final List<double> sleepRrMs;
   final List<int> sleepSkinTemp;
+
+  /// The strap's own SpO2 readings across the sleep window, percent or 0 per
+  /// second (`Substrate.bandSpo2`). Empty when the band reports none.
+  final List<int> sleepBandSpo2;
   final List<int> sleepSpo2Red;
   final List<int> sleepSpo2Ir;
 
@@ -439,6 +449,7 @@ class DayBundleInput {
     required this.sleepRrTsMs,
     required this.sleepRrMs,
     required this.sleepSkinTemp,
+    this.sleepBandSpo2 = const [],
     this.sleepSpo2Red = const [],
     this.sleepSpo2Ir = const [],
     required this.sleepJson,
@@ -478,6 +489,7 @@ class DayBundleInput {
     'sleep_rr_ts_ms': sleepRrTsMs,
     'sleep_rr_ms': sleepRrMs,
     'sleep_skin_temp': sleepSkinTemp,
+    'sleep_band_spo2': sleepBandSpo2,
     'sleep_spo2_red': sleepSpo2Red,
     'sleep_spo2_ir': sleepSpo2Ir,
     'sleep_json': sleepJson,
@@ -530,6 +542,7 @@ class DayBundleInput {
       sleepRrTsMs: dbls('sleep_rr_ts_ms'),
       sleepRrMs: dbls('sleep_rr_ms'),
       sleepSkinTemp: ints('sleep_skin_temp'),
+      sleepBandSpo2: ints('sleep_band_spo2'),
       sleepSpo2Red: ints('sleep_spo2_red'),
       sleepSpo2Ir: ints('sleep_spo2_ir'),
       sleepJson: ((m['sleep_json'] as Map?) ?? const {})
@@ -890,14 +903,16 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
     if (sd != null && sd >= 1) skinTempZ = (skinTempAdc - base) / sd;
   }
 
-  // WHOOP 5 stores skin temperature in real °C (centi-°C in this array), so
+  // WHOOP 5 and 4 store skin temperature in real °C (centi-°C in this array), so
   // its nightly value can be read as degrees away from the user's usual: the
   // median of up to [kSkinTempDevMinNights]..28 prior nightly means. On the
   // contributed nights the channel was clean (0.01 °C steps, no sentinels)
   // with a night-to-night spread near 0.3 °C, so a fever-sized +0.5-1 °C
   // stands out. Mean against a median of means, one statistic on both sides.
   double? skinTempDevC;
-  if (d.deviceFamily == 'gen5' &&
+  // WHOOP 4's inner[72] word is the same kind of reading in tenths of a
+  // degree (gen4SkinTempC), so it gets the same °C deviation.
+  if ((d.deviceFamily == 'gen5' || d.deviceFamily == 'gen4') &&
       skinTempAdc != null &&
       d.skinTempAdcHistory.length >= kSkinTempDevMinNights) {
     final usual = median(d.skinTempAdcHistory);
@@ -1462,14 +1477,13 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
       'confidence': skinTempZ == null ? 0 : (tempProvisional ? 0.25 : 0.5),
       if (skinTempZ != null && tempProvisional) 'provisional': true,
       'tier': Tier.relative,
-      // Both columns: gen4 stores a raw ADC count, gen5 centi-°C. Either way
-      // this is only ever a deviation from the user's OWN baseline. The two
-      // never mix within one day's array — see derive_prepare.dart's
-      // _skinTempFor / _skinTempUnit for the read-side gate.
-      'inputs_used': const ['skin_temp_raw', 'skin_temp_c'],
+      // Centi-°C from the skin sensor: gen5's own °C, gen4's inner[72] word
+      // (see gen4SkinTempC). Still a deviation from the user's OWN baseline:
+      // nobody has checked either against a reference thermometer.
+      'inputs_used': const ['skin_temp_c', 'g4_i16_72'],
       'note':
-          'relative deviation (z) vs your baseline; raw sensor units, '
-          'never an absolute °C',
+          'relative deviation (z) vs your baseline; skin sensor in °C, '
+          'not checked against a reference thermometer',
     },
   };
 
@@ -1540,14 +1554,22 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
     'note': 'Baevsky Stress Index → 0–100; resting autonomic tension (PRV).',
   };
 
-  // ── SpO₂ from the band: none. See kSpo2Refusal above: the red and IR ADCs
-  //    are one signal. The block stays so old bundles keep a shape, and it
-  //    says why.
+  // ── SpO₂: the STRAP'S OWN nightly result, never a ratio of ours. We still
+  //    compute nothing from the red/IR ADCs (kSpo2Refusal above) and ODI stays
+  //    null; `value` is the median of the percentages the band itself wrote
+  //    into its records over the sleep window (compute/band_spo2.dart).
+  //    Absent — null, with the reason — when the band reported none.
+  final bandSpo2Readings = d.sleepBandSpo2.where((v) => v > 0).length;
+  final bandSpo2 = nightlyBandSpo2(d.sleepBandSpo2);
   final rejectCounts = odi.present ? odi.value!.rejectCounts : null;
   final severityCounts = odi.present ? odi.value!.severityCounts : null;
   final spo2Block = <String, dynamic>{
-    'disabled': true,
-    'value': null,
+    // ODI / dip analysis stays off; only the band's own value is served. A
+    // night with no band reading keeps the block exactly as before v125.
+    'disabled': bandSpo2 == null,
+    'value': bandSpo2,
+    if (bandSpo2 != null) 'source': 'band',
+    if (bandSpo2 != null) 'band_readings': bandSpo2Readings,
     'odi_per_hour': null,
     'dip_count': null,
     'analyzed_hours': null,
@@ -1561,8 +1583,12 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
     'severity_counts': severityCounts,
     'confidence': 0,
     'tier': Tier.relative,
-    'inputs_used': const ['spo2_red_raw', 'spo2_ir_raw'],
-    'note': kSpo2Refusal,
+    'inputs_used': bandSpo2 != null
+        ? const ['g4_u8_82', 'g5_u8_74']
+        : const ['spo2_red_raw', 'spo2_ir_raw'],
+    'note': bandSpo2 != null
+        ? "The strap's own overnight SpO2 result (median of its readings)."
+        : kSpo2Refusal,
     'debug': <String, dynamic>{
       'sleep_samples': d.sleepTsSec.length,
     },
@@ -1869,7 +1895,8 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
       // Stress score (0–100) + SI for trends.
       'stress': stressScore,
       'stress_si': si,
-      'spo2': null,
+      // The strap's own nightly SpO2 (%), null when it reported none.
+      'spo2': bandSpo2,
       // Active calories (Keytel) + nocturnal HR detail (nadir / waking HR).
       'calories': caloriesKcal == null ? null : _round(caloriesKcal, 0),
       'sleeping_hr_nadir': nadir,

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/alarm_item.dart';
 import '../platform/system_alarm.dart';
+import 'alarm_mode.dart' show kGoalArmKey;
 import 'alarm_schedule.dart' show AlarmScheduleEntry;
 
 class NextArmedPlan {
@@ -156,7 +157,7 @@ class AlarmManager extends ChangeNotifier {
       }
     }
     if (!changed) return;
-    await _persist();
+    await _persist(edited: false);
     notifyListeners();
   }
 
@@ -327,14 +328,18 @@ class AlarmManager extends ChangeNotifier {
       }
     }
     if (changed) {
-      await _persist();
+      await _persist(edited: false);
       notifyListeners();
     }
   }
 
-  Future<void> _persist() async {
+  /// [edited]: the person changed their alarms. A goal wake worked out for
+  /// the old alarm is dropped then, so the band goes back to the set time
+  /// until the goal is worked out again for the alarm as it is now.
+  Future<void> _persist({bool edited = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kAlarmsList, AlarmItem.encodeList(_alarms));
+    if (edited) await prefs.remove(kGoalArmKey);
   }
 
   /// Finds the earliest upcoming alarm occurrence after [now].

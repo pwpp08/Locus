@@ -107,7 +107,6 @@ class Prefs {
   /// The day (local label) the user swiped the "Your first weeks" card away.
   /// It stays gone for the rest of that day and is back the next.
   static const String firstWeeksDismissedOn = 'ui.first_weeks_dismissed_on';
-  static const String stoodOutDismissedOn = 'ui.stood_out_dismissed_on';
 
   /// The daily cards under Home's dials put away today: `YYYY-MM-DD|kind,kind`
   /// (local day). One key, so a new day overwrites the last and nothing piles up.
@@ -124,6 +123,14 @@ class Prefs {
   /// The highest zone (1 to 4) the person set for the next workout on Start
   /// Activity; the band buzzes above it. Empty when none.
   static const String activityZoneLimit = 'activity.zone_limit';
+
+  /// The distance target set on Start Activity, km as text ('5.0'); empty
+  /// when none.
+  static const String activityDistanceTarget = 'activity.distance_target';
+
+  /// The time-in-zones target set on Start Activity: 'zone|minutes', the
+  /// minutes to spend in that zone or above; empty when none.
+  static const String activityZoneTarget = 'activity.zone_target';
 
   /// A sleep or a nap started by hand and not yet ended: 'sleep|(epoch ms)' or
   /// 'nap|(epoch ms)'. Empty when none is running.

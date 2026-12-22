@@ -7,11 +7,15 @@
 //   inTheGreen  The same, with a margin on top for the restorative sleep that
 //               recovery is built from.
 //
-// The band's own alarm is always armed at the set time and stays the
-// fallback. A goal mode only ever adds an EARLY buzz inside its window, the
-// way Smart Wake does (see `smart_wake.dart`): nothing here moves or clears the
-// armed alarm, so a missing sleep need, a missed onset or a failed read all
-// end in the set time, which is what the user asked for in the first place.
+// The band's own alarm is armed at the set time. Once the phone has seen the
+// night's onset it works out when the goal is met and moves the band's alarm
+// to that moment (never earlier than the window, never later than the set
+// time), so the band wakes you at the goal on its own, phone or no phone.
+// After that ring the band is armed at the set time again as the fallback. A
+// missing sleep need, a missed onset or a failed read all leave the band on
+// the set time, which is what the user asked for in the first place. If the
+// band could not be moved in time, the phone buzzes it early instead, the way
+// Smart Wake does (see `smart_wake.dart`).
 //
 // The need is the planner's: tonight's time in bed, from `sleep_coach`
 // (`SleepPlan.inBedMin`). A night with no need on record has no goal, and the
@@ -92,6 +96,54 @@ bool goalBuzzDue({
       onset: onset,
       inBedMin: inBedMin,
       windowMin: windowMin));
+}
+
+/// Where a goal alarm looks for the night's onset: the latest onset that still
+/// wakes you at the start of the window. Any onset before it wakes you at that
+/// same moment, so nothing earlier needs reading, and a quiet stretch on the
+/// sofa hours before bed (or a night shift's desk) cannot pass for the night.
+DateTime goalOnsetSearchFrom({
+  required DateTime deadline,
+  required int goalMin,
+  int windowMin = kGoalWindowMin,
+}) =>
+    deadline.subtract(Duration(minutes: goalMin + windowMin));
+
+/// Where the goal wake the band is holding is kept (SharedPreferences), as
+/// `deadline:wake` in unix seconds. Once the phone knows when the goal will be
+/// met it moves the band's own alarm there, so the band wakes you at the goal
+/// even with the phone gone; every later re-arm, foreground or headless, reads
+/// this back instead of putting the band back on the set time.
+const String kGoalArmKey = 'alarm_goal_arm';
+
+String encodeGoalArm({required int deadlineSec, required int wakeSec}) =>
+    '$deadlineSec:$wakeSec';
+
+({int deadline, int wake})? decodeGoalArm(String? stored) {
+  final parts = stored?.split(':');
+  if (parts == null || parts.length != 2) return null;
+  final d = int.tryParse(parts[0]), w = int.tryParse(parts[1]);
+  if (d == null || w == null) return null;
+  // Only a wake inside the goal window before its own set time is a goal's.
+  if (w >= d || w < d - kGoalWindowMin * 60) return null;
+  return (deadline: d, wake: w);
+}
+
+/// What the band should hold for the alarm due at [planSec]: the goal's wake
+/// when one was worked out for this same set time and is still ahead, else
+/// the set time itself. A wake that has passed hands back to the set time,
+/// which stays the last word.
+int goalArmEpoch(int planSec, String? stored, int nowSec) {
+  final g = decodeGoalArm(stored);
+  if (g == null || g.deadline != planSec || g.wake <= nowSec) return planSec;
+  return g.wake;
+}
+
+/// The set time behind the band's armed [armedSec]: the goal's deadline when
+/// the band holds a goal's wake, else [armedSec] itself.
+int goalArmDeadline(int armedSec, String? stored) {
+  final g = decodeGoalArm(stored);
+  return g != null && g.wake == armedSec ? g.deadline : armedSec;
 }
 
 /// Tonight's time in bed from the cross-day rollup (`getInsights()`): the

@@ -741,19 +741,6 @@ class NotificationSettingsView extends StatelessWidget {
                         switchValue: prefs.recoveryEnabled,
                         onTap: () => set(prefs.copyWith(
                             recoveryEnabled: !prefs.recoveryEnabled))),
-                    // Says what it DOES now: the finding is computed from the
-                    // week's own crossday rollup (medical flags first, then a
-                    // plainly-stated resting-HR drift), and most weeks still
-                    // say nothing — which is the point.
-                    SetRow(LucideIcons.calendarDays, C.dialStrain,
-                        l?.settingsWeeklyLookbackRowTitle ??
-                            'Weekly lookback',
-                        sub: l?.settingsWeeklyLookbackRowSub ??
-                            'Sunday evening, but only for a week that '
-                                'actually found something. Most weeks are quiet',
-                        switchValue: prefs.remindersEnabled,
-                        onTap: () => set(prefs.copyWith(
-                            remindersEnabled: !prefs.remindersEnabled))),
                   ]),
                   settingsGroup(c, 'Band and alarm', [
                     SetRow(DeviceGlyph.band, C.strainDown,

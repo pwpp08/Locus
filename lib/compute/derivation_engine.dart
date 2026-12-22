@@ -1927,7 +1927,23 @@ import 'vendor_sleep.dart';
 // own 1 Hz motion (minutes that look like walking × the cadence the day's
 // counted minutes ran at), carried beside the count and never in it
 // (band_motion_steps.dart). The published step value is unchanged.
-const int kAlgoVersion = 124;
+//
+// v125 — blood oxygen from the band. WHOOP 4.0 (v24 inner[82]) and 5.0/MG
+// (v18 inner[74]) write their OWN overnight SpO2 result into the 1 Hz record;
+// it was stored (gen4) or dropped (gen5) and never read. The nightly value is
+// now the median of those readings over the sleep window (band_spo2.dart:
+// 70-100 only, error-flagged bytes and the firmware's ambiguous 98 withheld),
+// published as `sleep.spo2.value` / `scalars.spo2` and the `spo2` series. A
+// night with no band reading writes no `spo2` row, so an imported value for
+// that date stands. Nothing is computed from the red/IR ADCs; ODI stays null.
+//
+// v126 — WHOOP 4 skin temperature is read from the real skin sensor: the i16
+// at inner[72] in tenths of °C (gen4SkinTempC; firmware trace, NOOP Forge #82,
+// OpenStrap/edge #935), not the u16 @68 count, which protocol marks as not a
+// temperature. A gen4 night now carries a centi-°C mean like gen5, gets the
+// same `skin_temp_dev_c`, and band baselines keep only 20-45 °C nights, so the
+// old @68 nights drop out and the baseline refills in °C.
+const int kAlgoVersion = 126;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2499,7 +2515,7 @@ List<Map<String, dynamic>> composeOneHzFrames(
             const ['spo2_red_raw', 'spo2_ir_raw'],
           ),
           skinTempSpans,
-          const ['skin_temp_raw', 'skin_temp_c'],
+          const ['skin_temp_c', 'g4_i16_72'],
         ),
   ];
 }
@@ -5493,6 +5509,7 @@ class DerivationEngine {
       sleepRrTsMs: sleepSub.rrTsMs,
       sleepRrMs: sleepSub.rrMs,
       sleepSkinTemp: sleepSub.skinTemp,
+      sleepBandSpo2: sleepSub.bandSpo2,
       sleepJson: day.sleepJson,
       hypnoStages: day.hypnoStages,
       sleepOnsetSec: day.sleepOnsetSec,
@@ -6272,12 +6289,18 @@ class DerivationEngine {
         // per-day load a CTL/ATL training-load read takes, where gross `trimp`
         // would count being awake as training.
         'trimp_net': sc('trimp_net'),
+        // The strap's own nightly SpO2. ONLY when present: unlike the keys
+        // above, a null must not overwrite an imported WHOOP value for the
+        // same date (metric_series is REPLACE on (date, key)).
+        if (sc('spo2') != null) 'spo2': sc('spo2'),
         // `strain_effort`, `spo2` and `odi_per_hour` used to be listed here.
         // Nothing in the tree ever produced them (12 rows, 0 values per key on
         // a real install), so they were three permanently-null series with a
         // card-less key in the coach's contract. A metric this app does not
         // produce has no entry and no key — the same rule metric_detail.dart
         // states and the UI already followed.
+        // (`spo2` came back at v125, above, once the band's own value was
+        // read.)
         // New metrics → trends (day/week/month/3M).
         'stress': sc('stress'),
         'calories': sc('calories'),
@@ -6771,7 +6794,18 @@ class DerivationEngine {
     // NOT the z-score series. Feeding z-scores back as the baseline was a unit
     // mismatch that left z permanently null. The raw mean is stored every day so
     // this series fills and z starts computing once ≥3 days exist.
-    m['skin_temp_adc_history'] = before('skin_temp_adc');
+    //
+    // A band's history keeps only nights in centi-°C (20-45 °C). Before v126 a
+    // WHOOP 4 night stored the mean of the u16 @68 count (~500-2047), which is
+    // not a temperature; scored against today's °C mean it would read as a
+    // huge swing. Those nights drop out and the baseline refills in °C.
+    final skinHistory = before('skin_temp_adc');
+    m['skin_temp_adc_history'] = isWearableFamily(input.deviceFamily)
+        ? skinHistory
+        : [
+            for (final v in skinHistory)
+              if (v >= kSkinTempMinCenti && v <= kSkinTempMaxCenti) v,
+          ];
     // TS-03/TS-04 — the observed ceiling this day's ZONES are banded on. A max,
     // not a window (see [maxBefore]), and strictly before today so a day is
     // never banded on a ceiling its own session set.

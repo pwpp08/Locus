@@ -8,12 +8,12 @@
 // is a held-over night rather than today's ([overnightMetric]), so a tile never
 // shows last week's reading as this morning's.
 //
-// Blood oxygen is a fifth tile only for a wearable that reports its own
-// nightly SpO2 (a ring or a watch: `capabilities` of its column). A WHOOP
-// serves none (its red/IR byte is recorded for research only), so on a band
-// the tile would only ever say "No data" and is left out. The device's value
-// is held against the clinical 95–100 %, not a personal range: there is no
-// history of it to draw one from.
+// Blood oxygen is a fifth tile for a wearable that reports its own nightly
+// SpO2: a ring or a watch (`capabilities` of its column), or a WHOOP, whose
+// strap writes its own overnight result into its records (band_spo2.dart;
+// served from the `spo2` series once a night has one). With no value at all
+// the tile is left out rather than reading "No data" forever. The value is
+// held against the clinical 95–100 %, not a personal range.
 //
 // The number is the live beat while the band streams, and the heart beats
 // with it. Without one it is the last heart rate the day actually recorded,
@@ -175,7 +175,7 @@ class _MonitorData {
     final skinR = await rangeOf('skin_temp', skinZ?.toDouble(), harmfulUp: true);
 
     final e = _emptyVitals;
-    final spo2 = await _deviceSpo2();
+    final spo2 = await _deviceSpo2() ?? await _seriesSpo2(repo);
     var nights = 0;
     try {
       nights = math.max(0, seriesOf(await repo.getChart('resting_hr')).length - 1);
@@ -225,7 +225,8 @@ class _MonitorData {
   }
 
   /// The active wearable's own SpO2 for today, as a tile, or null when the
-  /// wearable cannot report one (every band, and no wearable at all).
+  /// wearable has no SpO2 cell (a WHOOP band — see [_seriesSpo2] — and no
+  /// wearable at all).
   static Future<_Vital?> _deviceSpo2() async {
     try {
       final w = await activeWearable();
@@ -234,21 +235,40 @@ class _MonitorData {
         return null;
       }
       final cell = (await dayCells(todayLabel()))?['spo2'];
-      final v = cell?['value'];
-      final x = v is num && v > 0 && v <= 100 ? v.toDouble() : null;
-      const lo = 95.0, hi = 100.0;
-      final _Range? r =
-          x == null ? null : (lo: lo, hi: hi, flagged: x < lo, flagAt: null);
-      return _Vital('spo2', 'SpO₂', (c) => _Glyph(_drop, c),
-          present: x != null,
-          value: x == null ? '' : x.toStringAsFixed(0),
-          unit: '%',
-          side: r == null ? null : (r.flagged ? Side.below : Side.inside),
-          range: r,
-          raw: x);
+      return _spo2Vital(cell?['value']);
     } catch (_) {
       return null;
     }
+  }
+
+  /// Last night's SpO2 from the `spo2` series — the WHOOP strap's own result
+  /// (or an imported one). Null unless the series has a value for TODAY, so
+  /// an older night never reads as this morning's.
+  static Future<_Vital?> _seriesSpo2(LocalRepository repo) async {
+    try {
+      final pts = pointsOf(await repo.getChart('spo2'));
+      if (pts.isEmpty || daysBehind(pts.last.t) != 0) return null;
+      final v = _spo2Vital(pts.last.v);
+      return v.present ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The SpO2 tile for [v], held against the clinical 95–100 %. A reading
+  /// that is not a percentage is "No data".
+  static _Vital _spo2Vital(Object? v) {
+    final x = v is num && v > 0 && v <= 100 ? v.toDouble() : null;
+    const lo = 95.0, hi = 100.0;
+    final _Range? r =
+        x == null ? null : (lo: lo, hi: hi, flagged: x < lo, flagAt: null);
+    return _Vital('spo2', 'SpO₂', (c) => _Glyph(_drop, c),
+        present: x != null,
+        value: x == null ? '' : x.toStringAsFixed(0),
+        unit: '%',
+        side: r == null ? null : (r.flagged ? Side.below : Side.inside),
+        range: r,
+        raw: x);
   }
 }
 

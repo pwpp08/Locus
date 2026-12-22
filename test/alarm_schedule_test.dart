@@ -343,4 +343,20 @@ void main() {
       expect(run(45), isFalse);
     });
   });
+
+  group('alarmMayBeRinging', () {
+    final at = DateTime(2026, 12, 20, 12, 0);
+    final e = at.millisecondsSinceEpoch ~/ 1000;
+    test('from the armed moment to the end of the ring tail', () {
+      expect(alarmMayBeRinging(at.subtract(const Duration(seconds: 1)), [e]),
+          isFalse);
+      expect(alarmMayBeRinging(at, [e]), isTrue);
+      expect(alarmMayBeRinging(at.add(const Duration(seconds: 25)), [e]),
+          isTrue);
+      expect(alarmMayBeRinging(at.add(kAlarmRingTail), [e]), isFalse);
+    });
+    test('nothing armed is never ringing', () {
+      expect(alarmMayBeRinging(at, [null, null]), isFalse);
+    });
+  });
 }

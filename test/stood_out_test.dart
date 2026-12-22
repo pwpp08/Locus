@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/stood_out.dart';
 import 'package:openstrap_edge/data/day_label.dart';
-import 'package:openstrap_edge/ui2/screens/home/stood_out_card.dart';
+import 'package:openstrap_edge/ui2/screens/home/home_card_deck.dart';
+import 'package:openstrap_edge/ui2/screens/home/home_daily_cards.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 
 import 'support/fonts.dart';
@@ -55,25 +56,30 @@ void main() {
     expect(stoodOutLine(sleep.single), '1h 30m below your usual');
   });
 
-  testWidgets('Home card', (t) async {
+  test('meanings', () {
+    final o = stoodOut(_today, _series());
+    for (final x in o) {
+      expect(stoodOutMeaning(x), isNotEmpty);
+    }
+    expect(stoodOutDailyCard(const []), isNull);
+  });
+
+  testWidgets('Home card is a daily card, rows and meanings', (t) async {
     final items = stoodOut(_today, _series());
-    await t.pumpWidget(MaterialApp(
-        theme: buildTheme(),
-        home: Scaffold(body: StoodOutCard(items: items))));
+    final card = stoodOutDailyCard(items)!;
+    expect(card.kind, DailyCardKind.stoodOut);
+    Widget face() => Scaffold(
+        body: Padding(
+            padding: const EdgeInsets.fromLTRB(S.x4, S.x16, S.x4, 0),
+            // Home's deck sits in a scroll view: its height is the card's.
+            child: SingleChildScrollView(child: DailyCardDeck(cards: [card]))));
+    await t.pumpWidget(MaterialApp(theme: buildTheme(), home: face()));
     await t.pumpAndSettle();
-    expect(find.text('WHAT STOOD OUT'), findsOneWidget);
-    expect(find.text("YESTERDAY'S STEPS"), findsOneWidget);
-    // A swipe puts it away.
-    await t.drag(find.text('WHAT STOOD OUT'), const Offset(-500, 0));
-    await t.pumpAndSettle();
-    expect(find.text('WHAT STOOD OUT'), findsNothing);
-    await shot(
-        t,
-        'stood_out',
-        Scaffold(
-            body: Padding(
-                padding: const EdgeInsets.fromLTRB(S.x4, S.x16, S.x4, 0),
-                child: StoodOutCard(items: items))),
-        height: 700);
+    // The deck also lays out an unseen copy of each card for its height.
+    expect(find.text('What stood out').hitTestable(), findsOneWidget);
+    expect(find.text("YESTERDAY'S STEPS").hitTestable(), findsOneWidget);
+    expect(find.text('40% above your usual').hitTestable(), findsOneWidget);
+    expect(find.text(stoodOutMeaning(items[1])).hitTestable(), findsOneWidget);
+    await shot(t, 'stood_out', face(), height: 700);
   });
 }

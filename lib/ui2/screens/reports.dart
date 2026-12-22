@@ -1,25 +1,30 @@
 // REPORTS — a week or a month at a glance. The list pages every week (or
-// month) since the first stored day, each with its mean recovery; a report
-// lays out the three averages against the period before, the days by recovery
-// colour, the averages that make up a day, training balance, the journal's
-// strongest effects and the best and worst day. Every figure is read off the
-// stored daily series (period_report.dart); a period with none of a figure
-// shows '--' for it.
+// month) since the first stored day, each with its mean recovery; a recap
+// opens on one sentence about the period, four figures against the period
+// before, every morning as a square, recovery by week, where the training
+// hours went and what stood out. A period holding an illness the user logged
+// is told against their healthy normal instead, with the illness's signals
+// and how they bounced back. Every figure is read off the stored daily series,
+// saved sessions and logged sick days (health_recap.dart); a period with none
+// of a figure shows '--' for it.
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../compute/behavior_impact.dart';
+import '../../compute/health_recap.dart';
 import '../../compute/period_report.dart';
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
+import '../../state/illness_mode.dart' show IllnessMode;
 import '../ui2.dart';
-import 'behavior_insights.dart';
 import 'dial_parts.dart';
 import '../../l10n/app_localizations.dart';
 import 'home/home_data.dart'
     show monthName, monthShortName, recoveryColor, weekdayShortName;
-import 'home_screen.dart' show openDayOnHome, repoOf;
+import 'home_screen.dart' show repoOf;
+import 'recap_parts.dart';
 import 'trend_view.dart' show shiftDay;
 import 'health_report_sheet.dart' show openHealthReport;
 import 'year_review.dart' show YearReviewScreen;
@@ -29,7 +34,8 @@ Future<Map<String, Map<String, double>>> loadReportSeries(
   LocalRepository repo,
 ) async {
   return {
-    for (final key in kReportSeries.values) key: await dialSeries(repo, key),
+    for (final key in {...kReportSeries.values, ...kRecapSeries})
+      key: await dialSeries(repo, key),
   };
 }
 
@@ -344,7 +350,39 @@ class ReportRow extends StatelessWidget {
   }
 }
 
-// ══════════════════ ONE REPORT ══════════════════
+// ══════════════════ ONE RECAP ══════════════════
+
+/// The sick days the user logged: every day of a sick period, and every
+/// journal day tagged "sick".
+Future<Set<String>> loadSickDays(LocalRepository repo) async {
+  final out = <String>{};
+  try {
+    await IllnessMode.instance.load();
+    out.addAll(IllnessMode.instance.sickDays());
+  } catch (_) {}
+  try {
+    for (final r in await repo.getJournal(range: 'all')) {
+      final d = r['date'], tags = r['tags'];
+      if (d is String && tags is List && tags.contains('sick')) out.add(d);
+    }
+  } catch (_) {}
+  return out;
+}
+
+/// Every saved session from [days] ago on, as the recap counts them.
+Future<List<RecapSession>> loadRecapSessions(LocalRepository repo,
+    {int days = 800}) async {
+  final now = DateTime.now();
+  final from = DateTime(now.year, now.month, now.day - days);
+  try {
+    return recapSessions(await repo.getSessions(
+        from: from.millisecondsSinceEpoch ~/ 1000,
+        to: now.millisecondsSinceEpoch ~/ 1000 + 86400,
+        includeDetected: false));
+  } catch (_) {
+    return const [];
+  }
+}
 
 class ReportScreen extends StatefulWidget {
   final ReportSpan span;
@@ -354,15 +392,17 @@ class ReportScreen extends StatefulWidget {
   final Map<String, Map<String, double>>? series;
   final String? today;
 
-  /// The journal's effects, given rather than read (the gallery, tests).
-  final List<BehaviorImpact>? effects;
+  /// Sessions and sick days, given rather than read (the gallery, tests).
+  final List<RecapSession>? sessions;
+  final Set<String>? sick;
   const ReportScreen({
     super.key,
     required this.span,
     required this.day,
     this.series,
     this.today,
-    this.effects,
+    this.sessions,
+    this.sick,
   });
 
   @override
@@ -373,32 +413,42 @@ class _ReportScreenState extends State<ReportScreen> {
   late ReportSpan _span = widget.span;
   late String _day = widget.day;
   Map<String, Map<String, double>>? _series;
-  List<BehaviorImpact>? _effects;
+  List<RecapSession>? _sessions;
+  Set<String>? _sick;
 
   @override
   void initState() {
     super.initState();
     _series = widget.series;
-    _effects = widget.effects;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _sessions = widget.sessions;
+    _sick = widget.sick;
+    if (_series == null || _sessions == null || _sick == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    }
   }
 
   Future<void> _load() async {
     final repo = repoOf(context);
-    if (repo == null) return;
+    if (repo == null) {
+      if (mounted) {
+        setState(() {
+          _series ??= const {};
+          _sessions ??= const [];
+          _sick ??= const {};
+        });
+      }
+      return;
+    }
     try {
       _series ??= await loadReportSeries(repo);
-      if (mounted) setState(() {});
-      if (_effects == null) {
-        final got = await BehaviorInsightsData.load(
-          repo,
-          widget.today ?? todayLabel(),
-        );
-        if (mounted) setState(() => _effects = got.data.behaviors);
-      }
+      _sessions ??= await loadRecapSessions(repo);
+      _sick ??= await loadSickDays(repo);
     } catch (_) {
-      if (mounted) setState(() => _series ??= const {});
+      _series ??= const {};
+      _sessions ??= const [];
+      _sick ??= const {};
     }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -406,9 +456,22 @@ class _ReportScreenState extends State<ReportScreen> {
     final l = AppLocalizations.of(c);
     final today = widget.today ?? todayLabel();
     final series = _series;
-    final r = series == null
+    final ready = series != null && _sessions != null && _sick != null;
+    final r = !ready
         ? null
-        : periodReport(span: _span, day: _day, today: today, series: series);
+        : periodRecap(
+            span: _span,
+            day: _day,
+            today: today,
+            series: series,
+            // Training only: a sauna or a meditation is not where the
+            // training hours went.
+            sessions: [
+              for (final s in _sessions!)
+                if (!isRecoveryType(s.type)) s
+            ],
+            sick: _sick!,
+          );
     final first = [
       for (final m in series?.values ?? const <Map<String, double>>[])
         ...m.keys,
@@ -439,25 +502,25 @@ class _ReportScreenState extends State<ReportScreen> {
     final word = _span == ReportSpan.week ? 'week' : 'month';
 
     return DialScaffold(
-      title: _span == ReportSpan.week ? 'Weekly Report' : 'Monthly Report',
+      title: _span == ReportSpan.week ? 'Weekly Recap' : 'Monthly Recap',
       trailing: r == null
           ? null
           : Pressable(
               onTap: () => Share.share(
-                reportText(r, l),
+                recapText(r, l),
                 subject: reportRange(_span, from, to, l),
               ),
-              semanticLabel: 'Share this report',
+              semanticLabel: 'Share this recap',
               child: const SizedBox.square(
                 dimension: S.tap,
                 child: Icon(LucideIcons.share2, size: I.lg, color: DC.ink),
               ),
             ),
       children: [
-        const SizedBox(height: S.x3 - S.hair),
+        const SizedBox(height: S.x2),
         Center(
           child: Container(
-            width: S.x16 * 3 + S.x1 - S.hair,
+            width: S.x16 * 4 + S.x12,
             decoration: const BoxDecoration(
               color: DC.chip,
               borderRadius: R.rPill,
@@ -465,6 +528,7 @@ class _ReportScreenState extends State<ReportScreen> {
             child: WindowPager(
               reportRange(_span, from, to, l),
               spread: true,
+              tracking: 2,
               onEarlier: earlier == null
                   ? null
                   : () => setState(() => _day = earlier!),
@@ -474,7 +538,7 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
           ),
         ),
-        const SizedBox(height: S.x3 + S.half),
+        const SizedBox(height: S.x3),
         Center(
           child: RangeSegments(
             const ['WEEK', 'MONTH'],
@@ -488,14 +552,13 @@ class _ReportScreenState extends State<ReportScreen> {
             width: S.x16 * 2 + S.x6 - S.hair,
           ),
         ),
+        const SizedBox(height: S.x4),
         if (r == null)
           const Padding(
             padding: EdgeInsets.all(S.x8),
             child: Center(child: CircularProgressIndicator()),
           )
-        else
-          ReportBody(r, effects: _effects),
-        if (r != null && r.isEmpty)
+        else if (r.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: S.x4),
             child: Text(
@@ -503,177 +566,715 @@ class _ReportScreenState extends State<ReportScreen> {
               textAlign: TextAlign.center,
               style: F.dBody.copyWith(color: DC.ink2),
             ),
-          ),
+          )
+        else
+          ReportBody(r),
       ],
     );
   }
 }
 
-/// The report as plain text, for sharing.
-String reportText(PeriodReport r, AppLocalizations? l) {
-  String v(ReportMetric m) => _fmt(m, r.now[m]) + _unit(m);
+/// 'September' for a month, 'this week' / 'last week' for a week.
+String _periodName(PeriodRecap r, bool before, AppLocalizations? l) {
+  if (r.span == ReportSpan.week) return before ? 'last week' : 'this week';
+  return monthName(DateTime.parse(before ? r.prevFrom : r.from).month, l);
+}
+
+/// The headline: one sentence, its figure in its recovery colour, and the
+/// line under it.
+({List<(String, Color?)> spans, String? sub}) recapHeadline(
+    PeriodRecap r, AppLocalizations? l) {
+  final name = _periodName(r, false, l);
+  final prev = _periodName(r, true, l);
+  final inName = r.span == ReportSpan.week ? name : 'in $name';
+  if (r.sickMode) {
+    final n = r.sick.length;
+    final runDays = daysBetween(r.sickFrom!, r.sickTo!) + 1;
+    return (
+      spans: [('$n sick ${n == 1 ? 'day' : 'days'} $inName.', null)],
+      sub: 'Sick ${dayMonth(r.sickFrom!, l)} - ${dayMonth(r.sickTo!, l)} '
+          '($runDays days). Every number here is compared with your healthy '
+          'normal, the 4 weeks before you got sick.',
+    );
+  }
+  final rec = r.now['recovery'], recB = r.before['recovery'];
+  final dh = r.hoursNow - r.hoursBefore;
+  if (rec != null && r.hoursBefore > 0 && dh.abs() >= 3) {
+    final more = dh > 0;
+    final dRec = recB == null ? 0.0 : rec - recB;
+    final steady = dRec.abs() < 3;
+    final verb = steady ? 'held steady at' : (dRec > 0 ? 'rose to' : 'fell to');
+    return (
+      spans: [
+        ('You trained ${dh.abs().round()} ${more ? 'more' : 'fewer'} hours '
+            'than ${r.span == ReportSpan.week ? prev : prev}, and recovery '
+            '$verb ', null),
+        ('${rec.round()}%', recoveryColor(rec)),
+        ('.', null),
+      ],
+      sub: more
+          ? (dRec <= -3
+              ? 'More work and lower recovery: worth easing off if it keeps '
+                  'falling.'
+              : 'More work without a drop in recovery usually means your body '
+                  'is keeping up with the load.')
+          : (dRec >= 3
+              ? 'A lighter load gave your body room to recover.'
+              : 'Recovery did not rise with the lighter load, so look at sleep '
+                  'and stress too.'),
+    );
+  }
+  if (rec == null) {
+    return (
+      spans: [
+        ('No recovery was scored $inName.', null),
+      ],
+      sub: null,
+    );
+  }
+  final tail = recB == null
+      ? '.'
+      : (rec - recB).abs() < 3
+          ? ', about the same as $prev.'
+          : ', ${(rec - recB).abs().round()} points '
+              '${rec > recB ? 'up on' : 'down on'} $prev.';
+  return (
+    spans: [
+      ('Recovery averaged ', null),
+      ('${rec.round()}%', recoveryColor(rec)),
+      (' $inName$tail', null),
+    ],
+    sub: null,
+  );
+}
+
+/// The recap as plain text, for sharing.
+String recapText(PeriodRecap r, AppLocalizations? l) {
+  final h = recapHeadline(r, l);
+  String f(String k, int dp, String unit) =>
+      r.now[k] == null ? '--' : '${r.now[k]!.toStringAsFixed(dp)}$unit';
   final word = r.span == ReportSpan.week ? 'Weekly' : 'Monthly';
   return [
-    '$word report, ${reportRange(r.span, r.from, r.to, l)}'
+    '$word recap, ${reportRange(r.span, r.from, r.to, l)}'
         '${r.partial ? ' (so far)' : ''}',
-    r.summary,
-    for (final m in ReportMetric.values) '${_names[m]}: ${v(m)}',
+    h.spans.map((s) => s.$1).join(),
+    ?h.sub,
+    'Recovery: ${f('recovery', 0, '%')}',
+    'HRV: ${f('hrv', 1, ' ms')}',
+    'Sleep performance: ${f('sleep_performance', 0, '%')}',
+    'Training: ${r.hoursNow.toStringAsFixed(1)} h',
   ].join('\n');
 }
 
-const _names = {
-  ReportMetric.recovery: 'Recovery',
-  ReportMetric.strain: 'Day Strain',
-  ReportMetric.sleepPerformance: 'Sleep Performance',
-  ReportMetric.sleepHours: 'Hours of Sleep',
-  ReportMetric.sleepConsistency: 'Sleep Consistency',
-  ReportMetric.hrv: 'Heart Rate Variability',
-  ReportMetric.restingHr: 'Resting Heart Rate',
-};
-
-String _fmt(ReportMetric m, double? v) {
-  if (v == null) return '--';
-  return switch (m) {
-    ReportMetric.strain => v.toStringAsFixed(1),
-    ReportMetric.sleepHours => clockDur(v),
-    _ => '${v.round()}',
-  };
-}
-
-String _unit(ReportMetric m) => switch (m) {
-  ReportMetric.recovery ||
-  ReportMetric.sleepPerformance ||
-  ReportMetric.sleepConsistency => '%',
-  ReportMetric.hrv => ' ms',
-  ReportMetric.restingHr => ' bpm',
-  _ => '',
-};
-
-/// Everything under the pager: the rings, the summary and the cards.
+/// Everything under the pager.
 class ReportBody extends StatelessWidget {
-  final PeriodReport r;
-  final List<BehaviorImpact>? effects;
-  const ReportBody(this.r, {super.key, this.effects});
+  final PeriodRecap r;
+  const ReportBody(this.r, {super.key});
 
   @override
   Widget build(BuildContext c) {
-    final logged = [
-      for (final b in effects ?? const <BehaviorImpact>[])
-        if (!b.auto) b,
-    ];
-    final journal = rankedOf(logged)
-      ..sort((a, b) => b.impact!.abs().compareTo(a.impact!.abs()));
-    final next = lockedOf(logged);
+    final l = AppLocalizations.of(c);
+    final h = recapHeadline(r, l);
+    final prev = _periodName(r, true, l);
+    String vs(double? b, int dp) =>
+        r.sickMode
+            ? 'vs your normal ${b == null ? '--' : b.toStringAsFixed(dp)}'
+            : 'vs ${b == null ? '--' : b.toStringAsFixed(dp)}';
+    String same() => r.sickMode ? 'same as your normal' : 'same as $prev';
+    Widget tile(String label, String key, String unit, int dp, int better,
+        {String? deltaUnit}) {
+      final v = r.now[key], b = r.before[key];
+      return RecapTile(
+        label: label,
+        value: v == null ? '--' : v.toStringAsFixed(dp),
+        unit: v == null ? '' : unit,
+        delta: RecapDelta(
+          now: v,
+          before: b,
+          better: better,
+          decimals: dp,
+          unit: deltaUnit ?? '',
+          against: vs(b, dp),
+          same: same(),
+        ),
+      );
+    }
+
+    final skin = r.now['skin_temp_dev_c'];
+    final tiles = r.sickMode
+        ? [
+            tile('Recovery', 'recovery', '%', 0, 1),
+            tile('HRV', 'hrv', 'ms', 0, 1),
+            tile('Resting HR', 'resting_hr', 'bpm', 0, -1),
+            if (skin != null)
+              RecapTile(
+                label: 'Skin temp',
+                value: '${skin >= 0 ? '+' : '−'}${skin.abs().toStringAsFixed(1)}',
+                unit: '°C',
+                delta: RecapDelta(
+                  now: skin,
+                  before: 0,
+                  better: -1,
+                  decimals: 1,
+                  against: skin >= 0 ? 'above your normal' : 'below your normal',
+                  same: 'same as your normal',
+                ),
+              )
+            else
+              tile('Sleep performance', 'sleep_performance', '%', 0, 1),
+          ]
+        : [
+            tile('Recovery', 'recovery', '%', 0, 1),
+            tile('HRV', 'hrv', 'ms', 1, 1),
+            tile('Sleep performance', 'sleep_performance', '%', 0, 1),
+            RecapTile(
+              label: 'Training',
+              value: r.hoursNow.toStringAsFixed(1),
+              unit: 'h',
+              delta: RecapDelta(
+                now: r.hoursNow,
+                before: r.hoursBefore,
+                better: 0,
+                decimals: 1,
+                unit: 'h',
+                against: 'vs ${r.hoursBefore.toStringAsFixed(1)}',
+                same: same(),
+              ),
+            ),
+          ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: S.x6 - S.hair),
-        _Rings(r),
-        const SizedBox(height: S.x6 + S.x1),
-        _Summary(r.summary),
-        const SizedBox(height: S.x10 - S.hair),
-        _Breakdown(r),
-        const SizedBox(height: S.x8 + S.x1),
-        _Averages(r),
-        const SizedBox(height: S.x4),
-        _Balance(r),
-        // Shown once the journal is read, unlocked or not: an empty report
-        // should say what it is waiting for, not drop the card.
-        if (effects != null) ...[
-          const SizedBox(height: S.x4),
-          _Effects(
-            journal.take(3).toList(),
-            next: next.isEmpty ? null : next.first,
-          ),
+        RecapCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(children: [
+                for (final (t, color) in h.spans)
+                  TextSpan(text: t, style: color == null ? null : TextStyle(color: color)),
+              ]),
+              style: F.dHead.copyWith(
+                  color: DC.ink, fontWeight: FontWeight.w600, height: 1.3),
+            ),
+            if (h.sub != null) ...[
+              const SizedBox(height: S.x3),
+              Text(h.sub!,
+                  style: F.dBody.copyWith(color: DC.ink2, height: 1.45)),
+            ],
+          ]),
+        ),
+        recapTiles(tiles),
+        _EveryMorning(r),
+        if (r.sickMode) ...[
+          _IllnessSignals(r),
+          if (r.bounce != null) _Bouncing(r),
+          _SleepLine(r),
         ],
-        if (r.best != null) ...[const SizedBox(height: S.x4), _BestWorst(r)],
+        if (r.weeks.length >= 2) _ByWeek(r),
+        if (r.time.isNotEmpty) _WhereTime(r),
+        if (!r.sickMode) _StoodOut(r),
       ],
     );
   }
 }
 
-class _Rings extends StatelessWidget {
-  final PeriodReport r;
-  const _Rings(this.r);
+class _EveryMorning extends StatelessWidget {
+  final PeriodRecap r;
+  const _EveryMorning(this.r);
 
   @override
   Widget build(BuildContext c) {
-    final word = r.span == ReportSpan.week ? 'week' : 'month';
-    final rec = r.now[ReportMetric.recovery];
-    return LayoutBuilder(
-      builder: (c, box) {
-        final col = box.maxWidth / 3;
-        final size = col * _ringFill;
-        Widget ring(String label, ReportMetric m, double max, Color color) {
-          final v = r.now[m], b = r.before[m];
-          final strain = m == ReportMetric.strain;
-          final d = v == null || b == null ? null : v - b;
-          final shown = d == null
-              ? null
-              : (strain ? (d * 10).round() / 10 : d.round().toDouble());
-          final delta = shown == null
-              ? 'No last $word'
-              : shown == 0
-              ? 'Same as last $word'
-              : '${shown > 0 ? '+' : '−'}${strain ? shown.abs().toStringAsFixed(1) : shown.abs().round()} vs. last $word';
-          final tone = shown == null || shown == 0 || strain
-              ? DC.ink2
-              : (shown > 0 ? C.optimal : C.strainDown);
-          return SizedBox(
-            width: col,
-            child: Column(
-              children: [
-                ScoreRing(
-                  size: size,
-                  frac: (v ?? 0) / max,
-                  color: color,
-                  value: v == null ? '--' : _fmt(m, v),
-                  unit: strain || v == null ? '' : '%',
-                ),
-                // 12 % of the ring from its foot to the label's capitals.
-                const SizedBox(height: S.x2),
-                _fit(
-                  Text(
-                    'AVG $label',
-                    maxLines: 1,
-                    style: F.dNav.copyWith(color: DC.ink),
-                  ),
-                ),
-                const SizedBox(height: S.x1 + S.half),
-                Text(
-                  delta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: F.dTiny
-                      .copyWith(color: tone == C.optimal ? DC.ink : tone),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Row(
-          children: [
-            ring('SLEEP', ReportMetric.sleepPerformance, 100, C.dialSleep),
-            ring(
-              'RECOVERY',
-              ReportMetric.recovery,
-              100,
-              rec == null ? DC.track : recoveryColor(rec),
-            ),
-            ring('STRAIN', ReportMetric.strain, 21, C.dialStrain),
-          ],
-        );
-      },
+    final days = [
+      for (final d in reportDays(r.from, r.to))
+        if (d.compareTo(r.today) <= 0) d,
+    ];
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RecapTitle('Every morning',
+            sub: 'Recovery score, one square per day'),
+        Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+          CountChip(C.recGreen, '${r.green} green'),
+          CountChip(C.recYellow, '${r.yellow} yellow'),
+          CountChip(C.recRed, '${r.red} red'),
+        ]),
+        const SizedBox(height: S.x5),
+        MorningGrid(days: days, recovery: r.recovery, sick: r.sick),
+        if (r.sick.isNotEmpty) ...[
+          const SizedBox(height: S.x3),
+          Text(
+            'Striped days are sick days you marked. Their numbers run low '
+            "while you're sick, so they're left out of the averages, weeks "
+            'and counts.',
+            style: F.dBody.copyWith(color: DC.ink2, height: 1.45),
+          ),
+        ],
+      ]),
     );
   }
 }
 
-// Measured on the reference dials: a ring fills 83 % of its third of the row,
-// its stroke is 6.6 % of the ring, the digits stand 22.9 % of it tall (the
+class _ByWeek extends StatelessWidget {
+  final PeriodRecap r;
+  const _ByWeek(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final best = r.bestWeek;
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RecapTitle('Recovery by week'),
+        for (final w in r.weeks)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x2),
+            child: Row(children: [
+              Expanded(
+                flex: 5,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(dayRange(w.from, w.to, l),
+                      style: F.dBody.copyWith(
+                          color: w == best ? DC.ink : DC.ink2)),
+                  if (w.sick > 0)
+                    Text('${w.sick} sick ${w.sick == 1 ? 'day' : 'days'}',
+                        style: F.dText.copyWith(color: DC.ink3)),
+                ]),
+              ),
+              Expanded(
+                flex: 4,
+                child: RecapBar(
+                  (w.mean ?? 0) / 100,
+                  w.mean == null ? DC.track : recoveryColor(w.mean!),
+                  hatched: w.mean == null && w.sick > 0,
+                ),
+              ),
+              SizedBox(
+                width: S.x16 + S.x1,
+                child: Text(
+                  w.mean != null
+                      ? '${w.mean!.round()}%'
+                      : (w.sick > 0 ? 'Sick' : '--'),
+                  textAlign: TextAlign.right,
+                  style: w.mean == null
+                      ? F.dBody.copyWith(color: DC.ink2)
+                      : F.nRow.copyWith(color: DC.ink),
+                ),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+class _WhereTime extends StatelessWidget {
+  final PeriodRecap r;
+  const _WhereTime(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final top = r.time
+        .map((t) => math.max(t.$2, t.$3))
+        .fold<double>(0, math.max);
+    final rows = r.time.take(6).toList();
+    final word = r.span == ReportSpan.week;
+    String h(double v) => '${v.toStringAsFixed(1)} h';
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RecapTitle('Where your time went'),
+        for (final (i, (type, now, before)) in rows.indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x3),
+            child: Row(children: [
+              Expanded(
+                flex: 5,
+                child: Text(sessionName(type, l),
+                    maxLines: 2,
+                    style: F.dBody.copyWith(color: DC.ink2)),
+              ),
+              Expanded(
+                flex: 6,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _hoursBar(now / (top <= 0 ? 1 : top), sessionTone(i), h(now),
+                      DC.ink),
+                  const SizedBox(height: S.x2),
+                  _hoursBar(before / (top <= 0 ? 1 : top), DC.pastBar,
+                      h(before), DC.ink3),
+                ]),
+              ),
+            ]),
+          ),
+        const SizedBox(height: S.x2),
+        Wrap(spacing: S.x5, runSpacing: S.x2, children: [
+          _key(DC.ink, word ? 'This week' : _periodName(r, false, l)),
+          _key(DC.pastBar, word ? 'Last week' : _periodName(r, true, l)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _hoursBar(double frac, Color color, String label, Color ink) =>
+      LayoutBuilder(builder: (c, box) {
+        final max = math.max(0.0, box.maxWidth - S.x16);
+        final w = frac <= 0
+            ? 0.0
+            : math.min(max, math.max(S.x1, max * frac.clamp(0.0, 1.0)));
+        return Row(children: [
+          Container(
+            width: w,
+            height: S.x2 + S.half,
+            decoration: BoxDecoration(color: color, borderRadius: R.rSm),
+          ),
+          SizedBox(width: w > 0 ? S.x2 : 0),
+          Flexible(
+            child: Text(label,
+                maxLines: 1,
+                style: F.dText.copyWith(color: ink)),
+          ),
+        ]);
+      });
+
+  Widget _key(Color color, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: S.x3,
+            height: S.x3,
+            decoration: BoxDecoration(color: color, borderRadius: R.rSm)),
+        const SizedBox(width: S.x2),
+        Flexible(child: Text(text, style: F.dBody.copyWith(color: DC.ink2))),
+      ]);
+}
+
+class _StoodOut extends StatelessWidget {
+  final PeriodRecap r;
+  const _StoodOut(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final parts = <Widget>[];
+    final best = r.bestWeek;
+    if (best != null && r.mean != null) {
+      parts.add(_section('Best week', '${best.mean!.round()}%', C.optimal, [
+        _pair(dayRange(best.from, best.to, l), best.mean! / 100, C.optimal,
+            '${best.mean!.round()}%'),
+        _pair('${_periodName(r, false, l)} average', r.mean! / 100, DC.pastBar,
+            '${r.mean!.round()}%'),
+      ]));
+    }
+    final low = r.lowest;
+    if (low != null && r.recovery.length >= 3) {
+      final days = [
+        for (final d in reportDays(r.from, r.to))
+          if (d.compareTo(r.today) <= 0) d,
+      ];
+      parts.add(_section('Toughest stretch', '${low.$2.round()}%',
+          C.strainDown, [
+        SizedBox(
+          height: S.x12,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _SparkPaint(days, {
+              for (final e in r.recovery.entries)
+                if (!r.sick.contains(e.key)) e.key: e.value
+            }, low.$1),
+          ),
+        ),
+        const SizedBox(height: S.x2),
+        Row(children: [
+          Expanded(
+            child: Text(dayMonth(days.first, l),
+                style: F.dText.copyWith(color: DC.ink3)),
+          ),
+          Expanded(
+            child: Text(dayMonth(days.last, l),
+                textAlign: TextAlign.right,
+                style: F.dText.copyWith(color: DC.ink3)),
+          ),
+        ]),
+      ]));
+    }
+    for (final (key, name, unit, better, min) in const [
+      ('resting_hr', 'RHR', 'bpm', -1, 1.0),
+      ('hrv', 'HRV', 'ms', 1, 2.0),
+    ]) {
+      final a = r.now[key], b = r.before[key];
+      if (a == null || b == null || (a - b).abs() < min) continue;
+      final good = (a > b) == (better > 0);
+      final word = good
+          ? (key == 'hrv' ? 'rose' : 'improved')
+          : (key == 'hrv' ? 'dipped' : 'slipped');
+      final tone = good ? C.optimal : C.strainDown;
+      final top = math.max(a, b) * 1.05;
+      parts.add(_section(
+          '$name $word',
+          '${a > b ? '+' : '−'}${(a - b).abs().toStringAsFixed(1)} $unit',
+          tone, [
+        _pair(_periodName(r, false, l), a / top, tone,
+            '${a.toStringAsFixed(1)} $unit'),
+        _pair(_periodName(r, true, l), b / top, DC.pastBar,
+            '${b.toStringAsFixed(1)} $unit'),
+      ]));
+    }
+    if (parts.isEmpty) return const SizedBox();
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const RecapTitle('What stood out'),
+        for (final (i, p) in parts.indexed) ...[
+          if (i > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: S.x5),
+              child: Divider(height: S.hair, thickness: S.hair, color: DC.line),
+            ),
+          p,
+        ],
+      ]),
+    );
+  }
+
+  Widget _section(String title, String value, Color tone, List<Widget> body) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+              width: S.x3,
+              height: S.x3,
+              decoration: BoxDecoration(color: tone, shape: BoxShape.circle)),
+          const SizedBox(width: S.x4),
+          Expanded(
+            child: Text(title.toUpperCase(),
+                style: F.dNav.copyWith(color: DC.ink, letterSpacing: 2)),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: S.x16 * 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(value, style: F.nRow.copyWith(color: tone)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: S.x3),
+        ...body,
+      ]);
+
+  Widget _pair(String label, double frac, Color color, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: S.x1 + S.half),
+        child: Row(children: [
+          Expanded(
+            flex: 6,
+            child: Text(label,
+                maxLines: 2,
+                style: F.dBody.copyWith(color: DC.ink2)),
+          ),
+          Expanded(flex: 5, child: RecapBar(frac, color, height: S.x3 + S.half)),
+          SizedBox(
+            width: S.x16 + S.x6,
+            child: Text(value,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                style: F.nRow.copyWith(color: DC.ink)),
+          ),
+        ]),
+      );
+}
+
+/// The period's mornings as one white line on the healthy band, the lowest
+/// marked.
+class _SparkPaint extends CustomPainter {
+  final List<String> days;
+  final Map<String, double> v;
+  final String low;
+  _SparkPaint(this.days, this.v, this.low);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    if (days.length < 2) return;
+    final step = s.width / (days.length - 1);
+    double y(double x) => s.height - (x / 100) * s.height;
+    canvas.drawRect(Rect.fromLTRB(0, y(66), s.width, y(50)),
+        Paint()..color = DC.column);
+    final path = Path();
+    var on = false;
+    for (var i = 0; i < days.length; i++) {
+      final x = v[days[i]];
+      if (x == null) {
+        on = false;
+        continue;
+      }
+      final p = Offset(i * step, y(x));
+      on ? path.lineTo(p.dx, p.dy) : path.moveTo(p.dx, p.dy);
+      on = true;
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = S.half
+          ..strokeJoin = StrokeJoin.round
+          ..color = DC.pure);
+    final i = days.indexOf(low);
+    if (i >= 0 && v[low] != null) {
+      canvas.drawCircle(
+          Offset(i * step, y(v[low]!)), S.x1 + S.hair, Paint()..color = C.strainDown);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparkPaint o) => o.days != days || o.v != v;
+}
+
+class _IllnessSignals extends StatelessWidget {
+  final PeriodRecap r;
+  const _IllnessSignals(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    String when(String d) {
+      final at = DateTime.parse(d);
+      return '${weekdayShortName(at.weekday, l)} ${at.day} ${monthShortName(at.month, l)}';
+    }
+
+    final rows = <(String, String, String, Color)>[];
+    if (r.worst['resting_hr'] case final w?) {
+      final n = w.normal;
+      rows.add((
+        'Highest resting heart rate',
+        '${w.value.round()} bpm',
+        '${n == null ? '' : '+${(w.value - n.mean).round()} over your normal · '}${when(w.day)}',
+        DC.ink,
+      ));
+    }
+    if (r.worst['hrv'] case final w?) {
+      final n = w.normal;
+      final pct = n == null || n.mean <= 0 ? null : (w.value / n.mean - 1) * 100;
+      rows.add((
+        'Lowest HRV',
+        '${w.value.round()} ms',
+        '${pct == null ? '' : '${pct >= 0 ? '+' : '−'}${pct.abs().round()}% vs your normal · '}${when(w.day)}',
+        DC.ink,
+      ));
+    }
+    if (r.worst['skin_temp_dev_c'] case final w?) {
+      rows.add((
+        'Highest skin temperature',
+        '${w.value >= 0 ? '+' : '−'}${w.value.abs().toStringAsFixed(1)}°C',
+        'vs your normal · ${when(w.day)}',
+        DC.ink,
+      ));
+    }
+    if (r.worst['resp_rate'] case final w?) {
+      final n = w.normal;
+      final d = n == null ? null : w.value - n.mean;
+      rows.add((
+        'Highest respiratory rate',
+        w.value.toStringAsFixed(1),
+        '${d == null ? '' : '${d >= 0 ? '+' : '−'}${d.abs().toStringAsFixed(1)} vs your normal · '}${when(w.day)}',
+        DC.ink,
+      ));
+    }
+    if (r.worst['recovery'] case final w?) {
+      rows.add(('Lowest recovery', '${w.value.round()}%', when(w.day),
+          recoveryColor(w.value)));
+    }
+    if (rows.isEmpty) return const SizedBox();
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const RecapTitle('Illness signals',
+            sub: 'Each signal at its worst this month.'),
+        for (final (i, (title, value, sub, tone)) in rows.indexed) ...[
+          if (i > 0)
+            const Divider(height: S.x6, thickness: S.hair, color: DC.line),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: F.dBody.copyWith(color: DC.ink)),
+                const SizedBox(height: S.x1),
+                Text(sub, style: F.dText.copyWith(color: DC.ink2)),
+              ]),
+            ),
+            const SizedBox(width: S.x3),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: S.x16 * 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topRight,
+                child: Text(value, style: F.nRow.copyWith(color: tone)),
+              ),
+            ),
+          ]),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Bouncing extends StatelessWidget {
+  final PeriodRecap r;
+  const _Bouncing(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final b = r.bounce!;
+    final back = b.back;
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RecapTitle('Bouncing back'),
+        Text.rich(
+          back == null
+              ? const TextSpan(text: 'Not back to your normal recovery yet.')
+              : TextSpan(children: [
+                  const TextSpan(text: 'Back to your normal recovery '),
+                  TextSpan(
+                      text: '$back ${back == 1 ? 'day' : 'days'}',
+                      style: const TextStyle(color: DC.pure, fontWeight: FontWeight.w700)),
+                  TextSpan(text: ' after you got better (${dayMonth(b.backDay!, l)}).'),
+                ]),
+          style: F.dBody.copyWith(color: DC.ink2, height: 1.45),
+        ),
+        const SizedBox(height: S.x3),
+        Text(
+          'Back means 3 mornings in a row with recovery and HRV inside your '
+          'usual range.',
+          style: F.dText.copyWith(color: DC.ink2, height: 1.45),
+        ),
+      ]),
+    );
+  }
+}
+
+class _SleepLine extends StatelessWidget {
+  final PeriodRecap r;
+  const _SleepLine(this.r);
+
+  @override
+  Widget build(BuildContext c) {
+    final a = r.now['tst_min'], b = r.before['tst_min'];
+    if (a == null) return const SizedBox();
+    return RecapCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RecapTitle('Sleep'),
+        Text.rich(
+          TextSpan(children: [
+            const TextSpan(text: 'You slept '),
+            TextSpan(
+                text: hoursClock(a),
+                style: const TextStyle(color: DC.pure, fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: b == null
+                    ? ' a night while sick.'
+                    : ' a night while sick, vs ${hoursClock(b)} on a normal night.'),
+          ]),
+          style: F.dBody.copyWith(color: DC.ink2, height: 1.45),
+        ),
+      ]),
+    );
+  }
+}
+
+// Measured on the reference dials: a ring's stroke is 6.6 % of the ring, the digits stand 22.9 % of it tall (the
 // numeral face's capitals are 74.5 % of its size, measured in a render) and
 // the unit is about three quarters of the digits.
-const _ringFill = .83;
 const _ringStroke = .066;
 const _figureBox = .229 / .745;
 
@@ -729,12 +1330,6 @@ class ScoreRing extends StatelessWidget {
 Widget _fit(Widget w, [Alignment alignment = Alignment.center]) =>
     FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: w);
 
-/// [w] no wider than a title line can spare for it.
-Widget _capped(Widget w) => ConstrainedBox(
-  constraints: const BoxConstraints(maxWidth: S.x16 + S.x8),
-  child: _fit(w, Alignment.centerRight),
-);
-
 /// A figure and a smaller unit on one baseline.
 Widget _figure(
   String value,
@@ -757,619 +1352,3 @@ Widget _figure(
   );
 }
 
-/// The summary under the rings, inside the coach's lavender-to-teal edge.
-class _Summary extends StatelessWidget {
-  final String text;
-  const _Summary(this.text);
-
-  @override
-  Widget build(BuildContext c) => CustomPaint(
-    painter: const _EdgePaint(),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        S.x5,
-        S.x4 + S.half / 2,
-        S.x5,
-        S.x4 + S.half,
-      ),
-      child: Text(
-        text,
-        style: F.dBody.copyWith(
-          color: DC.ink,
-          fontWeight: FontWeight.w400,
-          height: 1.38,
-        ),
-      ),
-    ),
-  );
-}
-
-class _EdgePaint extends CustomPainter {
-  const _EdgePaint();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = (Offset.zero & size).deflate(S.hair / 2);
-    canvas.drawRRect(
-      R.rXl.toRRect(box),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = S.hair
-        ..shader = const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [C.coachEdgeB, C.coachEdgeA],
-        ).createShader(box),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_EdgePaint old) => false;
-}
-
-/// A report card: the title line, its trailing words and ⓘ, then [child].
-Widget _card(
-  String title, {
-  String? note,
-  Widget? action,
-  required String info,
-  required Widget child,
-  double bottom = S.x5,
-}) {
-  return Container(
-    decoration: dialCard(),
-    // The ⓘ's 44 pt target reaches past its glyph, so the title line runs
-    // out to the card's edge less that and the content keeps the pad.
-    padding: EdgeInsets.fromLTRB(
-      kDialPad,
-      S.x5 + S.half,
-      kDialPad - S.x3,
-      bottom,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: I.md,
-          child: dialCardTitle(
-            title,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // At large text the words shrink before the title gives way.
-                if (note != null) ...[
-                  _capped(Text(note, style: F.dTiny.copyWith(color: DC.ink2))),
-                  const SizedBox(width: S.x2),
-                ],
-                if (action != null) ...[
-                  _capped(action),
-                  const SizedBox(width: S.x1 + S.half),
-                ],
-                DialInfo(title, info),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: S.x3),
-          child: child,
-        ),
-      ],
-    ),
-  );
-}
-
-class _Breakdown extends StatelessWidget {
-  final PeriodReport r;
-  const _Breakdown(this.r);
-
-  @override
-  Widget build(BuildContext c) {
-    final d = r.recoveryDays;
-    final parts = [
-      (d.green, C.recGreen, 'GREEN (67-100%)'),
-      (d.yellow, C.recYellow, 'YELLOW (34-66%)'),
-      (d.red, C.recRed, 'RED (0-33%)'),
-    ];
-    final total = d.green + d.yellow + d.red;
-    return _card(
-      'Recovery Breakdown',
-      note: 'Days',
-      info:
-          'How many days of this period scored green, yellow and red. A day '
-          'counts once its morning recovery is in.',
-      bottom: S.x4,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: S.x4),
-          SizedBox(
-            height: S.x3 + S.half - S.hair / 2,
-            child: total == 0
-                ? const DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: DC.track,
-                      borderRadius: BorderRadius.all(Radius.circular(S.half)),
-                    ),
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, (n, color, _)) in parts.indexed)
-                        if (n > 0) ...[
-                          if (parts.take(i).any((p) => p.$1 > 0))
-                            const SizedBox(width: S.half),
-                          Expanded(
-                            flex: n,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(S.half),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                    ],
-                  ),
-          ),
-          const SizedBox(height: S.x3 - S.hair),
-          for (final (n, color, name) in parts)
-            ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: S.x6 + S.half - S.hair * .4,
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: S.x3,
-                    height: S.x3,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: S.x3 + S.hair),
-                  SizedBox(
-                    width: S.x16 + S.x1,
-                    child: _fit(
-                      Text('${n}x', style: F.n17.copyWith(color: DC.ink)),
-                      Alignment.centerLeft,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: F.dLabel.copyWith(color: DC.ink2),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Averages extends StatelessWidget {
-  final PeriodReport r;
-  const _Averages(this.r);
-
-  @override
-  Widget build(BuildContext c) {
-    final ms = ReportMetric.values;
-    return _card(
-      'Averages',
-      note: 'vs. last',
-      info:
-          'Each figure is the mean of the days that have it, with the period '
-          'before under it. A green triangle is a change for the better.',
-      bottom: S.x4,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: S.x4 + S.half + S.hair),
-          for (final (i, m) in ms.indexed) ...[
-            if (i > 0)
-              const Divider(height: S.hair, thickness: S.hair, color: DC.line),
-            _AverageRow(m, r.now[m], r.before[m]),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AverageRow extends StatelessWidget {
-  final ReportMetric m;
-  final double? v, before;
-  const _AverageRow(this.m, this.v, this.before);
-
-  @override
-  Widget build(BuildContext c) {
-    final unit = _unit(m).trim();
-    final better = reportBetter(m);
-    Widget? mark;
-    final a = v, b = before;
-    if (a != null && b != null && a != b) {
-      final up = a > b;
-      mark = DeltaTriangle(
-        up: up,
-        color: deltaTone(better == 0 ? null : up == (better > 0)),
-        size: S.x2 + S.hair,
-      );
-    }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: S.x16 - S.half / 5),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              _names[m]!.toUpperCase(),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: F.dLabel.copyWith(color: DC.ink),
-            ),
-          ),
-          const SizedBox(width: S.x3),
-          // No flex: the figures end on one right edge, against the triangle.
-          // A loose Flexible here left them in the middle of the card.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: S.x16 + S.x8),
-            child: _fit(
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _figure(_fmt(m, v), v == null ? '' : unit, F.nRow, F.dText),
-                  const SizedBox(height: S.x1 - S.hair),
-                  Text(
-                    before == null ? '--' : _fmt(m, before) + _unit(m),
-                    style: F.dLegend.copyWith(color: DC.ink2),
-                  ),
-                ],
-              ),
-              Alignment.centerRight,
-            ),
-          ),
-          SizedBox(
-            width: S.x6,
-            child: Align(alignment: Alignment.centerRight, child: mark),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Balance extends StatelessWidget {
-  final PeriodReport r;
-  const _Balance(this.r);
-
-  @override
-  Widget build(BuildContext c) {
-    final ratio = r.balanceRatio;
-    final band = ratio == null ? null : trainingBalanceOf(ratio);
-    final (word, color, line) = switch (band) {
-      TrainingBalance.easing => (
-        'Easing off',
-        C.dialStrain,
-        'Your training ran lighter than what your body is used to.',
-      ),
-      TrainingBalance.balanced => (
-        'Balanced',
-        C.optimal,
-        'Your training held steady with what your body is used to.',
-      ),
-      TrainingBalance.overreaching => (
-        'Overreaching',
-        C.strainDown,
-        'Your training ran well past what your body is used to. Plan some '
-            'easier days.',
-      ),
-      null => (
-        'Not enough data',
-        DC.ink2,
-        'Training balance needs at least two weeks of strain.',
-      ),
-    };
-    return _card(
-      'Training Balance',
-      info:
-          'Fatigue is your mean strain over the last 7 days, fitness over the '
-          'last 42. From 0.8 to 1.3 the two are balanced.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: S.x3 + S.half),
-          Text(
-            word,
-            style: F.t2.copyWith(color: color, fontWeight: FontWeight.w700),
-          ),
-          if (ratio != null) ...[
-            const SizedBox(height: S.x1 - S.hair),
-            Text(
-              'Fatigue ÷ Fitness ${ratio.toStringAsFixed(2)}',
-              style: F.dTiny.copyWith(color: DC.ink2),
-            ),
-          ],
-          const SizedBox(height: S.x3 + S.half),
-          Text(
-            line,
-            style: F.dBody.copyWith(
-              color: DC.ink2,
-              fontWeight: FontWeight.w400,
-              height: 1.38,
-            ),
-          ),
-        ],
-      ),
-      bottom: S.x4 + S.half,
-    );
-  }
-}
-
-class _Effects extends StatelessWidget {
-  final List<BehaviorImpact> top;
-
-  /// The logged behavior closest to unlocking, shown while none has.
-  final BehaviorImpact? next;
-  const _Effects(this.top, {this.next});
-
-  @override
-  Widget build(BuildContext c) {
-    final scale = top.fold<double>(
-      1,
-      (a, b) => b.impact!.abs() > a ? b.impact!.abs() : a,
-    );
-    String pct(double v) => '${v > 0 ? '' : '−'}${v.abs().round()}%';
-    return _card(
-      'Top Journal Effects',
-      action: Pressable(
-        onTap: () => Navigator.of(c).push(
-          MaterialPageRoute(builder: (_) => const BehaviorInsightsScreen()),
-        ),
-        semanticLabel: 'View all journal effects',
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('VIEW ALL', style: F.dLabel.copyWith(color: DC.ink2)),
-            const SizedBox(width: S.x1),
-            const Icon(LucideIcons.chevronRight, size: I.sm, color: DC.ink2),
-          ],
-        ),
-      ),
-      info:
-          'The journal entries whose days line up with the biggest change in '
-          'next-morning recovery, over the last 90 days. An association in your '
-          'own history, not proof of cause.',
-      child: top.isEmpty
-          ? _locked()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: S.x4 + S.hair),
-                const ImpactHeader(),
-                const SizedBox(height: S.x2 + S.hair),
-                for (final b in top)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: S.x2 + S.hair),
-                    padding: const EdgeInsets.fromLTRB(
-                      kDialPad,
-                      S.x3 + S.hair,
-                      kDialPad,
-                      S.x3 + S.half,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: DC.weekCard,
-                      borderRadius: R.rLg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          b.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: F.dBody.copyWith(
-                            color: DC.ink,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        const SizedBox(height: S.x3),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: CustomPaint(
-                                size: const Size(double.infinity, S.x2),
-                                painter: ImpactBarPaint(b.impact, scale),
-                              ),
-                            ),
-                            SizedBox(
-                              width: S.x12 + S.hair,
-                              child: _fit(
-                                Text(
-                                  impactText(b.impact!),
-                                  style: F.nWeek.copyWith(
-                                    color: impactTextColor(b.impact!),
-                                  ),
-                                ),
-                                Alignment.centerRight,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: S.x3 + S.half),
-                        Text(
-                          '${b.yes} days with, ${b.no} without.'
-                          '${b.ci90 == null ? '' : ' 90% CI ${pct(b.ci90!.lo)} to ${pct(b.ci90!.hi)}'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: F.dLegend.copyWith(color: DC.ink2),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-      bottom: top.isEmpty ? S.x5 : S.x2 + S.hair,
-    );
-  }
-
-  /// Nothing has enough days on both sides yet: what it takes, and how far
-  /// the closest one is.
-  Widget _locked() {
-    final n = next;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: S.x4),
-        Text(
-          'A journal entry shows its effect on your recovery once you have '
-          '$kBehaviorMinDays days with it and $kBehaviorMinDays without.',
-          style: F.dBody.copyWith(
-            color: DC.ink2,
-            fontWeight: FontWeight.w400,
-            height: 1.38,
-          ),
-        ),
-        if (n != null) ...[
-          const SizedBox(height: S.x3),
-          Text(
-            '${n.title}: ${n.yes.clamp(0, kBehaviorMinDays)} of '
-            '$kBehaviorMinDays days with, ${n.no.clamp(0, kBehaviorMinDays)} '
-            'of $kBehaviorMinDays without.',
-            style: F.dLegend.copyWith(color: DC.ink),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _BestWorst extends StatelessWidget {
-  final PeriodReport r;
-  const _BestWorst(this.r);
-
-  @override
-  Widget build(BuildContext c) {
-    final l = AppLocalizations.of(c);
-    Widget row(String label, ReportDay d) {
-      final at = DateTime.parse(d.day);
-      return Pressable(
-        // The day as Home shows it, with its pager on that day.
-        onTap: () => openDayOnHome(c, d.day),
-        semanticLabel: '$label: recovery ${d.recovery.round()}%',
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: S.x16 + S.x10 + S.half),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: F.dLabel.copyWith(color: DC.ink)),
-                    const SizedBox(height: S.x1 + S.half),
-                    Text(
-                      '${weekdayShortName(at.weekday, l)}, ${at.day} '
-                      '${monthShortName(at.month, l)}',
-                      style: F.dLegend.copyWith(color: DC.ink2),
-                    ),
-                  ],
-                ),
-              ),
-              // No flex: the chevron sits on the card's edge. The pair keeps its
-              // own width and shrinks, never overflows, at large text.
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: _small + S.x16 + S.x2,
-                ),
-                child: _fit(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ScoreRing(
-                            size: _small,
-                            frac: d.recovery / 100,
-                            color: recoveryColor(d.recovery),
-                            value: '${d.recovery.round()}',
-                            unit: '%',
-                          ),
-                          const SizedBox(height: S.x2),
-                          Text(
-                            'Recovery',
-                            style: F.dTiny.copyWith(color: DC.ink2),
-                          ),
-                        ],
-                      ),
-                      SizedBox(
-                        width: S.x16 + S.x2,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // As tall as the ring, so the figure sits on its middle
-                            // and the two captions share a line.
-                            SizedBox(
-                              height: _small,
-                              child: _fit(
-                                Text(
-                                  d.strain == null
-                                      ? '--'
-                                      : d.strain!.toStringAsFixed(1),
-                                  style: F.n24.copyWith(color: C.dialStrain),
-                                ),
-                                Alignment.centerRight,
-                              ),
-                            ),
-                            const SizedBox(height: S.x2),
-                            Text(
-                              'Strain',
-                              style: F.dTiny.copyWith(color: DC.ink2),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Alignment.centerRight,
-                ),
-              ),
-              const SizedBox(width: S.x3),
-              const Icon(LucideIcons.chevronRight, size: I.md, color: DC.ink2),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return _card(
-      'Best and Worst Day',
-      info:
-          'The days of this period with the highest and the lowest recovery, '
-          'and the strain you took on that day.',
-      bottom: S.x4 + S.half,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: S.x4 + S.hair),
-          row('BEST DAY', r.best!),
-          if (r.worst != null) ...[
-            const Divider(height: S.hair, thickness: S.hair, color: DC.line),
-            row('WORST DAY', r.worst!),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-const _small = S.x16;

@@ -166,6 +166,13 @@ class Sample {
   final int? g4Word72;
   final int? g4Byte82;
 
+  /// GEN5/MG v18 ONLY: the strap's own SpO2 byte at inner[74] (protocol's
+  /// `spo2CandidateRaw`). Zero outside band-declared sleep, 95-99 on the
+  /// seconds it fires; bit 7 is an error flag. Stored raw; the nightly
+  /// percentage is read through `bandSpo2Percent` (compute/band_spo2.dart),
+  /// which is also how [g4Byte82] becomes one.
+  final int? g5Byte74;
+
   Sample({
     required this.tsEpoch,
     required this.counter,
@@ -193,6 +200,7 @@ class Sample {
     this.bandSleepState,
     this.g4Word72,
     this.g4Byte82,
+    this.g5Byte74,
   });
 
   /// Copy with an overridden [tsEpoch] — used by the clock-offset salvage path
@@ -226,6 +234,7 @@ class Sample {
     bandSleepState: bandSleepState,
     g4Word72: g4Word72,
     g4Byte82: g4Byte82,
+    g5Byte74: g5Byte74,
   );
 
   bool get hasDecodedOneHz =>
@@ -273,6 +282,7 @@ class Sample {
       bandSleepState: (m['band_sleep_state'] as num?)?.toInt(),
       g4Word72: (m['g4_i16_72'] as num?)?.toInt(),
       g4Byte82: (m['g4_u8_82'] as num?)?.toInt(),
+      g5Byte74: (m['g5_u8_74'] as num?)?.toInt(),
     );
   }
 }
@@ -295,6 +305,21 @@ class Sample {
   final u = lo | hi << 8;
   return (word72: u >= 0x8000 ? u - 0x10000 : u, byte82: b);
 }
+
+/// WHOOP 4 skin temperature in °C from [Sample.g4Word72], or null.
+///
+/// The word is the strap's skin sensor in tenths of a degree: °C = word / 10.
+/// Three public sources agree on the field and the scale: the firmware 41.17.4.0
+/// trace (alex-holovach/life, docs/TEMPERATURE.md), NOOP Forge PR #82 and
+/// OpenStrap/edge #935 (frame[76] = inner[72]). On worn nights it reads
+/// 33.5–35.4 °C, settles over ~20 minutes after the strap goes on and falls
+/// to room temperature off the wrist. No one has yet checked it against a
+/// reference thermometer, so it is trended against the wearer's own nights.
+///
+/// Outside 20.0–45.0 °C is not a skin reading (700 is the firmware's "no
+/// reading" value) and comes back null.
+double? gen4SkinTempC(int? word72) =>
+    word72 != null && word72 >= 200 && word72 <= 450 ? word72 / 10 : null;
 
 /// A raw historical record exactly as it came off the band — the source of truth.
 /// We keep this even when decode succeeds so the cloud can re-decode opaque bytes.

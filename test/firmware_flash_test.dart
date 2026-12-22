@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show gzip;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show Listenable;
@@ -92,9 +93,23 @@ void main() {
     expect(l.sent, isEmpty);
     await c.stage();
     await c.commit();
-    expect(l.sent.last, 0x90);
+    expect(l.sent.contains(0x90), isTrue);
+    // A clean commit is followed by the reboot that runs the new image.
+    expect(l.sent.indexOf(0x90) < l.sent.indexOf(0x1D), isTrue);
+    expect(l.sent.last, 0x1D);
     expect(c.phase, FlashPhase.committed);
     expect(l.ends, 1);
+  });
+  test('a rejected or unanswered commit does not reboot the strap', () async {
+    for (final bad in [
+      _Link()..rejectOpcode = 0x90,
+      _Link()..failOnOpcode = 0x90,
+    ]) {
+      final c = FirmwareFlashController(bad)..load('a.bin', img);
+      await c.stage();
+      await c.commit();
+      expect(bad.sent.contains(0x1D), isFalse);
+    }
   });
   test('a rejected chunk stops before verify and commit', () async {
     final l = _Link()..failOnOpcode = 0x8F;
@@ -282,5 +297,69 @@ void main() {
     c.load('a.bin', img);
     await c.stage();
     expect(c.phase, FlashPhase.verified);
+  });
+
+  group('prepareFirmwareImage', () {
+    // A well-formed inner image: 512-byte header + [payloadLen] payload, with
+    // the two payload-CRC slots and the header-CRC slot filled in, as the strap
+    // (and straplab's loadImage) require.
+    Uint8List validInner(int payloadLen) {
+      final d = Uint8List(0x200 + payloadLen);
+      for (var i = 0; i < payloadLen; i++) {
+        d[0x200 + i] = (i * 7 + 3) & 0xFF;
+      }
+      void put(int o, int v) {
+        d[o] = v & 0xFF;
+        d[o + 1] = (v >> 8) & 0xFF;
+        d[o + 2] = (v >> 16) & 0xFF;
+        d[o + 3] = (v >> 24) & 0xFF;
+      }
+
+      final pc = crc32(Uint8List.sublistView(d, 0x200));
+      put(0x000, pc);
+      put(0x1FC, pc);
+      put(0x1F8, crc32(Uint8List.sublistView(d, 0x008, 0x1F8)));
+      return d;
+    }
+
+    test('passes a valid raw inner image through unchanged', () {
+      final d = validInner(64);
+      expect(prepareFirmwareImage(d), d);
+    });
+
+    test('unwraps a .zbin transport file to its inner image', () {
+      final inner = validInner(128);
+      final payload = Uint8List.fromList(gzip.encode(inner));
+      final zbin = Uint8List(0x200 + payload.length);
+      zbin.setRange(0x200, zbin.length, payload);
+      void put(int o, int v) {
+        zbin[o] = v & 0xFF;
+        zbin[o + 1] = (v >> 8) & 0xFF;
+        zbin[o + 2] = (v >> 16) & 0xFF;
+        zbin[o + 3] = (v >> 24) & 0xFF;
+      }
+
+      put(0x004, payload.length); // compressed size
+      put(0x114, zbin.length); // total size
+      put(0x11C, 0x200); // header size
+      expect(prepareFirmwareImage(zbin), inner);
+    });
+
+    test('rejects a wrong payload checksum instead of staging it', () {
+      final d = validInner(64);
+      d[0x200] ^= 0xFF; // corrupt the payload, leave the CRC slots
+      expect(() => prepareFirmwareImage(d), throwsA(isA<FirmwareImageError>()));
+    });
+
+    test('rejects a non 4-byte-aligned image', () {
+      final d = validInner(66); // 0x200 + 66 is not a multiple of 4
+      // Fix the CRCs so alignment is the only remaining fault.
+      expect(() => prepareFirmwareImage(d), throwsA(isA<FirmwareImageError>()));
+    });
+
+    test('rejects a file too small to be an image', () {
+      expect(() => prepareFirmwareImage(Uint8List(16)),
+          throwsA(isA<FirmwareImageError>()));
+    });
   });
 }

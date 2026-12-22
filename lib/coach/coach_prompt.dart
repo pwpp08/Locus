@@ -19,7 +19,81 @@ const kChartLinkIds = [
 final String kChartLinkRule =
     '- Link a figure to its chart when its history is worth opening: '
     '[62 ms](chart:hrv). One to three links an answer, on the figures that '
-    'carry the point. Only these ids: ${kChartLinkIds.join(', ')}.';
+    'carry the point. The link IS the figure: wrap the number you already '
+    'wrote, never add a second copy of it or of its name beside it '
+    '("93% [93%](chart:efficiency)" and "efficiency [efficiency](...)" are '
+    'wrong). Only these ids: ${kChartLinkIds.join(', ')}.';
+
+final _linkId = r'\((chart:[a-z0-9_]+)\)';
+
+/// "efficiency [efficiency](chart:x)": the word, bold or not, right before a
+/// link that says the same.
+final _echoBefore = RegExp(
+    r'(?<![\w\[])(\*\*)?([^\s*\[\]()][^*\[\]()\n]*?)\1?\s+\[(\2)\]' + _linkId,
+    caseSensitive: false);
+
+/// "[efficiency](chart:x) efficiency": the same, just after it.
+final _echoAfter = RegExp(
+    r'\[([^\]\n]+)\]' + _linkId + r'\s+(\*\*)?\1\3?(?![\w])',
+    caseSensitive: false);
+
+final _chartLink = RegExp(r'\[([^\]\n]*)\]' + _linkId);
+
+/// A length of time as models write it: "8h 34m", "8 hours and 34 minutes",
+/// "514 min".
+final _span = RegExp(
+    r'(?<![\w.])(?:(\d+)\s*(?:h|hr|hrs|hours?)(?:,?\s*(?:and\s+)?(\d+)\s*'
+    r'(?:m|min|mins|minutes?))?|(\d+)\s*(?:m|min|mins|minutes?))(?![\w])',
+    caseSensitive: false);
+
+int _minutes(Match m) => m[3] != null
+    ? int.parse(m[3]!)
+    : int.parse(m[1]!) * 60 + int.parse(m[2] ?? '0');
+
+/// [line] with each chart link that only repeats what the sentence already
+/// said folded into it. A word echoed beside its link goes; a figure linked a
+/// second time ("8 hours and 34 minutes of sleep [514 min](chart:x)") moves
+/// its link onto the first telling and the copy goes.
+String dropEchoedLinks(String line) {
+  line = line
+      .replaceAllMapped(_echoBefore, (m) => '[${m[3]}](${m[4]})')
+      .replaceAllMapped(_echoAfter, (m) => '[${m[1]}](${m[2]})');
+  for (final link in _chartLink.allMatches(line).toList().reversed) {
+    final text = link[1]!.trim();
+    final head = line.substring(0, link.start);
+    Match? first;
+    if (_span.matchAsPrefix(text) case final s? when s.end == text.length) {
+      final want = _minutes(s);
+      first = _span
+          .allMatches(head)
+          .where((e) => _minutes(e) == want)
+          .firstOrNull;
+    } else if (RegExp(r'^\d').hasMatch(text)) {
+      final at = head.lastIndexOf(text);
+      if (at >= 0 &&
+          (at == 0 || !RegExp(r'[\w.]').hasMatch(head[at - 1])) &&
+          !RegExp(r'^[\w.]').hasMatch(head.substring(at + text.length))) {
+        first = RegExp(RegExp.escape(text)).matchAsPrefix(head, at);
+      }
+    }
+    if (first == null) continue;
+    // Only when a few plain words sit between them ("of sleep"): the copy
+    // is an aside to the first telling, so dropping it leaves the sentence
+    // whole.
+    final between = head.substring(first.end).replaceAll('**', '').trim();
+    if (between.contains(RegExp(r'[.,;:!?\n\[\]()]')) ||
+        between.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length > 3) {
+      continue;
+    }
+    var cut = link.start;
+    while (cut > 0 && line[cut - 1] == ' ') {
+      cut--;
+    }
+    line = '${line.substring(0, first.start)}[${first[0]}](${link[2]})'
+        '${line.substring(first.end, cut)}${line.substring(link.end)}';
+  }
+  return line;
+}
 
 /// [text] with each chart link reduced to its words, for the places that show
 /// or copy it as plain text.

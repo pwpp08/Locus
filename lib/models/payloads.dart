@@ -327,19 +327,17 @@ class NocturnalData {
   bool get elevated => _n['elevated'] == true;
 }
 
-/// ── SpO2 from the band: not derived yet. ────────────────────────────────────
+/// ── Oxygen dips (ODI) from the band: not derived. ──────────────────────────
 ///
 /// `odi_per_hour` is hard-null in the pipeline, so the `spo2` getter above
-/// returns null for every day. imported WHOOP blood oxygen does not come
-/// through here; it is the `spo2` metric_series key.
+/// returns null for every day. The night's blood oxygen PERCENTAGE is the
+/// strap's own result (gen4 v24 inner[82], gen5 v18 inner[74]; see
+/// compute/band_spo2.dart): `value` on the same block and the `spo2`
+/// metric_series key, which imported WHOOP values share.
 ///
 /// gen4: `spo2RedRaw` and `spo2IrRaw` are one signal. `ir − red` is a fixed
 /// integer within a session while both drift together, so a red/IR ratio
-/// measures the drift, not oxygenation.
-///
-/// gen5: the v18 byte at inner[74] has no pinned encoding (zero in ~99% of
-/// records, nonzero only in band-declared sleep, no validity flag), so it is
-/// not read.
+/// measures the drift, not oxygenation — no dips are computed from it.
 class Spo2Data {
   final Map<String, dynamic> _s;
   Spo2Data(this._s);

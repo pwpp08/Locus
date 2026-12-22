@@ -47,7 +47,7 @@ Future<void> openActionSheet(BuildContext c) {
           _ActionRow(
             LucideIcons.thermometer,
             'I feel ill',
-            'Easy strain target and gentle advice for $kIllDays days',
+            'Easy strain target and gentle advice until you feel well',
             () => then(() => askFeelingIll(c)),
           ),
       ]);

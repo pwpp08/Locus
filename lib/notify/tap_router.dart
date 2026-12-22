@@ -113,17 +113,6 @@ const String kRouteMeds = '/meds';
 /// Today and `screenForRoute` pushes the profile on top of it.
 const String kRouteProfile = '/profile';
 
-/// Emitted by the weekly recap. It used to resolve to the Health domain and
-/// push nothing, because there was no recap screen to push — `screenForRoute`
-/// returned null for it deliberately. There is one now (`WhatChangedScreen`),
-/// so the notification finally lands on the findings it is about.
-///
-/// It still has to be listed here, because a route absent from this table
-/// produces no screen request at all and the shell then falls back to the tab
-/// index, which is Home. That is how both of these used to land on Home while
-/// `domainForRoute` claimed otherwise.
-const String kRouteRecap = '/recap';
-
 /// Emitted by the two alarm safety notifications (latch-failure, the 7pm
 /// no-alarm-tonight check-in) and the alarm-fired note. Lands on the Alarm
 /// screen itself, the one place any of them can be acted on — see
@@ -173,7 +162,6 @@ const Map<String, int> _screenRoutes = {
   kRouteWorkoutOngoing: 0,
   kRouteDetectedActivities: 0,
   kRouteProfile: 0,
-  kRouteRecap: 2, // Heart, i.e. Health — domainForRoute decides anyway
   kRouteAlarm: 0,
   // Each of these used to be absent, so the tap only selected Home: nothing
   // at all when Home was already showing.

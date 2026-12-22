@@ -26,7 +26,7 @@ const _commitUnknown =
     'have been applied. Do not try again. Check the strap\'s firmware '
     'version after it restarts.';
 
-enum _PickProblem { tooLarge, unreadable }
+enum _PickProblem { tooLarge, unreadable, badImage }
 
 class FirmwareFlashScreen extends StatefulWidget {
   const FirmwareFlashScreen({super.key});
@@ -38,6 +38,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
   FirmwareFlashController? _f;
   bool _accepted = false;
   _PickProblem? _pickProblem;
+  String? _pickError;
 
   @override
   void didChangeDependencies() {
@@ -70,8 +71,22 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
     try {
       final bytes = await File(path).readAsBytes();
       if (!mounted) return;
-      setState(() => _pickProblem = null);
-      _f!.load(file.name, bytes);
+      // Unwrap a transport .zbin and verify the image's own checksums before
+      // the destructive flow can touch it, so a wrong or wrapped pick fails
+      // here with a reason instead of on the strap at verify.
+      final image = prepareFirmwareImage(bytes);
+      setState(() {
+        _pickProblem = null;
+        _pickError = null;
+      });
+      _f!.load(file.name, image);
+    } on FirmwareImageError catch (e) {
+      if (mounted) {
+        setState(() {
+          _pickProblem = _PickProblem.badImage;
+          _pickError = e.message;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _pickProblem = _PickProblem.unreadable);
     }
@@ -194,9 +209,12 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
       if (_pickProblem != null) ...[
         const SizedBox(height: S.x2),
         Text(
-            _pickProblem == _PickProblem.tooLarge
-                ? 'That file is too large for an image.'
-                : 'That file could not be read.',
+            switch (_pickProblem!) {
+              _PickProblem.tooLarge => 'That file is too large for an image.',
+              _PickProblem.badImage =>
+                _pickError ?? 'That file is not a usable image.',
+              _PickProblem.unreadable => 'That file could not be read.',
+            },
             style: F.cap.copyWith(color: C.danger)),
       ],
       const SizedBox(height: S.x3),

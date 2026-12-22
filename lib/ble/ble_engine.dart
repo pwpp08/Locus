@@ -307,6 +307,8 @@ Sample? sampleFromGen5Historical(Gen5HistoricalRecord? g) {
     // enum: a stored name freezes a meaning, a stored 2-bit code does not.
     // Corroboration only, never a stage — see Sample.bandSleepState.
     bandSleepState: g.sleepStateRawNibble,
+    // The strap's own overnight SpO2 result. Raw; see Sample.g5Byte74.
+    g5Byte74: g.spo2CandidateRaw,
   );
 }
 
@@ -5274,6 +5276,12 @@ class BleEngine {
       FwUpdate.loadData,
       FwUpdate.verifyImage,
       FwUpdate.processImage,
+      // The reboot that restarts the strap into the committed image, sent once
+      // by the flash flow after a clean PROCESS_FW (see FirmwareFlashController
+      // .commit); straplab's reference flasher ends the same way. Still a
+      // dangerous opcode — reachable only under an active flash claim, never
+      // auto-sent (invariant 15).
+      Cmd.rebootStrap,
     }.contains(opcode)) {
       return null;
     }
@@ -6031,7 +6039,9 @@ class BleEngine {
           // Same field, same offset, same omission on this side: the record's
           // sub-second was decoded and thrown away here too.
           tsSubsec: r.tsSubsec,
-          // Research-only, read by nothing: see Sample.g4Word72.
+          // The real skin sensor (inner[72], tenths of °C): see gen4SkinTempC.
+          skinTempC: gen4SkinTempC(
+              gen4ResearchFields(r.histVersion, r.rawTail).word72),
           g4Word72: gen4ResearchFields(r.histVersion, r.rawTail).word72,
           g4Byte82: gen4ResearchFields(r.histVersion, r.rawTail).byte82,
         );

@@ -153,7 +153,7 @@ Two bundled faces (SIL OFL, `assets/fonts`), the same on every platform:
 |---|---|---|---|---|
 | `F.display` | 36/42 | 500 | −1.0 | token sheet only; no screen uses it |
 | `F.t1` | 28/34 | 500 | −0.7 | Home section heads ("My Day", "My Dashboard"), `ScreenTitle` on Health and the other tab roots, onboarding headlines |
-| `F.t2` | 22/28 | 600 | −0.5 | sheet and dialog titles, Start Activity title, popup menu items (w400) |
+| `F.t2` | 22/28 | 600 | −0.5 | sheet and dialog titles, popup menu items (w400) |
 | `F.head` | 17/24 | 600 | −0.4 | `Section` titles at w700, `Recommendation` headline (w700), Trend View sentence (height 1.3) |
 | `F.body` | 15/22 | 600 | −0.25 | body text, card headlines (w700), field text; the `BigButton` label at w800, uppercased, tracking 1.4 |
 | `F.cap` | 13/18 | 600 | −0.15 | captions, notes, units, info rows, delta-chip text (w700) |
@@ -165,7 +165,7 @@ Two bundled faces (SIL OFL, `assets/fonts`), the same on every platform:
 - `.6`: ACTIVITIES, activity names, day buttons
 - `1.0`: day pager date (`F.over` w800)
 - `1.3`–`1.4`: workout header name, zone and stat labels, plus-menu labels, "STRAIN" over the day-heart reading
-- `1.6`: "KEY STATISTICS", the START ACTIVITY pill
+- `1.6`: "KEY STATISTICS"
 - `2.2`: "STRAIN" under the big strain figure
 
 Weight w800 is used on caps labels that have to read as heavier than their neighbours: folded dial names, monitor titles and status words, zone and stat labels, the pager date, RESET.
@@ -269,7 +269,7 @@ Circles: dials, rings, the monitor stress square's contents, `IconChip` (32), an
 | Page | `bgTop → bg`, top to centre |
 | Card subtle / rich | §2.2, top-left to bottom-right |
 | Plus menu panel | ink 11 % → ink 6 % over `card`, top-left to bottom-right, ink 8 % border |
-| Start Activity ground | `dialStrain` 26 % over char → char, top-left to bottom-right, stops 0 / 0.8; the header band is a flat `dialStrain` 12 % over char |
+| Start Activity header | `startGridTop` → `startGridMid` → `startGround`, top to bottom, stops 0 / 0.6 / 1, with a `dialStrain` 22 % radial glow round the disc (§14.4) |
 | Line chart fill (`ScrubLine`) | hue 22 % → 0, top to bottom of the plot |
 | `LineChart` painter fill | hue 12 % → 0 (only when an axis is given) |
 | 6M ghost fill | hue 12 % → 0 |
@@ -451,7 +451,7 @@ The workout screen uses its own header: `BoldChevron` 20, the activity icon at I
 | Alarm button | `card2`, radius 8, 16 vertical padding, pencil I.md + 12 + `F.caps` |
 | `PlusButton` | 44 square (`S.x10 + S.x1`), radius 8, ink fill with a `plus` at I.md in `bg` colour. Open state: ink 12 % with an `x` at I.lg in ink. |
 | RESET chip | height 32, horizontal padding 12, ink 12 %, `R.md` (8), `zoomOut` I.sm + 4 + `RESET` in `F.over` w800 |
-| START pill (Start Activity) | `dialStrain`, pill, fills a 64 bar, `F.body` w800 tracking 1.6 white (50 % alpha while starting) |
+| START pill (Start Activity) | white, pill, 54 tall, `F.saButton` in the ground colour (50 % alpha while starting) |
 | `TextAction` | the "CUSTOMIZE" voice: label uppercased in `F.caps` ink, optional trailing icon I.md 8 after it |
 | `RoundIconButton` | a bare glyph at I.lg in a 48 target, no disc (like the reference close and back marks). `inverse` keeps a `p.inverse` disc and `glass` a frosted one, for a control over imagery. Label required |
 | `AppSwitch` | Material switch: on is a volt track with a char thumb, off is `track` with an ink3 thumb, no outline |
@@ -1004,21 +1004,20 @@ Opened from ACTIVITIES ⤢. It **forces landscape** and restores the app's orien
 
 ### 14.4 Start Activity (`start_activity.dart`)
 
-- **Always dark:** the char ground with the blue diagonal gradient, and a header band.
-- **Header:** × (I.lg, white), the activity icon, the name in `F.t2` w600 white, and a `chevronDown` that opens the activity chooser (which includes Sleep and Nap).
-- **TRACK ROUTE** with an `AppSwitch`, for route sports.
-- **Pulse disc:** diameter `min(37.5 % of the width, 166)`, `dialStrain`, with a heart and the live HR in `F.n64` white. It beats as described in §8.
-- **Strain-target dock:**
-  - Collapsed it is 89 tall: `card` with a top radius of 30, and a handle 64 × 4 at ink 22 %. The row holds a mini ring (32, stroke 4) with the goal, `STRAIN TARGET`, a switch and `ON`/`OFF`.
-  - **Swipe up or tap** and it grows to fill the space between the header and the start bar (280 ms, `Ease.standard`).
-  - **Open:**
-    - **Ring:** diameter `max(128, min(69 % of the width, 60 % of the free height))`, stroke 6.25 %, the deepening arc.
-    - **Knob:** 64 across, ink 92 %, glowing, riding the ring at the goal's angle.
-    - **Centre:** `ACTIVITY STRAIN`, the goal in `F.n80` or `F.n64`, its level word, and a reset button (a 32 ring with `rotateCcw`) that sets the goal to today's recommended strain (or 10).
-    - **Interaction:** drag the knob or the ring round (`DialScrubber`, steps of 0.5, rounded to 0.1).
-    - **Footer:** "A 14.0 Activity Strain represents strenuous cardiovascular exertion."
-  - **Levels:** > 18 all-out, > 14 strenuous, > 10 moderate, otherwise light.
-- **Start bar:** char, 64 + 24 + safe area tall, holding the START ACTIVITY pill. A sleep or nap in progress shows a running clock (`F.n48`), `SLEEP · SINCE 23:10`, and END and DISCARD controls.
+Copied 1:1 in layout from the reference's two Start Activity screens: one with the heart-rate disc, one with the map for activities that record a route.
+
+- **Always dark:** `C.startGround`, with `C.start*` for the card, the squares, the value boxes, the disc and the map's ground. The page scrolls; the START pill stays put over a fade into the ground.
+- **Title bar:** × (I.xl, white) at the left and `START ACTIVITY` centred in `F.saTitle`.
+- **Header without a route** (a lift, a sleep, GPS switched off): a blue wash (`startGridTop` → `startGridMid` → ground), a 27-pt grid and a `dialStrain` glow that both fade out from the disc, and a glowing `dialStrain` line across the screen through it. The **disc** is 176 across, `startDisc` → `startDiscEdge`, a faint ring round it, the line's light caught across its middle, a `dialStrain` heart (36), the reading in `F.saBpm` and `BPM` in `F.saLabel`. It swells slightly with each beat (§8). A running sleep or nap shows its clock in `F.n34` under it.
+- **Header with a route** (walking, running, cycling… with GPS on): the map (`LiveMap`) under the title, faded into the ground at top and foot; the heart, the reading in `F.saBpmSide` and `BPM` sit at the left.
+- **Selected activity:** `SELECTED ACTIVITY` in `F.saLabel`, then the name in `F.saName` with a `chevronDown` that opens the activity chooser (Sleep and Nap included). For a route activity, `GPS` and the mint switch at the right.
+- **Quick picks:** five equal squares, 14 apart, radius `R.lg`: Walking, Weightlifting, Running, Functional (an activity chosen from the list takes the last place) on `startSquare`, the selected one with a 2.5 `dialStrain` border over `dialStrain` 14 %; the fifth is a `search` square, ground with a 1.5 ink 22 % border, that opens the chooser.
+- **Target card:** `startCard`, radius 20, padding 20. A mint switch and "Walking Target" (`F.saCardHead`) turn every target on or off (off dims the rows to 35 %). Rows 82 tall with ink 8 % hairlines between: a 28 tick box (`R.md`; ticked it is `dialStrain` lifted 42 % towards white with a dark check, unticked a 2 px ink 42 % outline), the name in `F.saRow` with its unit in ink 55 %, and a 42-tall value box (`startBox`, `R.lg`) with the value in `F.saValue`, `--` or, for HR zones, a pencil.
+  - **Duration (hrs)** sets the countdown (`h:mm`; the band buzzes a minute before the end and at it). Timed activities open on their default (sauna 15 min…).
+  - **Distance (km)**, only with GPS on, buzzes twice when the route reaches it.
+  - **Strain** opens the dial in a sheet: ring stroke 6.25 %, knob 41 across riding it, `ACTIVITY STRAIN`, the goal in `F.n64`, its level word and a reset to today's recommended strain (or 10). Drag round (`DialScrubber`, steps of 0.5, rounded to 0.1). Levels: > 18 all-out, > 14 strenuous, > 10 moderate, otherwise light.
+  - **Time in HR Zones (mins)** opens a sheet: the zone (`RangeSegments` 1–5, that zone and above), the minutes, and the zone ceiling (OFF, 1–4) that buzzes above it.
+- **START pill:** white, pill, 54 tall, 20 from the sides, `START` in `F.saButton` ground colour (50 % alpha while starting). A sleep or nap shows `START SLEEP`; one in progress shows `END SLEEP` with a `DISCARD` text action before it, the rest alarm card in place of the targets and `SLEEP · SINCE 23:10` over it.
 - **Alarm countdown** (`AlarmCountdown`): the rest alarm card says how long until it rings ("Rings in 7 h 32 min", `F.cap`, rounded up to the minute, ticking each minute), and the same line sits centred in `F.num(F.head)` on top of My Schedule, the alarm page ("No alarm set" without one).
 
 ### 14.4b Turning off a repeating alarm (`profile/alarm.dart`)

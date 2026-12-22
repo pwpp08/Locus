@@ -1586,6 +1586,10 @@ class LocalDb {
       // `dyn_accel_g` above.
       'g4_i16_72': 'INTEGER',
       'g4_u8_82': 'INTEGER',
+      // gen5/MG's own SpO2 byte (v18 inner[74]). With `g4_u8_82` it is what
+      // the nightly band SpO2 is read from (compute/band_spo2.dart). Not a
+      // ladder rung, same as `dyn_accel_g` above.
+      'g5_u8_74': 'INTEGER',
     };
     final have = await _columnsOf(db, 'decoded_onehz');
     if (have.isEmpty) return; // table not created yet — the DDL carries them
@@ -6810,6 +6814,7 @@ class LocalDb {
             dynAccelG: g.dynamicAccelerationG,
             tsSubsec: g.tsSubsec,
             bandSleepState: g.sleepStateRawNibble,
+            g5Byte74: g.spo2CandidateRaw,
           );
         }
       } catch (_) {}
@@ -6862,6 +6867,9 @@ class LocalDb {
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
             tsSubsec: r.tsSubsec,
+            // The real skin sensor (inner[72], tenths of °C): gen4SkinTempC.
+            skinTempC: gen4SkinTempC(
+                gen4ResearchFields(r.histVersion, r.rawTail).word72),
             g4Word72: gen4ResearchFields(r.histVersion, r.rawTail).word72,
             g4Byte82: gen4ResearchFields(r.histVersion, r.rawTail).byte82,
           );
@@ -6988,6 +6996,7 @@ class LocalDb {
       // Research-only gen4 fields; omitted when null like the two above.
       'g4_i16_72': ?decoded.g4Word72,
       'g4_u8_82': ?decoded.g4Byte82,
+      'g5_u8_74': ?decoded.g5Byte74,
       // 0 IS THE ABSENT SENTINEL, NOT A READING. records.dart:501 emits
       // `ambientRaw: optical ? u16@70 : 0`, so every unconfirmed record version
       // reports 0 — writing that through would turn "we did not read the
@@ -8682,7 +8691,8 @@ class LocalDb {
         'SELECT counter, rec_ts, hr, ax, ay, az, '
         'spo2_red_raw, spo2_ir_raw, skin_temp_raw, '
         'step_count, step_cadence, activity_class, skin_temp_c, '
-        'on_wrist, hr_valid, hr_alt, device_family, device_id, band_sleep_state '
+        'on_wrist, hr_valid, hr_alt, device_family, device_id, band_sleep_state, '
+        'g4_i16_72, g4_u8_82, g5_u8_74 '
         'FROM decoded_onehz '
         'WHERE rec_ts >= ? AND rec_ts <= ? AND ${derivableSourceSql()} '
         'ORDER BY rec_ts ASC, counter ASC LIMIT ?',
@@ -8693,7 +8703,8 @@ class LocalDb {
       'SELECT counter, rec_ts, hr, ax, ay, az, '
       'spo2_red_raw, spo2_ir_raw, skin_temp_raw, '
       'step_count, step_cadence, activity_class, skin_temp_c, '
-      'on_wrist, hr_valid, hr_alt, device_family, device_id, band_sleep_state '
+      'on_wrist, hr_valid, hr_alt, device_family, device_id, band_sleep_state, '
+        'g4_i16_72, g4_u8_82, g5_u8_74 '
       'FROM decoded_onehz '
       'WHERE rec_ts >= ? AND rec_ts <= ? AND ${derivableSourceSql()} '
       'AND (rec_ts > ? OR (rec_ts = ? AND counter > ?)) '
@@ -9133,9 +9144,15 @@ class LocalDb {
   ) async {
     final db = await instance;
     final rows = await db.rawQuery(
-      'SELECT rec_ts / 60 AS m, AVG(skin_temp_raw) AS t, AVG(ambient_raw) AS a '
+      // The skin sensor in °C, the same reading the night's skin_temp_z is
+      // built on: `skin_temp_c`, else the gen4 inner[72] word (gen4SkinTempC's
+      // 20-45 °C band). Never the u16 @68 count, which is not a temperature.
+      'SELECT rec_ts / 60 AS m, AVG(COALESCE(skin_temp_c, CASE WHEN g4_i16_72 '
+      'BETWEEN 200 AND 450 THEN g4_i16_72 / 10.0 END)) AS t, '
+      'AVG(ambient_raw) AS a '
       'FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? '
-      'AND skin_temp_raw > 0 AND ambient_raw > 0 '
+      'AND (skin_temp_c IS NOT NULL OR g4_i16_72 BETWEEN 200 AND 450) '
+      'AND ambient_raw > 0 '
       // The primary band's own rows only: the same sensor the night's
       // skin_temp_z comes from, never a second band or a wearable's mix.
       'AND $kPrimaryBandSourceSql AND device_id = ? GROUP BY m ORDER BY m',
