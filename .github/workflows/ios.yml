@@ -31,9 +31,9 @@ permissions:
 
 jobs:
   ipa:
-    # Not macos-latest: its machines run out, and a job that waits 15 minutes
-    # for one is dropped. This image has Xcode 26 too, only not as the default.
-    runs-on: macos-15
+    # The Intel pool: the Apple-chip machines run out, and a job that waits 15
+    # minutes for one is dropped. Xcode 26 is there too, only not the default.
+    runs-on: macos-15-intel
     steps:
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
 

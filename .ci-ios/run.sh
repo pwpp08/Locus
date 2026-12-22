@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boots a simulator, puts the app past setup, drives it and prints the
 # screenshots as base64 JPEGs (artifacts cannot be downloaded from here).
-set -x
+set -x; uname -m
 xcrun simctl list devices available | grep iPhone
 B=wtf.openstrap.locus
 U=$(xcrun simctl list devices available | grep "iPhone 17 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}')
