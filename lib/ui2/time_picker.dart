@@ -420,16 +420,16 @@ class _WheelBand extends StatelessWidget {
           ),
           ShaderMask(
             blendMode: BlendMode.dstIn,
-            shaderCallback: (r) => const LinearGradient(
+            shaderCallback: (r) => LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x00000000),
-                Color(0xFF000000),
-                Color(0xFF000000),
-                Color(0x00000000),
+                C.white.withValues(alpha: 0),
+                C.white,
+                C.white,
+                C.white.withValues(alpha: 0),
               ],
-              stops: [0, .34, .66, 1],
+              stops: const [0, .34, .66, 1],
             ).createShader(r),
             child: Row(children: children),
           ),
