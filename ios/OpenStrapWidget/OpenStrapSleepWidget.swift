@@ -6,12 +6,7 @@
 //  anything, and the moment they want it — first unlock of the morning — is the
 //  moment a lock-screen widget is on screen anyway.
 //
-//  It is the trio's sleep ring at full size plus the one figure that does not
-//  fit in a third of a card: efficiency. Everything it renders is resolved by
-//  `WidgetService.push`, including whether there is a need to measure the night
-//  against at all — a night with no LEARNED need draws an open track and says
-//  "No target yet" rather than filling against a hardcoded 8 h that is not this
-//  user's.
+//  On the home screen it is the Sleep face (WidgetFaces.swift).
 //
 
 import WidgetKit
@@ -35,30 +30,6 @@ struct SleepProvider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<SleepEntry>) -> Void) {
     let snap = SW.read()
     completion(SW.timeline(snap, Date()) { SleepEntry(date: $0, snap: snap) })
-  }
-}
-
-private struct SleepSmallView: View {
-  let snap: SW.Snapshot
-
-  var body: some View {
-    let p = SW.pal
-    let r = snap.sleep
-    VStack(spacing: 6) {
-      SW.Dial(r: r, symbol: "moon.fill", accent: p.sleep, size: 60, line: 8)
-      SW.RingText(label: "Sleep", r: r, accent: p.sleep, valueSize: 22)
-      // Efficiency only when the night has one. It is the share of time in bed
-      // actually asleep, and there is no honest placeholder for it.
-      if r.measured, snap.efficiency >= 0 {
-        Text("\(snap.efficiency)% efficient")
-          .font(SW.cap).foregroundStyle(p.ink3).lineLimit(1)
-      } else if !r.why.isEmpty {
-        Text(r.why)
-          .font(.system(size: 11)).foregroundStyle(p.ink3)
-          .multilineTextAlignment(.center).lineLimit(3)
-      }
-    }
-    .padding(12)
   }
 }
 
@@ -116,8 +87,8 @@ struct OpenStrapSleepWidgetEntryView: View {
       case .accessoryInline:
         Text(entry.snap.sleep.measured
              ? "Slept \(entry.snap.sleep.value)"
-             : "OpenStrap · \(entry.snap.sleep.value.lowercased())")
-      default: SleepSmallView(snap: entry.snap)
+             : "Locus · \(entry.snap.sleep.value.lowercased())")
+      default: Face(kind: .sleep, data: entry.snap.face)
       }
     }
   }
@@ -130,8 +101,9 @@ struct OpenStrapSleepWidget: Widget {
     StaticConfiguration(kind: kind, provider: SleepProvider()) { entry in
       OpenStrapSleepWidgetEntryView(entry: entry)
     }
-    .configurationDisplayName("Last night")
-    .description("How long you slept, against the need the app has learned.")
+    .configurationDisplayName("Sleep")
+    .description("Your sleep score.")
+    .contentMarginsDisabled()
     .supportedFamilies([.systemSmall, .accessoryCircular,
                         .accessoryRectangular, .accessoryInline])
   }

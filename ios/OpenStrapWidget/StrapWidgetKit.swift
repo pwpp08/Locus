@@ -2,7 +2,7 @@
 //  StrapWidgetKit.swift
 //  OpenStrapWidget
 //
-//  The palette, the snapshot reader and the ring, shared by every widget that
+//  The snapshot reader, the type and the no-data card, shared by every widget that
 //  renders what the app publishes into the App Group (OpenStrapWidget, the
 //  Sleep widget and the Overnight widget). One namespace rather than free
 //  functions and `extension Color` statics, because the Live Activity files
@@ -18,6 +18,7 @@
 //
 
 import WidgetKit
+import CoreText
 import SwiftUI
 
 enum SW {
@@ -25,55 +26,14 @@ enum SW {
 
   // MARK: - Theme (lib/ui2/theme.dart)
 
-  /// ui2's tokens, resolved for both appearances.
-  ///
-  /// The accents are `P.on(accent)` — ui2 nudges an accent toward the page ink
-  /// until it clears WCAG AA 4.5:1 on the worst surface it can land on, and a
-  /// ring spends that solved value for BOTH its arc and its number (see
-  /// `_RingState.arc` / `.ink` in home_screen.dart). Recomputing these means
-  /// running `P.on`'s binary search, not eyeballing a hex.
-  struct Pal {
-    let card, ink, ink2, ink3, track: Color
-    /// Readiness tiers, then the two domain accents the other rings carry.
-    let good, warn, bad, sleep, move: Color
-
-    static let light = Pal(
-      card: c(0xFFFFFF), ink: c(0x0F172A), ink2: c(0x475569),
-      ink3: c(0x627188), track: c(0xE2E8F0),
-      good: c(0x1A7A48), warn: c(0xA5521D), bad: c(0xB9393E),
-      sleep: c(0x2F66C0), move: c(0x734FCF))
-    static let dark = Pal(
-      card: c(0x151C26), ink: c(0xF1F5F9), ink2: c(0x94A3B8),
-      ink3: c(0x7F8DA0), track: c(0x232D3B),
-      good: c(0x22C55E), warn: c(0xF87E28), bad: c(0xF07374),
-      sleep: c(0x689EF7), move: c(0xA988F7))
-  }
-
   static func c(_ hex: Int) -> Color {
     Color(red: Double((hex >> 16) & 0xFF) / 255,
           green: Double((hex >> 8) & 0xFF) / 255,
           blue: Double(hex & 0xFF) / 255)
   }
 
-  /// The app mirrors its own resolved appearance into `theme_dark` (including
-  /// an in-app override of the OS), so the widget follows the app rather than
-  /// the system.
-  static var pal: Pal {
-    (UserDefaults(suiteName: appGroup)?.object(forKey: "theme_dark") as? Bool ?? false)
-      ? .dark : .light
-  }
-
-  /// Readiness tier → its accent. The CUT-OFFS are not here: Dart publishes
-  /// `readiness_tier` (`readinessBand`, home_screen.dart) so the phone, the
-  /// widget, the Watch and Siri cannot disagree about what a 65 means.
-  static func tierColor(_ tier: Int, _ p: Pal) -> Color {
-    switch tier {
-    case 3, 2: return p.good
-    case 1: return p.warn
-    case 0: return p.bad
-    default: return p.ink3
-    }
-  }
+  /// The app is dark only, and so are its widgets.
+  static let pal = (ink: c(0xF1F5F9), ink3: c(0x7F8DA0))
 
   // MARK: - Type (F, lib/ui2/theme.dart)
 
@@ -82,11 +42,33 @@ enum SW {
   static func num(_ size: CGFloat) -> Font {
     .system(size: size, weight: .bold).monospacedDigit()
   }
-  /// `F.over` — the uppercase label over every ring.
-  static let over = Font.system(size: 11, weight: .semibold)
-  /// `F.cap` / `F.body`.
-  static let cap = Font.system(size: 13)
-  static let body = Font.system(size: 15)
+  /// The app's own faces, read out of the app the extension ships inside
+  /// rather than bundled twice. By file, not by name: every Figtree weight
+  /// carries the same PostScript name. The system font stands in if one is
+  /// missing.
+  private static func face(_ file: String) -> CTFontDescriptor? {
+    let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+    let url = app.appendingPathComponent(
+      "Frameworks/App.framework/flutter_assets/assets/fonts/\(file).ttf")
+    return (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor])?.first
+  }
+  private static let dDin = face("DDINNums/DDINNums-700")
+  private static let figtree = face("Figtree/Figtree-500")
+  private static let figtreeBold = face("Figtree/Figtree-700")
+  private static let superBubble = face("SuperBubble/SuperBubble-Regular")
+
+  private static func font(_ d: CTFontDescriptor?, _ size: CGFloat, _ fallback: Font) -> Font {
+    d.map { Font(CTFontCreateWithFontDescriptor($0, size, nil)) } ?? fallback
+  }
+  /// D-DIN: the digits and . , : % + only.
+  static func numeral(_ size: CGFloat) -> Font { font(dDin, size, num(size)) }
+  static func words(_ size: CGFloat, bold: Bool = false) -> Font {
+    font(bold ? figtreeBold : figtree, size,
+         .system(size: size, weight: bold ? .bold : .medium))
+  }
+  static func wordmark(_ size: CGFloat) -> Font {
+    font(superBubble, size, .system(size: size, weight: .black))
+  }
 
   // MARK: - Freshness
 
@@ -115,9 +97,6 @@ enum SW {
     var measured: Bool { state == 0 }
     var calibrating: Bool { state == 1 }
 
-    /// Arc and numeral share one colour on the phone, and the colour IS the
-    /// signal that this is not a reading.
-    func color(_ accent: Color, _ p: Pal) -> Color { measured ? accent : p.ink3 }
   }
 
   struct Snapshot {
@@ -129,6 +108,8 @@ enum SW {
     /// Why the overnight figures are missing, when they are held over from a
     /// night that is not today's. "" when they are today's own.
     let overnightWhy: String
+    /// The painted home-screen faces; nil from an app version without them.
+    let face: FaceData?
 
     /// Has any ring at all been published? False for a snapshot written by an
     /// app version older than the rings — every value would be the empty
@@ -145,7 +126,7 @@ enum SW {
       strain: RingData(state: 0, value: "12.4", sub: "of 21", why: "", frac: 12.4 / 21),
       sleep: RingData(state: 0, value: "7h 17m", sub: "of 7h 45m", why: "", frac: 437.0 / 465),
       hrv: 62, hrvBaseline: 58, rhr: 54, efficiency: 91,
-      overnightWhy: "")
+      overnightWhy: "", face: .sample)
   }
 
   private static func ring(_ d: UserDefaults?, _ key: String) -> RingData {
@@ -167,7 +148,7 @@ enum SW {
       recovery: ring(d, "recovery"), strain: ring(d, "strain"), sleep: ring(d, "sleep"),
       hrv: i("hrv"), hrvBaseline: i("hrv_baseline"), rhr: i("rhr"),
       efficiency: i("sleep_efficiency"),
-      overnightWhy: d?.string(forKey: "overnight_why") ?? "")
+      overnightWhy: d?.string(forKey: "overnight_why") ?? "", face: FaceData.read())
   }
 
   /// Is [s] still today's answer AS OF [date]?
@@ -206,101 +187,6 @@ enum SW {
 
   // MARK: - Views
 
-  /// Track circle + progress arc from 12 o'clock, round caps.
-  struct Ring: View {
-    let frac: Double
-    let color: Color
-    var lineWidth: CGFloat = 8
-
-    var body: some View {
-      let p = SW.pal
-      ZStack {
-        Circle().stroke(p.track, lineWidth: lineWidth)
-        if frac > 0 {
-          Circle()
-            .trim(from: 0, to: min(frac, 1))
-            .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-            .rotationEffect(.degrees(-90))
-        }
-      }
-    }
-  }
-
-  /// The dial: the arc with the ring's ICON at its centre, exactly as on Home.
-  ///
-  /// The number lives UNDER the dial, not inside it — inside is where "7h 45m"
-  /// overflows its own circle at the first accessibility step, and nothing
-  /// about that string gets shorter.
-  struct Dial: View {
-    let r: RingData
-    let symbol: String
-    let accent: Color
-    var size: CGFloat = 56
-    var line: CGFloat = 7
-
-    var body: some View {
-      let p = SW.pal
-      let tint = r.color(accent, p)
-      ZStack {
-        Ring(frac: r.frac, color: tint, lineWidth: line)
-        Image(systemName: symbol)
-          .font(.system(size: size * 0.32, weight: .medium))
-          .foregroundStyle(tint)
-      }
-      .frame(width: size, height: size)
-    }
-  }
-
-  /// Label over, value under, what-it-is-out-of under that. An absence takes
-  /// the SENTENCE weight rather than the numeral one, because it is a sentence:
-  /// "No sleep" set in 24pt bold would read as a score.
-  struct RingText: View {
-    let label: String
-    let r: RingData
-    let accent: Color
-    var align: HorizontalAlignment = .center
-    var valueSize: CGFloat = 22
-    var showSub: Bool = true
-
-    var body: some View {
-      let p = SW.pal
-      VStack(alignment: align, spacing: 1) {
-        Text(label.uppercased()).font(SW.over).tracking(0.5).foregroundStyle(p.ink3)
-        Text(r.value)
-          .font(r.measured ? SW.num(valueSize) : SW.body)
-          .foregroundStyle(r.measured ? p.ink : p.ink2)
-          .lineLimit(1).minimumScaleFactor(0.65)
-        if showSub && !r.sub.isEmpty {
-          Text(r.sub).font(SW.cap).foregroundStyle(p.ink3)
-            .lineLimit(1).minimumScaleFactor(0.7)
-        }
-      }
-      .multilineTextAlignment(align == .leading ? .leading : .center)
-    }
-  }
-
-  /// WHY a ring is empty. The row Home puts under the trio, at the size a
-  /// widget can afford: what is missing, and the reason the pipeline gave.
-  /// Never a reason invented here.
-  struct GapRow: View {
-    let label: String
-    let symbol: String
-    let why: String
-
-    var body: some View {
-      let p = SW.pal
-      HStack(alignment: .top, spacing: 6) {
-        Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(p.ink3)
-        // Interpolated rather than concatenated: `Text + Text` is deprecated,
-        // and a nested Text keeps the label's weight without a second view.
-        Text("\(Text(label).fontWeight(.semibold).foregroundColor(p.ink2)) · \(why)")
-          .font(.system(size: 11))
-          .foregroundStyle(p.ink3)
-      }
-      .lineLimit(2)
-    }
-  }
-
   /// `has_data` is false, or the snapshot has aged past [staleAfter]. Say that;
   /// do not render last week's readiness at full confidence.
   struct NoData: View {
@@ -314,16 +200,16 @@ enum SW {
       case .accessoryRectangular:
         VStack(alignment: .leading, spacing: 2) {
           Text("No recent data").font(.system(size: 13, weight: .bold)).widgetAccentable()
-          Text("Open OpenStrap and sync your band.")
+          Text("Open Locus and sync your band.")
             .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
         }
       case .accessoryInline:
-        Text("OpenStrap · no recent data")
+        Text("Locus · no recent data")
       default:
         VStack(spacing: 6) {
           Image(systemName: "bolt.heart").font(.system(size: 22)).foregroundStyle(p.ink3)
           Text("No recent data").font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
-          Text("Open OpenStrap and sync your band.")
+          Text("Open Locus and sync your band.")
             .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(p.ink3)
         }
         .padding(12)
@@ -333,10 +219,11 @@ enum SW {
 }
 
 extension View {
-  /// Systems families get the app's card surface; accessory families must stay
+  /// Home-screen families get the app's page; accessory families must stay
   /// clear so the lock screen's own material shows through.
-  @ViewBuilder func strapBackground(_ family: WidgetFamily) -> some View {
-    let system = family == .systemSmall || family == .systemMedium || family == .systemLarge
-    containerBackground(system ? SW.pal.card : Color.clear, for: .widget)
+  func strapBackground(_ family: WidgetFamily) -> some View {
+    containerBackground(for: .widget) {
+      if family == .systemSmall || family == .systemMedium { FaceGround() }
+    }
   }
 }

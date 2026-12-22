@@ -67,6 +67,7 @@
 		<string>FEE1</string>
 		<string>FED9</string>
 		<string>6A4E2800-667B-11E3-949A-0800200C9A66</string>
+		<string>FEE0</string>
 		<string>1809</string>
 		<string>181B</string>
 		<string>181D</string>
@@ -88,7 +89,7 @@
 		<string>Bluetooth</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>OpenStrap connects to your WHOOP band over Bluetooth to sync your health data.</string>
+	<string>Locus connects to your WHOOP band over Bluetooth to sync your health data.</string>
 	<!-- GENERATED (see above): service UUID -> ASK picker row label. Cosmetic
 	     only; AccessorySetup.swift falls back to a generic name. -->
 	<key>OSBandLabels</key>
@@ -111,6 +112,8 @@
 		<string>Pebble</string>
 		<key>6A4E2800-667B-11E3-949A-0800200C9A66</key>
 		<string>Garmin watch</string>
+		<key>FEE0</key>
+		<string>Amazfit Helio Strap</string>
 		<key>1809</key>
 		<string>Bluetooth thermometer</string>
 		<key>181B</key>
@@ -139,6 +142,7 @@
 		<string>FEE1</string>
 		<string>FED9</string>
 		<string>6A4E2800-667B-11E3-949A-0800200C9A66</string>
+		<string>FEE0</string>
 		<string>1809</string>
 		<string>181B</string>
 		<string>181D</string>
@@ -153,26 +157,26 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<!-- Steps are NOT read from Apple Health any more: that number is the sum of
-	     every app that writes steps, and OpenStrap will not put a figure it
+	     every app that writes steps, and Locus will not put a figure it
 	     cannot attribute into one of its own. Steps come from this iPhone's
 	     motion chip instead (NSMotionUsageDescription below). Do not put the
 	     step clause back into this string — it is review-visible, and it would
 	     be describing something the app no longer does. -->
 	<key>NSHealthShareUsageDescription</key>
-	<string>OpenStrap reads your height, weight, date of birth and sex to set up your profile; your resting heart rate so it has a starting baseline; any blood pressure, blood glucose or body temperature readings, so a device that is cleared to measure those can sit beside your own data with that device's name on it — never blended into an OpenStrap number; and your workouts and their routes, so a run recorded by another app can be listed and drawn on a map here, named with the app that recorded it and never counted as one OpenStrap measured. It also reads back its own recent samples so it never writes duplicates.</string>
+	<string>Locus reads your height, weight, date of birth and sex to set up your profile; your resting heart rate so it has a starting baseline; any blood pressure, blood glucose or body temperature readings, so a device that is cleared to measure those can sit beside your own data with that device's name on it — never blended into a Locus number; and your workouts and their routes, so a run recorded by another app can be listed and drawn on a map here, named with the app that recorded it and never counted as one Locus measured. It also reads back its own recent samples so it never writes duplicates.</string>
 	<!-- REQUIRED, not optional: Apple documents that calling CoreMotion without
 	     this key CRASHES the app. See ios/Runner/AppDelegate.swift
 	     (PedometerBridge). -->
 	<key>NSMotionUsageDescription</key>
-	<string>OpenStrap counts your daily steps from this iPhone's own motion chip, because a band on your wrist cannot tell walking from stirring a pot, and the phone in your pocket can. It reads step counts only — never your location or anything else the motion chip records — and only the last few days of them. Your steps stay on this device and are never uploaded.</string>
+	<string>Locus counts your daily steps from this iPhone's own motion chip, because a band on your wrist cannot tell walking from stirring a pot, and the phone in your pocket can. It reads step counts only — never your location or anything else the motion chip records — and only the last few days of them. Your steps stay on this device and are never uploaded.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>OpenStrap uses the camera to read the barcode on a food packet, so logging a meal does not mean typing its nutrition panel out by hand. It reads the barcode digits and nothing else — no photo is taken, kept, or sent anywhere.</string>
+	<string>Locus uses the camera to read the barcode on a food packet, to photograph a meal or a lab report you want logged, and to take a picture you choose to share. Nothing is photographed until you press the button.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>OpenStrap writes your sleep, resting heart rate, HRV, respiratory rate, energy and workouts into Apple Health.</string>
+	<string>Locus writes your sleep, resting heart rate, HRV, respiratory rate, energy and workouts into Apple Health.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>OpenStrap connects to your WHOOP band over Bluetooth to sync your health data.</string>
+	<string>Locus connects to your WHOOP band over Bluetooth to sync your health data.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>OpenStrap records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device and is never uploaded.</string>
+	<string>Locus records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device and is never uploaded.</string>
 	<!-- NSLocationAlwaysAndWhenInUseUsageDescription: STILL not requested by app
 	     code. gps_source.dart asks for WHEN-IN-USE only; background delivery
 	     during a workout comes from the "location" UIBackgroundMode plus
@@ -184,14 +188,28 @@
 	     It must still describe the truth, because if it is ever shown, it is
 	     shown to a user deciding about location access. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>OpenStrap never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device and is never uploaded.</string>
-	<!-- NSPhotoLibraryUsageDescription: not used by app code — import_screen.dart's
-	     only FilePicker call uses FileType.any (Files app / UIDocumentPicker),
-	     never .image/.media. file_picker's iOS podspec unconditionally bundles
-	     DKImagePickerController/PhotoGallery + DKPhotoGallery, which link
-	     PHPhotoLibrary APIs and trip the same ITMS-90683 static scan. -->
+	<string>Locus never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device and is never uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OpenStrap does not access your photo library. This permission is linked by a dependency but unused — importing your own exported WHOOP data uses the Files app, not Photos.</string>
+	<string>Locus opens only the photos you pick, for a meal, a lab report or a post. It never looks through the rest of your library.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Locus rings this iPhone together with your band, for the alarms you give a phone sound.</string>
+	<!-- "YES" only in a build signed with the Family Controls entitlement
+	     (ios/Config/Signing.defaults.xcconfig): the app blocker needs it. -->
+	<key>LocusScreenTime</key>
+	<string>$(SCREEN_TIME)</string>
+	<!-- The browser coming back from the Supabase and Strava sign-ins, and taps
+	     on the widgets and the live workout (ios/Shared/AppGroup.swift). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>wtf.openstrap.locus</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>wtf.openstrap.locus</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>OpenStrapAppGroupIdentifier</key>

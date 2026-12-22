@@ -1,21 +1,27 @@
-//
-//  OpenStrapWidgetBundle.swift
-//  OpenStrapWidget
-//
-//  Created by Abdul Sahil - garden on 12/06/26.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct OpenStrapWidgetBundle: WidgetBundle {
-    var body: some Widget {
-        OpenStrapWidget()
-        OpenStrapSleepWidget()
-        OpenStrapOvernightWidget()
-        OpenStrapBatteryWidget()
-        OpenStrapWidgetLiveActivity()
-        OpenStrapBreathingLiveActivity()
-    }
+  // A builder holds ten; the faces make eleven.
+  var body: some Widget {
+    HomeWidgets().body
+    OpenStrapOvernightWidget()
+    OpenStrapBatteryWidget()
+    WorkoutLiveActivity()
+    OpenStrapBreathingLiveActivity()
+  }
+}
+
+/// Android's seven faces, in its order.
+struct HomeWidgets: WidgetBundle {
+  var body: some Widget {
+    OpenStrapWidget()
+    RingsWideWidget()
+    RingsWidget()
+    OpenStrapSleepWidget()
+    RecoveryWidget()
+    StrainWidget()
+    StressWidget()
+  }
 }

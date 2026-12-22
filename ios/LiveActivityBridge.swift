@@ -1,108 +1,123 @@
 //
 //  LiveActivityBridge.swift
-//  Runner — drives the workout Live Activity from Flutter over a MethodChannel.
-//  Channel "openstrap/live_activity": start / update / end. Add to the Runner
-//  target. Requires NSSupportsLiveActivities=YES in Info.plist + iOS 16.2+.
+//  Drives the workout Live Activity from Flutter over "openstrap/live_activity":
+//  start / update / strength / end, and completeSet / adjustSet back. The iOS
+//  half of LiveActivityNotifier.kt.
 //
 
-import Foundation
-import Flutter
 import ActivityKit
-
-// Live Activity attributes (Runner copy). MUST stay identical to the copy in the
-// widget extension (OpenStrapWidgetLiveActivity.swift) — ActivityKit matches the
-// activity to the widget by the type name + Codable shape.
-@available(iOS 16.1, *)
-struct OpenStrapWidgetAttributes: ActivityAttributes {
-  public struct ContentState: Codable, Hashable {
-    var hr: Int
-    var zone: Int
-    // Optional because unmeasured is not zero. A profile without the anchors
-    // Keytel and Banister read cannot be scored at all, and the in-app gauge
-    // shows "—" for exactly that case; these used to arrive coerced to 0, so
-    // the lock screen claimed a real 0.0 strain / 0 kcal instead.
-    var strain: Double?
-    var calories: Int?
-    var maxHr: Int
-    var rhr: Int
-  }
-  var sessionName: String
-  var startedAt: Date
-  var targetKcal: Int
-}
+import Flutter
+import Foundation
 
 enum LiveActivityBridge {
-  private static let channelName = "openstrap/live_activity"
-
+  @MainActor
   static func register(messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+    let channel = FlutterMethodChannel(
+      name: "openstrap/live_activity", binaryMessenger: messenger)
+    guard #available(iOS 16.2, *) else { return }
+    let card = WorkoutCard(channel: channel)
+    WorkoutActions.completeSet = { await card.completeSet() }
+    WorkoutActions.step = { await card.step(reps: $0, load: $1) }
     channel.setMethodCallHandler { call, result in
-      guard #available(iOS 16.2, *) else { result(nil); return }
-      let args = call.arguments as? [String: Any] ?? [:]
-      switch call.method {
-      case "start":  Task { await start(args);  result(nil) }
-      case "update": Task { await update(args); result(nil) }
-      case "end":    Task { await end();        result(nil) }
-      default:       result(FlutterMethodNotImplemented)
+      let args = call.arguments as? [String: Any]
+      Task { @MainActor in
+        switch call.method {
+        case "start": await card.start(args ?? [:])
+        case "update": await card.update(args ?? [:])
+        case "strength": await card.strength(args)
+        case "end": await card.end()
+        default:
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        result(true)
       }
     }
   }
+}
 
-  private static func i(_ a: [String: Any], _ k: String, _ d: Int = 0) -> Int {
-    (a[k] as? NSNumber)?.intValue ?? d
-  }
-  private static func dbl(_ a: [String: Any], _ k: String, _ d: Double = 0) -> Double {
-    (a[k] as? NSNumber)?.doubleValue ?? d
-  }
-  // Absent-preserving reads. Dart sends null for a figure it refuses to
-  // fabricate; substituting a default here would put the fabrication back.
-  private static func iOpt(_ a: [String: Any], _ k: String) -> Int? {
-    (a[k] as? NSNumber)?.intValue
-  }
-  private static func dblOpt(_ a: [String: Any], _ k: String) -> Double? {
-    (a[k] as? NSNumber)?.doubleValue
-  }
+@available(iOS 16.2, *)
+@MainActor
+private final class WorkoutCard {
+  private typealias Card = Activity<WorkoutActivityAttributes>
+  private let channel: FlutterMethodChannel
+  private var state = WorkoutActivityAttributes.ContentState(timerStart: Date())
 
-  @available(iOS 16.2, *)
-  private static func state(_ a: [String: Any]) -> OpenStrapWidgetAttributes.ContentState {
-    .init(hr: i(a, "hr"), zone: i(a, "zone"), strain: dblOpt(a, "strain"),
-          calories: iOpt(a, "calories"), maxHr: i(a, "maxHr", 190), rhr: i(a, "rhr", 60))
-  }
+  init(channel: FlutterMethodChannel) { self.channel = channel }
 
-  @available(iOS 16.2, *)
-  private static func start(_ a: [String: Any]) async {
+  func start(_ a: [String: Any]) async {
+    // One at a time, and a leftover from a process that died mid-workout goes
+    // too. Waited for: an unawaited end used to race the request below.
+    await end()
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-    // One at a time — end any stragglers first, and actually wait for them:
-    // an unawaited Task here used to race Activity.request below, sometimes
-    // leaving a stale activity alongside the new one.
-    for act in Activity<OpenStrapWidgetAttributes>.activities {
-      await act.end(nil, dismissalPolicy: .immediate)
-    }
-    let attrs = OpenStrapWidgetAttributes(
-      sessionName: a["name"] as? String ?? "Live session",
-      startedAt: Date(timeIntervalSince1970: dbl(a, "startedAtMs") / 1000.0),
-      targetKcal: i(a, "targetKcal", 300))
+    let startedAt = num(a, "startedAtMs").map {
+      Date(timeIntervalSince1970: $0.doubleValue / 1000)
+    } ?? Date()
+    state = .init(timerStart: startedAt)
     do {
-      _ = try Activity.request(
-        attributes: attrs,
-        content: .init(state: state(a), staleDate: nil))
+      _ = try Card.request(
+        attributes: .init(
+          sessionName: a["name"] as? String ?? "Live session",
+          imperial: a["imperial"] as? Bool ?? false),
+        content: .init(state: state, staleDate: nil))
     } catch {
       NSLog("LiveActivity start failed: \(error)")
     }
   }
 
-  @available(iOS 16.2, *)
-  private static func update(_ a: [String: Any]) async {
-    let content = ActivityContent(state: state(a), staleDate: nil)
-    for act in Activity<OpenStrapWidgetAttributes>.activities {
-      await act.update(content)
+  func update(_ a: [String: Any]) async {
+    let hr = num(a, "hr")?.intValue ?? 0
+    state.hr = hr > 0 ? hr : nil
+    state.zone = min(max(num(a, "zone")?.intValue ?? 0, 0), 5)
+    state.zonePos = min(max(num(a, "zonePos")?.doubleValue ?? 0, 0), 6)
+    state.strain = num(a, "strain")?.doubleValue
+    state.calories = num(a, "calories")?.intValue
+    state.distanceKm = num(a, "distanceKm")?.doubleValue
+    state.paceSecPerKm = num(a, "paceSecPerKm")?.doubleValue
+    let elapsed = num(a, "elapsedSec")?.intValue
+    if let elapsed {
+      // Moved only when it is really off, so a push every few seconds does not
+      // make the counting digits jitter.
+      let from = Date().addingTimeInterval(-Double(elapsed))
+      if abs(from.timeIntervalSince(state.timerStart)) > 1.5 { state.timerStart = from }
+    }
+    state.pausedAtSec = a["paused"] as? Bool == true
+      ? elapsed ?? Int(Date().timeIntervalSince(state.timerStart)) : nil
+    await push()
+  }
+
+  func strength(_ a: [String: Any]?) async {
+    state.strength = a.map {
+      .init(name: $0["name"] as? String ?? "", set: $0["set"] as? String ?? "",
+            reps: num($0, "reps")?.intValue ?? 0, kg: num($0, "kg")?.doubleValue,
+            imperial: $0["imperial"] as? Bool ?? false,
+            ref: ($0["ref"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+    }
+    await push()
+  }
+
+  func end() async {
+    for card in Card.activities { await card.end(nil, dismissalPolicy: .immediate) }
+    state = .init(timerStart: Date())
+  }
+
+  /// The card changes at once; Dart is told, so the session's row and the set
+  /// it logs follow.
+  func step(reps: Int, load: Int) async {
+    guard let next = state.strength?.stepped(reps: reps, load: load) else { return }
+    state.strength = next
+    channel.invokeMethod(
+      "adjustSet", arguments: ["reps": next.reps, "kg": next.kg ?? NSNull()] as [String: Any])
+    await push()
+  }
+
+  func completeSet() { channel.invokeMethod("completeSet", arguments: nil) }
+
+  private func push() async {
+    for card in Card.activities {
+      await card.update(.init(state: state, staleDate: nil))
     }
   }
 
-  @available(iOS 16.2, *)
-  private static func end() async {
-    for act in Activity<OpenStrapWidgetAttributes>.activities {
-      await act.end(nil, dismissalPolicy: .immediate)
-    }
-  }
+  private func num(_ a: [String: Any], _ key: String) -> NSNumber? { a[key] as? NSNumber }
 }

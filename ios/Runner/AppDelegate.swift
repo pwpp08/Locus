@@ -4,6 +4,7 @@ import AudioToolbox
 import AVFoundation
 import BackgroundTasks
 import CoreMotion
+import flutter_local_notifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -56,6 +57,13 @@ import CoreMotion
     // today's metrics (mirrored from the App Group snapshot). No-op without a
     // paired watch. See WatchBridge.swift.
     WatchBridge.shared.activate()
+
+    // A notification's button pressed with the app closed runs Dart in an
+    // engine of its own, which needs the plugins too (alarm_headsup.dart).
+    FlutterLocalNotificationsPlugin.setPluginRegistrantCallback {
+      GeneratedPluginRegistrant.register(with: $0)
+    }
+    UNUserNotificationCenter.current().delegate = self
 
     _ = sharedEngine
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -122,6 +130,18 @@ import CoreMotion
     if let registrar = registry.registrar(forPlugin: "HealthKitSleepWriter") {
       HealthKitSleepWriter.register(messenger: registrar.messenger())
     }
+    if let registrar = registry.registrar(forPlugin: "PhoneAlarm") {
+      PhoneAlarm.register(messenger: registrar.messenger())
+    }
+    if let registrar = registry.registrar(forPlugin: "AppBlockBridge") {
+      AppBlockBridge.register(messenger: registrar.messenger())
+    }
+    if let registrar = registry.registrar(forPlugin: "ZeppCookies") {
+      ZeppCookies.register(messenger: registrar.messenger())
+    }
+    if let registrar = registry.registrar(forPlugin: "BuzzBridge") {
+      BuzzBridge.register(messenger: registrar.messenger())
+    }
     if let registrar = registry.registrar(forPlugin: "ShortcutSyncBridge") {
       ShortcutSyncBridge.shared.attach(messenger: registrar.messenger())
     }
@@ -144,7 +164,7 @@ enum ConfigBridge {
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "appGroupIdentifier":
-        result(Bundle.main.object(forInfoDictionaryKey: "OpenStrapAppGroupIdentifier") as? String ?? "")
+        result(AppGroup.identifier)
       case "syncWatch":
         // Dart calls this right after writing the widget snapshot; mirror it to
         // the paired Apple Watch. Best-effort, never fails the Dart caller.
@@ -194,6 +214,27 @@ enum PedometerBridge {
     }
   }
 
+  /// The slices one after another: a count, [notCovered], or null where the
+  /// read failed.
+  private static func read(_ left: [(Int, Int)], into done: [Any],
+                           _ result: @escaping FlutterResult) {
+    guard let (fromMs, toMs) = left.first else {
+      result(done)
+      return
+    }
+    let rest = Array(left.dropFirst())
+    let from = Date(timeIntervalSince1970: Double(fromMs) / 1000)
+    let to = Date(timeIntervalSince1970: Double(toMs) / 1000)
+    guard to > from else { return read(rest, into: done + [0], result) }
+    guard from >= Date().addingTimeInterval(-cacheWindow) else {
+      return read(rest, into: done + [notCovered], result)
+    }
+    pedometer.queryPedometerData(from: from, to: to) { data, error in
+      let steps: Any = error == nil ? data?.numberOfSteps.intValue ?? NSNull() : NSNull()
+      DispatchQueue.main.async { read(rest, into: done + [steps], result) }
+    }
+  }
+
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
@@ -226,35 +267,15 @@ enum PedometerBridge {
           }
         }
 
-      case "stepsInInterval":
+      case "stepsInSlices":
         let args = call.arguments as? [String: Any] ?? [:]
-        guard let fromMs = args["fromMs"] as? Int, let toMs = args["toMs"] as? Int else {
-          result(nil)
-          return
-        }
-        guard CMPedometer.isStepCountingAvailable(), !denied else {
+        guard let froms = args["fromMs"] as? [Int], let tos = args["toMs"] as? [Int],
+              froms.count == tos.count,
+              CMPedometer.isStepCountingAvailable(), !denied else {
           result(nil) // unavailable or refused — unknown, and the day is abandoned
           return
         }
-        let from = Date(timeIntervalSince1970: Double(fromMs) / 1000)
-        let to = Date(timeIntervalSince1970: Double(toMs) / 1000)
-        guard to > from else {
-          result(0)
-          return
-        }
-        guard from >= Date().addingTimeInterval(-cacheWindow) else {
-          result(notCovered)
-          return
-        }
-        pedometer.queryPedometerData(from: from, to: to) { data, error in
-          DispatchQueue.main.async {
-            guard let data = data, error == nil else {
-              result(nil)
-              return
-            }
-            result(data.numberOfSteps.intValue)
-          }
-        }
+        read(Array(zip(froms, tos)), into: [], result)
 
       default:
         result(FlutterMethodNotImplemented)
@@ -279,7 +300,12 @@ enum ActionBridge {
         result(["ring_phone", "torch"])
       case "perform":
         let args = call.arguments as? [String: Any] ?? [:]
-        result(perform(args["action"] as? String ?? ""))
+        switch args["action"] as? String ?? "" {
+        case "start_phone_shake_watch":
+          PhoneShake.shared.start { channel.invokeMethod("onPhoneShakeDismiss", arguments: nil) }
+          result(true)
+        case let action: result(perform(action))
+        }
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -288,6 +314,12 @@ enum ActionBridge {
 
   private static func perform(_ action: String) -> Bool {
     switch action {
+    case "stop_phone_shake_watch":
+      PhoneShake.shared.stop()
+      return true
+    case "dismiss_phone_alarm":
+      PhoneAlarm.cancel()
+      return true
     case "ring_phone":
       AudioServicesPlaySystemSound(SystemSoundID(1005)) // loud alert tone
       AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
@@ -316,7 +348,7 @@ enum ActionBridge {
 ///
 /// `setAlternateIconName` is the only public way to do this, and it comes with
 /// a cost the UI has to be honest about: iOS puts up its own "You have changed
-/// the icon for OpenStrap" alert on every change, and there is no way to
+/// the icon for Locus" alert on every change, and there is no way to
 /// suppress it. The icons themselves are compiled into the asset catalog
 /// (AppIcon / AppIconBW) and named by ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
 /// in the Runner target — nothing here can invent one that was not built in.
@@ -353,5 +385,39 @@ enum AppIconBridge {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+}
+
+/// The Buzz Band shortcut. The pattern is kept until Dart has really sent it:
+/// a shortcut may have launched the app, and the band connects seconds later
+/// (TaskerBridge, AppState._checkPendingTaskerBuzz).
+@MainActor
+enum BuzzBridge {
+  private static var channel: FlutterMethodChannel?
+  private static var pending: Int?
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "openstrap/tasker", binaryMessenger: messenger)
+    self.channel = channel
+    channel.setMethodCallHandler { call, result in
+      MainActor.assumeIsolated {
+        switch call.method {
+        case "peek_pending_buzz": result(pending)
+        case "clear_pending_buzz":
+          pending = nil
+          result(nil)
+        default: result(FlutterMethodNotImplemented)
+        }
+      }
+    }
+  }
+
+  /// False when the band was not reached in the time a shortcut has.
+  static func buzz(_ pattern: Int) async -> Bool {
+    pending = pattern
+    channel?.invokeMethod("pending_buzz", arguments: nil)
+    for _ in 0..<100 where pending != nil { try? await Task.sleep(nanoseconds: 250_000_000) }
+    defer { pending = nil }
+    return pending == nil
   }
 }

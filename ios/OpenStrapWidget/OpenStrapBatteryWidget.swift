@@ -30,14 +30,10 @@ private extension Color {
 
 private struct BattPal {
   let bg: Color, ink: Color, inkMuted: Color, track: Color
-  static let light = BattPal(bg: Color(0xFF, 0xFF, 0xFF), ink: Color(0x0F, 0x17, 0x2A),
-                             inkMuted: Color(0x62, 0x71, 0x88), track: Color(0xE2, 0xE8, 0xF0))
   static let dark  = BattPal(bg: Color(0x15, 0x1C, 0x26), ink: Color(0xF1, 0xF5, 0xF9),
                              inkMuted: Color(0x7F, 0x8D, 0xA0), track: Color(0x23, 0x2D, 0x3B))
-  static var current: BattPal {
-    let isDark = UserDefaults(suiteName: kAppGroup)?.object(forKey: "theme_dark") as? Bool ?? false
-    return isDark ? .dark : .light
-  }
+  /// The app is dark only, and so are its widgets.
+  static let current = dark
 }
 
 private extension Color {
@@ -117,7 +113,7 @@ struct BatteryEntry: TimelineEntry {
 
 // MARK: - Shared store (App Group, read-only here)
 
-private enum BatteryStore {
+enum BatteryStore {
   static func read() -> BatteryEntry {
     let d = UserDefaults(suiteName: kAppGroup)
     let pct = d?.object(forKey: "batt_pct") as? Int ?? -1

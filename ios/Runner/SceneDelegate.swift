@@ -12,6 +12,19 @@ class SceneDelegate: FlutterSceneDelegate {
     self.window = window
     window.makeKeyAndVisible()
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+    keepRoute(connectionOptions.urlContexts)
+  }
+
+  override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    super.scene(scene, openURLContexts: URLContexts)
+    keepRoute(URLContexts)
+  }
+
+  /// A tap on a widget or the live workout names a screen. Dart reads it on
+  /// launch and on resume (AppState.checkPendingSiriRoute), as a Siri one.
+  private func keepRoute(_ urls: Set<UIOpenURLContext>) {
+    guard let route = urls.lazy.compactMap({ AppLink.route($0.url) }).first else { return }
+    AppGroup.defaults?.set(route, forKey: "pending_route")
   }
 
   /// Re-submit the BGProcessingTask + BGAppRefreshTask requests every time a

@@ -7,11 +7,8 @@
 //  widget to fetch. `WidgetService.refresh()` publishes after every derive and
 //  on every foreground; that is the only refresh there is.
 //
-//  IT IS THE SAME THREE RINGS AS HOME NOW — Recovery · Strain · Sleep, in that
-//  order, with the icon inside the dial and the number under it. It used to be
-//  a readiness headline over Strain · Sleep · HRV, which was the previous
-//  design system's home screen; HRV stopped being one of Home's rings in the
-//  rebuild and lives on its own widget (OpenStrapOvernightWidget) instead.
+//  On the home screen it is the Dials face (WidgetFaces.swift); the families
+//  here are the lock screen's, which Android has no place for.
 //
 //  HONESTY: nothing here may look current when it isn't, and nothing here may
 //  look measured when it isn't.
@@ -54,126 +51,6 @@ struct Provider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<OpenStrapEntry>) -> Void) {
     let snap = SW.read()
     completion(SW.timeline(snap, Date()) { OpenStrapEntry(date: $0, snap: snap) })
-  }
-}
-
-// MARK: - The trio
-
-/// Which ring. The three the app can stand behind on a home screen: what the
-/// night gave back, what the day has cost, and what the night was made of —
-/// the same three, in the same order, as `HomeRingKind` on Home.
-private enum Trio: CaseIterable {
-  case recovery, strain, sleep
-
-  var label: String {
-    switch self {
-    case .recovery: return "Recovery"
-    case .strain: return "Strain"
-    case .sleep: return "Sleep"
-    }
-  }
-
-  /// The nearest SF Symbol to Home's Lucide glyph: battery-charging, zap, moon.
-  var symbol: String {
-    switch self {
-    case .recovery: return "battery.100percent.bolt"
-    case .strain: return "bolt.fill"
-    case .sleep: return "moon.fill"
-    }
-  }
-
-  func data(_ s: SW.Snapshot) -> SW.RingData {
-    switch self {
-    case .recovery: return s.recovery
-    case .strain: return s.strain
-    case .sleep: return s.sleep
-    }
-  }
-
-  /// Recovery wears its band's colour, the other two their domain accent.
-  func accent(_ s: SW.Snapshot, _ p: SW.Pal) -> Color {
-    switch self {
-    case .recovery: return SW.tierColor(s.tier, p)
-    case .strain: return p.move
-    case .sleep: return p.sleep
-    }
-  }
-}
-
-/// Home's own accessibility layout — dial left, type in the width it needs.
-/// A small widget has the same problem a 1.3× text size does: three columns of
-/// "7h 17m" do not fit across 140 points.
-private struct RingRow: View {
-  let kind: Trio
-  let snap: SW.Snapshot
-  var dial: CGFloat = 34
-
-  var body: some View {
-    let p = SW.pal
-    let r = kind.data(snap)
-    HStack(spacing: 10) {
-      SW.Dial(r: r, symbol: kind.symbol, accent: kind.accent(snap, p),
-              size: dial, line: 5)
-      SW.RingText(label: kind.label, r: r, accent: kind.accent(snap, p),
-                  align: .leading, valueSize: 17, showSub: false)
-      Spacer(minLength: 0)
-    }
-  }
-}
-
-/// The default: three across, the number under the dial.
-private struct RingColumn: View {
-  let kind: Trio
-  let snap: SW.Snapshot
-  var dial: CGFloat = 48
-
-  var body: some View {
-    let p = SW.pal
-    let r = kind.data(snap)
-    VStack(spacing: 5) {
-      SW.Dial(r: r, symbol: kind.symbol, accent: kind.accent(snap, p),
-              size: dial, line: 7)
-      SW.RingText(label: kind.label, r: r, accent: kind.accent(snap, p),
-                  valueSize: 20)
-    }
-    .frame(maxWidth: .infinity)
-  }
-}
-
-private struct SmallView: View {
-  let snap: SW.Snapshot
-  var body: some View {
-    VStack(spacing: 8) {
-      ForEach(Array(Trio.allCases.enumerated()), id: \.offset) { _, k in
-        RingRow(kind: k, snap: snap)
-      }
-    }
-    .padding(12)
-  }
-}
-
-private struct MediumView: View {
-  let snap: SW.Snapshot
-
-  /// The first ring that is missing and said why. One line is what a medium
-  /// widget can afford; the rest is one tap away in the app.
-  private var gap: Trio? {
-    Trio.allCases.first { !$0.data(snap).why.isEmpty }
-  }
-
-  var body: some View {
-    VStack(spacing: 8) {
-      HStack(alignment: .top, spacing: 4) {
-        ForEach(Array(Trio.allCases.enumerated()), id: \.offset) { _, k in
-          RingColumn(kind: k, snap: snap)
-        }
-      }
-      if let g = gap {
-        SW.GapRow(label: g.label, symbol: g.symbol, why: g.data(snap).why)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-    }
-    .padding(14)
   }
 }
 
@@ -249,15 +126,13 @@ struct OpenStrapWidgetEntryView: View {
       SW.NoData()
     } else {
       switch family {
-      case .systemSmall: SmallView(snap: entry.snap)
-      case .systemMedium: MediumView(snap: entry.snap)
       case .accessoryCircular: AccessoryCircularView(snap: entry.snap)
       case .accessoryRectangular: AccessoryRectangularView(snap: entry.snap)
       case .accessoryInline:
         Text(entry.snap.recovery.measured
              ? "Recovery \(entry.snap.recovery.value)"
-             : "OpenStrap · \(entry.snap.recovery.value.lowercased())")
-      default: SmallView(snap: entry.snap)
+             : "Locus · \(entry.snap.recovery.value.lowercased())")
+      default: Face(kind: .dials, data: entry.snap.face)
       }
     }
   }
@@ -270,9 +145,10 @@ struct OpenStrapWidget: Widget {
     StaticConfiguration(kind: kind, provider: Provider()) { entry in
       OpenStrapWidgetEntryView(entry: entry)
     }
-    .configurationDisplayName("OpenStrap")
-    .description("Recovery, strain and sleep at a glance.")
-    .supportedFamilies([.systemSmall, .systemMedium,
+    .configurationDisplayName("Dials")
+    .description("Sleep, recovery and strain as three dials.")
+    .contentMarginsDisabled()
+    .supportedFamilies([.systemMedium,
                         .accessoryCircular, .accessoryRectangular, .accessoryInline])
   }
 }

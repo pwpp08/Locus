@@ -12,16 +12,7 @@ import Foundation
 // MARK: - Shared reader
 
 enum OpenStrapShared {
-  static var appGroup: String {
-    Bundle.main.object(forInfoDictionaryKey: "OpenStrapAppGroupIdentifier") as? String
-      // Same fallback as AppGroup.swift and WidgetService.fallbackAppGroupId:
-      // the build-configured default (ios/Config/Signing.defaults.xcconfig).
-      // Three different fallbacks for one group meant that if Info.plist ever
-      // went missing, Siri and the widget would read different suites.
-      ?? "group.com.example.openstrap"
-  }
-
-  static func defaults() -> UserDefaults? { UserDefaults(suiteName: appGroup) }
+  static func defaults() -> UserDefaults? { AppGroup.defaults }
 
   /// `has_data` is the phone saying the snapshot is non-empty and describes a
   /// recent day — but it is a bool frozen when the phone last pushed, so on a
@@ -59,7 +50,7 @@ enum OpenStrapShared {
     if m == 0 { return h == 1 ? "1 hour" : "\(h) hours" }
     return "\(h) \(h == 1 ? "hour" : "hours") \(m) minutes"
   }
-  static var noData: String { "I don't have today's numbers yet. Open OpenStrap and sync your band." }
+  static var noData: String { "I don't have today's numbers yet. Open Locus and sync your band." }
 
   /// The snapshot as JSON for [GetNumbersIntent]. Every number is null unless
   /// [hasData]; a -1 sentinel is null too. `date` is the local day of `updated_at`.
@@ -72,7 +63,7 @@ enum OpenStrapShared {
       return v
     }
     var out: [String: Any] = [
-      "source": "OpenStrap",
+      "source": "Locus",
       "has_data": fresh,
       "readiness": int("readiness"),
       "hrv_ms": int("hrv"),
@@ -113,7 +104,7 @@ enum OpenStrapShared {
 @available(iOS 16.0, *)
 struct RecoveryIntent: AppIntent {
   static var title: LocalizedStringResource = "Check Readiness"
-  static var description = IntentDescription("Ask OpenStrap for today's readiness.")
+  static var description = IntentDescription("Ask Locus for today's readiness.")
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -132,7 +123,7 @@ struct RecoveryIntent: AppIntent {
 @available(iOS 16.0, *)
 struct StrainIntent: AppIntent {
   static var title: LocalizedStringResource = "Check Strain"
-  static var description = IntentDescription("Ask OpenStrap for today's strain.")
+  static var description = IntentDescription("Ask Locus for today's strain.")
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -147,7 +138,7 @@ struct StrainIntent: AppIntent {
 @available(iOS 16.0, *)
 struct SleepIntent: AppIntent {
   static var title: LocalizedStringResource = "Check Sleep"
-  static var description = IntentDescription("Ask OpenStrap how you slept.")
+  static var description = IntentDescription("Ask Locus how you slept.")
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -164,7 +155,7 @@ struct SleepIntent: AppIntent {
 struct GetNumbersIntent: AppIntent {
   static var title: LocalizedStringResource = "Get Today's Numbers"
   static var description = IntentDescription(
-    "Readiness, HRV, resting heart rate, sleep and strain from OpenStrap's latest sync, as JSON for your own Shortcuts. A number that isn't there is null.")
+    "Readiness, HRV, resting heart rate, sleep and strain from Locus's latest sync, as JSON for your own Shortcuts. A number that isn't there is null.")
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ReturnsValue<String> {
@@ -178,7 +169,7 @@ struct GetNumbersIntent: AppIntent {
 struct SyncDataIntent: AppIntent {
   static var title: LocalizedStringResource = "Sync Data"
   static var description = IntentDescription(
-    "Sync your paired band into Edge without opening the app. Large backlogs may need more than one run.")
+    "Sync your paired band into Locus without opening the app. Large backlogs may need more than one run.")
   static var openAppWhenRun = false
   static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
@@ -207,9 +198,9 @@ struct SyncDataIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct OpenEdgeAndSyncIntent: AppIntent {
-  static var title: LocalizedStringResource = "Open Edge and Sync"
+  static var title: LocalizedStringResource = "Open Locus and Sync"
   static var description = IntentDescription(
-    "Open Edge and sync your paired band. Use this interactive action for catch-up that needs the app in front.")
+    "Open Locus and sync your paired band. Use this interactive action for catch-up that needs the app in front.")
   static var openAppWhenRun = true
 
   @MainActor
@@ -225,7 +216,7 @@ struct OpenEdgeAndSyncIntent: AppIntent {
 struct StartBreathingIntent: AppIntent {
   static var title: LocalizedStringResource = "Start Breathing Session"
   static var description = IntentDescription(
-    "Start a guided resonance-breathing session in OpenStrap.")
+    "Start a guided resonance-breathing session in Locus.")
   static var openAppWhenRun = true
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -247,7 +238,7 @@ struct StartBreathingIntent: AppIntent {
 struct EnableTomorrowAlarmIntent: AppIntent {
   static var title: LocalizedStringResource = "Enable Tomorrow's Alarm"
   static var description = IntentDescription(
-    "Turn on tomorrow's alarm at whatever time you already set for that weekday in OpenStrap.")
+    "Turn on tomorrow's alarm at whatever time you already set for that weekday in Locus.")
   static var openAppWhenRun = true
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -267,6 +258,26 @@ struct EnableTomorrowAlarmIntent: AppIntent {
     // wondering whether Siri did anything.
     OpenStrapShared.defaults()?.set("/alarm", forKey: "pending_route")
     return .result(dialog: "Turning on tomorrow's alarm.")
+  }
+}
+
+/// "Buzz Band": what Tasker's BUZZ_STRAP broadcast is on Android.
+@available(iOS 16.0, *)
+struct BuzzBandIntent: AppIntent {
+  static var title: LocalizedStringResource = "Buzz Band"
+  static var description = IntentDescription(
+    "Buzz your band from a shortcut, without opening the app. Pattern picks the buzz on a WHOOP 4; newer bands have one.")
+  static var openAppWhenRun = false
+
+  @Parameter(title: "Pattern", default: 2, inclusiveRange: (0, 255))
+  var pattern: Int
+
+  static var parameterSummary: some ParameterSummary { Summary("Buzz the band") { \.$pattern } }
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    guard await BuzzBridge.buzz(pattern) else { throw ShortcutSyncFailure(code: "bandUnreachable") }
+    return .result()
   }
 }
 
@@ -330,5 +341,11 @@ struct OpenStrapShortcuts: AppShortcutsProvider {
       ],
       shortTitle: "Tomorrow's Alarm",
       systemImageName: "alarm")
+
+    AppShortcut(
+      intent: BuzzBandIntent(),
+      phrases: ["Buzz my band with \(.applicationName)", "\(.applicationName) buzz my band"],
+      shortTitle: "Buzz Band",
+      systemImageName: "applewatch.radiowaves.left.and.right")
   }
 }

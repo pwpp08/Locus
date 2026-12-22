@@ -27,13 +27,6 @@ final class WatchBridge: NSObject, WCSessionDelegate {
   private static let stringKeys = ["readiness_band", "coach_line", "batt_name"]
   private static let boolKeys = ["has_data", "batt_charging", "theme_dark"]
 
-  private var appGroupId: String {
-    Bundle.main.object(forInfoDictionaryKey: "OpenStrapAppGroupIdentifier") as? String
-      // Same fallback as AppGroup.swift and WidgetService.fallbackAppGroupId —
-      // see the note there.
-      ?? "group.com.example.openstrap"
-  }
-
   /// Activate the WCSession. Safe to call once at launch; no-op if unsupported
   /// (iPad / no paired watch handled gracefully by the framework).
   func activate() {
@@ -45,7 +38,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
 
   /// Read the current App Group snapshot into a plist-safe dictionary.
   private func snapshot() -> [String: Any] {
-    guard let d = UserDefaults(suiteName: appGroupId) else { return [:] }
+    guard let d = AppGroup.defaults else { return [:] }
     var out: [String: Any] = [:]
     for k in Self.intKeys { if let v = d.object(forKey: k) as? Int { out[k] = v } }
     for k in Self.doubleKeys { if let v = d.object(forKey: k) as? Double { out[k] = v } }
