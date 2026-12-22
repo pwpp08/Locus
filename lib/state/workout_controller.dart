@@ -1337,6 +1337,8 @@ class WorkoutController {
             Prefs.getString(Prefs.activityDistanceTarget, '')),
         zoneGoalSec: zoneGoal?.$2,
         zoneGoalZone: zoneGoal?.$1 ?? 1,
+        timerHalf: Prefs.getBool(Prefs.activityTimerHalf, false),
+        distanceHalf: Prefs.getBool(Prefs.activityDistanceHalf, false),
         resumed: w.elapsed.inSeconds > 5,
         elapsedSec: w.elapsed.inSeconds,
         strain: w.strain,

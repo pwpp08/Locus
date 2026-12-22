@@ -14,7 +14,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -43,9 +42,9 @@ import kotlin.math.roundToInt
  *
  * Two looks. Below Android 16, or when the owner turns the status bar chip
  * off, it is the card measured off the reference lock screen (heart rate,
- * timer, zone track, two figures either side of the wordmark), coloured
- * dark. On Android 16 and up it is a promoted Live Update instead: the
- * system's own layout with the zones as a segmented progress bar, which buys
+ * zone, timer, zone track, two figures and End, in three slim lines),
+ * coloured dark. On Android 16 and up it is a promoted Live Update instead:
+ * the system's own layout with the zones as a segmented progress bar, which buys
  * the chip in the status bar (and Samsung's Now Bar), the nearest thing
  * Android has to the Dynamic Island. Promotion forbids a custom layout, so
  * one notification cannot be both.
@@ -122,7 +121,6 @@ object LiveActivityNotifier {
     @Volatile private var session: Session? = null
     @Volatile private var frame = Frame()
     @Volatile private var strength: StrengthSet? = null
-    private var wordmark: Bitmap? = null
     private var channel: MethodChannel? = null
 
     const val ACTION_COMPLETE_SET = "wtf.openstrap.openstrap_edge.COMPLETE_SET"
@@ -646,11 +644,15 @@ object LiveActivityNotifier {
         )
     }
 
+    /** A figure on one line: with its own unit, or its name where it has none. */
+    private fun oneLine(f: Pair<CharSequence, String>): CharSequence =
+        if (f.first is Spanned) f.first else withUnit(f.first.toString(), f.second.lowercase())
+
     private fun withUnit(value: String, unit: String): CharSequence {
         val b = SpannableStringBuilder(value).append(' ')
         val at = b.length
         b.append(unit)
-        b.setSpan(RelativeSizeSpan(.62f), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        b.setSpan(RelativeSizeSpan(.8f), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         b.setSpan(ForegroundColorSpan(0xCCFFFFFF.toInt()), at, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return b
     }
@@ -677,12 +679,12 @@ object LiveActivityNotifier {
         big.setInt(R.id.timer_icon, "setColorFilter", BLUE)
         big.setChronometer(R.id.timer, base, null, !f.paused)
         big.setImageViewBitmap(R.id.track, track(ctx, f))
-        wordmark(ctx)?.let { big.setImageViewBitmap(R.id.wordmark, it) }
         val (left, right) = figures(s, f)
-        big.setTextViewText(R.id.left_value, left.first)
-        big.setTextViewText(R.id.left_label, left.second)
-        big.setTextViewText(R.id.right_value, right.first)
-        big.setTextViewText(R.id.right_label, right.second)
+        big.setTextViewText(R.id.left_value, oneLine(left))
+        big.setTextViewText(R.id.right_value, oneLine(right))
+        big.setTextViewText(R.id.zone, if (f.paused) "PAUSED" else zoneLabel(f))
+        big.setTextColor(R.id.zone, tint)
+        big.setOnClickPendingIntent(R.id.end, endIntent(ctx))
 
         val small = RemoteViews(ctx.packageName, R.layout.live_card_small)
         small.setTextViewText(R.id.hr, hr)
@@ -709,7 +711,6 @@ object LiveActivityNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openApp(ctx))
-            .addAction(0, "End", endIntent(ctx))
             .build()
     }
 
@@ -717,19 +718,18 @@ object LiveActivityNotifier {
 
     /**
      * The zone track: six segments, the live zone's lit, a white marker at
-     * the heart rate's place and ZONE n under it in the zone's colour. Drawn
-     * at the card's likely width (the screen less the shade's margins and the
-     * system's icon column), so the fitXY stretch is at most a few percent
-     * and the marker stays round.
+     * the heart rate's place. Drawn at the card's likely width (the screen
+     * less the shade's margins and the system's icon column), so the fitXY
+     * stretch is at most a few percent and the marker stays round.
      */
     private fun track(ctx: Context, f: Frame): Bitmap {
         val dm = ctx.resources.displayMetrics
         val w = (dm.widthPixels - dp(ctx, 122f)).coerceIn(dp(ctx, 200f), dp(ctx, 420f)).roundToInt()
-        val h = dp(ctx, 30f).roundToInt()
+        val h = dp(ctx, 14f).roundToInt()
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val gap = dp(ctx, 3f)
-        val y = dp(ctx, 8f)
+        val y = h / 2f
         val seg = (w - gap * 5) / 6f
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             strokeWidth = dp(ctx, 3f)
@@ -740,7 +740,7 @@ object LiveActivityNotifier {
             line.color = if (i == f.zone) ZONES[f.zone] else TRACK
             c.drawLine(x0 + line.strokeWidth / 2, y, x0 + seg - line.strokeWidth / 2, y, line)
         }
-        // No heart rate: the bare track, no marker and no label.
+        // No heart rate: the bare track, no marker.
         if (f.hr == null) return bmp
         // The marker: the heart rate's place within its zone's segment.
         val zi = min(5, f.zonePos.toInt())
@@ -749,48 +749,10 @@ object LiveActivityNotifier {
             .coerceIn(dp(ctx, 7f), w - dp(ctx, 7f))
         val dot = Paint(Paint.ANTI_ALIAS_FLAG)
         dot.color = CARD
-        c.drawCircle(mx, y, dp(ctx, 7.5f), dot)
+        c.drawCircle(mx, y, dp(ctx, 7f), dot)
         dot.color = Color.WHITE
-        c.drawCircle(mx, y, dp(ctx, 6f), dot)
-        // ZONE n under it, kept inside the track.
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ZONES[f.zone]
-            textSize = dp(ctx, 10f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = .12f
-        }
-        val text = "ZONE ${f.zone}"
-        val tw = label.measureText(text)
-        val tx = (mx - tw / 2).coerceIn(0f, w - tw)
-        c.drawText(text, tx, h - dp(ctx, 3f), label)
+        c.drawCircle(mx, y, dp(ctx, 5f), dot)
         return bmp
-    }
-
-    /** LOCUS in Super Bubble, read from the app's own font asset; null if
-     *  the asset cannot be read, and the card goes without it. */
-    private fun wordmark(ctx: Context): Bitmap? {
-        wordmark?.let { return it }
-        return try {
-            val face = Typeface.createFromAsset(
-                ctx.assets, "flutter_assets/assets/fonts/SuperBubble/SuperBubble-Regular.ttf",
-            )
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = face
-                textSize = dp(ctx, 15f)
-                color = IDLE
-                letterSpacing = .08f
-            }
-            val text = "LOCUS"
-            val w = p.measureText(text).roundToInt() + 4
-            val h = dp(ctx, 18f).roundToInt()
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            Canvas(bmp).drawText(text, 2f, h * .8f, p)
-            wordmark = bmp
-            bmp
-        } catch (e: Exception) {
-            Log.w(TAG, "wordmark: $e")
-            null
-        }
     }
 
     // ── the Live Update (Android 16+) ────────────────────────────────────

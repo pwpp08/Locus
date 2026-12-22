@@ -76,26 +76,6 @@ const List<String> kQuickActivities = [
   'Functional',
 ];
 
-/// The lengths the Duration target offers, in minutes.
-const List<int> kDurationChoices = [
-  3,
-  5,
-  10,
-  15,
-  20,
-  30,
-  45,
-  60,
-  75,
-  90,
-  120,
-  150,
-  180,
-];
-
-/// The distances the Distance target offers, in km.
-const List<double> kDistanceChoices = [1, 2, 3, 5, 8, 10, 15, 21.1, 30, 42.2];
-
 /// The minutes the Time in HR Zones target offers.
 const List<int> kZoneMinuteChoices = [5, 10, 15, 20, 30, 45, 60, 90];
 
@@ -144,6 +124,10 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
   int _durMin = 60;
   bool _distOn = false;
   double _distKm = 5;
+
+  /// Buzz half way through each, too.
+  bool _durHalf = Prefs.getBool(Prefs.activityTimerHalf, false);
+  bool _distHalf = Prefs.getBool(Prefs.activityDistanceHalf, false);
   bool _strainOn = false;
   double _strain = 10;
   bool _zoneOn = false;
@@ -183,7 +167,7 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
     );
     if (km != null && km > 0) {
       _distOn = true;
-      _distKm = km;
+      _distKm = km.clamp(0.1, 200.9);
     }
     final zg = WorkoutAlerts.zoneGoalOf(
       Prefs.getString(Prefs.activityZoneTarget, ''),
@@ -276,6 +260,8 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       Prefs.activityDistanceTarget,
       on && _distOn && _route && _gps ? _distKm.toStringAsFixed(1) : '',
     );
+    Prefs.setBool(Prefs.activityTimerHalf, _durHalf);
+    Prefs.setBool(Prefs.activityDistanceHalf, _distHalf);
     Prefs.setString(
       Prefs.activityZoneTarget,
       on && _zoneOn ? '$_zone|$_zoneMin' : '',
@@ -485,7 +471,7 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
                     left: 0,
                     right: 0,
                     top: 0,
-                    height: headH + (map ? 96 : 40),
+                    height: headH + (map ? _kUnder : 40),
                     child: PageBleed(
                       behind: map
                           ? _MapGround(here: _here)
@@ -944,61 +930,50 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
   }
 
   // ── the target editors ─────────────────────────────────────────────────
-  Future<T?> _options<T>(
-    BuildContext c,
-    String title,
-    List<T> all,
-    T now,
-    String Function(T) label, {
-    String? note,
-  }) => AppSheet.show<T>(
-    c,
-    title: title,
-    child: Builder(
-      builder: (sc) {
-        final p = P.of(sc);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Chips<T>(all, now, label, (v) => Navigator.of(sc).pop(v)),
-            if (note != null) ...[const SizedBox(height: S.x4), _Note(note, p)],
-          ],
-        );
-      },
-    ),
-  );
-
   Future<void> _pickDuration(BuildContext c) async {
-    final v = await _options<int>(
+    final v = await pickGoal(
       c,
-      'Duration',
-      kDurationChoices,
-      _durMin,
-      _hm,
+      title: 'Duration',
+      initial: (whole: _durMin ~/ 60, part: _durMin % 60, half: _durHalf),
+      whole: (label: 'Hours', count: 24, text: (i) => '$i h'),
+      part: (label: 'Minutes', count: 60, text: (i) => '$i min'),
+      between: ':',
+      halfWay: (h, m) {
+        final s = (h * 60 + m) * 30;
+        return s % 60 == 0 ? _hm(s ~/ 60) : '${_hm(s ~/ 60)}:30';
+      },
       note:
-          'Hours and minutes. Your band buzzes once a minute before the '
-          'end and three times when time is up.',
+          'Your band buzzes once a minute before the end and three times '
+          'when time is up.',
     );
     if (v != null && mounted) {
       _change(() {
-        _durMin = v;
+        _durMin = v.whole * 60 + v.part;
+        _durHalf = v.half;
         _durOn = true;
       });
     }
   }
 
   Future<void> _pickDistance(BuildContext c) async {
-    final v = await _options<double>(
+    final tenths = (_distKm * 10).round();
+    final v = await pickGoal(
       c,
-      'Distance',
-      kDistanceChoices,
-      _distKm,
-      (k) => '${_km(k)} km',
+      title: 'Distance',
+      initial: (whole: tenths ~/ 10, part: tenths % 10, half: _distHalf),
+      whole: (label: 'Kilometres', count: 201, text: (i) => '$i'),
+      part: (label: 'Tenths', count: 10, text: (i) => '$i km'),
+      between: '.',
+      halfWay: (k, t) {
+        final half = (k * 10 + t) / 20;
+        return '${half.toStringAsFixed(t.isEven ? 1 : 2)} km';
+      },
       note: 'Your band buzzes twice when the route reaches it.',
     );
     if (v != null && mounted) {
       _change(() {
-        _distKm = v;
+        _distKm = (v.whole * 10 + v.part) / 10;
+        _distHalf = v.half;
         _distOn = true;
       });
     }
@@ -1686,6 +1661,9 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) => old.cy != cy;
 }
 
+/// How far the map's ground runs on under the header.
+const double _kUnder = 96;
+
 /// The header for a route: where you are on the dark map, faded into the
 /// ground at its foot. Plain ground until the phone knows where it is.
 class _MapGround extends StatelessWidget {
@@ -1693,29 +1671,56 @@ class _MapGround extends StatelessWidget {
   const _MapGround({required this.here});
 
   @override
-  Widget build(BuildContext c) => Stack(
-    fit: StackFit.expand,
-    children: [
-      const ColoredBox(color: C.startMap),
-      if (here != null) LiveMap(here: here, pad: .3),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              _kGround.withValues(alpha: .6),
-              _kGround.withValues(alpha: 0),
-              _kGround.withValues(alpha: 0),
-              _kGround.withValues(alpha: .8),
-              _kGround,
-            ],
-            stops: const [0, .22, .6, .88, 1],
+  Widget build(BuildContext c) {
+    final shade = Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _kGround.withValues(alpha: .92),
+                _kGround.withValues(alpha: .8),
+                _kGround.withValues(alpha: 0),
+                _kGround.withValues(alpha: 0),
+                _kGround,
+              ],
+              // Dark behind the title, and solid from just above SELECTED
+              // ACTIVITY down: no street name runs through either.
+              stops: const [0, .18, .36, .55, .74],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+        // Darker behind the heart rate at the left, clearing before the dot.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                _kGround.withValues(alpha: .96),
+                _kGround.withValues(alpha: .86),
+                _kGround.withValues(alpha: 0),
+              ],
+              stops: const [0, .22, .5],
+            ),
+          ),
+        ),
+      ],
+    );
+    return ColoredBox(
+      color: C.startMap,
+      child: here == null
+          ? shade
+          : LiveMap(
+              here: here,
+              pad: .3,
+              shade: shade,
+              // Over the shade and clear of the row under the map.
+              creditBottom: _kUnder + S.x3,
+            ),
+    );
+  }
 }
 
 /// The dial's ring: a track all the way round and, from twelve o'clock to

@@ -19,6 +19,12 @@ enum WorkoutBuzz {
 
   /// The minutes in the target zones reached their target.
   zoneGoal,
+
+  /// Half of the countdown gone (only when asked for).
+  timerHalf,
+
+  /// Half of the distance target covered (only when asked for).
+  distanceHalf,
 }
 
 /// The activities a countdown makes sense for, and the minutes it starts on.
@@ -50,6 +56,10 @@ class WorkoutAlerts {
   final int? zoneGoalSec;
   final int zoneGoalZone;
 
+  /// Whether to buzz half way through the countdown, and the distance.
+  final bool timerHalf, distanceHalf;
+
+  bool _timerHalfDone, _distanceHalfDone;
   bool _strainDone, _warnDone, _timerDone, _distanceDone, _zoneDone;
 
   /// [resumed] with the session's present [elapsedSec] and [strain]: a session
@@ -60,12 +70,22 @@ class WorkoutAlerts {
     this.distanceGoalKm,
     this.zoneGoalSec,
     this.zoneGoalZone = 1,
+    this.timerHalf = false,
+    this.distanceHalf = false,
     bool resumed = false,
     int elapsedSec = 0,
     double? strain,
     double? distanceKm,
     int? zoneSec,
-  }) : _distanceDone =
+  }) : _timerHalfDone =
+           !timerHalf ||
+           timerSec == null ||
+           (resumed && elapsedSec >= timerSec / 2),
+       _distanceHalfDone =
+           !distanceHalf ||
+           distanceGoalKm == null ||
+           (resumed && distanceKm != null && distanceKm >= distanceGoalKm / 2),
+       _distanceDone =
            resumed &&
            distanceGoalKm != null &&
            distanceKm != null &&
@@ -97,8 +117,7 @@ class WorkoutAlerts {
   }) {
     final t = timerSec;
     if (t != null && !_timerDone && elapsedSec >= t) {
-      _timerDone = true;
-      _warnDone = true;
+      _timerDone = _warnDone = _timerHalfDone = true;
       return WorkoutBuzz.timerDone;
     }
     final g = strainGoal;
@@ -108,7 +127,7 @@ class WorkoutAlerts {
     }
     final d = distanceGoalKm;
     if (d != null && !_distanceDone && distanceKm != null && distanceKm >= d) {
-      _distanceDone = true;
+      _distanceDone = _distanceHalfDone = true;
       return WorkoutBuzz.distanceGoal;
     }
     final z = zoneGoalSec;
@@ -120,6 +139,14 @@ class WorkoutAlerts {
       _warnDone = true;
       return WorkoutBuzz.timerWarning;
     }
+    if (!_timerHalfDone && elapsedSec >= t! / 2) {
+      _timerHalfDone = true;
+      return WorkoutBuzz.timerHalf;
+    }
+    if (!_distanceHalfDone && distanceKm != null && distanceKm >= d! / 2) {
+      _distanceHalfDone = true;
+      return WorkoutBuzz.distanceHalf;
+    }
     return null;
   }
 
@@ -130,6 +157,7 @@ class WorkoutAlerts {
     WorkoutBuzz.timerDone => (3, true),
     WorkoutBuzz.distanceGoal => (2, true),
     WorkoutBuzz.zoneGoal => (2, true),
+    WorkoutBuzz.timerHalf || WorkoutBuzz.distanceHalf => (2, false),
   };
 
   /// The time-in-zones target: 'zone|minutes' in Prefs, as (zone, seconds).

@@ -149,7 +149,7 @@ class _DayHeartScreenState extends State<DayHeartScreen> {
           (
             from: ((nap['start'] ?? nap['start_ts']) as num).toInt(),
             to: ((nap['end'] ?? nap['end_ts']) as num).toInt(),
-            icon: LucideIcons.sun,
+            icon: ActIcons.nap,
             value: () {
               final start = ((nap['start'] ?? nap['start_ts']) as num).toInt();
               final end = ((nap['end'] ?? nap['end_ts']) as num).toInt();

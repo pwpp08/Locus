@@ -190,6 +190,62 @@ void main() {
     expect(Prefs.getString(Prefs.activityDistanceTarget, ''), '');
   });
 
+  testWidgets('distance and duration are set on wheels, with a buzz halfway', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(411 * 2, 890 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      _app(StartActivityScreen(initial: activityByName('Running'))),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 120));
+      }
+    }
+
+    void turn(int wheel, int item) =>
+        (t
+                    .widget<ListWheelScrollView>(
+                      find.byType(ListWheelScrollView).at(wheel),
+                    )
+                    .controller
+                as FixedExtentScrollController)
+            .jumpToItem(item);
+
+    await settle();
+    await t.tap(find.bySemanticsLabel(RegExp('^Set Distance')));
+    await settle();
+    turn(0, 7);
+    turn(1, 5);
+    await settle();
+    expect(find.text('At 3.75 km'), findsOneWidget);
+    await t.tap(find.byType(AppSwitch));
+    await settle();
+    await t.tap(find.text('SET DISTANCE'));
+    await settle();
+    expect(Prefs.getString(Prefs.activityDistanceTarget, ''), '7.5');
+    expect(Prefs.getBool(Prefs.activityDistanceHalf, false), isTrue);
+    expect(Prefs.getBool(Prefs.activityTimerHalf, false), isFalse);
+
+    await t.tap(find.bySemanticsLabel(RegExp('^Set Duration')));
+    await settle();
+    turn(0, 0);
+    turn(1, 0);
+    await settle();
+    // Nothing at all is not a goal.
+    await t.tap(find.text('SET DURATION'));
+    await settle();
+    expect(find.byType(ListWheelScrollView), findsNWidgets(2));
+    turn(1, 25);
+    await settle();
+    expect(find.text('At 0:12:30'), findsOneWidget);
+    await t.tap(find.text('SET DURATION'));
+    await settle();
+    expect(Prefs.getString(Prefs.activityTimer, ''), 'running|25');
+  });
+
   testWidgets('the strain dial sets the target', (t) async {
     t.view.physicalSize = const Size(411 * 2, 890 * 2);
     t.view.devicePixelRatio = 2;
