@@ -8,6 +8,7 @@
 import ActivityKit
 import Flutter
 import Foundation
+import UIKit
 
 enum LiveActivityBridge {
   @MainActor
@@ -46,13 +47,20 @@ private final class WorkoutCard {
   init(channel: FlutterMethodChannel) { self.channel = channel }
 
   func start(_ a: [String: Any]) async {
+    let startedAt = num(a, "startedAtMs").map {
+      Date(timeIntervalSince1970: $0.doubleValue / 1000)
+    } ?? Date()
+    // Relaunched behind the lock screen (the band's Bluetooth does that) with
+    // the workout still going: iOS lets only an app in front start a card, so
+    // the one already up is carried on with.
+    if UIApplication.shared.applicationState == .background, !Card.activities.isEmpty {
+      state = .init(timerStart: startedAt)
+      return await push()
+    }
     // One at a time, and a leftover from a process that died mid-workout goes
     // too. Waited for: an unawaited end used to race the request below.
     await end()
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-    let startedAt = num(a, "startedAtMs").map {
-      Date(timeIntervalSince1970: $0.doubleValue / 1000)
-    } ?? Date()
     state = .init(timerStart: startedAt)
     do {
       _ = try Card.request(
