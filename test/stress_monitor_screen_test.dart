@@ -7,6 +7,9 @@ import 'package:openstrap_edge/compute/stress_monitor.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart' show activityByName;
+import 'package:openstrap_edge/ui2/screens/home/home_calibrating.dart'
+    show HomeStressCard;
 import 'package:openstrap_edge/ui2/screens/stress_monitor.dart';
 import 'package:openstrap_edge/ui2/screens/trend_view.dart' show shiftDay;
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -127,6 +130,40 @@ void main() {
     // (The Sleep card's own icon is the second moon.)
     expect(find.byIcon(LucideIcons.moon), findsNWidgets(2));
     expect(find.byIcon(ActIcons.cycling), findsOneWidget);
+  });
+
+  testWidgets('Home marks every stretch, a ten-minute nap and neighbours too',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: HomeStressCard(
+          data: StressMonitorData(
+            day: today,
+            scores: List.filled(651, 1),
+            baseline: null,
+            sleep: const [(40, 490), (570, 580)],
+            naps: const {(570, 580)},
+            sessions: const [
+              StressSession(585, 600, 'Walking'),
+              StressSession(605, 615, 'Cycling'),
+            ],
+          ),
+          now: DateTime(2026, 5, 22, 10, 51),
+          onOpen: () {},
+        ),
+      ),
+    ));
+    final icons = [
+      LucideIcons.moon,
+      ActIcons.nap,
+      activityByName('Walking')!.icon,
+      ActIcons.cycling,
+    ].map((i) => t.getRect(find.byIcon(i))).toList();
+    for (var i = 1; i < icons.length; i++) {
+      expect(icons[i].left, greaterThanOrEqualTo(icons[i - 1].right));
+    }
+    expect(icons.last.right, lessThanOrEqualTo(800));
   });
 
   testWidgets('with too little history it says it is still calibrating',

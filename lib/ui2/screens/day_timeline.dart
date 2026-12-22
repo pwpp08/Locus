@@ -173,7 +173,7 @@ List<Moment> dayMoments({
         until: off,
         title: l?.dayTimelineNap ?? 'Nap',
         detail: '${_span(on, off)} · ${_dur(n['duration_min'] as num?, l)}',
-        icon: LucideIcons.bedDouble,
+        icon: ActIcons.nap,
         color: C.dialSleep,
       ),
     );

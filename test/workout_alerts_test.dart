@@ -63,4 +63,23 @@ void main() {
     expect(WorkoutAlerts.zoneGoalOf(''), isNull);
     expect(WorkoutAlerts.zoneGoalOf('6|20'), isNull);
   });
+
+  test('half way buzzes once for time and distance, only when asked', () {
+    final off = WorkoutAlerts(timerSec: 1800, distanceGoalKm: 5);
+    expect(off.onTick(elapsedSec: 900, distanceKm: 2.5), isNull);
+
+    final a = WorkoutAlerts(
+      timerSec: 1800, distanceGoalKm: 5, timerHalf: true, distanceHalf: true);
+    expect(a.onTick(elapsedSec: 899, distanceKm: 2.49), isNull);
+    // Both at once: one a tick, neither lost.
+    expect(a.onTick(elapsedSec: 900, distanceKm: 2.5), WorkoutBuzz.timerHalf);
+    expect(a.onTick(elapsedSec: 901, distanceKm: 2.5), WorkoutBuzz.distanceHalf);
+    expect(a.onTick(elapsedSec: 902, distanceKm: 2.6), isNull);
+    expect(a.onTick(elapsedSec: 903, distanceKm: 5), WorkoutBuzz.distanceGoal);
+
+    final back = WorkoutAlerts(
+      timerSec: 1800, distanceGoalKm: 5, timerHalf: true, distanceHalf: true,
+      resumed: true, elapsedSec: 1000, distanceKm: 3);
+    expect(back.onTick(elapsedSec: 1001, distanceKm: 3), isNull);
+  });
 }

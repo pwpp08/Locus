@@ -904,6 +904,28 @@ List<List<T>> clusterMarks<T>(List<T> marks, double Function(T) x,
   return out;
 }
 
+/// Where to draw marks centred on [xs] so that each is seen whole: in order,
+/// at least [gap] apart, all inside [lo, hi]. A mark with room stays over its
+/// own centre; crowded ones are nudged aside. More than fit are packed evenly.
+List<double> spreadMarks(List<double> xs,
+    {required double gap, required double lo, required double hi}) {
+  final n = xs.length;
+  if (n == 0) return const [];
+  final g = math.min(gap, n == 1 ? gap : math.max(0.0, hi - lo) / (n - 1));
+  final order = [for (var i = 0; i < n; i++) i]
+    ..sort((a, b) => xs[a].compareTo(xs[b]));
+  final out = List<double>.filled(n, 0);
+  var at = lo - g;
+  for (final i in order) {
+    out[i] = at = math.max(at + g, xs[i]);
+  }
+  at = hi + g;
+  for (final i in order.reversed) {
+    out[i] = at = math.min(at - g, out[i]);
+  }
+  return out;
+}
+
 /// How many marks a group stands for: the number in a ring, in place of
 /// icons that would sit on top of each other.
 class MarkCount extends StatelessWidget {

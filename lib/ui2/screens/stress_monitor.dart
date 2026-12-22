@@ -98,6 +98,9 @@ class StressMonitorData {
 
   /// Sleep, as [from, to) minute ranges.
   final List<(int, int)> sleep;
+
+  /// The ones of [sleep] that are naps.
+  final Set<(int, int)> naps;
   final List<StressSession> sessions;
   final ({int low, int medium, int high}) minutes;
 
@@ -119,6 +122,7 @@ class StressMonitorData {
     required this.scores,
     required this.baseline,
     this.sleep = const [],
+    this.naps = const {},
     this.sessions = const [],
     this.minutes = (low: 0, medium: 0, high: 0),
     this.nonActivity = (low: 0, medium: 0, high: 0),
@@ -366,7 +370,7 @@ class StressSource {
     _markNights(today, nights, asleep);
     // Today's naps are sleep too, for the bands and the Sleep part. The
     // waking baseline and the days before are left as they were built.
-    final napMinutes = <int>[];
+    final napMinutes = <int>{};
     for (final n in await dayNapsOf(repo, day)) {
       final a = n['start'], b = n['end'];
       if (a is! num || b is! num) continue;
@@ -431,6 +435,10 @@ class StressSource {
       scores: scores,
       baseline: baseline,
       sleep: sleep,
+      naps: {
+        for (final s in sleep)
+          if ([for (var i = s.$1; i < s.$2; i++) i].every(napMinutes.contains)) s,
+      },
       sessions: await _sessions(day),
       minutes: stressMinutes(scores),
       nonActivity: partOf(StressPart.nonActivity),
@@ -458,6 +466,75 @@ class StressSource {
     } catch (_) {
       return const [];
     }
+  }
+}
+
+/// The day's stretches under a stress line showing minutes [from] to [to]:
+/// sleep a soft block with a bar along its top, a workout a faint span marked
+/// above in blue. [StressMarks] puts the icons over them.
+void paintStressBands(Canvas canvas, Rect plot, double Function(int) xOf,
+    StressMonitorData d, int from, int to) {
+  for (final (a, b) in d.sleep) {
+    if (b <= from || a > to) continue;
+    final x1 = xOf(math.max(a, from) - from), x2 = xOf(math.min(b, to) - from);
+    if (x2 <= x1) continue;
+    canvas.drawRect(Rect.fromLTRB(x1, plot.top, x2, plot.bottom),
+        Paint()..color = sleepZoneFill(C.stressLow));
+    canvas.drawLine(Offset(x1, plot.top), Offset(x2, plot.top),
+        Paint()..color = C.stressLow..strokeWidth = 2);
+  }
+  for (final s in d.sessions) {
+    if (s.to < from || s.from > to) continue;
+    final x1 = xOf(math.max(s.from, from) - from);
+    final x2 = math.max(xOf(math.min(s.to, to) - from), x1 + 2);
+    canvas.drawRect(Rect.fromLTRB(x1, plot.top, x2, plot.bottom),
+        Paint()..color = C.dialStrain.withValues(alpha: .10));
+    canvas.drawLine(Offset(x1, plot.top - 3), Offset(x2, plot.top - 3),
+        Paint()..color = C.dialStrain..strokeWidth = 3);
+  }
+}
+
+/// The icon of every sleep, nap and workout over its stretch of a stress line
+/// laid under this. However short a stretch or close its neighbour, each has
+/// its own icon.
+class StressMarks extends StatelessWidget {
+  final StressMonitorData d;
+
+  /// The minutes the line shows, and the width of its axis.
+  final int from, to;
+  final double gutter;
+  const StressMarks(this.d,
+      {super.key, required this.from, required this.to, required this.gutter});
+
+  @override
+  Widget build(BuildContext c) {
+    final marks = [
+      for (final s in d.sleep)
+        (s.$1, s.$2, d.naps.contains(s) ? ActIcons.nap : LucideIcons.moon),
+      for (final s in d.sessions)
+        (s.from, s.to, activityByName(s.type)?.icon ?? kUnknownActivityIcon),
+    ].where((m) => m.$2 > from && m.$1 <= to).toList();
+    return IgnorePointer(
+      child: LayoutBuilder(builder: (c, box) {
+        final plotW = box.maxWidth - gutter - S.x2;
+        double xAt(int m) =>
+            gutter + (m.clamp(from, to) - from) / math.max(1, to - from) * plotW;
+        final xs = spreadMarks(
+          [for (final (a, b, _) in marks) (xAt(a) + xAt(b)) / 2],
+          gap: I.md + S.x1,
+          lo: gutter,
+          hi: box.maxWidth - I.md / 2,
+        );
+        return Stack(children: [
+          for (final (i, m) in marks.indexed)
+            Positioned(
+              left: xs[i] - I.md / 2,
+              top: 0,
+              child: Icon(m.$3, size: I.md, color: P.of(c).ink),
+            ),
+        ]);
+      }),
+    );
   }
 }
 
@@ -739,24 +816,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
           '${values[i] == null ? 'no reading' : values[i]!.toStringAsFixed(1)}',
       onScrub: (i) => setState(() => _at = i == null ? null : from + i),
       paintUnder: (canvas, plot, xOf, yOf) {
-        // Sleep: a soft block with a bar along its top.
-        for (final (a, b) in d.sleep) {
-          final x1 = xOf(math.max(a, from) - from), x2 = xOf(math.min(b, to) - from);
-          if (b <= from || a > to || x2 <= x1) continue;
-          canvas.drawRect(Rect.fromLTRB(x1, plot.top, x2, plot.bottom),
-              Paint()..color = sleepZoneFill(C.stressLow));
-          canvas.drawLine(Offset(x1, plot.top), Offset(x2, plot.top),
-              Paint()..color = C.stressLow..strokeWidth = 2);
-        }
-        // Workouts: a faint span, marked above in blue.
-        for (final s in d.sessions) {
-          if (s.to < from || s.from > to) continue;
-          final x1 = xOf(math.max(s.from, from) - from), x2 = xOf(math.min(s.to, to) - from);
-          canvas.drawRect(Rect.fromLTRB(x1, plot.top, math.max(x2, x1 + 2), plot.bottom),
-              Paint()..color = C.dialStrain.withValues(alpha: .10));
-          canvas.drawLine(Offset(x1, plot.top - 3), Offset(math.max(x2, x1 + 2), plot.top - 3),
-              Paint()..color = C.dialStrain..strokeWidth = 3);
-        }
+        paintStressBands(canvas, plot, xOf, d, from, to);
       },
       paintOver: (canvas, plot, xOf, yOf) {
         // Where the day is now: a dashed line down to a dot on the reading if visible.
@@ -773,33 +833,11 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
       },
     );
 
-    return LayoutBuilder(builder: (c, box) {
-      final plotW = box.maxWidth - gutter - S.x2;
-      double xAt(int minute) => gutter + (minute - from) / math.max(1, n - 1) * plotW;
-      final marks = [
-        for (final (a, b, icon) in [
-          for (final (a, b) in d.sleep) (a, b, LucideIcons.moon),
-          for (final s in d.sessions)
-            (s.from, s.to, activityByName(s.type)?.icon ?? kUnknownActivityIcon),
-        ])
-          if (b > from && a <= to)
-            (
-              x: (xAt(math.max(a, from)) + xAt(math.min(b, to))) / 2,
-              icon: icon,
-            ),
-      ];
-      return Stack(children: [
+    return Stack(children: [
         line,
-        for (final g in clusterMarks(marks, (m) => m.x, gap: I.md + S.x1))
-          Positioned(
-            left: (g.map((m) => m.x).reduce((a, b) => a + b) / g.length -
-                    I.md / 2)
-                .clamp(gutter - I.md / 2, box.maxWidth - I.md),
-            top: 0,
-            child: g.length == 1
-                ? Icon(g.first.icon, size: I.md, color: p.ink)
-                : MarkCount(g.length, color: p.ink),
-          ),
+        Positioned.fill(
+          child: StressMarks(d, from: from, to: to, gutter: gutter),
+        ),
         Positioned(
           right: S.x3,
           bottom: S.x10,
@@ -820,7 +858,6 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
           ),
         ),
       ]);
-    });
   }
 
   // ── the day by level, against a typical one ──────────────────────────────

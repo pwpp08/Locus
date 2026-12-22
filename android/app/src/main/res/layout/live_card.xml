@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The live workout card, expanded: heart rate and the session timer, the
-     zone track with its marker and label, then two figures either side of
-     the wordmark. Measured off the reference lock-screen card.
+<!-- The live workout card, expanded, in three slim lines: heart rate, zone and
+     the session timer; the zone track; the two figures and End. End is here
+     and not a notification action, whose own row made the card a third taller.
      No picture behind it: the phone lays this out beside the app's icon, so
      anything painted to the edges ends in a hard cut on the left.
 
      A notification layout may hold only RemoteViews' allowed views: a plain
      <View> is refused, and a refused notification crashes the app that posted
-     it on every relaunch while the workout lives. Spacers and rules here are
+     it on every relaunch while the workout lives. Spacers here are
      FrameLayouts (test/live_card_layout_test.dart). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="6dp"
-    android:paddingBottom="10dp">
+    android:paddingBottom="4dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,8 +23,8 @@
 
         <ImageView
             android:id="@+id/heart"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_live_heart" />
 
@@ -35,38 +34,45 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:fontFamily="sans-serif-condensed"
+            android:includeFontPadding="false"
             android:textColor="#FFFFFFFF"
-            android:textSize="30sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/bpm"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
+            android:includeFontPadding="false"
             android:text="bpm"
-            android:textColor="#E6FFFFFF"
-            android:textSize="15sp" />
+            android:textColor="#CCFFFFFF"
+            android:textSize="12sp" />
 
-        <FrameLayout
+        <TextView
+            android:id="@+id/zone"
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.12"
+            android:maxLines="1"
+            android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_height="28dp"
             android:background="@drawable/live_pill"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="14dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="12dp">
 
             <ImageView
                 android:id="@+id/timer_icon"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_live_timer" />
 
@@ -74,10 +80,11 @@
                 android:id="@+id/timer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:fontFamily="sans-serif-condensed"
+                android:includeFontPadding="false"
                 android:textColor="#FFFFFFFF"
-                android:textSize="19sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -85,86 +92,54 @@
     <ImageView
         android:id="@+id/track"
         android:layout_width="match_parent"
-        android:layout_height="30dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="14dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
         android:importantForAccessibility="no"
         android:scaleType="fitXY" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/left_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/right_value"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
+            android:fontFamily="sans-serif-condensed"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/left_value"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
-                android:textColor="#FFFFFFFF"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/left_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.1"
-                android:textColor="#B3FFFFFF"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <FrameLayout
-            android:layout_width="1dp"
-            android:layout_height="34dp"
-            android:background="#33FFFFFF" />
-
-        <ImageView
-            android:id="@+id/wordmark"
-            android:layout_width="0dp"
-            android:layout_height="18dp"
-            android:layout_weight="1"
-            android:importantForAccessibility="no"
-            android:scaleType="fitCenter" />
-
-        <FrameLayout
-            android:layout_width="1dp"
-            android:layout_height="34dp"
-            android:background="#33FFFFFF" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/right_value"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
-                android:textColor="#FFFFFFFF"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/right_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.1"
-                android:textColor="#B3FFFFFF"
-                android:textSize="10sp" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/end"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/live_end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="End"
+            android:textColor="#FFFFFFFF"
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

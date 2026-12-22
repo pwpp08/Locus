@@ -2341,6 +2341,23 @@ Map<String, Widget> _stateCases() => {
         calibrating: const Calibration(nights: 0, days: 0).milestones[2],
         onOpen: () {},
       ),
+      // A night, a short nap and a walk close after it: each its own icon.
+      'stress_marks': const SizedBox(
+        height: S.x8,
+        child: StressMarks(
+          StressMonitorData(
+            day: '2026-08-16',
+            scores: [],
+            baseline: null,
+            sleep: [(40, 490), (570, 580)],
+            naps: {(570, 580)},
+            sessions: [StressSession(585, 610, 'Walking')],
+          ),
+          from: 0,
+          to: 651,
+          gutter: S.x10,
+        ),
+      ),
       'personalizing_card': const PersonalizingCard(),
       // Home's prompt card as Sleep Pending shows it: words only.
       'prompt_card': const PromptCard(

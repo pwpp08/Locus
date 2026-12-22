@@ -152,19 +152,7 @@ class _BirthdayPickerSheetState extends State<BirthdayPickerSheet> {
           Text('$_age years old',
               style: F.body.copyWith(color: p.ink2)),
           const SizedBox(height: S.x4),
-          SizedBox(
-            height: _Wheel.rows * _Wheel.extent,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                IgnorePointer(
-                  child: Container(
-                    height: _Wheel.extent,
-                    decoration:
-                        BoxDecoration(color: p.card2, borderRadius: R.rLg),
-                  ),
-                ),
-                Row(children: [
+          _WheelBand(children: [
                   Expanded(
                     flex: 2,
                     child: _Wheel(
@@ -196,28 +184,7 @@ class _BirthdayPickerSheetState extends State<BirthdayPickerSheet> {
                       onChanged: (v) => setState(() => _year = _firstYear + v),
                     ),
                   ),
-                ]),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          p.card,
-                          p.card.withValues(alpha: 0),
-                          p.card.withValues(alpha: 0),
-                          p.card,
-                        ],
-                        stops: const [0, .34, .66, 1],
-                      ),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ]),
           const SizedBox(height: S.x5),
           BigButton(
             'Set birthday',
@@ -260,20 +227,7 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
             child: Text(widget.title, style: F.t2.copyWith(color: p.ink)),
           ),
           const SizedBox(height: S.x4),
-          SizedBox(
-            height: _Wheel.rows * _Wheel.extent,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // The band the chosen value sits in.
-                IgnorePointer(
-                  child: Container(
-                    height: _Wheel.extent,
-                    decoration:
-                        BoxDecoration(color: p.card2, borderRadius: R.rLg),
-                  ),
-                ),
-                Row(
+          _WheelBand(
                   children: [
                     Expanded(
                       child: _Wheel(
@@ -297,28 +251,6 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                       ),
                     ),
                   ],
-                ),
-                // Rows fade away above and below the band.
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          p.card,
-                          p.card.withValues(alpha: 0),
-                          p.card.withValues(alpha: 0),
-                          p.card,
-                        ],
-                        stops: const [0, .34, .66, 1],
-                      ),
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: S.x5),
           BigButton(
@@ -326,6 +258,180 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
             icon: LucideIcons.check,
             onTap: () => Navigator.of(c)
                 .pop(TimeOfDay(hour: _hour, minute: _minute)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the goal wheels answer: the value of each column, and whether the band
+/// also buzzes half way.
+typedef GoalPick = ({int whole, int part, bool half});
+
+/// A duration or distance goal on two wheels, with a switch for a buzz half
+/// way. Null when the sheet was closed without choosing.
+Future<GoalPick?> pickGoal(
+  BuildContext c, {
+  required String title,
+  required GoalPick initial,
+  required GoalWheel whole,
+  required GoalWheel part,
+  required String between,
+  required String Function(int whole, int part) halfWay,
+  required String note,
+}) =>
+    AppSheet.open<GoalPick>(
+      c,
+      scroll: true,
+      builder: (_) => _GoalPickerSheet(
+        title: title,
+        initial: initial,
+        whole: whole,
+        part: part,
+        between: between,
+        halfWay: halfWay,
+        note: note,
+      ),
+    );
+
+/// One column of [pickGoal].
+typedef GoalWheel = ({String label, int count, String Function(int) text});
+
+class _GoalPickerSheet extends StatefulWidget {
+  final String title, between, note;
+  final GoalPick initial;
+  final GoalWheel whole, part;
+
+  /// Where half way is, for the line under the switch ("At 0:30").
+  final String Function(int whole, int part) halfWay;
+
+  const _GoalPickerSheet({
+    required this.title,
+    required this.initial,
+    required this.whole,
+    required this.part,
+    required this.between,
+    required this.halfWay,
+    required this.note,
+  });
+
+  @override
+  State<_GoalPickerSheet> createState() => _GoalPickerSheetState();
+}
+
+class _GoalPickerSheetState extends State<_GoalPickerSheet> {
+  late int _whole = widget.initial.whole, _part = widget.initial.part;
+  late bool _half = widget.initial.half;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    // Nothing at all is not a goal.
+    final none = _whole == 0 && _part == 0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          S.gutter, S.x3, S.gutter, S.x5 + MediaQuery.paddingOf(c).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(widget.title, style: F.t2.copyWith(color: p.ink)),
+          ),
+          const SizedBox(height: S.x4),
+          _WheelBand(children: [
+            Expanded(
+              child: _Wheel(
+                label: widget.whole.label,
+                count: widget.whole.count,
+                initial: _whole,
+                text: widget.whole.text,
+                loop: false,
+                onChanged: (v) => setState(() => _whole = v),
+              ),
+            ),
+            Text(widget.between, style: F.n34.copyWith(color: p.ink3)),
+            Expanded(
+              child: _Wheel(
+                label: widget.part.label,
+                count: widget.part.count,
+                initial: _part,
+                text: widget.part.text,
+                onChanged: (v) => setState(() => _part = v),
+              ),
+            ),
+          ]),
+          const SizedBox(height: S.x4),
+          Row(children: [
+            Icon(LucideIcons.vibrate, size: I.md, color: p.ink2),
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Buzz halfway', style: F.head.copyWith(color: p.ink)),
+                  Text(none ? '--' : 'At ${widget.halfWay(_whole, _part)}',
+                      style: F.num(F.cap).copyWith(color: p.ink3)),
+                ],
+              ),
+            ),
+            AppSwitch(_half, (v) => setState(() => _half = v),
+                semanticLabel: 'Buzz halfway'),
+          ]),
+          const SizedBox(height: S.x3),
+          Text(widget.note,
+              style: F.cap.copyWith(color: p.ink3, height: 1.4)),
+          const SizedBox(height: S.x5),
+          BigButton(
+            'Set ${widget.title.toLowerCase()}',
+            icon: LucideIcons.check,
+            onTap: none
+                ? null
+                : () => Navigator.of(c)
+                    .pop((whole: _whole, part: _part, half: _half)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The columns of a picker over the band the chosen value sits in; rows fade
+/// away above and below it.
+class _WheelBand extends StatelessWidget {
+  final List<Widget> children;
+  const _WheelBand({required this.children});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return SizedBox(
+      height: _Wheel.rows * _Wheel.extent,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          IgnorePointer(
+            child: Container(
+              height: _Wheel.extent,
+              decoration: BoxDecoration(color: p.card2, borderRadius: R.rLg),
+            ),
+          ),
+          ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                C.white.withValues(alpha: 0),
+                C.white,
+                C.white,
+                C.white.withValues(alpha: 0),
+              ],
+              stops: const [0, .34, .66, 1],
+            ).createShader(r),
+            child: Row(children: children),
           ),
         ],
       ),

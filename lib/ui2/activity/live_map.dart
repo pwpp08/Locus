@@ -30,12 +30,20 @@ class LiveMap extends StatefulWidget {
   /// Room left round the route, as a share of the frame.
   final double pad;
 
+  /// Drawn over the map and under its credit: what keeps text on it readable.
+  final Widget? shade;
+
+  /// The credit's distance from the foot.
+  final double creditBottom;
+
   const LiveMap(
       {super.key,
       this.route = const [],
       this.here,
       this.ink = C.dialStrain,
-      this.pad = .18});
+      this.pad = .18,
+      this.shade,
+      this.creditBottom = S.x2});
 
   /// Widget tests have no network and must not leave a fetch timer behind.
   static bool fetch = !Platform.environment.containsKey('FLUTTER_TEST');
@@ -135,10 +143,11 @@ class _LiveMapState extends State<LiveMap> {
             ground: C.startMap,
           ),
         ),
+        ?widget.shade,
         if (m != null)
           Positioned(
             right: S.x3,
-            bottom: S.x2,
+            bottom: widget.creditBottom,
             child: Text(kOsmAttribution,
                 style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
           ),

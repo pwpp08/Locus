@@ -309,7 +309,7 @@ class HomeMyDay extends StatelessWidget {
         start: s.startTs,
         widget: HomeActivityRow(
           color: nap ? C.dialSleep : C.blockSession,
-          icon: nap ? LucideIcons.sun : guess?.icon ?? kUnknownActivityIcon,
+          icon: nap ? ActIcons.nap : guess?.icon ?? kUnknownActivityIcon,
           // No strain yet: that is scored when it is named. Its length is
           // what is known.
           value: hMinutes(s.durationMin),
@@ -335,7 +335,7 @@ class HomeMyDay extends StatelessWidget {
           start: start ?? 0,
           widget: HomeActivityRow(
             color: C.dialSleep,
-            icon: LucideIcons.sun,
+            icon: ActIcons.nap,
             value: hMinutes(mins),
             name: 'Nap',
             start: start,

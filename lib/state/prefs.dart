@@ -128,6 +128,10 @@ class Prefs {
   /// when none.
   static const String activityDistanceTarget = 'activity.distance_target';
 
+  /// Buzz half way through the countdown, and half way to the distance.
+  static const String activityTimerHalf = 'activity.timer_half';
+  static const String activityDistanceHalf = 'activity.distance_half';
+
   /// The time-in-zones target set on Start Activity: 'zone|minutes', the
   /// minutes to spend in that zone or above; empty when none.
   static const String activityZoneTarget = 'activity.zone_target';
