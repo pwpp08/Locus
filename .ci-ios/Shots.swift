@@ -60,4 +60,26 @@ final class Shots: XCTestCase {
         .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)))
     }
   }
+
+  func test3Workout() {
+    app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
+    for _ in 0..<5 where !any("START ACTIVITY").isHittable { app.swipeUp() }
+    tap("START ACTIVITY"); shot("start-1"); labels("start")
+    // The page's title says the same: the button is the lowest match.
+    app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'start activity'"))
+      .allElementsBoundByIndex.max { $0.frame.midY < $1.frame.midY }?
+      .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    alerts(); shot("live-app", after: 6); labels("live")
+    XCUIDevice.shared.press(.home)
+    shot("island-compact", after: 3)
+    // The island, pressed: the expanded card.
+    springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+    shot("island-expanded", after: 1)
+    XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1)
+    XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); Thread.sleep(forTimeInterval: 2)
+    XCUIDevice.shared.press(.home)
+    shot("lock-screen", after: 2)
+    print("SBTREE \(springboard.debugDescription.prefix(6000))")
+    shot("lock-screen-later", after: 20)
+  }
 }
