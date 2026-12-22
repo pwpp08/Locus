@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../health/health_import_state.dart' show isAppleHealth, storeName;
-import '../../health/health_read_access.dart' show healthSigned, kHealthNotSigned;
 import '../../health/hc_background.dart';
 import '../../health/hc_wearable.dart';
 import '../../l10n/display_text.dart';
@@ -122,9 +121,7 @@ class _HcConnectCardState extends State<HcConnectCard> {
     final w = HcWearable();
     String? problem, done;
     var others = const <(String, int)>[];
-    if (!await healthSigned()) {
-      problem = kHealthNotSigned;
-    } else if (!await w.requestAccess()) {
+    if (!await w.requestAccess()) {
       problem = 'Locus may not read from $storeName yet. Allow it in '
           '$storeName, then try again.';
     } else {

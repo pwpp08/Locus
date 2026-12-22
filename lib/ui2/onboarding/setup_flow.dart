@@ -93,8 +93,10 @@ String brandSteps(String id, String store) => switch (id) {
           'rate) and keep it close.',
       'garmin' => 'On the watch, start Broadcast heart rate, or wear your HRM '
           'strap.',
-      'samsung' => 'Galaxy Watch and Ring sync to $store. For live heart '
-          'rate, start a heart rate broadcast on the watch.',
+      'samsung' => healthSigned
+          ? 'Galaxy Watch and Ring sync to $store. For live heart rate, start '
+              'a heart rate broadcast on the watch.'
+          : 'Start a heart rate broadcast on the watch.',
       'oura' => 'Keep the ring on your finger and the Oura app closed.',
       'ultrahuman' => 'Keep the ring on your finger and its app closed.',
       'polar' => 'Wear your strap, or start a workout on a Polar Verity Sense '
@@ -206,6 +208,11 @@ class _SetupFlowState extends State<SetupFlow> {
   // ── moving between pages ──────────────────────────────────────────────
 
   void _go(SetupStep s) => setState(() {
+        // No Apple Health in this copy: straight to a Bluetooth device, or to
+        // the import the person came for.
+        if (s == SetupStep.health && !healthSigned) {
+          s = _way == _Way.data ? SetupStep.history : SetupStep.hrList;
+        }
         _nav++;
         _forward = true;
         _error = null;
@@ -401,11 +408,6 @@ class _SetupFlowState extends State<SetupFlow> {
 
   Future<void> _askHealth() async {
     setState(() => _busy = true);
-    if (!await healthSigned()) {
-      if (mounted) _healthLater();
-      return;
-    }
-    if (!mounted) return;
     final health = Health();
     if (!_apple) {
       // No Health Connect on the phone (or too old to use): its set-up page,
@@ -830,6 +832,10 @@ class _SetupFlowState extends State<SetupFlow> {
           onAddDevice: () => _go(SetupStep.hrList),
         ),
       SetupStep.hrList => FlowHrListView(
+          brands: [
+            for (final b in kHrBrands)
+              if (healthSigned || !_hcOnly.contains(b.id)) b,
+          ],
           onBack: _back,
           onBrand: _openBrand,
           onOther: () => _openBrand(null),

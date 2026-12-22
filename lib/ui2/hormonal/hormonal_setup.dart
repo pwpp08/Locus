@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../health/health_import_state.dart' show storeName;
 import '../../data/hormonal_store.dart';
 import '../../health/hc_cycle.dart';
+import '../../health/health_read_access.dart' show healthSigned;
 import '../../hormonal/cycle_model.dart' show dayKey;
 import '../onboarding/setup_parts.dart' show SetupWheel, SetupWheels;
 import '../../theme/theme_switcher.dart' show themedRoute;
@@ -49,11 +50,11 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
     if (_at <= 1) {
       Navigator.of(context).pop(false);
     } else {
-      setState(() => _at--);
+      setState(() => _at -= _at == 7 && !healthSigned ? 2 : 1);
     }
   }
 
-  void _next() => setState(() => _at++);
+  void _next() => setState(() => _at += _at == 5 && !healthSigned ? 2 : 1);
 
   Future<void> _finish() async {
     final s = HormonalPrefs.settings.copyWith(
@@ -93,7 +94,10 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     const cycleTitle = 'Menstrual Cycle Insights';
-    String step(int n) => 'Step $n of 7';
+    // Without a health store to connect to, step 4 is not there.
+    String step(int n) => healthSigned
+        ? 'Step $n of 7'
+        : 'Step ${n > 4 ? n - 1 : n} of 6';
     Widget question(String q, String sub, List<Widget> options,
         {bool bottom = true}) {
       return LayoutBuilder(

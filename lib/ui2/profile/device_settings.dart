@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:provider/provider.dart';
 
+import '../../health/hc_wearable.dart' show HcWearable;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart' show localizedDate;
@@ -161,7 +162,9 @@ class _DeviceSettingsState extends State<DeviceSettings> {
       onBuzzes: () => goto(c, const BandNotifications()),
       onFind: paired ? () => goto(c, const FindBandScreen()) : null,
       onDoubleTap: () => goto(c, const BandGestures()),
-      onCompare: () => goto(c, const WatchCompareScreen()),
+      onCompare: HcWearable.available
+          ? () => goto(c, const WatchCompareScreen())
+          : null,
       onBattery: () => goto(c, const BatteryDetailScreen()),
     );
   }
@@ -755,7 +758,8 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
           'What a double-tap on the band does.',
           w.onDoubleTap,
         ),
-        _item(
+        if (w.onCompare != null)
+          _item(
           p,
           LucideIcons.gitCompareArrows,
           'Compare with watch',

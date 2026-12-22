@@ -23,6 +23,7 @@ import '../../community/community_service.dart';
 import '../../telemetry/health_uploader.dart'
     show kHealthDataContributionEnabled;
 import '../../l10n/app_localizations.dart';
+import '../../health/health_read_access.dart' show healthSigned;
 import '../../live/live_activity.dart';
 import '../../notify/notification_prefs.dart';
 import '../../state/ai_master.dart';
@@ -737,12 +738,14 @@ class IntegrationsSettings extends StatelessWidget {
     final store = app.healthStoreName;
     return IntegrationsScreen(
       storeName: store,
-      healthStore: const HealthStoreSettings(),
+      healthStore: healthSigned ? const HealthStoreSettings() : null,
       more: [
         MoreRow(LucideIcons.upload, 'Import WHOOP data',
             onTap: () => goto(c, const WhoopImportScreen())),
         MoreRow(LucideIcons.workflow,
-            l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
+            Platform.isIOS
+                ? 'Shortcuts'
+                : l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
             onTap: () => goto(c, const AutomationSettings())),
       ],
     );

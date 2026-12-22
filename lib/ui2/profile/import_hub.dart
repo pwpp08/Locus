@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../../data/db.dart' show LocalDb;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
+import '../../health/health_read_access.dart' show healthSigned;
 import '../../health/health_workout_import.dart';
 import '../../import/strava_import.dart';
 import '../../l10n/display_text.dart';
@@ -344,7 +345,8 @@ class _ImportHubScreenState extends State<ImportHubScreen> {
     return ImportHubView(
       now: DateTime.now(),
       sources: [
-        ImportSourceState(
+        if (healthSigned)
+          ImportSourceState(
           icon: LucideIcons.heartPulse,
           name: storeName,
           brings: isAppleHealth

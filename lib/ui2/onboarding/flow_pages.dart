@@ -996,7 +996,8 @@ const kHrBrands = <HrBrand>[
 class FlowHrListView extends StatelessWidget {
   final ValueChanged<HrBrand>? onBrand;
   final VoidCallback? onOther, onBack;
-  const FlowHrListView({super.key, this.onBrand, this.onOther, this.onBack});
+  final List<HrBrand> brands;
+  const FlowHrListView({super.key, this.brands = kHrBrands, this.onBrand, this.onOther, this.onBack});
 
   @override
   Widget build(BuildContext c) => FlowPage(
@@ -1007,7 +1008,7 @@ class FlowHrListView extends StatelessWidget {
             'workouts.',
         content: [
           const SizedBox(height: S.x5),
-          for (final b in kHrBrands) ...[
+          for (final b in brands) ...[
             FlowDeviceCard(
                 title: b.name,
                 sub: b.line,

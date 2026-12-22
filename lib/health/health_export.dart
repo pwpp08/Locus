@@ -686,7 +686,7 @@ class HealthExporter {
   /// writable-in-principle; we can't reliably know the per-type grant, so the
   /// app attempts writes regardless. Never throws.
   Future<HealthLinkState> check() async {
-    if (!await healthSigned()) return HealthLinkState.unsupported;
+    if (!healthSigned) return HealthLinkState.unsupported;
     await _ensureConfigured();
     try {
       return await _androidUnavailable() ?? HealthLinkState.ready;
@@ -700,7 +700,7 @@ class HealthExporter {
   /// Call from a user gesture. Returns availability; we never block on the
   /// (unreliable) post-grant permission read.
   Future<HealthLinkState> request() async {
-    if (!await healthSigned()) return HealthLinkState.unsupported;
+    if (!healthSigned) return HealthLinkState.unsupported;
     await _ensureConfigured();
     final un = await _androidUnavailable();
     if (un != null) return un;

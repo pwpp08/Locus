@@ -200,8 +200,9 @@ class HcWearable {
   HcWearable({Health? health}) : _health = health ?? Health();
   final Health _health;
 
-  /// Health Connect on Android, Apple Health on iPhone.
-  static bool get available => Platform.isAndroid || Platform.isIOS;
+  /// Health Connect on Android; Apple Health on an iPhone that may use it.
+  static bool get available =>
+      Platform.isAndroid || (Platform.isIOS && healthSigned);
 
   /// Ask to read what a wearable needs. True when anything may be read.
   Future<bool> requestAccess() =>

@@ -15,22 +15,17 @@ import 'package:flutter/services.dart' show MethodChannel;
 import 'package:health/health.dart';
 
 /// Whether this copy may use the health store at all. False only on an iPhone
-/// where the tool that signed the app left Apple Health out.
-Future<bool> healthSigned() async {
-  if (!Platform.isIOS) return true;
-  try {
-    return await const MethodChannel('openstrap/ios_config')
-            .invokeMethod<bool>('healthSigned') ??
-        true;
-  } catch (_) {
-    return true;
-  }
-}
+/// where the tool that signed the app left Apple Health out (AltStore and
+/// SideStore do): everything that needs it is then left out of the app.
+bool healthSigned = true;
 
-/// What to say then.
-const String kHealthNotSigned =
-    'This copy of Locus was installed without Apple Health access: the app '
-    'that signed it (AltStore, SideStore) leaves it out. Everything else works.';
+/// Asks the iPhone side once, at start.
+Future<void> loadHealthSigned() async {
+  if (!Platform.isIOS) return;
+  healthSigned = await const MethodChannel('openstrap/ios_config')
+          .invokeMethod<bool>('healthSigned') ??
+      true;
+}
 
 /// True when at least one of [types] may be read after asking.
 Future<bool> requestAnyHealthRead(

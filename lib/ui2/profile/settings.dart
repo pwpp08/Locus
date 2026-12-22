@@ -18,8 +18,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../health/health_export.dart' show HealthLinkState;
-import '../../health/health_import_state.dart' show isAppleHealth;
-import '../../health/health_read_access.dart' show kHealthNotSigned;
 import '../../l10n/app_localizations.dart';
 import '../../platform/tasker_bridge.dart';
 import '../../notify/notification_prefs.dart';
@@ -182,7 +180,6 @@ String healthSyncSub(
             'get it',
     HealthLinkState.needsUpdate => l?.settingsHealthSyncNeedsUpdate ??
         'Health Connect is too old to write to. Tap to update it',
-    HealthLinkState.unsupported when isAppleHealth => kHealthNotSigned,
     HealthLinkState.unsupported => l?.settingsHealthSyncUnsupported ??
         'This device has no health store to write to',
     HealthLinkState.unknown =>
@@ -1107,6 +1104,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                if (android) ...[
                 Section(
                   l?.settingsSyncFinishesSectionTitle ??
                       'When a sync finishes',
@@ -1115,25 +1113,20 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            android
-                                ? (l?.settingsSyncFinishesAndroidBody ??
-                                    'The app broadcasts an intent your automation app can react to. Filter on the action below; it says how many records arrived and when.')
-                                : (l?.settingsSyncFinishesIosBody ??
-                                    'iOS can’t do this: Shortcuts automations only start on Apple’s own fixed events, and apps can’t add one. This is an iOS limit, not a setting.'),
+                            l?.settingsSyncFinishesAndroidBody ??
+                                'The app broadcasts an intent your automation app can react to. Filter on the action below; it says how many records arrived and when.',
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
-                          if (android) ...[
-                            const SizedBox(height: S.x3),
-                            SelectableText(
-                              'wtf.openstrap.openstrap_edge.SYNC_COMPLETE',
-                              style: F.cap.copyWith(color: p.ink),
-                            ),
-                            const SizedBox(height: S.x1),
-                            Text(
-                                l?.settingsSyncFinishesExtras ??
-                                    'Extras: records (int), at (unix seconds)',
-                                style: F.over.copyWith(color: p.ink3)),
-                          ],
+                          const SizedBox(height: S.x3),
+                          SelectableText(
+                            'wtf.openstrap.openstrap_edge.SYNC_COMPLETE',
+                            style: F.cap.copyWith(color: p.ink),
+                          ),
+                          const SizedBox(height: S.x1),
+                          Text(
+                              l?.settingsSyncFinishesExtras ??
+                                  'Extras: records (int), at (unix seconds)',
+                              style: F.over.copyWith(color: p.ink3)),
                         ]),
                   ),
                 ),
@@ -1149,6 +1142,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                   ),
                 ),
                 const SizedBox(height: S.x5),
+                ],
                 Section(
                   l?.settingsBuzzFromShortcutSectionTitle ??
                       'Buzzing the band from a shortcut',
