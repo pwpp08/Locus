@@ -3,7 +3,18 @@ import XCTest
 final class Shots: XCTestCase {
   let app = XCUIApplication(bundleIdentifier: "wtf.openstrap.locus")
   let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-  override func setUp() { continueAfterFailure = true }
+  override func setUp() {
+    continueAfterFailure = true
+    // Flutter's screens keep animating; waiting for them to rest takes a
+    // minute a query.
+    let block: @convention(block) (AnyObject) -> Void = { _ in }
+    for n in ["waitForQuiescenceIncludingAnimationsIdle:", "waitForQuiescenceIncludingAnimationsIdle:isPreEvent:"] {
+      if let c = NSClassFromString("XCUIApplicationProcess"),
+         let m = class_getInstanceMethod(c, NSSelectorFromString(n)) {
+        method_setImplementation(m, imp_implementationWithBlock(block)); print("LABELS no wait: \(n)")
+      }
+    }
+  }
 
   func shot(_ name: String, after: TimeInterval = 2) {
     Thread.sleep(forTimeInterval: after)
@@ -28,9 +39,23 @@ final class Shots: XCTestCase {
       }
     }
   }
-  func labels(_ tag: String) {
-    let l = app.descendants(matching: .any).allElementsBoundByIndex.prefix(150).map(\.label).filter { !$0.isEmpty }
-    print("LABELS \(tag): \(l)")
+  /// One snapshot, not one per element.
+  func labels(_ tag: String, _ a: XCUIApplication? = nil) {
+    let l = (a ?? app).debugDescription.components(separatedBy: "label: '").dropFirst()
+      .compactMap { $0.components(separatedBy: "'").first }.filter { !$0.isEmpty }
+    print("LABELS \(tag): \(l.prefix(120))".replacingOccurrences(of: "\n", with: " / "))
+  }
+  func press(_ x: Double, _ y: Double, _ t: TimeInterval) {
+    springboard.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: t)
+  }
+  func island(_ tag: String) {
+    XCUIDevice.shared.press(.home); shot("\(tag)-compact", after: 3)
+    press(0.5, 0.035, 1.5); shot("\(tag)-expanded", after: 1); labels("\(tag)-expanded", springboard)
+  }
+  func lock(_ tag: String) {
+    XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1)
+    XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); Thread.sleep(forTimeInterval: 2)
+    XCUIDevice.shared.press(.home); shot("\(tag)-lock", after: 2); labels("\(tag)-lock", springboard)
   }
 
   func test1App() {
@@ -63,23 +88,36 @@ final class Shots: XCTestCase {
 
   func test3Workout() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
-    for _ in 0..<5 where !any("START ACTIVITY").isHittable { app.swipeUp() }
-    tap("START ACTIVITY"); shot("start-1"); labels("start")
-    // The page's title says the same: the button is the lowest match.
-    app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'start activity'"))
-      .allElementsBoundByIndex.max { $0.frame.midY < $1.frame.midY }?
-      .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    alerts(); shot("live-app", after: 6); labels("live")
-    XCUIDevice.shared.press(.home)
-    shot("island-compact", after: 3)
-    // The island, pressed: the expanded card.
-    springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-    shot("island-expanded", after: 1)
-    XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1)
-    XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); Thread.sleep(forTimeInterval: 2)
-    XCUIDevice.shared.press(.home)
-    shot("lock-screen", after: 2)
-    print("SBTREE \(springboard.debugDescription.prefix(6000))")
-    shot("lock-screen-later", after: 20)
+    tap("Start an activity, add one"); shot("menu", after: 1); labels("menu")
+    let item = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'start activity'"))
+    item.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    shot("start-1"); labels("start")
+    // The page's title says the same: the button is at the foot.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.92)).tap()
+    alerts(); shot("live-app", after: 5); labels("live")
+    island("run"); lock("run"); shot("run-lock-later", after: 15)
+    // End on the card: the app opens and asks.
+    let end = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'End'")).firstMatch
+    if end.waitForExistence(timeout: 3) { end.tap(); shot("run-end", after: 5); labels("run-end") } else { print("NOT FOUND End") }
+  }
+
+  func test4Strength() {
+    app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
+    tap("Start an activity, add one"); Thread.sleep(forTimeInterval: 1)
+    app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'strength trainer'"))
+      .firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    shot("strength-1"); labels("strength-1")
+    tap("Got it", wait: 2); tap("Quick start"); alerts(); shot("strength-2", after: 3); labels("strength-2")
+    tap("Add exercise"); shot("strength-3", after: 3); labels("strength-3")
+    tap("Got it", wait: 2); tap("Bench Press"); shot("strength-4", after: 1); tap("Add (1)")
+    shot("strength-5", after: 3); labels("strength-5")
+    island("set")
+    for l in ["One rep more", "More weight", "Complete Set"] {
+      let b = springboard.buttons[l].firstMatch
+      if b.waitForExistence(timeout: 3) { b.tap(); shot("set-\(l.replacingOccurrences(of: " ", with: "-"))", after: 1) }
+      else { print("NOT FOUND \(l)") }
+    }
+    lock("set")
+    app.activate(); shot("strength-6", after: 3)
   }
 }
