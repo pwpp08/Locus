@@ -57,7 +57,7 @@ class FlowPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: OV.foot,
       resizeToAvoidBottomInset: true,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: OV.ground,
         child: SafeArea(
           child: Column(children: [

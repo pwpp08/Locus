@@ -2922,7 +2922,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       backgroundColor: DC.bgFoot,
       body: CoachHere(
         topic: _reviewTopic,
-        child: DecoratedBox(
+        child: PageGround(
         decoration: kDialGround,
         child: SafeArea(
         child: ListView(

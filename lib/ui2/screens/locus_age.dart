@@ -555,7 +555,7 @@ class _LocusAgeScreenState extends State<LocusAgeScreen>
       ],
     );
 
-    return Scaffold(
+    return FlatScaffold(
         backgroundColor: AC.page,
         body: CoachHere(
           topic: () => null,

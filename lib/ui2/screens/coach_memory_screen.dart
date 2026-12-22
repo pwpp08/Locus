@@ -140,7 +140,7 @@ class _CoachMemoryScreenState extends State<CoachMemoryScreen> {
           ..sort((a, b) => b.at.compareTo(a.at)));
     return Scaffold(
       backgroundColor: DS.foot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

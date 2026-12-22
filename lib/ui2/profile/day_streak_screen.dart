@@ -81,13 +81,13 @@ class _DayStreakScreenState extends State<DayStreakScreen> {
       FlameTier.blue || FlameTier.gold => null,
       _ => SK.orangeGradient,
     };
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: sky == null ? SK.groundBloom : SK.skyOrangeLow,
       body: Stack(
         children: [
           if (sky != null)
             Positioned.fill(
-              child: DecoratedBox(decoration: BoxDecoration(gradient: sky)),
+              child: PageGround(decoration: BoxDecoration(gradient: sky)),
             ),
           ListView(
             padding: EdgeInsets.fromLTRB(
@@ -1085,7 +1085,7 @@ class DayStreakHowScreen extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: S.x8),
       child: Divider(height: S.hair, thickness: S.hair, color: SK.hairline),
     );
-    return Scaffold(
+    return FlatScaffold(
       backgroundColor: SK.ground,
       body: Stack(
         children: [

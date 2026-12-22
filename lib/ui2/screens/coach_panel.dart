@@ -313,7 +313,10 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
         Ease.standard.transform(_tall.value))!;
     final cap = h0 - mq.padding.top - S.x2;
     final h = math.min(cap, short + kb);
-    _full = Rect.fromLTWH(0, h0 - h, _screen.width, h);
+    // A phone's width at most, on one side of a hinge.
+    final side = columnMargins(mq);
+    _full = Rect.fromLTRB(
+        side.left, h0 - h, _screen.width - side.right, h0);
     _orb = _orbRect(mq);
     final orbRadius = _orb.shortestSide * .31;
 
@@ -422,6 +425,7 @@ class _CoachPanelState extends State<_CoachPanel> with TickerProviderStateMixin 
                             ignoring: _closing || m < 1,
                             child: MediaQuery(
                               data: mq.copyWith(
+                                  size: Size(_full.width, h0),
                                   viewInsets: mq.viewInsets.copyWith(bottom: kb)),
                               child: Material(
                                 type: MaterialType.transparency,

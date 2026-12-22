@@ -658,7 +658,7 @@ class OnboardingPage extends StatelessWidget {
   Widget build(BuildContext c) {
     return Scaffold(
         backgroundColor: DC.bgFoot,
-        body: DecoratedBox(
+        body: PageGround(
           decoration: kDialGround,
           child: SafeArea(
             child: CustomScrollView(slivers: [

@@ -334,6 +334,10 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Where a page stands in a wide window, not something it shows
+  // (wide_layout_test measures them).
+  'PageColumn', 'PageGround', 'PageBleed', 'PaneMark', 'FlatScaffold',
+  'CardColumn',
   // The achievements pages: routes over the store, drawn by
   // achievement_shots_test.
   'AchievementsScreen', 'AchievementScreen',

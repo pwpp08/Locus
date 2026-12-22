@@ -82,7 +82,7 @@ class SetupFrame extends StatelessWidget {
     return Scaffold(
       backgroundColor: DC.bgFoot,
       resizeToAvoidBottomInset: true,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: kDialGround,
         child: SafeArea(
           // Never scrolls: what is above the button is set to fit, and shrinks

@@ -27,3 +27,4 @@ export 'sheet_parts.dart';
 export 'scrub.dart';
 export 'theme.dart';
 export 'trend.dart';
+export 'wide.dart';

@@ -572,7 +572,7 @@ class _AchievementScreenState extends State<AchievementScreen> {
         right: 0,
         top: 0,
         height: ACH.hero * 2.6,
-        child: DecoratedBox(
+        child: PageGround(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,

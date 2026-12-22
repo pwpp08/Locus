@@ -992,7 +992,7 @@ Measured off the reference screenshots at 2.34 px per dp; check against them bef
 
 ### 14.3 The day's heart rate, sideways (`day_heart.dart`)
 
-Opened from ACTIVITIES ⤢. It **forces landscape** and restores the app's orientations on close.
+Opened from ACTIVITIES ⤢. It **forces landscape** on a phone and restores the app's orientations on close; a tablet or an unfolded foldable (shortest side 600 or more) is left as it is held.
 - **Edge to edge:** the strip and the chart run under the side insets; only labels and the close button keep clear of a notch.
 - **Header strip:** `min(128, 30 % of the height)` tall, char 60 % over `bg`, with 2 px char borders. Over it, each mark (the night, each activity) shows its icon (I.lg) and figure (`F.num(F.n24)`) centred on its stretch. Marks that would overlap merge into a `MarkCount`, and zooming spreads them apart again. Under each mark, a 4-tall bar the width of its stretch in `dialSleep` or `dialStrain`.
 - **Plot:** from the left inset + 48 (the tick-label gutter) to the right inset − 20, a fixed 20–220 bpm scale, grid every 40 (ink 8 %), tick labels `F.num(F.head)` ink3 in the gutter.
@@ -1293,6 +1293,16 @@ The first two weeks, while Locus learns your normal. Each metric unlocks on its 
 - **Compare metrics** draws its two series in strain blue (`kCompareColour`, `C.dialStrain`) and grey (`p.ink2`), whatever the metrics: the pairing Strain & Recovery draws its two lines in. No amber.
 - **Paired line labels** (`ScrubPair`): on each day the higher value is labelled above its point and the lower below, so close values never print over each other.
 - **My workouts:** the saved workouts come first, then Generate with AI and Build a workout, then Start a Workout.
+
+### 14.12a Tablets, foldables and a phone on its side (`wide.dart`)
+
+- **A page is a column.** Every pushed page, sheet and the coach panel is at most 600 wide (`kPageWidth`), centred. The theme does it (`_Gated` in `theme.dart`), so a screen does nothing. Inside the column `MediaQuery.sizeOf` is the column's size, not the window's.
+- **The ground is not.** It runs to the window's edges. A page with its own ground draws it with `PageGround` (a `Decoration`), `PageBleed` (any widget: a map, a grid) or `FlatScaffold` (one flat colour), never a bare `DecoratedBox` or a coloured `Scaffold`, which would show as a strip.
+- **Home and Health in two columns** from 720 wide (`kTwoPane`), together at most 1080. `PaneMark.start` and `PaneMark.split` in the list of children say where; `panes` lays them out. Home: the dials, the day, the journal and tonight's sleep on the left; My Plan and My Dashboard on the right.
+- **The tab bar** is at most 480 wide, centred. Where there is room beside it the coach button stands in the corner of the window instead of above it.
+- **A hinge** (half open like a book, or a gap between two screens) is never crossed: a page takes the larger side, two columns take one each. A fold lying flat changes nothing.
+- **A page that wants the whole window** is pushed with `themedRoute(wide: true)`: only the day's heart rate (§14.3) does.
+- **Folding keeps everything.** The tree is the same at every width, so what is typed, scrolled or running stays. Keep it that way: no `if (wide)` around a page.
 
 ### 14.14 AI everywhere, and off
 

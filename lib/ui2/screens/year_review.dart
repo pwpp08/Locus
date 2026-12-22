@@ -134,9 +134,8 @@ class _YearReviewScreenState extends State<YearReviewScreen>
     final tint = _tintOf(r, pages.length, page);
     return Scaffold(
       backgroundColor: DC.bgFoot,
-      body: AnimatedContainer(
+      body: PageGround(
         duration: motion(c, Motion.hero),
-        curve: Ease.standard,
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

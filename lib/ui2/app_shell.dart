@@ -38,6 +38,7 @@ import '../updater/update_service.dart';
 import 'activity_icons.dart';
 import 'grammar.dart';
 import 'theme.dart';
+import 'wide.dart';
 
 /// The four destinations. The order is stored (a tab's index): the bar's own
 /// order is [kDefaultTabs].
@@ -213,6 +214,13 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext c) {
+    // The bar is a phone's bar at every width, on one side of a hinge.
+    final bar = columnMargins(MediaQuery.of(c), max: S.navBarMax);
+    // With room beside the bar the coach button stands there, in the corner
+    // of the window, instead of over the page above the bar.
+    final beside =
+        math.min(bar.left, bar.right) >= AiButtonPrefs.side + S.x4 * 2;
+    final barFoot = (S.x2 + 2.0) + MediaQuery.paddingOf(c).bottom;
     return PopScope<Object?>(
       canPop: _history.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
@@ -239,7 +247,13 @@ class _AppShellState extends State<AppShell> {
                         // A tab kept alive off screen stops its animations.
                         TickerMode(
                           enabled: d == _current,
-                          child: widget.builder(c, d),
+                          // Home and Health have enough for two columns.
+                          child: PageColumn(
+                            panes: d == ShellDomain.today ||
+                                d == ShellDomain.health,
+                            child: Builder(
+                                builder: (c) => widget.builder(c, d)),
+                          ),
                         )
                       else
                         const SizedBox.shrink(),
@@ -248,9 +262,9 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             Positioned(
-              left: S.x4,
-              right: S.x4,
-              bottom: (S.x2 + 2.0) + MediaQuery.paddingOf(c).bottom,
+              left: math.max(S.x4, bar.left),
+              right: math.max(S.x4, bar.right),
+              bottom: barFoot,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,7 +273,7 @@ class _AppShellState extends State<AppShell> {
                   // own glass pill. Two blurs on screen, the glass budget in DESIGN.md.
                   // A bottom-spot coach button rides above the pill and the
                   // bar, so neither ever covers it.
-                  ?_ai(c, bottom: true),
+                  if (!beside) ?_ai(c, bottom: true),
                   if (widget.banner != null) ...[
                     Glass(radius: R.rPill, child: widget.banner!),
                     const SizedBox(height: S.x2),
@@ -276,6 +290,13 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
             ),
+            if (beside)
+              Positioned(
+                left: S.x4,
+                right: S.x4,
+                bottom: barFoot,
+                child: _ai(c, bottom: true, gap: 0) ?? const SizedBox.shrink(),
+              ),
             if (_ai(c, bottom: false) case final ai?)
               Positioned.fill(child: ai),
           ],
@@ -286,7 +307,7 @@ class _AppShellState extends State<AppShell> {
 
   /// The floating coach button for the spots on one row ([bottom]: above the
   /// bar; otherwise halfway down an edge), or null when it is not wanted there.
-  Widget? _ai(BuildContext c, {required bool bottom}) {
+  Widget? _ai(BuildContext c, {required bool bottom, double gap = S.x3}) {
     final onAi = widget.onAi;
     if (onAi == null) return null;
     return ValueListenableBuilder<int>(
@@ -322,7 +343,7 @@ class _AppShellState extends State<AppShell> {
         );
         return bottom
             ? Padding(
-                padding: const EdgeInsets.only(bottom: S.x3), child: placed)
+                padding: EdgeInsets.only(bottom: gap), child: placed)
             : placed;
       },
     );

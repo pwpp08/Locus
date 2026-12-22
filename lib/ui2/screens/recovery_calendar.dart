@@ -26,8 +26,11 @@ Future<String?> openRecoveryCalendar(
     transitionDuration: motion(c, Motion.base),
     pageBuilder: (c, _, _) => Align(
       alignment: Alignment.topCenter,
-      child: _Calendar(
-          today: today, selected: selected, recovery: recovery, days: days),
+      child: CardColumn(
+        max: kPageWidth,
+        child: _Calendar(
+            today: today, selected: selected, recovery: recovery, days: days),
+      ),
     ),
     transitionBuilder: (c, a, _, child) => SlideTransition(
       position: Tween(begin: const Offset(0, -1), end: Offset.zero)

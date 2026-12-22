@@ -381,13 +381,16 @@ class _Live extends StatelessWidget {
       body: Stack(
         children: [
           const Positioned.fill(
-            child: CustomPaint(
-              painter: EcgPaperPainter(
-                cell: S.x3 + S.half,
-                majorEvery: 4,
-                minor: EG.gridMinor,
-                major: EG.gridMajor,
+            child: PageBleed(
+              behind: CustomPaint(
+                painter: EcgPaperPainter(
+                  cell: S.x3 + S.half,
+                  majorEvery: 4,
+                  minor: EG.gridMinor,
+                  major: EG.gridMajor,
+                ),
               ),
+              child: SizedBox.expand(),
             ),
           ),
           SafeArea(

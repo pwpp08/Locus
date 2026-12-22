@@ -771,7 +771,7 @@ class BehaviorDetailsScreen extends StatelessWidget {
         right: 0,
         top: 0,
         height: S.x16 * 5,
-        child: DecoratedBox(
+        child: PageGround(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: Alignment.topCenter,

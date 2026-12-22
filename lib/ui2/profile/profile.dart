@@ -935,7 +935,7 @@ class ProfileHomeView extends StatelessWidget {
     // screen: the settings ground runs up behind the status bar, as on the
     // reference. The pushed screen brings its own.
     if (tab) {
-      return DecoratedBox(
+      return PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

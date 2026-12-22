@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/app_shell.dart' show AiOrb, kCoachOrbKey;
+import 'package:openstrap_edge/ui2/wide.dart' show kPageWidth;
 import 'package:openstrap_edge/ui2/screens/coach_panel.dart';
 
 void main() {
@@ -116,7 +117,8 @@ void main() {
     await t.pumpAndSettle();
     final surface = find.byKey(kCoachPanelSurface);
     final openRect = t.getRect(surface);
-    expect(openRect.width, closeTo(t.view.physicalSize.width / t.view.devicePixelRatio, 1));
+    // The test window is a tablet's width: the panel is a column on it.
+    expect(openRect.width, closeTo(kPageWidth, 1));
 
     final nav = t.state<NavigatorState>(find.byType(Navigator));
     nav.maybePop();

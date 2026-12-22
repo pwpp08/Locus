@@ -424,7 +424,7 @@ class _PhotoSavedScreenState extends State<PhotoSavedScreen>
   }
 
   @override
-  Widget build(BuildContext c) => Scaffold(
+  Widget build(BuildContext c) => FlatScaffold(
         backgroundColor: PF.savedGround,
         body: Center(
           child: _done

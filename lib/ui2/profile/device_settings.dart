@@ -243,7 +243,7 @@ class _DeviceSettingsViewState extends State<DeviceSettingsView> {
     final p = P.of(c);
     return Scaffold(
       backgroundColor: DS.foot,
-      body: DecoratedBox(
+      body: PageGround(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
