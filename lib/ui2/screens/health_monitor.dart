@@ -44,7 +44,12 @@ import 'calibration.dart' show CalibrationStrip, Milestone;
 import 'coach_here.dart' show CoachHere;
 import 'home_screen.dart';
 import 'trend_view.dart'
-    show TrendViewScreen, kSkinTempTrend, trendMetricOf;
+    show
+        TrendLoader,
+        TrendViewScreen,
+        kSkinTempTrend,
+        realSkinTempNights,
+        trendMetricOf;
 
 /// The usual range, whether the reading is flagged, and where flagging starts
 /// (null when the range has no such edge: blood oxygen's fixed 95 %).
@@ -132,7 +137,15 @@ class _MonitorData {
     // flagged (whoopMonitorReading); just outside the middle half stays green.
     Future<_Range?> rangeOf(String key, double? v, {required bool harmfulUp}) async {
       if (v == null) return null;
-      final stored = seriesOf(await repo.getChart(key));
+      final loader = TrendLoader(repo);
+      final stored = key == kSkinTempTrend.id
+          // Never against nights that hold no temperature.
+          ? [
+              ...realSkinTempNights(await loader.series(key),
+                      await loader.series('skin_temp_adc'))
+                  .values,
+            ]
+          : seriesOf(await repo.getChart(key));
       if (stored.isEmpty) return null;
       final prior = stored.sublist(0, stored.length - 1);
       final r = whoopMonitorReading(v, prior, harmfulUp: harmfulUp);

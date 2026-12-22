@@ -474,28 +474,33 @@ const kSkinTempChartMinNights = 7;
 
 /// What the skin temperature chart draws, and in which unit. °C once there are
 /// [kSkinTempChartMinNights] such nights and the newest night is one of them
-/// (a device with no °C figure must not lose its recent nights), else SD.
-///
-/// An SD night counts only when its own mean ([meanCenti], `skin_temp_adc`)
-/// is a skin temperature: before algo v126 a WHOOP 4 night stored a count that
-/// is not one, and its SD says nothing about the wearer. Stored rows stay.
+/// (a device with no °C figure must not lose its recent nights), else the
+/// real SD nights ([realSkinTempNights]).
 ({TrendMetric metric, Map<String, double> daily}) skinTempNights({
   required Map<String, double> sd,
   required Map<String, double> meanCenti,
   required Map<String, double> devC,
 }) {
-  final real = {
-    for (final e in sd.entries)
-      if (meanCenti[e.key] case final c?
-          when c >= kSkinTempMinCenti && c <= kSkinTempMaxCenti)
-        e.key: e.value,
-  };
+  final real = realSkinTempNights(sd, meanCenti);
   final newest = [...real.keys, ...devC.keys]
       .fold('', (a, b) => a.compareTo(b) > 0 ? a : b);
   return devC.length >= kSkinTempChartMinNights && devC.containsKey(newest)
       ? (metric: kSkinTempTrendC, daily: devC)
       : (metric: kSkinTempTrend, daily: real);
 }
+
+/// The [sd] nights whose own mean ([meanCenti], `skin_temp_adc`) is a skin
+/// temperature: before algo v126 a WHOOP 4 night stored a count that is not
+/// one, and its SD says nothing about the wearer. Stored rows stay.
+Map<String, double> realSkinTempNights(
+  Map<String, double> sd,
+  Map<String, double> meanCenti,
+) => {
+  for (final e in sd.entries)
+    if (meanCenti[e.key] case final c?
+        when c >= kSkinTempMinCenti && c <= kSkinTempMaxCenti)
+      e.key: e.value,
+};
 
 /// Body weight, its smoothed trend (`weightTrendEwma`) in the user's unit.
 /// Opened from Edit profile's "Weight over time" alone, like skin temp.
