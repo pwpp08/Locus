@@ -24,6 +24,8 @@ import '../../data/journal_fields.dart' show weightTrendEwma;
 import '../../data/local_repository.dart';
 import '../../data/nutrition_goals.dart' show NutritionGoals;
 import '../../l10n/app_localizations.dart';
+import '../../compute/onehz_pipeline.dart'
+    show kSkinTempMaxCenti, kSkinTempMinCenti;
 import '../../compute/profile.dart' show Profile, exactAgeOn;
 import '../../compute/vo2_norms.dart';
 import '../../compute/vo2max_estimate.dart';
@@ -438,9 +440,9 @@ const kTrendCatalogue = <TrendMetric>[
   ),
 ];
 
-/// Skin temperature's nights, in SD from your own baseline: the same z
-/// Health Monitor shows, one unit across devices. Opened from Health Monitor
-/// alone, so it is in no picker, dashboard or comparison.
+/// Skin temperature's nights, in SD from your own baseline, until there are
+/// enough nights in °C ([skinTempNights]). Opened from Health Monitor alone,
+/// so it is in no picker, dashboard or comparison.
 const kSkinTempTrend = TrendMetric(
   'skin_temp',
   'Skin temp (from baseline)',
@@ -452,6 +454,48 @@ const kSkinTempTrend = TrendMetric(
   signed: true,
   line: true,
 );
+
+/// The same nights in °C away from your usual one, as Health Monitor shows.
+const kSkinTempTrendC = TrendMetric(
+  'skin_temp',
+  'Skin temp (from baseline)',
+  TrendGroup.recovery,
+  ActIcons.mSkinTemp,
+  TrendFmt.decimal1,
+  unit: '°C',
+  higherBetter: false,
+  signed: true,
+  line: true,
+);
+
+/// °C nights the skin temperature chart waits for before it leaves SD: the
+/// same week [trendTypical] asks for before it calls anything typical.
+const kSkinTempChartMinNights = 7;
+
+/// What the skin temperature chart draws, and in which unit. °C once there are
+/// [kSkinTempChartMinNights] such nights and the newest night is one of them
+/// (a device with no °C figure must not lose its recent nights), else SD.
+///
+/// An SD night counts only when its own mean ([meanCenti], `skin_temp_adc`)
+/// is a skin temperature: before algo v126 a WHOOP 4 night stored a count that
+/// is not one, and its SD says nothing about the wearer. Stored rows stay.
+({TrendMetric metric, Map<String, double> daily}) skinTempNights({
+  required Map<String, double> sd,
+  required Map<String, double> meanCenti,
+  required Map<String, double> devC,
+}) {
+  final real = {
+    for (final e in sd.entries)
+      if (meanCenti[e.key] case final c?
+          when c >= kSkinTempMinCenti && c <= kSkinTempMaxCenti)
+        e.key: e.value,
+  };
+  final newest = [...real.keys, ...devC.keys]
+      .fold('', (a, b) => a.compareTo(b) > 0 ? a : b);
+  return devC.length >= kSkinTempChartMinNights && devC.containsKey(newest)
+      ? (metric: kSkinTempTrendC, daily: devC)
+      : (metric: kSkinTempTrend, daily: real);
+}
 
 /// Body weight, its smoothed trend (`weightTrendEwma`) in the user's unit.
 /// Opened from Edit profile's "Weight over time" alone, like skin temp.
@@ -1235,6 +1279,14 @@ class TrendLoader {
     ];
   }
 
+  /// The skin temperature chart's nights and their unit ([skinTempNights]).
+  Future<({TrendMetric metric, Map<String, double> daily})> skinTemp() async =>
+      skinTempNights(
+        sd: await _chart('skin_temp'),
+        meanCenti: await _chart('skin_temp_adc'),
+        devC: await _figure('skin_dev_c'),
+      );
+
   /// [m]'s value per local day.
   Future<Map<String, double>> daily(TrendMetric m) async {
     switch (m.id) {
@@ -1245,9 +1297,10 @@ class TrendLoader {
           'hrv' ||
           'resting_hr' ||
           'resp_rate' ||
-          'skin_temp' ||
           'efficiency':
         return _chart(m.id);
+      case 'skin_temp':
+        return (await skinTemp()).daily;
       case 'sleep_debt':
         // A surplus is no debt: never below nothing.
         return {
@@ -2377,8 +2430,13 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     final spans = m.kind == TrendKind.floating
         ? await loader.sleepSpans()
         : null;
+    // Skin temperature's unit follows its nights: SD, then °C.
+    final shown = m.id == kSkinTempTrend.id
+        ? (await loader.skinTemp()).metric
+        : m;
     if (!mounted || m != _m) return;
     setState(() {
+      _m = shown;
       _daily = daily;
       _firstDay = first;
       _layers = layers;
@@ -5072,8 +5130,9 @@ const _about = <String, String>{
       'change of a few beats from your own baseline is worth noticing.',
   'skin_temp':
       'Skin temperature is shown as how far each night sat from your own '
-      'recent nights, in standard deviations, not in degrees. A run of warm '
-      'nights can come before illness; a warm room does it too.',
+      'recent nights: in standard deviations (SD) at first, then in °C once '
+      'there are enough nights. A run of warm nights can come before illness; '
+      'a warm room does it too.',
   'resp_rate':
       'Respiratory rate is how many breaths you take a minute while asleep. For '
       'most healthy adults it is steady, around 12 to 20. A sustained rise '
