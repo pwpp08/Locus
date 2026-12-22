@@ -22,6 +22,9 @@ mkdir "$work/Payload"
 cp -R build/ios/iphoneos/Runner.app "$work/Payload/Runner.app"
 app="$work/Payload/Runner.app"
 rm -rf "$app/Watch" "$app"/PlugIns/Block*.appex
+# The Firebase plugin starts itself, and calls Google, wherever it finds this
+# file. The build only makes a dummy one; without it Firebase never starts.
+rm -f "$app/GoogleService-Info.plist"
 
 group=$(sed -n 's/^APP_GROUP_IDENTIFIER = //p' ios/Config/Signing.defaults.xcconfig)
 sign() { # <bundle> <entitlements>

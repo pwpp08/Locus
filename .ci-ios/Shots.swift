@@ -45,6 +45,13 @@ final class Shots: XCTestCase {
       .compactMap { $0.components(separatedBy: "'").first }.filter { !$0.isEmpty }
     print("LABELS \(tag): \(l.prefix(120))".replacingOccurrences(of: "\n", with: " / "))
   }
+  /// The lowest element with exactly this label.
+  @discardableResult func tapExact(_ label: String) -> Bool {
+    let q = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label))
+    guard q.firstMatch.waitForExistence(timeout: 5) else { print("NOT FOUND exact \(label)"); return false }
+    q.element(boundBy: q.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    return true
+  }
   func press(_ x: Double, _ y: Double, _ t: TimeInterval) {
     springboard.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).press(forDuration: t)
   }
@@ -88,9 +95,8 @@ final class Shots: XCTestCase {
 
   func test3Workout() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
-    tap("Start an activity, add one"); shot("menu", after: 1); labels("menu")
-    let item = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'start activity'"))
-    item.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    tap("Start a workout"); shot("menu", after: 1); labels("menu")
+    tapExact("Start activity")
     shot("start-1"); labels("start")
     // The page's title says the same: the button is at the foot.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.92)).tap()
@@ -103,9 +109,8 @@ final class Shots: XCTestCase {
 
   func test4Strength() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
-    tap("Start an activity, add one"); Thread.sleep(forTimeInterval: 1)
-    app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'strength trainer'"))
-      .firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    tap("Start a workout"); Thread.sleep(forTimeInterval: 1)
+    tapExact("Strength trainer")
     shot("strength-1"); labels("strength-1")
     tap("Got it", wait: 2); tap("Quick start"); alerts(); shot("strength-2", after: 3); labels("strength-2")
     tap("Add exercise"); shot("strength-3", after: 3); labels("strength-3")
