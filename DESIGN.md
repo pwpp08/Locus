@@ -90,7 +90,7 @@ Each hue below has one job. Do not reuse a hue for a different meaning.
 |---|---|---|
 | `C.dialSleep` | `#7BA1BB` | sleep: dial arc, sleep columns, "hours" line, sleep bars on floating charts, night stretch on HR traces, milestone bar |
 | `C.dialStrain` | `#0093E7` | strain and activity: dial arc, strain lines and columns, activity blocks, HR traces, START button, pulse disc, all line metrics in Trend View |
-| `C.recGreen` | `#16EC06` | recovery 67–99; "connected" dot; ALARM ON; within range; wake line |
+| `C.recGreen` | `#16EC06` | recovery 67–99; "connected" dot; "update ready" dots (More tab, App update card); ALARM ON; within range; wake line |
 | `C.recYellow` | `#FFDE00` | recovery 34–66; alarm pending or unconfirmed; above or below range |
 | `C.recRed` | `#FF0026` | recovery 1–33 |
 

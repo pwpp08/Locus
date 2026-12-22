@@ -678,7 +678,7 @@ class _Tab extends StatelessWidget {
                         builder: (c, _) => Badge(
                           isLabelVisible: UpdateService.instance.showNotice,
                           smallSize: S.x2,
-                          backgroundColor: C.dialStrain,
+                          backgroundColor: C.recGreen,
                           child: domain.glyph(I.lg, tabColor),
                         ),
                       )

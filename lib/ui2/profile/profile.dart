@@ -759,7 +759,7 @@ class UpdateNoticeCard extends StatelessWidget {
           width: S.x2,
           height: S.x2,
           decoration:
-              const BoxDecoration(color: C.dialStrain, shape: BoxShape.circle),
+              const BoxDecoration(color: C.recGreen, shape: BoxShape.circle),
         ),
         const SizedBox(width: S.x3),
         Expanded(
