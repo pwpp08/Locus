@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Locus: your health data, scored on your phone</title>
-<meta name="description" content="Locus is a free, open-source Android app that reads your wearable over Bluetooth or Health Connect and scores recovery, sleep and strain on your phone. No account, no subscription, no cloud.">
+<meta name="description" content="Locus is a free, open-source Android and iPhone app that reads your wearable over Bluetooth or your phone's health data and scores recovery, sleep and strain on your phone. No account, no subscription, no cloud.">
 <meta property="og:title" content="Locus: your health data, scored on your phone">
 <meta property="og:description" content="Free and open source. Your band's data, scored on your phone. No account, no subscription, no cloud.">
 <meta property="og:image" content="screens/today.png">
@@ -203,9 +203,12 @@ footer a:hover{color:var(--ink)}
   <h1>Your health data, scored on your phone. Nothing in the cloud.</h1>
   <p class="lead">Locus talks to your band over Bluetooth, decodes its raw data on the phone and works out your recovery, sleep and strain right there. No account, no subscription, no server.</p>
   <div class="ctas">
-    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/latest">
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/tag/latest">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.5.5 0 10-.87-.5l-1.87 3.23A11.4 11.4 0 0012 8.08c-1.7 0-3.3.36-4.7.95L5.43 5.8a.5.5 0 10-.87.5L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
       Download for Android</a>
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/blob/main/guides/IOS_SIDELOAD.md">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 5.5h3"/></svg>
+      Install on iPhone</a>
     <a class="btn ghost" href="https://github.com/pwpp08/Locus">View the source</a>
   </div>
 
@@ -367,12 +370,12 @@ footer a:hover{color:var(--ink)}
   <div class="wrap">
     <div class="kicker">Devices</div>
     <h2>Works with what you wear.</h2>
-    <p class="sub">Bands connect straight to the phone over Bluetooth. Watches and rings come in through Health Connect, and when you wear more than one, you choose which leads.</p>
+    <p class="sub">Bands connect straight to the phone over Bluetooth. On Android, watches and rings come in through Health Connect, and when you wear more than one, you choose which leads.</p>
     <table>
       <thead><tr><th>Device</th><th>How it connects</th></tr></thead>
       <tbody>
         <tr><td>WHOOP 4.0, 5.0 and MG bands</td><td>Bluetooth, directly. Every score is computed from the band's raw data.</td></tr>
-        <tr><td>Galaxy Watch, Pixel Watch, Fitbit, Garmin, Oura and others</td><td>Health Connect: whatever their app shares there. Several at once, in an order you set.</td></tr>
+        <tr><td>Galaxy Watch, Pixel Watch, Fitbit, Garmin, Oura and others</td><td>Health Connect, on Android: whatever their app shares there. Several at once, in an order you set.</td></tr>
         <tr><td>Bluetooth heart-rate straps</td><td>Bluetooth, for workouts.</td></tr>
         <tr><td>Oura, Garmin, Coros, Ultrahuman, Colmi, Mi Band directly</td><td>Experimental Bluetooth pairing; scores are switched on once checked on real hardware.</td></tr>
       </tbody>
@@ -386,7 +389,9 @@ footer a:hover{color:var(--ink)}
     <div class="center"><div class="kicker">Questions</div><h2>Before you install.</h2></div>
     <div class="faq">
       <details><summary>Is Locus free?</summary><p>Yes. No subscription and no paid tier. The code is open source under the AGPL-3.0 licence.</p></details>
-      <details><summary>Which phones does it run on?</summary><p>Android. Download the APK from the GitHub releases page and install it. You can also build it from source.</p></details>
+      <details><summary>Which phones does it run on?</summary><p>Android and iPhone. On Android, download the APK from the GitHub releases page and install it. On an iPhone you need iOS 15 or newer, or iOS 17 for the widgets and the live workout in the Dynamic Island. You can also build either from source.</p></details>
+      <details><summary>How do I install it on an iPhone?</summary><p>Locus is not in the App Store, so a free tool installs it for you: SideStore, AltStore, Sideloadly or, on some iOS versions, TrollStore. With all but TrollStore, Apple makes you refresh the app every 7 days. The <a href="https://github.com/pwpp08/Locus/blob/main/guides/IOS_SIDELOAD.md">install guide</a> goes through it step by step.</p></details>
+      <details><summary>Is the iPhone version the same?</summary><p>Nearly. It has the same scores and band support, but it is new and has not been tested as much as the Android one. Things an iPhone does not allow are left out, such as passing your notifications on to the band. Apple Health only works when Locus is installed with TrollStore or built with a paid Apple developer account.</p></details>
       <details><summary>Can I use it alongside my band's own app?</summary><p>Not at the same time. A band talks to one app, and it clears data from its memory once an app has collected it. You can switch between the apps, but each only sees the data it collected itself.</p></details>
       <details><summary>How does Health Connect work with several devices?</summary><p>Each app that writes heart rate to Health Connect becomes a device in Locus. You set an order for sleep, workouts and the rest of the day. Each minute comes from the first device on the list that recorded it, and two devices are never averaged.</p></details>
       <details><summary>How fresh is Health Connect data?</summary><p>Locus reads Health Connect about every half hour, even with the app closed, once you allow background reading (Android asks when you connect a watch or ring). Without that, new data arrives when you open Locus. Either way it is as fresh as your watch app's last sync to Health Connect, and the first read brings in the last two weeks.</p></details>
@@ -412,7 +417,8 @@ footer a:hover{color:var(--ink)}
 <div class="wrap final">
   <h2>Your band. Your phone. Nothing in between.</h2>
   <div class="ctas">
-    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/latest">Download for Android</a>
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/releases/tag/latest">Download for Android</a>
+    <a class="btn primary" href="https://github.com/pwpp08/Locus/blob/main/guides/IOS_SIDELOAD.md">Install on iPhone</a>
     <a class="btn ghost" href="https://github.com/pwpp08/Locus">View the source</a>
   </div>
 </div>
