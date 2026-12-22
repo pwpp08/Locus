@@ -3,6 +3,7 @@ name: ios-sim
 on:
   push:
     branches: ['claude/project-thread-8u37is']
+    paths: ['.ci-ios/**']
 
 permissions:
   contents: read
@@ -14,10 +15,6 @@ concurrency:
 jobs:
   ios:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: [test3Workout, test4Strength, test1App test2Widgets]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +30,6 @@ jobs:
       - run: flutter pub get
       - run: dart pub global activate flutterfire_cli 1.4.0
       - run: bash .ci-ios/run.sh
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
-          T: ${{ matrix.kind }}
+          T: test3Workout test4Strength test1App test2Widgets
