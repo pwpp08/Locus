@@ -57,7 +57,7 @@ final class Shots: XCTestCase {
   }
   func island(_ tag: String) {
     XCUIDevice.shared.press(.home); shot("\(tag)-compact", after: 3)
-    press(0.5, 0.035, 1.5); shot("\(tag)-expanded", after: 1); labels("\(tag)-expanded", springboard)
+    press(0.5, 0.03, 1.2); shot("\(tag)-expanded", after: 1); labels("\(tag)-expanded", springboard)
   }
   func lock(_ tag: String) {
     XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1)
@@ -96,7 +96,7 @@ final class Shots: XCTestCase {
   func test3Workout() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
     tap("Start a workout"); shot("menu", after: 1); labels("menu")
-    tapExact("Start activity")
+    tap("Track a workout live")
     shot("start-1"); labels("start")
     // The page's title says the same: the button is at the foot.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.92)).tap()
@@ -109,8 +109,7 @@ final class Shots: XCTestCase {
 
   func test4Strength() {
     app.launch(); alerts(); Thread.sleep(forTimeInterval: 8)
-    tap("Start a workout"); Thread.sleep(forTimeInterval: 1)
-    tapExact("Strength trainer")
+    tapExact("Strength")
     shot("strength-1"); labels("strength-1")
     tap("Got it", wait: 2); tap("Quick start"); alerts(); shot("strength-2", after: 3); labels("strength-2")
     tap("Add exercise"); shot("strength-3", after: 3); labels("strength-3")

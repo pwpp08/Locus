@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15]
+        os: [macos-15]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,4 +37,4 @@ jobs:
       - run: bash .ci-ios/run.sh
         timeout-minutes: 50
         env:
-          T: test3Workout test4Strength test1App test2Widgets
+          T: test3Workout test4Strength
