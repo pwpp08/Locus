@@ -8,8 +8,6 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart' show activityByName;
-import 'package:openstrap_edge/ui2/screens/home/home_calibrating.dart'
-    show HomeStressCard;
 import 'package:openstrap_edge/ui2/screens/stress_monitor.dart';
 import 'package:openstrap_edge/ui2/screens/trend_view.dart' show shiftDay;
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -132,38 +130,69 @@ void main() {
     expect(find.byIcon(ActIcons.cycling), findsOneWidget);
   });
 
-  testWidgets('Home marks every stretch, a ten-minute nap and neighbours too',
+  testWidgets('close marks are a number, and their own icons once zoomed in',
       (t) async {
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(),
-      home: Scaffold(
-        body: HomeStressCard(
-          data: StressMonitorData(
-            day: today,
-            scores: List.filled(651, 1),
-            baseline: null,
-            sleep: const [(40, 490), (570, 580)],
-            naps: const {(570, 580)},
-            sessions: const [
-              StressSession(585, 600, 'Walking'),
-              StressSession(605, 615, 'Cycling'),
-            ],
+    const d = StressMonitorData(
+      day: today,
+      scores: [],
+      baseline: null,
+      sleep: [(40, 490), (570, 580)],
+      naps: {(570, 580)},
+      sessions: [StressSession(585, 610, 'Walking')],
+    );
+    Future<void> show(int from, int to) => t.pumpWidget(MaterialApp(
+          theme: buildTheme(),
+          home: Center(
+            child: SizedBox(
+              width: 340,
+              height: 200,
+              child: StressMarks(d, from: from, to: to, gutter: S.x10),
+            ),
           ),
-          now: DateTime(2026, 5, 22, 10, 51),
-          onOpen: () {},
-        ),
-      ),
-    ));
-    final icons = [
-      LucideIcons.moon,
-      ActIcons.nap,
-      activityByName('Walking')!.icon,
-      ActIcons.cycling,
-    ].map((i) => t.getRect(find.byIcon(i))).toList();
-    for (var i = 1; i < icons.length; i++) {
-      expect(icons[i].left, greaterThanOrEqualTo(icons[i - 1].right));
+        ));
+    final walk = activityByName('Walking')!.icon;
+    await show(0, 651);
+    expect(find.byIcon(LucideIcons.moon), findsOneWidget);
+    expect(t.widget<MarkCount>(find.byType(MarkCount)).count, 2);
+    expect(find.byIcon(ActIcons.nap), findsNothing);
+
+    await show(471, 651);
+    expect(find.byType(MarkCount), findsNothing);
+    // Each straight over the middle of its own stretch.
+    final box = t.getRect(find.byType(StressMarks));
+    for (final (icon, mid) in [(ActIcons.nap, 575), (walk, 597.5)]) {
+      expect(
+        t.getCenter(find.byIcon(icon)).dx,
+        closeTo(
+            box.left + S.x10 + (mid - 471) / 180 * (box.width - S.x10 - S.x2), .6),
+      );
     }
-    expect(icons.last.right, lessThanOrEqualTo(800));
+  });
+
+  testWidgets('two fingers zoom the day in and out again', (t) async {
+    await _show(t, _Repo());
+    final box = t.getRect(find.byType(ScrubLine));
+    StressMarks marks() => t.widget(find.byType(StressMarks));
+    final whole = marks().to;
+    Future<void> pinch(double a, double b) async {
+      final g1 = await t.startGesture(box.center - Offset(a, 0));
+      final g2 = await t.startGesture(box.center + Offset(a, 0), pointer: 9);
+      for (var i = 1; i <= 5; i++) {
+        final x = a + (b - a) * i / 5;
+        await g1.moveTo(box.center - Offset(x, 0));
+        await g2.moveTo(box.center + Offset(x, 0));
+        await t.pump();
+      }
+      await g1.up();
+      await g2.up();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await pinch(20, 120);
+    expect(marks().to - marks().from, lessThan(whole / 4));
+    await pinch(120, 10);
+    expect((marks().from, marks().to), (0, whole));
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('with too little history it says it is still calibrating',

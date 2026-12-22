@@ -494,9 +494,9 @@ void paintStressBands(Canvas canvas, Rect plot, double Function(int) xOf,
   }
 }
 
-/// The icon of every sleep, nap and workout over its stretch of a stress line
-/// laid under this. However short a stretch or close its neighbour, each has
-/// its own icon.
+/// The icon of every sleep, nap and workout, straight over the middle of its
+/// stretch of a stress line laid under this. Ones that would overlap are a
+/// [MarkCount] together, and come apart as the line is zoomed.
 class StressMarks extends StatelessWidget {
   final StressMonitorData d;
 
@@ -519,18 +519,21 @@ class StressMarks extends StatelessWidget {
         final plotW = box.maxWidth - gutter - S.x2;
         double xAt(int m) =>
             gutter + (m.clamp(from, to) - from) / math.max(1, to - from) * plotW;
-        final xs = spreadMarks(
-          [for (final (a, b, _) in marks) (xAt(a) + xAt(b)) / 2],
-          gap: I.md + S.x1,
-          lo: gutter,
-          hi: box.maxWidth - I.md / 2,
-        );
+        final at = [
+          for (final (a, b, icon) in marks)
+            (x: (xAt(a) + xAt(b)) / 2, icon: icon),
+        ];
+        final ink = P.of(c).ink;
         return Stack(children: [
-          for (final (i, m) in marks.indexed)
+          for (final g in clusterMarks(at, (m) => m.x, gap: I.md + S.x1))
             Positioned(
-              left: xs[i] - I.md / 2,
+              left: (g.map((m) => m.x).reduce((a, b) => a + b) / g.length -
+                      I.md / 2)
+                  .clamp(gutter - I.md / 2, box.maxWidth - I.md),
               top: 0,
-              child: Icon(m.$3, size: I.md, color: P.of(c).ink),
+              child: g.length == 1
+                  ? Icon(g.first.icon, size: I.md, color: ink)
+                  : MarkCount(g.length, color: ink),
             ),
         ]);
       }),
@@ -557,9 +560,10 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
   late String _day = widget.day ?? _today;
   StressMonitorData? _data;
   String? _loaded;
-  bool _zoom = false;
-  int? _zoomOffset;
-  int _pinchStartFrom = 0;
+
+  /// The stretch in view, (first minute, minutes); null for the whole day.
+  (int, int)? _view;
+  (int, int) _pinched = (0, 1);
 
   /// The minute under a finger, or null at rest.
   int? _at;
@@ -627,7 +631,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
     setState(() {
       _day = shiftDay(_day, by);
       _at = null;
-      _zoom = false;
+      _view = null;
       _data = null;
       _loaded = null;
     });
@@ -756,16 +760,21 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
     ]);
   }
 
+  /// Two fingers zoom about where they are and pan, from the whole day down to
+  /// twenty minutes.
   void _pinch(PinchPhase phase, double scale, double focal, double pan, int last) {
-    if (!_zoom) return;
-    final maxFrom = math.max(0, last - 180);
     switch (phase) {
       case PinchPhase.start:
-        _pinchStartFrom = _zoomOffset ?? maxFrom;
+        _pinched = _view ?? (0, last);
       case PinchPhase.update:
-        final shifted = (_pinchStartFrom - (pan * 180).round()).clamp(0, maxFrom);
+        final (from, span) = _pinched;
+        final now = (span / math.max(scale, .01)).round().clamp(math.min(20, last), last).toInt();
+        final at = from + focal * span;
         setState(() {
-          _zoomOffset = shifted;
+          _at = null;
+          _view = now >= last
+              ? null
+              : ((at - (focal + pan) * now).round().clamp(0, last - now).toInt(), now);
         });
       case PinchPhase.end:
         break;
@@ -774,14 +783,21 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
 
   // ── the chart ────────────────────────────────────────────────────────────
   Widget _chart(P p, StressMonitorData d, int last) {
-    final maxFrom = math.max(0, last - 180);
-    final from = _zoom ? (_zoomOffset ?? maxFrom).clamp(0, maxFrom) : 0;
-    final to = _zoom ? math.min(last, from + 180) : last;
+    final view = _view;
+    final from = view?.$1 ?? 0;
+    final to = view == null ? last : math.min(last, from + view.$2);
     final n = to - from + 1;
     final values = d.scores.sublist(from, to + 1);
     final labelMinutes = <int>{
-      if (!_zoom) ...[0, 360, 720, 1080].where((m) => last - m > 100),
-      if (_zoom) ...[for (var m = (from ~/ 60 + 1) * 60; m < to - 20; m += 60) m],
+      if (view == null)
+        ...[0, 360, 720, 1080].where((m) => last - m > 100)
+      else
+        // At most four between the ends, none crowding one.
+        for (final step in [
+          const [5, 10, 15, 30, 60, 120, 240, 360].firstWhere((s) => view.$2 / s <= 4)
+        ])
+          for (var m = (from ~/ step + 1) * step; m < to; m += step)
+            if (m - from > view.$2 * .14 && to - m > view.$2 * .14) m,
     };
     final xLabels = [
       for (var i = 0; i < n; i++)
@@ -811,7 +827,7 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
       height: S.x16 * 3 + S.x10,
       gutter: gutter,
       label: 'Stress through the day',
-      onPinch: _zoom ? (phase, scale, focal, pan) => _pinch(phase, scale, focal, pan, last) : null,
+      onPinch: (phase, scale, focal, pan) => _pinch(phase, scale, focal, pan, last),
       describe: (i) => '${formatClockMinute(from + i)}: '
           '${values[i] == null ? 'no reading' : values[i]!.toStringAsFixed(1)}',
       onScrub: (i) => setState(() => _at = i == null ? null : from + i),
@@ -843,16 +859,15 @@ class _StressMonitorScreenState extends State<StressMonitorScreen>
           bottom: S.x10,
           child: Pressable(
             onTap: () => setState(() {
-              _zoom = !_zoom;
-              _zoomOffset = null;
+              _view = view == null && last > 180 ? (last - 180, 180) : null;
               _at = null;
             }),
-            semanticLabel: _zoom ? 'Show the whole day' : 'Zoom to the last three hours',
+            semanticLabel: view != null ? 'Show the whole day' : 'Zoom to the last three hours',
             child: Container(
               width: S.x10,
               height: S.x10,
               decoration: BoxDecoration(color: C.char, borderRadius: R.rMd),
-              child: Icon(_zoom ? LucideIcons.zoomOut : LucideIcons.zoomIn,
+              child: Icon(view != null ? LucideIcons.zoomOut : LucideIcons.zoomIn,
                   size: I.md, color: C.white),
             ),
           ),

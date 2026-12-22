@@ -2341,7 +2341,7 @@ Map<String, Widget> _stateCases() => {
         calibrating: const Calibration(nights: 0, days: 0).milestones[2],
         onOpen: () {},
       ),
-      // A night, a short nap and a walk close after it: each its own icon.
+      // A night, then a nap and a walk too close to draw apart: a 2.
       'stress_marks': const SizedBox(
         height: S.x8,
         child: StressMarks(
