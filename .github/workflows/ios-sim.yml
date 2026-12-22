@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,6 +33,7 @@ jobs:
           cp docs/fdroid/firebase_bridge.floss.dart lib/telemetry/firebase_bridge.dart
       - run: flutter pub get
       - run: dart pub global activate flutterfire_cli 1.4.0
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - run: bash .ci-ios/run.sh
         timeout-minutes: 50
         env:
