@@ -68,7 +68,11 @@ class C {
   static const startMap = Color(0xFF1A1F23);
 
   /// A dark map's lightest ink (its roads); its darkest is [startMap].
-  static const mapInk = Color(0xFF4A535B);
+  static const mapInk = Color(0xFF56616B);
+
+  /// Every dark map's water and its parks, on either ground.
+  static const mapWater = Color(0xFF123749);
+  static const mapGreen = Color(0xFF1A312A);
 
   // ── the data palette ── domain hues for charts, aurora, hero glow.
   // Every one clears 4.5:1 as text on card2 and as a fill under dark ink.
@@ -135,23 +139,10 @@ class C {
   static const routeHard = Color(0xFF7DD3FC);
   static const routeSlow = Color(0xFF3D9BFF);
 
-  /// The basemap's two ends, which is the whole of the map's styling: every
-  /// tile pixel is mapped onto the line between them by `_themeFilter`.
-  ///
-  /// What makes the map READABLE is the distance between these two, not how
-  /// low either one is. Both ends have been wrong once:
-  ///
-  ///   · ceiling `#4A5568` — OSM's land polygon is near-white and lands on
-  ///     the ceiling, so the whole card became a mid-grey slab.
-  ///   · ceiling `#232B39` — dark enough that land, water and roads all
-  ///     collapsed into each other and the map vanished entirely. On a card
-  ///     with no photo the map IS the content, so that is worse.
-  ///
-  /// This pair keeps the card unmistakably dark while leaving enough range
-  /// between water, land and roads to read as a place. It is also the only
-  /// lever there is on the labels and street names, which are rendered into
-  /// the raster and cannot be asked for separately — they sit near the
-  /// ceiling, so a ceiling this far down leaves them as texture, not type.
+  /// The share card's basemap: its land and its biggest roads. Smaller roads,
+  /// buildings and names sit between or just above the two (vector_tile.dart).
+  /// The card is dark whichever theme drew it. The distance between them is
+  /// what makes the map readable: a ceiling of `#232B39` lost it entirely.
   static const mapFloor = Color(0xFF0A1018);
   static const mapCeil = Color(0xFF44536D);
 
@@ -1161,19 +1152,10 @@ class F {
 class LVA {
   LVA._();
 
-  /// The page's ground, top to foot.
-  static const ground = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [groundTop, Color(0xFF1B2428), Color(0xFF0F1317), Color(0xFF182022)],
-    stops: [0, .29, .66, 1],
-  );
-  static const groundTop = Color(0xFF2E3840);
-
   /// The strain ring: its arc from the top round to its end, and its track.
   static const arcA = Color(0xFF122B5B);
   static const arcB = Color(0xFF0263AC);
-  static const track = Color(0xFF141A1D);
+  static const track = Color(0x14FFFFFF);
 
   /// The heart-rate page's wide halo behind the black disc.
   static const halo = Color(0x33101619);
@@ -1183,23 +1165,17 @@ class LVA {
   static const icon = Color(0xFF606467);
   static const rule = Color(0xFF32383B);
 
-  /// The dialog: white, black type, a grey body and a grey Cancel.
+  /// The disc behind the heart rate, and the paused header's resume bar.
   static const black = Color(0xFF000000);
-  static const card = Color(0xFFFFFFFF);
-  static const cardInk = Color(0xFF0B0D0E);
-  static const cardSoft = Color(0xFF7E8285);
 
-  /// The header under the status bar; the black bar at its foot when paused.
+  /// The header under the status bar, and its two buttons when paused.
   static const headH = 81.0;
-  static const pausedH = 33.0;
+  static const headButton = Color(0x2EFFFFFF);
   static const statH = 97.0;
-  static const barH = 5.0;
-  static const knob = 11.0;
-  static const line = 1.4;
+  static const barH = 6.0;
+  static const knob = 14.0;
+  static const line = 2.0;
   static const statIcon = 28.0;
-  static const cardW = 353.0;
-  static const cardR = 4.0;
-  static const buttonH = 40.0;
 
   static final clock = F.num(F.head).copyWith(
       fontSize: 21, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: .3);
@@ -1221,12 +1197,6 @@ class LVA {
       fontSize: 19, height: 1, fontWeight: FontWeight.w700);
   static final nav = F.body.copyWith(
       fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w500);
-  static final cardTitle = F.caps.copyWith(
-      fontSize: 18.5, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: 1.9);
-  static final cardBody = F.body.copyWith(
-      fontSize: 15.5, height: 1.34, fontWeight: FontWeight.w500);
-  static final cardButton = F.caps.copyWith(
-      fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 1.3);
 }
 
 /// ── THE DIAL DETAIL SCREENS ── (Sleep, Recovery, Behavior Insights)

@@ -9274,9 +9274,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "Asks openstreetmap.org for the tiles covering this route. Off, the route draws on its own",
+  "activityShareMapHint": "Asks openfreemap.org for the tiles covering this route. Off, the route draws on its own",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks openfreemap.org for tiles"
   },
   "activityShareFetchingMapTitle": "Fetching the map",
   "@activityShareFetchingMapTitle": {

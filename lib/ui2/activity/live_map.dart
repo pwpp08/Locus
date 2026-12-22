@@ -1,6 +1,6 @@
 // live_map.dart — the map behind a session: the start screen (where you
 // are), the live MAP tab (the route so far and where you are now). A dark map
-// (tiles.dart) under one bold blue line and a white-ringed blue dot, as the
+// (tiles.dart, drawn from vector tiles) under one bold blue line and a white-ringed blue dot, as the
 // person's start screen reference (2026-12-21) and the finished route's card.
 //
 // The line is painted by us, over whatever ground there is, so it is on
@@ -50,9 +50,6 @@ class _LiveMapState extends State<LiveMap> {
   bool _busy = false;
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Picture pixels to a point: streets stay crisp, their names readable.
-  static const _sharp = 2.0;
-
   (double, double)? get _here =>
       widget.here ?? (widget.route.isEmpty ? null : widget.route.last);
 
@@ -63,10 +60,11 @@ class _LiveMapState extends State<LiveMap> {
   }
 
   /// Refetch when there is no map, the box changed, or where the person is
-  /// has walked off the middle of it: at most every 30 s, and a fetch that
-  /// failed (no connection) is tried again after 10.
-  /// ponytail: one still mosaic refetched whole, not a tiled pannable map.
-  void _maybeFetch(Size size) {
+  /// has walked off the middle of it: at most every 10 s, which is also how
+  /// soon one that failed (no connection) is tried again. The tiles are held,
+  /// so most of these ask the server for nothing.
+  /// ponytail: one still picture redrawn whole, not a pannable map.
+  void _maybeFetch(Size size, double dpr) {
     if (_busy || !LiveMap.fetch || !mapTilesAllowed) return;
     final h = _here;
     if (h == null || size.isEmpty) return;
@@ -79,7 +77,7 @@ class _LiveMapState extends State<LiveMap> {
       need = !inset.contains(o);
     }
     if (!need) return;
-    if (DateTime.now().difference(_at).inSeconds < (m == null ? 10 : 30)) return;
+    if (DateTime.now().difference(_at).inSeconds < 10) return;
     _busy = true;
     _at = DateTime.now();
     final pts = widget.route.isEmpty ? [h] : widget.route;
@@ -95,8 +93,9 @@ class _LiveMapState extends State<LiveMap> {
     final dy = math.max(span, hi.$1 - lo.$1) / 2;
     final dx = math.max(span, hi.$2 - lo.$2) / 2;
     unawaited(buildRouteMosaic([(cy - dy, cx - dx), (cy + dy, cx + dx)],
-            width: (size.width * _sharp).round(),
-            height: (size.height * _sharp).round(),
+            width: (size.width * dpr).round(),
+            height: (size.height * dpr).round(),
+            scale: dpr,
             bg: C.startMap,
             ink: C.mapInk,
             pad: widget.pad)
@@ -121,8 +120,9 @@ class _LiveMapState extends State<LiveMap> {
   Widget build(BuildContext c) {
     return LayoutBuilder(builder: (_, box) {
       final size = box.biggest;
+      final dpr = MediaQuery.devicePixelRatioOf(c);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _maybeFetch(size);
+        if (mounted) _maybeFetch(size, dpr);
       });
       final m = _m != null && _for == size ? _m : null;
       return Stack(fit: StackFit.expand, children: [
@@ -137,8 +137,8 @@ class _LiveMapState extends State<LiveMap> {
         ),
         if (m != null)
           Positioned(
-            right: S.x2,
-            bottom: S.x1,
+            right: S.x3,
+            bottom: S.x2,
             child: Text(kOsmAttribution,
                 style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
           ),

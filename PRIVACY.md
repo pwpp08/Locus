@@ -143,7 +143,7 @@ so to be specific about it:
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
 - **Map tiles are off until you turn them on.** With map tiles allowed, the
-  map behind a route or the start screen loads its tiles from OpenStreetMap.
+  map behind a route or the start screen loads its tiles from OpenFreeMap.
   A tile request tells that
   server which area is on screen, never your route or who you are. With map
   tiles off, a route is drawn on its own, against no basemap.

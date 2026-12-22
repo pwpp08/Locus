@@ -932,7 +932,7 @@ class LiveShellState extends State<LiveShell> {
       });
 
   /// Running: a flag and the clock, one button that pauses. Paused: Discard
-  /// and End & Save, over a black bar that carries on.
+  /// and End & Save as two buttons, over a black one that carries on.
   Widget _blueHeader(BuildContext c, P p, AppLocalizations? l, Activity a) {
     final top = MediaQuery.paddingOf(c).top;
     Widget time() => ExcludeSemantics(
@@ -946,7 +946,12 @@ class LiveShellState extends State<LiveShell> {
           child: Pressable(
             onTap: f,
             semanticLabel: label,
-            child: Row(
+            child: Container(
+              height: S.tap,
+              padding: const EdgeInsets.symmetric(horizontal: S.x2),
+              decoration: const BoxDecoration(
+                  color: LVA.headButton, borderRadius: R.rButton),
+              child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(i, size: I.md, color: C.white),
@@ -958,7 +963,7 @@ class LiveShellState extends State<LiveShell> {
                       style: LVA.action.copyWith(color: C.white)),
                 ),
               ],
-            ),
+            )),
           ),
         );
     final running = Stack(alignment: Alignment.center, children: [
@@ -1009,33 +1014,33 @@ class LiveShellState extends State<LiveShell> {
         ),
     ]);
     return PageGround(
-      decoration: const BoxDecoration(color: C.dialStrain),
+      decoration: const BoxDecoration(
+          color: C.dialStrain,
+          borderRadius:
+              BorderRadius.vertical(bottom: Radius.circular(R.sheet))),
       child: Padding(
         padding: EdgeInsets.only(top: top),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: LVA.headH),
           child: !paused
-              ? SizedBox(
-                  width: double.infinity,
-                  child: running,
-                )
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(
-                    height: LVA.headH - LVA.pausedH,
-                    child: Row(children: [
+              ? SizedBox(width: double.infinity, child: running)
+              : Padding(
+                  padding:
+                      const EdgeInsets.fromLTRB(S.gutter, S.x1, S.gutter, S.x4),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
                       action(LucideIcons.trash2, 'Discard', _askDiscard),
+                      const SizedBox(width: S.x2),
                       action(LucideIcons.save, 'End & Save', _askEnd),
                     ]),
-                  ),
-                  SizedBox(
-                    height: LVA.pausedH,
-                    child: PageGround.flat(
-                    LVA.black,
-                    child: Pressable(
+                    const SizedBox(height: S.x2),
+                    Pressable(
                       onTap: _togglePause,
                       semanticLabel: l?.activityLiveResumeLabel ?? 'Resume',
-                      child: SizedBox(
-                        width: double.infinity,
+                      child: Container(
+                        height: S.tap,
+                        decoration: const BoxDecoration(
+                            color: LVA.black, borderRadius: R.rButton),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -1048,8 +1053,8 @@ class LiveShellState extends State<LiveShell> {
                         ),
                       ),
                     ),
-                  )),
-                ]),
+                  ]),
+                ),
         ),
       ),
     );
@@ -1649,9 +1654,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
     final map = typeRecordsRoute(widget.a.typeKey) || _f.gpsActive;
     final names = ['Heart Rate', 'Activity Strain', if (map) 'Map'];
     final i = _page.clamp(0, names.length - 1);
-    return PageGround(
-      decoration: const BoxDecoration(gradient: LVA.ground),
-      child: Column(children: [
+    return Column(children: [
         Expanded(
           child: PageView(
             controller: _pages,
@@ -1664,8 +1667,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
           ),
         ),
         _foot(names, i),
-      ]),
-    );
+      ]);
   }
 
   /// "← Heart Rate   • ● •   Map →".
@@ -1697,7 +1699,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
           );
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          S.x2, S.x1, S.x2, MediaQuery.paddingOf(context).bottom),
+          S.gutter, S.x1, S.gutter, MediaQuery.paddingOf(context).bottom),
       child: Row(children: [
         Expanded(child: door(i - 1, left: true)),
         ExcludeSemantics(
@@ -1742,12 +1744,17 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
         ),
       );
 
+  Widget _card(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: S.gutter),
+        child: Surface(pad: const EdgeInsets.all(S.x4), child: child),
+      );
+
   /// What is missing and what to do about it, under the figures.
   List<Widget> _notes(List<Widget?> cards) => [
         for (final card in cards)
           if (card != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, 0),
+              padding: const EdgeInsets.fromLTRB(S.gutter, S.x3, S.gutter, 0),
               child: card,
             ),
       ];
@@ -1793,9 +1800,8 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
         );
       },
       [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: S.x2),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _card(
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('HEART RATE', style: LVA.label.copyWith(color: LVA.soft)),
             const SizedBox(height: S.x1),
             Text(f.hr == null ? '--' : '${f.hr}',
@@ -1805,7 +1811,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
                 hr: f.hr, lowerBpm: f.zoneLowerBpm, maxHr: f.zoneMaxHr),
           ]),
         ),
-        const SizedBox(height: S.x6),
+        const SizedBox(height: S.x3),
         _LiveStats([
           (const _HeartMark(), 'AVG HR', [('${f.avgHr ?? '--'}', true)]),
           (const _HeartMark(up: true), 'MAX HR', [('${f.maxHr ?? '--'}', true)]),
@@ -1878,7 +1884,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
           ),
           (_mark(ActIcons.flameIcon), 'CALORIES', [('${kcal ?? '--'}', true)]),
         ]),
-        const SizedBox(height: S.x8),
+        const SizedBox(height: S.x3),
       ],
     );
   }
@@ -1895,7 +1901,11 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
         : UnitsController.formatPace(e / dist)?.split(':');
     return Column(children: [
       Expanded(
-        child: Stack(fit: StackFit.expand, children: [
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(S.gutter, S.x4, S.gutter, 0),
+          child: ClipRRect(
+            borderRadius: R.rXxl,
+            child: Stack(fit: StackFit.expand, children: [
           LiveMap(route: f.routeGeo),
           if (!f.gpsActive || f.routeGeo.isEmpty)
             Positioned(
@@ -1909,7 +1919,7 @@ class _MeasuredTabsState extends State<_MeasuredTabs> {
                           'start moving.',
                       icon: LucideIcons.mapPin),
             ),
-        ]),
+        ]))),
       ),
       const SizedBox(height: S.x3),
       _LiveStats([
@@ -1975,14 +1985,18 @@ String _strainWord(double s) => s > 18
             ? 'MODERATE'
             : 'LIGHT';
 
-/// Three figures side by side, a hairline between: a dim icon, the label,
-/// then the number (its large and small runs).
+/// Three figures side by side in one card, a hairline between: a dim icon, the
+/// label, then the number (its large and small runs).
 class _LiveStats extends StatelessWidget {
   final List<(Widget, String, List<(String, bool)>)> items;
   const _LiveStats(this.items);
 
   @override
-  Widget build(BuildContext c) => IntrinsicHeight(
+  Widget build(BuildContext c) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: S.gutter),
+        child: Surface(
+          pad: const EdgeInsets.symmetric(vertical: S.x3),
+          child: IntrinsicHeight(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: LVA.statH),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1991,7 +2005,7 @@ class _LiveStats extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(
-                      left: i == 0 ? S.x8 - S.x1 : S.x4 + S.x1, right: S.x1),
+                      left: S.x4, right: S.x2),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -2026,11 +2040,11 @@ class _LiveStats extends StatelessWidget {
             ],
           ]),
         ),
-      );
+      )));
 }
 
-/// The strain ring: a dark track and, from the top, a square-ended arc
-/// deepening from navy into blue, with a tick at the goal.
+/// The strain ring: a dark track and, from the top, a round-ended arc
+/// deepening from navy into blue, with a dot at the goal.
 class _StrainRing extends CustomPainter {
   final double v;
   final double? goal;
@@ -2046,27 +2060,32 @@ class _StrainRing extends CustomPainter {
     cv.drawOval(r, pen..color = LVA.track);
     final sweep = v.clamp(0.0, 1.0) * 2 * math.pi;
     if (sweep > 0) {
-      // Turned so the gradient's seam sits under the arc's square start.
+      // Turned back by the round end's reach, so the gradient's seam sits
+      // clear of it and the start is all navy.
+      final cap = stroke / 2 / (r.width / 2);
       cv.save();
       cv.translate(s.width / 2, s.height / 2);
-      cv.rotate(-math.pi / 2);
+      cv.rotate(-math.pi / 2 - cap);
       cv.translate(-s.width / 2, -s.height / 2);
       cv.drawArc(
           r,
-          0,
+          cap,
           sweep,
           false,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = stroke
+            ..strokeCap = StrokeCap.round
             ..shader = SweepGradient(
-                    endAngle: sweep, colors: const [LVA.arcA, LVA.arcB])
+                    endAngle: math.min(sweep + cap * 2, 2 * math.pi),
+                    colors: const [LVA.arcA, LVA.arcB])
                 .createShader(r));
       cv.restore();
     }
     if (goal case final g?) {
-      cv.drawArc(r, -math.pi / 2 + g.clamp(0.0, 1.0) * 2 * math.pi - .012, .024,
-          false, pen..color = C.white);
+      final a = -math.pi / 2 + g.clamp(0.0, 1.0) * 2 * math.pi;
+      cv.drawCircle(r.center + Offset(math.cos(a), math.sin(a)) * (r.width / 2),
+          stroke * .24, Paint()..color = C.white);
     }
   }
 
@@ -2113,6 +2132,7 @@ class _PulseField extends CustomPainter {
       ..color = C.dialStrain
       ..style = PaintingStyle.stroke
       ..strokeWidth = LVA.line
+      ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     // One stretch per run of readings; a dropout of a few seconds is bridged,
     // a longer one leaves its gap.
@@ -2120,7 +2140,13 @@ class _PulseField extends CustomPainter {
     var last = -1;
     void flush() {
       if (run.length > 1) {
-        final line = Path()..addPolygon(run, false);
+        // Curved from middle to middle, each reading the bend between them.
+        final line = Path()..moveTo(run.first.dx, run.first.dy);
+        for (var i = 1; i < run.length - 1; i++) {
+          final m = (run[i] + run[i + 1]) / 2;
+          line.quadraticBezierTo(run[i].dx, run[i].dy, m.dx, m.dy);
+        }
+        line.lineTo(run.last.dx, run.last.dy);
         cv.drawPath(
             Path.from(line)
               ..lineTo(run.last.dx, s.height)
@@ -2206,70 +2232,21 @@ class _PlayPainter extends CustomPainter {
   bool shouldRepaint(_PlayPainter o) => o.color != color;
 }
 
-/// The live screen's question: a white card near the top over a near-black
-/// scrim, Cancel and [action] side by side. True only for [action].
+/// The live screen's question, on the app's own card: [action], and Cancel
+/// under it. True only for [action].
 Future<bool> _askLive(BuildContext context,
-    {required String title,
-    required String body,
-    required String action}) async {
-  final ok = await showCardDialog<bool>(
-    context,
-    builder: (d) {
-      Widget button(String label, Color ink, bool answer) => Expanded(
-            child: Pressable(
-              semanticLabel: label,
-              onTap: () => Navigator.of(d).pop(answer),
-              child: Container(
-                height: LVA.buttonH,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    borderRadius: R.rPill,
-                    border: Border.all(color: ink, width: S.half)),
-                child: Text(label.toUpperCase(),
-                    maxLines: 1, style: LVA.cardButton.copyWith(color: ink)),
-              ),
-            ),
-          );
-      return Material(
-        type: MaterialType.transparency,
-        child: SafeArea(
-          child: Align(
-            alignment: const Alignment(0, -.55),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: S.x5),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: LVA.cardW),
-                padding: const EdgeInsets.fromLTRB(S.x8 - S.x1, S.x6, S.x8 - S.x1, S.x6),
-                decoration: const BoxDecoration(
-                    color: LVA.card,
-                    borderRadius: BorderRadius.all(Radius.circular(LVA.cardR))),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Semantics(
-                    header: true,
-                    child: Text(title.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: LVA.cardTitle.copyWith(color: LVA.cardInk)),
-                  ),
-                  const SizedBox(height: S.x3),
-                  Text(body,
-                      textAlign: TextAlign.center,
-                      style: LVA.cardBody.copyWith(color: LVA.cardSoft)),
-                  const SizedBox(height: S.x4),
-                  Row(children: [
-                    button('Cancel', LVA.cardSoft, false),
-                    const SizedBox(width: S.x2),
-                    button(action, LVA.cardInk, true),
-                  ]),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-  return ok ?? false;
-}
+        {required String title,
+        required String body,
+        required String action}) async =>
+    await showCardDialog<bool>(
+      context,
+      builder: (d) => CardDialog(title: title, body: body, actions: [
+        CardButton(action, onTap: () => Navigator.of(d).pop(true)),
+        CardButton('Cancel',
+            outline: true, onTap: () => Navigator.of(d).pop(false)),
+      ]),
+    ) ??
+    false;
 
 /// The zone (0–5) a heart rate falls in against the five lower edges of
 /// zones 1–5; null without a reading or the edges.
@@ -2319,16 +2296,13 @@ class ZoneKnobBar extends StatelessWidget {
               height: LVA.barH,
               child: Row(children: [
                 for (var z = 0; z < 6; z++) ...[
-                  if (z > 0) const SizedBox(width: S.hair),
+                  if (z > 0) const SizedBox(width: S.half),
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
                         color: p.on(colorOf(p, z)).withValues(
                             alpha: now == z ? 1 : (z == 0 ? .7 : .25)),
-                        borderRadius: BorderRadius.horizontal(
-                          left: Radius.circular(z == 0 ? LVA.barH / 2 : 0),
-                          right: Radius.circular(z == 5 ? LVA.barH / 2 : 0),
-                        ),
+                        borderRadius: R.rPill,
                       ),
                     ),
                   ),

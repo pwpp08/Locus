@@ -9,6 +9,7 @@
 // record is a dash, a comparison with no other session of the sport is left
 // off, and the map section is not drawn at all without a route.
 
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -2468,8 +2469,16 @@ class _RouteCardState extends State<_RouteCard> {
   double? _builtFor;
 
   @override
+  void initState() {
+    super.initState();
+    _view.addListener(_moved);
+  }
+
+  @override
   void dispose() {
+    _rest?.cancel();
     _view.dispose();
+    _dropCloser();
     _mosaic?.dispose();
     super.dispose();
   }
@@ -2488,6 +2497,7 @@ class _RouteCardState extends State<_RouteCard> {
       geo,
       width: (w * dpr).round(),
       height: (h * dpr).round(),
+      scale: dpr,
       bg: bg,
       ink: ink,
       pad: .12,
@@ -2499,6 +2509,44 @@ class _RouteCardState extends State<_RouteCard> {
     setState(() {
       _mosaic?.dispose();
       _mosaic = m;
+      _dropCloser();
+    });
+  }
+
+  /// The part of the map in view, drawn again at this zoom once the fingers
+  /// rest, and where it lies on the card.
+  ui.Image? _closer;
+  Rect _closerAt = Rect.zero;
+  Timer? _rest;
+
+  void _dropCloser() {
+    _closer?.dispose();
+    _closer = null;
+  }
+
+  void _moved() {
+    _rest?.cancel();
+    _rest = Timer(Motion.fast, _sharpen);
+  }
+
+  Future<void> _sharpen() async {
+    final m = _mosaic, w = _builtFor;
+    if (!mounted || m?.detail == null || w == null) return;
+    final was = _view.value;
+    final zoom = was.getMaxScaleOnAxis();
+    if (zoom < 1.05) return setState(_dropCloser);
+    final at = _view.toScene(Offset.zero) & Size(w / zoom, _mapH / zoom);
+    final k = m!.width / w;
+    final img = await m.detail!(
+      Rect.fromLTWH(at.left * k, at.top * k, at.width * k, at.height * k),
+    );
+    if (img == null) return;
+    // Moved on, or a new map, while it was being drawn.
+    if (!mounted || _mosaic != m || _view.value != was) return img.dispose();
+    setState(() {
+      _dropCloser();
+      _closer = img;
+      _closerAt = at;
     });
   }
 
@@ -2560,6 +2608,8 @@ class _RouteCardState extends State<_RouteCard> {
                             painter: _RoutePaint(
                               points: r.points,
                               mosaic: _mosaic,
+                              closer: _closer,
+                              closerAt: _closerAt,
                               ground: ground,
                               line: C.dialStrain,
                               view: _view,
@@ -2631,10 +2681,15 @@ class _RouteCardState extends State<_RouteCard> {
                     if (_mosaic != null)
                       Positioned(
                         left: S.x4,
+                        right: S.x16,
                         bottom: S.x3,
-                        child: Text(
-                          kOsmAttribution,
-                          style: F.over.copyWith(color: p.ink2),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            kOsmAttribution,
+                            style: F.over.copyWith(color: p.ink2),
+                          ),
                         ),
                       )
                     else if (!mapTilesAllowed && !_asked)
@@ -2642,7 +2697,7 @@ class _RouteCardState extends State<_RouteCard> {
                         left: S.x3,
                         bottom: S.x2,
                         child: TextAction('Show the map', () {
-                          // Drawing the basemap asks openstreetmap.org for the
+                          // Drawing the basemap asks openfreemap.org for the
                           // tiles around the route: a tap here is the user saying
                           // it may, the same switch the share sheet sets.
                           setMapTilesAllowed(true);
@@ -2747,6 +2802,8 @@ double? _elevationGain(List<RoutePoint> pts) {
 class _RoutePaint extends CustomPainter {
   final List<RoutePoint> points;
   final RouteMosaic? mosaic;
+  final ui.Image? closer;
+  final Rect closerAt;
   final Color ground, line;
 
   /// The card's zoom. The line and the two marks are drawn against it, so
@@ -2755,6 +2812,8 @@ class _RoutePaint extends CustomPainter {
   _RoutePaint({
     required this.points,
     required this.mosaic,
+    this.closer,
+    this.closerAt = Rect.zero,
     required this.ground,
     required this.line,
     required this.view,
@@ -2772,6 +2831,14 @@ class _RoutePaint extends CustomPainter {
         Offset.zero & size,
         Paint()..filterQuality = FilterQuality.medium,
       );
+      if (closer case final near? when zoom > 1) {
+        canvas.drawImageRect(
+          near,
+          Rect.fromLTWH(0, 0, near.width.toDouble(), near.height.toDouble()),
+          closerAt,
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      }
       final sx = size.width / m.width, sy = size.height / m.height;
       path = [for (final o in m.path) Offset(o.dx * sx, o.dy * sy)];
     } else {
@@ -2847,5 +2914,6 @@ class _RoutePaint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RoutePaint o) => o.mosaic != mosaic || o.points != points;
+  bool shouldRepaint(_RoutePaint o) =>
+      o.mosaic != mosaic || o.closer != closer || o.points != points;
 }

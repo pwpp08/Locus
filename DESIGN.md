@@ -1105,15 +1105,16 @@ Laid out like the Sleep screen: the header on the LEFT (back chevron, the lounge
 
 ### 14.8 Live activity (`activity/live.dart`, `LiveShell` + `LiveMeasured`, tokens `LVA`)
 
-Read off the reference (480 px = 393 pt). Every live screen but the strength one shares the header; route, journey, power and basic activities have the three pages.
+The reference's layout (480 px = 393 pt) in this app's own shapes: page backdrop, `Surface` cards, `S.gutter` sides, round ends. Every live screen but the strength one shares the header; route, journey, power and basic activities have the three pages.
 
-- **Header:** solid `dialStrain`, 81 under the status bar. Running: a white flag and the clock `HH:MM:SS` in `LVA.clock`, centred, one button that pauses; a set timer or a session's own line sits under it in `F.over`. The dim chevron on the left puts the screen away. Paused: `Discard` and `End & Save` side by side, over a 33 tall black bar with ▶ and the clock, which resumes.
-- **Dialog** (`_askLive`): a white card (radius 4, 353 wide at most) high on a near-black scrim: the title in black spaced caps, a grey body, CANCEL and the action as two outlined pills. Asked for End workout and Discard workout.
-- **Ground:** `LVA.ground`, slate to near-black, to the bottom edge. Three pages, swiped: Heart Rate, Activity Strain (opens here), Map (route activities). At the foot, the neighbours' names with a small arrow, and dots between.
-- **Activity Strain:** a ring 73.7 % of the width, stroke 6.3 %, the arc square-ended from `LVA.arcA` to `LVA.arcB`, a white tick at the strain target; inside, the label, the strain in `LVA.hero`, and `GOAL n`, or the level word, or the calibration countdown. Under it the heart rate in `LVA.value` and `ZoneKnobBar`: a 5 tall bar, an 11 white dot, zone names with the live one lit.
-- **Heart Rate:** a black disc 51 % of the width in a wide halo, with the reading and its zone in the zone's colour. The last ten minutes (`LiveFeed.hrTrace`, one point every 3 s) run across the full width over the disc, filled to the foot; a dropout longer than 15 s leaves a gap.
-- **Map:** `LiveMap` edge to edge, no gestures.
-- **Figures** (`_LiveStats`): three columns between hairlines, a dim icon over the label over the number in `LVA.value`; units in `LVA.unit`.
+- **Header:** `dialStrain`, 81 under the status bar, its two lower corners `R.sheet`. Running: a white flag and the clock `HH:MM:SS` in `LVA.clock`, centred, one button that pauses; a set timer or a session's own line sits under it in `F.over`. The dim chevron on the left puts the screen away. Paused: `Discard` and `End & Save` side by side on `LVA.headButton`, over a black bar with ▶ and the clock, which resumes; all three 44 tall, `R.rButton`.
+- **Dialog** (`_askLive`): the app's `CardDialog`, the action in white over an outlined CANCEL. Asked for End workout and Discard workout.
+- **Pages**, swiped: Heart Rate, Activity Strain (opens here), Map (route activities). At the foot, the neighbours' names with a small arrow, and dots between.
+- **Activity Strain:** a ring 73.7 % of the width, stroke 6.3 %, the arc round-ended from `LVA.arcA` to `LVA.arcB`, a white dot at the strain target; inside, the label, the strain in `LVA.hero`, and `GOAL n`, or the level word, or the calibration countdown. Under it a card with the heart rate in `LVA.value` and `ZoneKnobBar`: six round-ended 6 tall segments, a 14 white dot, zone names with the live one lit.
+- **Heart Rate:** a black disc 51 % of the width in a wide halo, with the reading and its zone in the zone's colour. The last ten minutes (`LiveFeed.hrTrace`, one point every 3 s) run across the full width over the disc as a curve 2 wide, filled to the foot; a dropout longer than 15 s leaves a gap.
+- **Map:** `LiveMap` in a `R.rXxl` frame, no gestures.
+- **Figures** (`_LiveStats`): one card of three columns between hairlines, a dim icon over the label over the number in `LVA.value`; units in `LVA.unit`.
+- **Every map** (`tiles.dart`, `vector_tile.dart`) is drawn by the app from vector tiles at the screen's own resolution: land and the biggest roads are the caller's two colours (`startMap` / `mapInk`, or `mapFloor` / `mapCeil` on the share card), smaller roads and buildings sit between, water is `mapWater`, green is `mapGreen`. Names are `F.over` along streets, `F.cap` for places and `F.body` for towns and cities, never over the credit at the foot. The finished route's map draws the part in view again after a zoom, so it stays sharp.
 
 ### 14.8a Live strength workout (`activity/live.dart`, `LiveStrength`)
 
