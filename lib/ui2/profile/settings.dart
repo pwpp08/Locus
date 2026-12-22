@@ -153,8 +153,6 @@ Future<void> toggleHealthSync(AppState app) async {
     case HealthLinkState.needsUpdate:
       await app.installHealthConnect();
     case HealthLinkState.needsPermission:
-      // Android only sends the user to Health Connect's own screen; on iOS
-      // there is nothing to open, and `openSettings` is a no-op there.
       await app.openHealthConnect();
     case HealthLinkState.ready:
     case HealthLinkState.unsupported:
@@ -1106,6 +1104,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                if (android) ...[
                 Section(
                   l?.settingsSyncFinishesSectionTitle ??
                       'When a sync finishes',
@@ -1114,25 +1113,20 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            android
-                                ? (l?.settingsSyncFinishesAndroidBody ??
-                                    'The app broadcasts an intent your automation app can react to. Filter on the action below; it says how many records arrived and when.')
-                                : (l?.settingsSyncFinishesIosBody ??
-                                    'iOS can’t do this: Shortcuts automations only start on Apple’s own fixed events, and apps can’t add one. This is an iOS limit, not a setting.'),
+                            l?.settingsSyncFinishesAndroidBody ??
+                                'The app broadcasts an intent your automation app can react to. Filter on the action below; it says how many records arrived and when.',
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
-                          if (android) ...[
-                            const SizedBox(height: S.x3),
-                            SelectableText(
-                              'wtf.openstrap.openstrap_edge.SYNC_COMPLETE',
-                              style: F.cap.copyWith(color: p.ink),
-                            ),
-                            const SizedBox(height: S.x1),
-                            Text(
-                                l?.settingsSyncFinishesExtras ??
-                                    'Extras: records (int), at (unix seconds)',
-                                style: F.over.copyWith(color: p.ink3)),
-                          ],
+                          const SizedBox(height: S.x3),
+                          SelectableText(
+                            'wtf.openstrap.openstrap_edge.SYNC_COMPLETE',
+                            style: F.cap.copyWith(color: p.ink),
+                          ),
+                          const SizedBox(height: S.x1),
+                          Text(
+                              l?.settingsSyncFinishesExtras ??
+                                  'Extras: records (int), at (unix seconds)',
+                              style: F.over.copyWith(color: p.ink3)),
                         ]),
                   ),
                 ),
@@ -1148,6 +1142,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                   ),
                 ),
                 const SizedBox(height: S.x5),
+                ],
                 Section(
                   l?.settingsBuzzFromShortcutSectionTitle ??
                       'Buzzing the band from a shortcut',
@@ -1164,10 +1159,7 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                                         'extra. Without it any app on the phone '
                                         'could buzz your band.')
                                 : (l?.settingsBuzzFromShortcutIosBody ??
-                                    'This direction works on iOS: a shortcut you '
-                                        'run yourself can reach the app. What it '
-                                        'cannot do is run itself when the band '
-                                        'syncs.'),
+                                    'In the Shortcuts app, add Locus’s Buzz Band action to any shortcut or automation, or ask Siri to buzz your band. The band buzzes at once when it is connected.'),
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
                           if (android) ...[

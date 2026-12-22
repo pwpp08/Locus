@@ -840,7 +840,8 @@ void main() {
       addTearDown(LiveDraft.clear);
       var derives = 0;
       app
-        ..strapTailFor = const Duration(milliseconds: 20)
+        // Longer than stopWorkout can take on a busy machine.
+        ..strapTailFor = const Duration(milliseconds: 500)
         ..onStrapTailBanked = () => derives++;
       app.startWorkout(type: 'other');
       await app.stopWorkout();

@@ -3079,6 +3079,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
       _demoLoop,
       width: kPosterMapW.round() * 3,
       height: kPosterMapH(PosterFormat.post).round() * 3,
+      scale: 3,
       bg: C.mapFloor,
       ink: C.mapCeil,
     );
@@ -3156,7 +3157,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
         child: Column(children: [
           SetRow(LucideIcons.map, C.optimal,
               _mosaic == null ? 'Load the map' : 'Reload the map',
-              sub: 'A real lap of Cubbon Park — fetches OpenStreetMap tiles',
+              sub: 'A real lap of Cubbon Park — fetches OpenFreeMap tiles',
               value: _loading ? 'Loading' : '',
               onTap: _loading ? null : _load),
           Divider(color: p.line, height: 1),

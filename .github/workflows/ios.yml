@@ -1,0 +1,119 @@
+name: ios
+
+# The iPhone build: an .ipa nobody's certificate is on, for people to install
+# with SideStore, AltStore or TrollStore (guides/IOS_SIDELOAD.md), and the feed
+# the first two read for updates.
+#
+# apk.yml and build.yml call this after their Android job, with the same version
+# and build number, and it adds both files to the release they made. On a pull
+# request that touches iOS it only checks that everything still builds.
+
+on:
+  workflow_call:
+    inputs:
+      name: { type: string, required: true }    # 1.4.60
+      build: { type: string, required: true }   # 12552
+      tag: { type: string, required: true }     # the release to add to
+      tagged: { type: boolean, default: false } # a tagged release: build.yml's switches
+    secrets:
+      COMPANION_URL: { required: false }
+      BACKEND_URL: { required: false }
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
+      - '.github/scripts/package_ipa.sh'
+      - '.github/scripts/gen_altstore_source.py'
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    # The Intel pool: the Apple-chip machines run out, and a job that waits 15
+    # minutes for one is dropped. Xcode 26 is there too, only not the default.
+    runs-on: macos-15-intel
+    steps:
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Same pinned toolchain as test.yml (see the note there).
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.6
+          channel: stable
+          cache: true
+
+      # No Firebase here, as in a build.yml release without its secrets: the
+      # no-op bridge, so nothing can be sent.
+      - name: Write .env and swap in the no-op Firebase bridge
+        env:
+          COMPANION_URL: ${{ secrets.COMPANION_URL }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          TAGGED: ${{ inputs.tagged }}
+        run: |
+          echo "COMPANION_URL=$COMPANION_URL" > .env
+          echo "BACKEND_URL=$BACKEND_URL" >> .env
+          # What these two do: build.yml, "Write .env".
+          if [ "$TAGGED" = true ]; then
+            echo "ENABLE_HEALTH_DATA_CONTRIBUTION=true" >> .env
+            echo "ENABLE_FIRMWARE_FLASH=true" >> .env
+          fi
+          cp docs/fdroid/firebase_bridge.floss.dart lib/telemetry/firebase_bridge.dart
+
+      # The Crashlytics build phase calls it.
+      - run: dart pub global activate flutterfire_cli 1.4.0
+      - run: flutter pub get
+
+      - name: Build
+        env:
+          NAME: ${{ inputs.name || '0.0.1' }}
+          BUILD: ${{ inputs.build || '1' }}
+        run: >-
+          flutter build ios --release --no-codesign --dart-define-from-file=.env
+          --build-name="$NAME" --build-number="$BUILD"
+          --dart-define=GIT_SHA=${GITHUB_SHA::7}
+          --dart-define=BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+      # Named as the APK is, which the app's updater reads.
+      - name: Package
+        env:
+          NAME: ${{ inputs.name || '0.0.1' }}
+          BUILD: ${{ inputs.build || '1' }}
+        run: |
+          ipa="dist/locus-$NAME.$BUILD-${GITHUB_SHA::7}.ipa"
+          .github/scripts/package_ipa.sh "$ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: dist/*.ipa
+          retention-days: 30
+
+  # Its own job, so only this one, which runs no build, may write to the repo.
+  release:
+    if: inputs.tag
+    needs: ipa
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipa
+          path: dist
+      - name: Add the IPA and the update feed to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          python3 .github/scripts/gen_altstore_source.py dist/*.ipa apps.json "$GITHUB_REPOSITORY" "$TAG" notes.md
+          gh release upload "$TAG" dist/*.ipa apps.json --clobber --repo "$GITHUB_REPOSITORY"

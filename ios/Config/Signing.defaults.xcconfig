@@ -1,0 +1,20 @@
+// Public defaults. Keep personal Apple signing values in Signing.xcconfig.
+// The app's version, for the extensions and the Watch app too: Apple refuses
+// one whose version is not the app's.
+#include? "../Flutter/Generated.xcconfig"
+
+APP_BUNDLE_IDENTIFIER = wtf.openstrap.locus
+APP_WIDGET_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).OpenStrapWidget
+APP_GROUP_IDENTIFIER = group.wtf.openstrap.locus
+APPLE_DEVELOPMENT_TEAM =
+
+// The app blocker uses Screen Time, which needs the Family Controls
+// entitlement: a paid developer account, and Apple's approval to distribute.
+// At NO the app is built without the entitlement and leaves the blocker out.
+SCREEN_TIME = NO
+RUNNER_ENTITLEMENTS_NO = Runner/Runner.entitlements
+RUNNER_ENTITLEMENTS_YES = Runner/RunnerScreenTime.entitlements
+SCREEN_TIME_ENTITLEMENTS_NO = OpenStrapWidgetExtension.entitlements
+SCREEN_TIME_ENTITLEMENTS_YES = ScreenTimeExtensions.entitlements
+
+#include? "Signing.xcconfig"

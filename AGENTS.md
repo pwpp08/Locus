@@ -237,8 +237,8 @@ is gitignored — committing a path override fails CI `flutter pub get` (exit 66
 The tracked `pubspec.lock` records `source: git` + `resolved-ref` for both
 siblings, and `.github/scripts/check_sibling_pins.sh` fails CI if it ever
 records `path`. `pubspec.yaml` stays the source of truth. `version:` must
-always keep its `+BUILD` suffix, and the iOS widget/watch
-`MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` are bumped manually and drift.
+always keep its `+BUILD` suffix. The iOS extensions and Watch app take the same
+version through `ios/Config/Signing.defaults.xcconfig`.
 
 ### 4.10 Duplicated / inconsistent values across screens
 Today showed strain/sleep/stress twice; a week-load wheel duplicated the strain

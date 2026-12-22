@@ -6,8 +6,10 @@
 
 import 'package:flutter/material.dart';
 
+import '../../health/health_import_state.dart' show storeName;
 import '../../data/hormonal_store.dart';
 import '../../health/hc_cycle.dart';
+import '../../health/health_read_access.dart' show healthSigned;
 import '../../hormonal/cycle_model.dart' show dayKey;
 import '../onboarding/setup_parts.dart' show SetupWheel, SetupWheels;
 import '../../theme/theme_switcher.dart' show themedRoute;
@@ -48,11 +50,11 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
     if (_at <= 1) {
       Navigator.of(context).pop(false);
     } else {
-      setState(() => _at--);
+      setState(() => _at -= _at == 7 && !healthSigned ? 2 : 1);
     }
   }
 
-  void _next() => setState(() => _at++);
+  void _next() => setState(() => _at += _at == 5 && !healthSigned ? 2 : 1);
 
   Future<void> _finish() async {
     final s = HormonalPrefs.settings.copyWith(
@@ -80,7 +82,7 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
     final n = await importCycleFromHealthConnect();
     if (!mounted) return;
     setState(() => _imported = n == null
-        ? 'Locus may not read cycle data from Health Connect yet. Allow it '
+        ? 'Locus may not read cycle data from $storeName yet. Allow it '
             'there, then try again.'
         : n == 0
             ? 'Connected. No period days were found in the last four months.'
@@ -92,7 +94,10 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     const cycleTitle = 'Menstrual Cycle Insights';
-    String step(int n) => 'Step $n of 7';
+    // Without a health store to connect to, step 4 is not there.
+    String step(int n) => healthSigned
+        ? 'Step $n of 7'
+        : 'Step ${n > 4 ? n - 1 : n} of 6';
     Widget question(String q, String sub, List<Widget> options,
         {bool bottom = true}) {
       return LayoutBuilder(
@@ -265,11 +270,11 @@ class _HormonalSetupScreenState extends State<HormonalSetupScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Spacer(),
-                Text('Connect to Health Connect',
+                Text('Connect to $storeName',
                     style: HI.q.copyWith(color: p.ink)),
                 const SizedBox(height: S.x2),
                 Text(
-                    'Connect your cycle tracking data from Health Connect to '
+                    'Connect your cycle tracking data from $storeName to '
                     'enhance your menstrual cycle insights.',
                     style: HI.body.copyWith(color: p.ink2)),
                 const SizedBox(height: S.x12 + S.x2),

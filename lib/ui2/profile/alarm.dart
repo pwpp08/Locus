@@ -2,6 +2,7 @@
 // to add one, each opening its editor (alarm_editor.dart). The band's state,
 // phone sync, shake to stop, test and cancel sit behind the page's menu.
 
+import 'dart:io' show Platform;
 import 'dart:async';
 
 import 'package:clock/clock.dart';
@@ -507,7 +508,9 @@ class _AlarmScreenViewState extends State<AlarmScreenView> {
                   ]),
                   const SizedBox(height: S.x5),
                 ],
-                more(
+                // iOS tells no app when the Clock app's alarms ring.
+                if (!Platform.isIOS)
+                  more(
                   LucideIcons.smartphone,
                   'Sync with system alarms',
                   mgr?.syncSystem == true && mgr?.systemAlarmTime != null

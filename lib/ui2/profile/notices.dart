@@ -68,7 +68,8 @@ class NoticesScreen extends StatelessWidget {
               'Exercise photos and instructions: free-exercise-db, public '
                   'domain (Unlicense).',
               'Map data © OpenStreetMap contributors, under the Open Database '
-                  'Licence.',
+                  'Licence. Map tiles by OpenFreeMap, in the OpenMapTiles '
+                  'schema (© OpenMapTiles, CC BY 4.0).',
             ]),
             block('SOURCE CODE', [
               'Locus is free software under the GNU Affero General Public '

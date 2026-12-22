@@ -81,6 +81,7 @@ import 'alarm_manager.dart';
 import 'alarm_wake_answer.dart' show recordAlarmFired;
 import 'alarm_shake.dart';
 import 'clock_format.dart';
+import '../platform/phone_alarm.dart';
 import '../platform/device_actions.dart';
 import '../data/step_calibration.dart' show Wearing;
 import 'derive_coordinator.dart';
@@ -410,6 +411,7 @@ class AppState extends ChangeNotifier {
   /// Tasker and buzzes the strap. Wired in the constructor.
   late final TaskerBridge taskerBridge = TaskerBridge(
     buzzPattern: (p) => engine.buzzPattern(p),
+    onPending: _checkPendingTaskerBuzz,
   );
   Sample? lastSynced;
   // REAL device time (epoch SECONDS) of the newest record we hold — the band's
@@ -3066,6 +3068,7 @@ class AppState extends ChangeNotifier {
       // The stop answers the ring itself, connected or not.
       await (isConnected ? _stopBuzzAfterShake() : _phoneSoundAnswered());
     };
+    PhoneAlarm.listen(() async => onAlarmSoundStopped?.call());
     engine.onHapticsTerminated = (cause) {
       if (cause == 'user_double_tap') unawaited(_phoneSoundAnswered());
       // The ring is over: the next alarm can go to the band now.
@@ -3121,7 +3124,6 @@ class AppState extends ChangeNotifier {
   bool _taskerBuzzCheckInFlight = false;
 
   Future<void> _checkPendingTaskerBuzz() async {
-    if (!Platform.isAndroid) return;
     if (_taskerBuzzCheckInFlight) return;
     _taskerBuzzCheckInFlight = true;
     try {

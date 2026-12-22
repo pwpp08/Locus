@@ -22,15 +22,15 @@ Close the device maker's own app before you pair. Bluetooth only lets one app ow
 device at a time.
 
 iOS signing and the App Group setup for the widget and Live Activity take a few more
-steps; see [guides/IOS_INSTALLATION.md](../guides/IOS_INSTALLATION.md). To sideload the
-unsigned IPA instead of using TestFlight, see
+steps; see [guides/IOS_INSTALLATION.md](../guides/IOS_INSTALLATION.md). To install the
+ready-made IPA instead, see
 [guides/IOS_SIDELOAD.md](../guides/IOS_SIDELOAD.md).
 
 ## Install channels
 
-- **iOS:** public TestFlight beta. TestFlight gets new builds first.
-- **Android:** APK on [GitHub Releases](https://github.com/OpenStrap/edge/releases/latest).
-  Cut less often, so it can trail TestFlight by a version or two.
+- **iOS:** IPA on [GitHub Releases](https://github.com/pwpp08/Locus/releases), and a source for
+  SideStore and AltStore ([guide](../guides/IOS_SIDELOAD.md)).
+- **Android:** APK on [GitHub Releases](https://github.com/pwpp08/Locus/releases).
 - **F-Droid:** not listed yet. A build recipe that swaps out the Google-backed pieces
   (Firebase, ML Kit barcode scanning, Play Services location) is drafted in
   [docs/fdroid/](fdroid/).

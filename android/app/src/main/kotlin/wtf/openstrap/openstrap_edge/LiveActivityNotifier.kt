@@ -14,9 +14,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -38,7 +35,6 @@ import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -54,16 +50,18 @@ import kotlin.math.roundToInt
  * Android has to the Dynamic Island. Promotion forbids a custom layout, so
  * one notification cannot be both.
  *
- * While the band's tracking service runs, the card takes over that
- * service's foreground notification: only a foreground service's
- * notification may be colourised, and the workout is the thing worth
- * showing while it runs. When the session ends the service's own
- * notification comes back.
+ * While the band's tracking service runs, the card is that service's
+ * foreground notification: only a foreground service's notification may be
+ * colourised, and the workout is the thing worth showing while it runs.
+ * When the session ends the service moves back to its own line, on its own
+ * id, which takes the card down (EdgeTrackingService.showCurrent).
  */
 object LiveActivityNotifier {
     private const val METHOD_CHANNEL = "openstrap/live_activity"
     private const val CHANNEL_ID = "live_workout"
-    private const val OWN_ID = 4310
+
+    /** The card's own id, whether the tracking service holds it or not. */
+    const val CARD_ID = 4310
     private const val LOCK_CHANNEL_ID = "live_workout_lock"
     private const val LOCK_ID = 4311
     private const val LOCK_TTL_MS = 6_000L
@@ -170,7 +168,7 @@ object LiveActivityNotifier {
         // shade, ongoing and unswipeable, naming nothing. Dart starts it again
         // if the workout is resumed.
         if (session == null) {
-            (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(OWN_ID)
+            (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(CARD_ID)
         }
         val ch = MethodChannel(engine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
         channel = ch
@@ -445,14 +443,10 @@ object LiveActivityNotifier {
         val n = current(ctx) ?: return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         try {
-            if (EdgeTrackingService.running) {
-                // The service took over: drop the card posted on its own id
-                // while the service was down, or two would show.
-                nm.cancel(OWN_ID)
-                nm.notify(EdgeTrackingService.NOTIF_ID, n)
-            } else {
-                nm.notify(OWN_ID, n)
-            }
+            // The first frame moves the service onto the card; the rest are
+            // plain updates of it.
+            if (!EdgeTrackingService.standsOnCard() && EdgeTrackingService.showCurrent()) return
+            nm.notify(CARD_ID, n)
         } catch (e: SecurityException) {
             // Notifications not granted: the workout still runs in the app.
             Log.w(TAG, "notify refused: $e")
@@ -460,11 +454,8 @@ object LiveActivityNotifier {
     }
 
     /**
-     * Takes the workout card down. Android sheds notification updates posted
-     * faster than about five a second, and the end lands right after the last
-     * frame and the tracking service's own restart: the take-down could be the
-     * one shed, leaving the card in the shade with its timer still counting.
-     * So it is said again once that burst is over.
+     * Takes the workout card down. Said again a little later, in case the
+     * tracking service was mid-restart the first time.
      */
     private fun restore(ctx: Context) {
         restoreNow(ctx)
@@ -474,14 +465,15 @@ object LiveActivityNotifier {
 
     private fun restoreNow(ctx: Context) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(OWN_ID)
         try {
-            if (EdgeTrackingService.running) {
-                nm.notify(EdgeTrackingService.NOTIF_ID, EdgeTrackingService.baseNotification(ctx))
-            } else {
-                // The service went away while the card stood on its id.
-                nm.cancel(EdgeTrackingService.NOTIF_ID)
+            // Off the card first: a notification a foreground service stands
+            // on cannot be cancelled.
+            if (EdgeTrackingService.standsOnCard() && !EdgeTrackingService.showCurrent()) {
+                // The phone refused the move: at least stop showing a workout.
+                nm.notify(CARD_ID, EdgeTrackingService.baseNotification(ctx))
+                return
             }
+            nm.cancel(CARD_ID)
         } catch (e: SecurityException) {
             Log.w(TAG, "restore refused: $e")
         }
@@ -685,7 +677,6 @@ object LiveActivityNotifier {
         big.setInt(R.id.timer_icon, "setColorFilter", BLUE)
         big.setChronometer(R.id.timer, base, null, !f.paused)
         big.setImageViewBitmap(R.id.track, track(ctx, f))
-        big.setImageViewBitmap(R.id.glow, glow(tint))
         wordmark(ctx)?.let { big.setImageViewBitmap(R.id.wordmark, it) }
         val (left, right) = figures(s, f)
         big.setTextViewText(R.id.left_value, left.first)
@@ -727,12 +718,13 @@ object LiveActivityNotifier {
     /**
      * The zone track: six segments, the live zone's lit, a white marker at
      * the heart rate's place and ZONE n under it in the zone's colour. Drawn
-     * at the card's likely width (the screen less the shade's margins), so
-     * the fitXY stretch is at most a few percent.
+     * at the card's likely width (the screen less the shade's margins and the
+     * system's icon column), so the fitXY stretch is at most a few percent
+     * and the marker stays round.
      */
     private fun track(ctx: Context, f: Frame): Bitmap {
         val dm = ctx.resources.displayMetrics
-        val w = max(dp(ctx, 200f), dm.widthPixels - dp(ctx, 64f)).roundToInt()
+        val w = (dm.widthPixels - dp(ctx, 122f)).coerceIn(dp(ctx, 200f), dp(ctx, 420f)).roundToInt()
         val h = dp(ctx, 30f).roundToInt()
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -771,24 +763,6 @@ object LiveActivityNotifier {
         val tw = label.measureText(text)
         val tx = (mx - tw / 2).coerceIn(0f, w - tw)
         c.drawText(text, tx, h - dp(ctx, 3f), label)
-        return bmp
-    }
-
-    /** The card's glow: the zone's colour lit from the top left, fading
-     *  into the dark by the middle. Small; the ImageView stretches it. */
-    private fun glow(tint: Int): Bitmap {
-        val w = 160
-        val h = 70
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val lit = Color.argb(150, Color.red(tint), Color.green(tint), Color.blue(tint))
-        p.shader = RadialGradient(
-            0f, h * .35f, w * .55f,
-            intArrayOf(lit, Color.argb(0, Color.red(tint), Color.green(tint), Color.blue(tint))),
-            floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-        )
-        c.drawRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), p)
         return bmp
     }
 

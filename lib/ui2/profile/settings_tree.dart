@@ -8,6 +8,7 @@
 // account to bill or to sign into; the one account there is (the community's)
 // is optional and lives under My account.
 
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import '../../community/community_service.dart';
 import '../../telemetry/health_uploader.dart'
     show kHealthDataContributionEnabled;
 import '../../l10n/app_localizations.dart';
+import '../../health/health_read_access.dart' show healthSigned;
 import '../../live/live_activity.dart';
 import '../../notify/notification_prefs.dart';
 import '../../state/ai_master.dart';
@@ -176,10 +178,11 @@ class _LiveActivitySettingsState extends State<LiveActivitySettings> {
       const SizedBox(height: S.x2),
       Text(
         'While a workout runs, show your heart rate, zone and time on the '
-        'lock screen and in the notification shade. Distance and pace join '
-        'them on a route.',
+        'lock screen and ${Platform.isIOS ? 'in the Dynamic Island' : 'in the notification shade'}. '
+        'Distance and pace join them on a route.',
         style: F.cap.copyWith(color: p.ink3, height: 1.5),
       ),
+      if (!Platform.isIOS) ...[
       const SizedBox(height: S.x4),
       const DashedRule(),
       const SizedBox(height: S.x6),
@@ -196,6 +199,7 @@ class _LiveActivitySettingsState extends State<LiveActivitySettings> {
         'Applies from the next workout.',
         style: F.cap.copyWith(color: p.ink3, height: 1.5),
       ),
+      ],
       // Only on a phone that has the switch at all.
       if (_promo != PromotedStatus.unsupported) ...[
         const SizedBox(height: S.x4),
@@ -734,12 +738,14 @@ class IntegrationsSettings extends StatelessWidget {
     final store = app.healthStoreName;
     return IntegrationsScreen(
       storeName: store,
-      healthStore: const HealthStoreSettings(),
+      healthStore: healthSigned ? const HealthStoreSettings() : null,
       more: [
         MoreRow(LucideIcons.upload, 'Import WHOOP data',
             onTap: () => goto(c, const WhoopImportScreen())),
         MoreRow(LucideIcons.workflow,
-            l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
+            Platform.isIOS
+                ? 'Shortcuts'
+                : l?.settingsTaskerShortcutsRowTitle ?? 'Tasker and Shortcuts',
             onTap: () => goto(c, const AutomationSettings())),
       ],
     );

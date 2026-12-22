@@ -8,8 +8,24 @@
 // on the read side: one refused type made a combined read throw, and the
 // importers then reported an empty store.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:health/health.dart';
+
+/// Whether this copy may use the health store at all. False only on an iPhone
+/// where the tool that signed the app left Apple Health out (AltStore and
+/// SideStore do): everything that needs it is then left out of the app.
+bool healthSigned = true;
+
+/// Asks the iPhone side once, at start.
+Future<void> loadHealthSigned() async {
+  if (!Platform.isIOS) return;
+  healthSigned = await const MethodChannel('openstrap/ios_config')
+          .invokeMethod<bool>('healthSigned') ??
+      true;
+}
 
 /// True when at least one of [types] may be read after asking.
 Future<bool> requestAnyHealthRead(

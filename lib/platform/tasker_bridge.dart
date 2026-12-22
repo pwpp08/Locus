@@ -8,11 +8,15 @@ class TaskerBridge {
 
   final Future<void> Function(int pattern) buzzPattern;
 
-  TaskerBridge({required this.buzzPattern}) {
+  /// iOS: the Buzz Band shortcut left a pattern to send ([peekPendingBuzz]).
+  final Future<void> Function()? onPending;
+
+  TaskerBridge({required this.buzzPattern, this.onPending}) {
     _ch.setMethodCallHandler(_onMethodCall);
   }
 
   Future<void> _onMethodCall(MethodCall call) async {
+    if (call.method == 'pending_buzz') await onPending?.call();
     if (call.method == 'buzz_strap') {
       try {
         final args = call.arguments;

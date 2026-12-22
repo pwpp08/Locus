@@ -20,6 +20,7 @@ jobs:
       # count, the same counter apk.yml numbers every CI build with, so a
       # release installs over any CI build of an earlier commit.
       build: ${{ steps.code.outputs.build }}
+      name: ${{ steps.code.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,6 +94,7 @@ jobs:
             exit 1
           fi
           echo "build=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "versionCode $code (versionName $name) OK — exceeds prior max $max."
 
   android:
@@ -219,3 +221,14 @@ jobs:
         with:
           files: ${{ steps.rename.outputs.apk }}
           generate_release_notes: true
+
+  # The iPhone build, onto the release the job above made.
+  ios:
+    needs: [preflight, android]
+    uses: ./.github/workflows/ios.yml
+    with:
+      name: ${{ needs.preflight.outputs.name }}
+      build: ${{ needs.preflight.outputs.build }}
+      tag: ${{ github.ref_name }}
+      tagged: true
+    secrets: inherit

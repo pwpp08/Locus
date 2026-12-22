@@ -55,4 +55,15 @@ void main() {
     expect(of(null).sleepPerformancePct, isNull);
     expect(of({'performance': {'value': '—'}}).sleepPerformancePct, isNull);
   });
+
+  test('the iPhone widgets get the same figures, and no stand-ins', () {
+    final j = full.toJson();
+    expect((j['sleep'] as Map)['value'], '61');
+    expect((j['sleep'] as Map)['color'], C.dialSleep.toARGB32() & 0xFFFFFF);
+    expect(j['stress'], [410, 182, 64]);
+    final b = bare.toJson();
+    expect((b['recovery'] as Map)['numeric'], isFalse);
+    expect(b['hrv'], isNull);
+    expect(b.containsKey('stress'), isFalse);
+  });
 }

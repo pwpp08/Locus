@@ -1,0 +1,8 @@
+// Copy to Signing.xcconfig and replace with identifiers from your Apple account.
+// Signing.xcconfig is gitignored and should not be committed.
+APP_BUNDLE_IDENTIFIER = com.yourname.locus
+APP_GROUP_IDENTIFIER = group.com.yourname.locus
+APPLE_DEVELOPMENT_TEAM = YOURTEAMID
+
+// With a paid account that has Family Controls, this adds the app blocker.
+// SCREEN_TIME = YES

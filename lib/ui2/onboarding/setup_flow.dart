@@ -30,9 +30,10 @@ import '../../health/health_export.dart' show HealthLinkState;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
-import '../../health/health_source.dart' show healthSourceName;
+import '../../health/health_source.dart'
+    show healthSourceKey, healthSourceName;
 import '../../health/health_read_access.dart'
-    show readEachHealthType, requestAnyHealthRead;
+    show healthSigned, readEachHealthType, requestAnyHealthRead;
 import '../../health/health_workout_import.dart';
 import '../../notify/notification_service.dart';
 import '../../state/app_state.dart';
@@ -92,8 +93,10 @@ String brandSteps(String id, String store) => switch (id) {
           'rate) and keep it close.',
       'garmin' => 'On the watch, start Broadcast heart rate, or wear your HRM '
           'strap.',
-      'samsung' => 'Galaxy Watch and Ring sync to $store. For live heart '
-          'rate, start a heart rate broadcast on the watch.',
+      'samsung' => healthSigned
+          ? 'Galaxy Watch and Ring sync to $store. For live heart rate, start '
+              'a heart rate broadcast on the watch.'
+          : 'Start a heart rate broadcast on the watch.',
       'oura' => 'Keep the ring on your finger and the Oura app closed.',
       'ultrahuman' => 'Keep the ring on your finger and its app closed.',
       'polar' => 'Wear your strap, or start a workout on a Polar Verity Sense '
@@ -205,6 +208,11 @@ class _SetupFlowState extends State<SetupFlow> {
   // ── moving between pages ──────────────────────────────────────────────
 
   void _go(SetupStep s) => setState(() {
+        // No Apple Health in this copy: straight to a Bluetooth device, or to
+        // the import the person came for.
+        if (s == SetupStep.health && !healthSigned) {
+          s = _way == _Way.data ? SetupStep.history : SetupStep.hrList;
+        }
         _nav++;
         _forward = true;
         _error = null;
@@ -421,7 +429,7 @@ class _SetupFlowState extends State<SetupFlow> {
         ...HealthWorkoutImporter().readTypes,
         ...HealthHistoryImporter.types,
         ...ImportedMeasurementImporter.types,
-        if (!_apple) ...kHcWearableTypes,
+        ...kHcWearableTypes,
       }.toList();
       await requestAnyHealthRead(health, types);
       if (!_apple) {
@@ -434,7 +442,7 @@ class _SetupFlowState extends State<SetupFlow> {
       }
     } catch (_) {}
     final (devices, others) = await _readSources(health);
-    if (!_apple) await _connectWearables(devices);
+    await _connectWearables(devices);
     if (!mounted) return;
     setState(() {
       _devices = devices;
@@ -520,7 +528,7 @@ class _SetupFlowState extends State<SetupFlow> {
       final hr = <String, int>{};
       final steps = <String>{};
       for (final p in pts) {
-        final pkg = p.sourceName;
+        final pkg = healthSourceKey(p);
         if (pkg.isEmpty || pkg == own) continue;
         if (p.type == HealthDataType.HEART_RATE) {
           hr[pkg] = (hr[pkg] ?? 0) + 1;
@@ -590,8 +598,8 @@ class _SetupFlowState extends State<SetupFlow> {
       if (mounted) {
         setState(() {
           _searching = false;
-          _problem = 'Locus couldn’t search. Allow Nearby devices for Locus '
-              'in Android settings, turn Bluetooth on, then try again.';
+          _problem = 'Locus couldn’t search. Allow '
+              '${_apple ? 'Bluetooth for Locus in Settings' : 'Nearby devices for Locus in Android settings'}, turn Bluetooth on, then try again.';
         });
       }
     }
@@ -824,6 +832,10 @@ class _SetupFlowState extends State<SetupFlow> {
           onAddDevice: () => _go(SetupStep.hrList),
         ),
       SetupStep.hrList => FlowHrListView(
+          brands: [
+            for (final b in kHrBrands)
+              if (healthSigned || !_hcOnly.contains(b.id)) b,
+          ],
           onBack: _back,
           onBrand: _openBrand,
           onOther: () => _openBrand(null),

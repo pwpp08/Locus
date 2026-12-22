@@ -6,6 +6,7 @@
 // The App Group id MUST match the one set in Xcode (Runner + widget targets) and
 // in the Swift suite name. See guides/IOS_INSTALLATION.md.
 
+import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,7 @@ class WidgetService {
   /// Fallback App Group id. iOS builds read the configured value from Info.plist.
   static const String fallbackAppGroupId = String.fromEnvironment(
     'APP_GROUP_IDENTIFIER',
-    defaultValue: 'group.com.example.openstrap',
+    defaultValue: 'group.wtf.openstrap.locus',
   );
   static String appGroupId = fallbackAppGroupId;
 
@@ -49,14 +50,13 @@ class WidgetService {
   static const List<(String?, String?)> _snapshotWidgets = [
     (_iOSName, _androidName),
     ('OpenStrapSleepWidget', 'SleepWidgetProvider'),
-    // iOS only now: Android's overnight pair became the Rings face.
+    // iOS's lock screen only: elsewhere the pair became the Rings face.
     ('OpenStrapOvernightWidget', null),
-    // Android's other three faces (the iOS app has no sibling for them).
-    (null, 'RingsWideWidgetProvider'),
-    (null, 'RingsWidgetProvider'),
-    (null, 'RecoveryWidgetProvider'),
-    (null, 'StrainWidgetProvider'),
-    (null, 'StressWidgetProvider'),
+    ('RingsWideWidget', 'RingsWideWidgetProvider'),
+    ('RingsWidget', 'RingsWidgetProvider'),
+    ('RecoveryWidget', 'RecoveryWidgetProvider'),
+    ('StrainWidget', 'StrainWidgetProvider'),
+    ('StressWidget', 'StressWidgetProvider'),
   ];
 
   static Future<void> _reloadSnapshotWidgets() async {
@@ -66,7 +66,7 @@ class WidgetService {
     }
   }
 
-  /// What the Android faces draw, kept so a new battery reading can redraw
+  /// What the faces draw, kept so a new battery reading can redraw
   /// them without waiting for the next derive.
   static FaceData? _face;
 
@@ -120,11 +120,17 @@ class WidgetService {
     );
   }
 
-  /// Writes the Android faces, with the band's battery as last seen. Best
-  /// effort: a background wake without a renderer leaves the last picture.
+  /// Writes the faces: Android's as pictures, with the band's battery as last
+  /// seen (best effort: a background wake without a renderer leaves the last
+  /// picture), iOS's as the data its widgets draw from.
   static Future<void> _writeFaces() async {
     final f = _face;
-    if (f == null || !Platform.isAndroid) return;
+    if (f == null) return;
+    if (!Platform.isAndroid) {
+      await HomeWidget.saveWidgetData<String>(
+          'face_data', jsonEncode(f.withStress(_stress).toJson()));
+      return;
+    }
     try {
       final pct = await HomeWidget.getWidgetData<int>('batt_pct');
       final at = await HomeWidget.getWidgetData<int>('batt_at');
@@ -177,12 +183,12 @@ class WidgetService {
   /// but the day's stress keeps moving.
   static ({int low, int medium, int high})? _stress;
   static Future<void> _refreshStress(LocalRepository repo) async {
-    if (!Platform.isAndroid) return;
     try {
       final today = todayLabel();
       _stress = (await StressSource(repo).minutesByDay([today]))[today];
       await _writeFaces();
-      await HomeWidget.updateWidget(androidName: 'StressWidgetProvider');
+      await HomeWidget.updateWidget(
+          iOSName: 'StressWidget', androidName: 'StressWidgetProvider');
     } catch (_) {}
   }
 
@@ -542,6 +548,7 @@ class WidgetService {
       }
       _face = null;
       await WidgetFaces.erase();
+      await HomeWidget.saveWidgetData<String>('face_data', '');
       await _reloadSnapshotWidgets();
       await HomeWidget.updateWidget(
         iOSName: _batteryIOSName,

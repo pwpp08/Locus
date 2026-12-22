@@ -1,3 +1,4 @@
+import '../../health/health_import_state.dart' show storeName;
 import '../../l10n/display_text.dart';
 // The one door into pairing.
 //
@@ -32,7 +33,6 @@ import '../../l10n/display_text.dart';
 // does not rebuild what is already there.
 
 import 'dart:async' show unawaited;
-import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -49,7 +49,7 @@ import '../onboarding/pairing.dart' show PairingScreen;
 import '../onboarding/welcome.dart' show OnboardingLink;
 import '../screens/dial_parts.dart' show kDialMargin;
 import '../ui2.dart';
-import '../../health/hc_wearable.dart' show hcAppName;
+import '../../health/hc_wearable.dart' show HcWearable, hcAppName;
 import '../profile/devices.dart' show DeviceCard, DeviceWell, kPairableSensors, sensorIcon;
 import '../profile/health_connect_guide.dart' show HealthConnectGuideScreen;
 import '../profile/pair_sensor.dart' show PairSensorScreen;
@@ -279,9 +279,9 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
       onPickNearby: _pickNearby,
       onOpenEntry: _openEntry,
       onSkip: widget.onSkip,
-      // Not Bluetooth: the device's own app writes to Health Connect, which
-      // exists on Android only, and Locus reads that app's rows back.
-      onHealthConnect: Platform.isAndroid
+      // Not Bluetooth: the device's own app writes to Health Connect (Apple
+      // Health on iPhone), and Locus reads that app's rows back.
+      onHealthConnect: HcWearable.available
           ? (d) => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) =>
                   HealthConnectGuideScreen(name: d.name, package: d.package)))
@@ -342,7 +342,7 @@ String _catLabel(BuildContext c, DeviceCategory k) => uiText(c, switch (k) {
       DeviceCategory.strap => 'Chest straps and armbands',
       DeviceCategory.watch => 'Watches',
       DeviceCategory.scale => 'Scales and thermometers',
-      DeviceCategory.healthConnect => 'Through Health Connect',
+      DeviceCategory.healthConnect => 'Through $storeName',
     });
 
 Object _catIcon(DeviceCategory k) => switch (k) {
@@ -468,7 +468,7 @@ class _CategoryPage extends StatelessWidget {
                 Text(
                   uiText(c,
                       'No Bluetooth pairing: the device keeps its own app, which '
-                      'writes heart rate, sleep and steps to Health Connect. '
+                      'writes heart rate, sleep and steps to $storeName. '
                       'Locus reads that app\u2019s rows back.'),
                   textAlign: TextAlign.center,
                   style: ST.note,
@@ -526,7 +526,7 @@ class DevicePickerView extends StatelessWidget {
   Widget build(BuildContext c) => Builder(builder: _build);
 
   String _hcSub(BuildContext c, HcDevice d) => uiText(c,
-      'Through ${hcAppName(d.package)} in Health Connect. No Bluetooth pairing.');
+      'Through ${hcAppName(d.package)} in $storeName. No Bluetooth pairing.');
 
   List<Widget> _cardsFor(BuildContext c, DeviceCategory k, bool busy) => [
         if (k == DeviceCategory.healthConnect)
@@ -556,7 +556,7 @@ class DevicePickerView extends StatelessWidget {
         if (q.isEmpty ||
             d.name.toLowerCase().contains(q) ||
             hcAppName(d.package).toLowerCase().contains(q) ||
-            'health connect'.contains(q))
+            storeName.toLowerCase().contains(q))
           d,
     ];
   }

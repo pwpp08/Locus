@@ -257,4 +257,13 @@ void main() {
       expect(find.text('New update available'), findsNothing);
     });
   });
+
+  test('an iPhone reads the .ipa of a release, and its build the same way', () {
+    final json = _release(apk: 'locus-1.4.60.12552-c07d50f.ipa');
+    final r = ReleaseInfo.fromJson(json, iphone: true);
+    expect(r.apkUrl, endsWith('.ipa'));
+    expect(r.apkVersion, '1.4.60');
+    expect(r.build, 12552);
+    expect(ReleaseInfo.fromJson(json, iphone: false).apkUrl, isNull);
+  });
 }

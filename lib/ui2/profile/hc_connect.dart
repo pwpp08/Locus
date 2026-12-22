@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../health/health_import_state.dart' show isAppleHealth, storeName;
 import '../../health/hc_background.dart';
 import '../../health/hc_wearable.dart';
 import '../../l10n/display_text.dart';
@@ -76,7 +77,7 @@ class RouteChoice extends StatelessWidget {
                 LucideIcons.heartPulse,
                 uiText(c, 'Keep the $app app'),
                 uiText(c,
-                    'Through Health Connect. Both apps work; numbers arrive when $app syncs.')),
+                    'Through $storeName. Both apps work; numbers arrive when $app syncs.')),
             const SizedBox(width: S.x3),
             _card(
                 c,
@@ -121,8 +122,8 @@ class _HcConnectCardState extends State<HcConnectCard> {
     String? problem, done;
     var others = const <(String, int)>[];
     if (!await w.requestAccess()) {
-      problem = 'Locus may not read from Health Connect yet. Allow it in '
-          'Health Connect, then try again.';
+      problem = 'Locus may not read from $storeName yet. Allow it in '
+          '$storeName, then try again.';
     } else {
       final target = pkg ??
           ((await w.sources()).any((s) => s.$1 == widget.package)
@@ -130,7 +131,7 @@ class _HcConnectCardState extends State<HcConnectCard> {
               : null);
       if (target == null) {
         others = await w.sources();
-        problem = 'Nothing from ${hcAppName(widget.package)} in Health Connect '
+        problem = 'Nothing from ${hcAppName(widget.package)} in $storeName '
             'yet. Check its sharing is on and let it sync, then try again.';
       } else {
         final r = await w.connect(target);
@@ -139,7 +140,7 @@ class _HcConnectCardState extends State<HcConnectCard> {
         await HcBackgroundRead.sync();
         done = 'Connected to ${hcAppName(target)}. Read ${r.readings} heart '
             'rate readings and ${r.nights} nights; new ones arrive '
-            '${background ? 'about every half hour' : 'each time you open Locus'}.';
+            '${background ? 'about every half hour' : isAppleHealth ? 'when you open Locus, and when iPhone lets it work in the background' : 'each time you open Locus'}.';
       }
     }
     if (!mounted) return;
@@ -156,13 +157,15 @@ class _HcConnectCardState extends State<HcConnectCard> {
     final p = P.of(c);
     final app = hcAppName(widget.package);
     final steps = [
-      'Open the $app app. In its settings find Health Connect (often under Connected apps) and turn sharing on.',
-      'Allow heart rate, sleep, steps and heart rate variability.',
+      'Open the $app app. In its settings find $storeName (often under Connected apps) and turn sharing on.',
+      isAppleHealth
+          ? 'Allow heart rate, sleep and steps.'
+          : 'Allow heart rate, sleep, steps and heart rate variability.',
       'Let $app sync, so there is something to read.',
-      'Tap Connect below and allow Locus to read from Health Connect.',
+      'Tap Connect below and allow Locus to read from $storeName.',
     ];
     return Section(
-      uiText(c, 'Through Health Connect'),
+      uiText(c, 'Through $storeName'),
       Surface(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           widget.motion ??
@@ -201,7 +204,7 @@ class _HcConnectCardState extends State<HcConnectCard> {
             Text(uiText(c, _problem!),
                 style: F.cap.copyWith(color: C.strainDown, height: 1.5)),
             const SizedBox(height: S.x2),
-            TextAction(uiText(c, 'Open Health Connect'),
+            TextAction(uiText(c, 'Open $storeName'),
                 () => c.read<AppState>().openHealthConnect()),
           ],
           if (_others.isNotEmpty) ...[
@@ -216,12 +219,12 @@ class _HcConnectCardState extends State<HcConnectCard> {
           const SizedBox(height: S.x3),
           Text(
               uiText(c,
-                  'Heart rate and sleep as $app wrote them; Locus works out resting heart rate, strain and recovery from them. Its HRV and steps are shown as $app’s own.'),
+                  'Heart rate and sleep as $app wrote them; Locus works out resting heart rate, strain and recovery from them. ${isAppleHealth ? 'Its steps are' : 'Its HRV and steps are'} shown as $app’s own.'),
               style: F.cap.copyWith(color: p.ink2, height: 1.5)),
           const SizedBox(height: S.x2),
           Text(
               uiText(c,
-                  'No live heart rate, alarms or buzzes, and the day is only as fresh as $app’s last sync. Android only.'),
+                  'No live heart rate, alarms or buzzes, and the day is only as fresh as $app’s last sync.'),
               style: F.cap.copyWith(color: p.ink3, height: 1.5)),
         ]),
       ),

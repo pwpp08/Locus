@@ -102,6 +102,7 @@ LiveFeed _feedOf(AppState app) {
     // DENSE, not the hole-free variant: this feeds the summary's chart, whose
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
+    hrTrace: w?.recentHr() ?? const [],
     distanceKm: app.liveDistanceKm,
     routeGeo: [
       for (final v in app.routeTracker?.path.value ?? const [])

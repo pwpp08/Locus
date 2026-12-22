@@ -5,11 +5,15 @@
 // download when it starts. Where that cannot work (the install permission
 // refused, no network) the sheet says why and offers the browser instead.
 //
+// On an iPhone "Update" opens the build in AltStore or SideStore, or the
+// browser when neither is there.
+//
 // It is a dial-screen sheet: the slate gradient, the grab bar, the title in
 // a download icon well, the title, a panel with the installed and new versions,
 // the release notes, then "Maybe later" and a filled Update button.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -52,6 +56,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
   }
 
   void _start() {
+    if (Platform.isIOS) {
+      UpdateService.startDownload(widget.release);
+      Navigator.of(context).pop();
+      return;
+    }
     _sub?.cancel();
     setState(() => _progress = const UpdateProgress('downloading'));
     _sub = UpdateService.instance.install(widget.release).listen((e) {

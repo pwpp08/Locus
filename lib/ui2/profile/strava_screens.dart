@@ -94,8 +94,8 @@ Widget stravaGlyph(Color tint, double size) =>
 /// Settings › Integrations: the phone's health store on a card of its own at
 /// the top, then each service under Connected or Not connected.
 class IntegrationsScreen extends StatefulWidget {
-  /// The health store's own page, opened from the top card.
-  final Widget healthStore;
+  /// The health store's own page, opened from the top card; null without one.
+  final Widget? healthStore;
   final String storeName;
 
   /// Our other ways in, under the services.
@@ -169,10 +169,11 @@ class _IntegrationsScreenState extends State<IntegrationsScreen> {
             padding: const EdgeInsets.fromLTRB(
                 ST.margin, S.x2, ST.margin, S.x10),
             children: [
-              _StoreCard(
-                name: widget.storeName,
-                onTap: () => goto(c, widget.healthStore),
-              ),
+              if (widget.healthStore case final store?)
+                _StoreCard(
+                  name: widget.storeName,
+                  onTap: () => goto(c, store),
+                ),
               if (_on != null) ...[
                 _RuleHead(_on! ? 'Connected' : 'Not connected'),
                 strava,

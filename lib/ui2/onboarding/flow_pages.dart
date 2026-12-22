@@ -982,7 +982,7 @@ const kHrBrands = <HrBrand>[
   (
     id: 'samsung',
     name: 'Samsung Galaxy',
-    line: 'Galaxy Watch & Galaxy Ring · Health Connect / Bluetooth HR'
+    line: 'Galaxy Watch & Galaxy Ring · Health app or Bluetooth HR'
   ),
   (id: 'oura', name: 'Oura Ring', line: 'Oura Ring · Read directly over Bluetooth'),
   (id: 'ultrahuman', name: 'Ultrahuman Ring', line: 'Ring Air · Read directly over Bluetooth'),
@@ -996,7 +996,8 @@ const kHrBrands = <HrBrand>[
 class FlowHrListView extends StatelessWidget {
   final ValueChanged<HrBrand>? onBrand;
   final VoidCallback? onOther, onBack;
-  const FlowHrListView({super.key, this.onBrand, this.onOther, this.onBack});
+  final List<HrBrand> brands;
+  const FlowHrListView({super.key, this.brands = kHrBrands, this.onBrand, this.onOther, this.onBack});
 
   @override
   Widget build(BuildContext c) => FlowPage(
@@ -1007,7 +1008,7 @@ class FlowHrListView extends StatelessWidget {
             'workouts.',
         content: [
           const SizedBox(height: S.x5),
-          for (final b in kHrBrands) ...[
+          for (final b in brands) ...[
             FlowDeviceCard(
                 title: b.name,
                 sub: b.line,

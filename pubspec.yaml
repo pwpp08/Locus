@@ -583,15 +583,11 @@ dependencies:
   provider: ^6.1.2
   shared_preferences: ^2.3.3
 
-  # Route maps (lib/ui2/activity/tiles.dart) draw their own CARTO raster tiles;
+  # Route maps (lib/ui2/activity/tiles.dart) draw OpenStreetMap raster tiles;
   # latlong2 is just the coordinate maths. No cloud API keys, no Google/Mapbox.
   # The "© OpenStreetMap contributors" attribution is rendered on every map, and
-  # the tile requests tell CARTO which area is on screen (PRIVACY.md says so).
+  # the tile requests tell OSM which area is on screen (PRIVACY.md says so).
   latlong2: ^0.9.1
-  # The live maps (start screen, live MAP tab) are vector maps drawn on the
-  # phone by MapLibre, from OpenFreeMap's free, keyless tiles: sharp at any
-  # zoom. Share cards keep the fetched raster mosaic (tiles.dart).
-  maplibre_gl: ^0.27.1
   geolocator: ^13.0.2
 
   # Type: Figtree + D-DIN (digits) + Manrope are BUNDLED under assets/fonts/ (declared in
@@ -719,7 +715,9 @@ dev_dependencies:
 # it is build-time input only.
 flutter_launcher_icons:
   android: "launcher_icon"
+  ios: true
   image_path: "assets/images/icon.png"
+  remove_alpha_ios: true
   # The icon's own plate, so the ring the mask leaves around the artwork is the
   # same black as the mark's own artwork.
   adaptive_icon_background: "#000000"

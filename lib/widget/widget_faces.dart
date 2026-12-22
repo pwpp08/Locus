@@ -3,6 +3,9 @@
 // is painted on a canvas with the app's own rings, numerals and mark (the
 // Home dials, not a lookalike), written to a PNG, and the native side shows
 // it. The numbers are the ones Home shows: what this file decides is layout.
+// iOS will not render a picture in the background, so its widgets draw the same
+// layout themselves (ios/OpenStrapWidget/WidgetFaces.swift) from [FaceData.toJson].
+// A change to a face here belongs there too.
 //
 //   dials       Sleep · Recovery · Strain, three dials in a row (4x2)
 //   ringsWide   strain over recovery as two rings, HRV and calories beside (4x2)
@@ -61,6 +64,16 @@ class FaceRing {
     this.band,
     this.tick,
   });
+
+  Map<String, Object?> toJson() => {
+        'value': value,
+        'suffix': suffix,
+        'numeric': numeric,
+        'frac': frac,
+        'color': color.toARGB32() & 0xFFFFFF,
+        if (band case final b?) 'band': [b.$1, b.$2],
+        'tick': tick,
+      };
 }
 
 /// Everything the faces draw. Null where the app has no figure: a face shows
@@ -83,6 +96,16 @@ class FaceData {
     this.batteryStale = false,
     this.stress,
   });
+
+  /// What the iOS widgets draw from. They read the battery themselves.
+  Map<String, Object?> toJson() => {
+        'sleep': sleep.toJson(),
+        'recovery': recovery.toJson(),
+        'strain': strain.toJson(),
+        'hrv': hrv,
+        'calories': calories,
+        if (stress case final s?) 'stress': [s.low, s.medium, s.high],
+      };
 
   FaceData withBattery(int? pct, bool stale) => FaceData(
         sleep: sleep,

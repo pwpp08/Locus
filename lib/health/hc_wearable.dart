@@ -1,5 +1,5 @@
-// A ring or watch read through Health Connect instead of over Bluetooth, so
-// it keeps working with its own app.
+// A ring or watch read through Health Connect (Apple Health on iPhone) instead
+// of over Bluetooth, so it keeps working with its own app.
 //
 // The vendor's app (Oura, Garmin Connect, Zepp…) writes what the device
 // measured into Health Connect; this reads it back and banks it as a wearable
@@ -87,15 +87,16 @@ const List<HealthDataType> _sleepStages = [
   HealthDataType.SLEEP_AWAKE,
 ];
 
-/// Everything a connect reads.
-const List<HealthDataType> kHcWearableTypes = [
+/// Everything a connect reads. Apple Health has no RMSSD, only SDNN, which is
+/// a different number: an iPhone shows no HRV from the app rather than that.
+final List<HealthDataType> kHcWearableTypes = [
   HealthDataType.HEART_RATE,
-  HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+  if (!Platform.isIOS) HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
   HealthDataType.STEPS,
   ..._sleepStages,
 ];
 
-bool _from(HealthDataPoint p, String pkg) => p.sourceName == pkg;
+bool _from(HealthDataPoint p, String pkg) => healthSourceKey(p) == pkg;
 
 double? _num(HealthDataPoint p) {
   final v = p.value;
@@ -186,7 +187,8 @@ Map<String, int> hcSourcesOf(List<HealthDataPoint> pts) {
   final out = <String, int>{};
   for (final p in pts) {
     if (p.type != HealthDataType.HEART_RATE || p.sourceName.isEmpty) continue;
-    out[p.sourceName] = (out[p.sourceName] ?? 0) + 1;
+    final key = healthSourceKey(p);
+    out[key] = (out[key] ?? 0) + 1;
   }
   return out;
 }
@@ -198,8 +200,9 @@ class HcWearable {
   HcWearable({Health? health}) : _health = health ?? Health();
   final Health _health;
 
-  /// Health Connect exists on Android only.
-  static bool get available => Platform.isAndroid;
+  /// Health Connect on Android; Apple Health on an iPhone that may use it.
+  static bool get available =>
+      Platform.isAndroid || (Platform.isIOS && healthSigned);
 
   /// Ask to read what a wearable needs. True when anything may be read.
   Future<bool> requestAccess() =>
@@ -252,6 +255,11 @@ class HcWearable {
           // A night that ends inside the window started before it.
           start: start.subtract(const Duration(hours: 12)),
           end: end);
+      // A locked iPhone refuses every read, which looks like an empty store:
+      // leave the cursor, so the next read covers this stretch.
+      if (Platform.isIOS && pts.isEmpty) {
+        return (readings: 0, nights: 0, days: 0);
+      }
       final hr = hcHrSamples(pts, pkg);
       final epochs = hcSleepEpochs(pts, pkg);
       final obs = hcObservations(pts, pkg, hcAppName(pkg));

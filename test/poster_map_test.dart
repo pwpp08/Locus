@@ -32,13 +32,13 @@ void main() {
   group('the tile fetch is consented, not assumed', () {
     // The app's whole positioning is that nothing leaves the device, and a
     // tile request is addressed BY WHERE THE ROUTE IS — so opening the share
-    // sheet used to tell openstreetmap.org roughly where the session was,
+    // sheet used to tell openfreemap.org roughly where the session was,
     // before the user had touched anything.
     test('no consent, no request — and the card still draws', () async {
       setMapTilesAllowed(false);
       expect(
           await buildRouteMosaic(const [(51.500, -0.120), (51.505, -0.118)],
-              width: 128, height: 64, bg: C.n900, ink: C.white),
+              width: 128, height: 64, scale: 1, bg: C.n900, ink: C.white),
           isNull);
     });
 
@@ -88,11 +88,7 @@ void main() {
 
   // The zoom is the number on this card that fails PLAUSIBLY: a wrong one
   // still draws a tidy map, just of the wrong amount of world. It shipped
-  // wrong — a tile-budget loop stepped the zoom down while the tile count was
-  // over its cap, but the frame is a fixed number of PIXELS, so its width in
-  // tiles never changes with zoom and the loop could not converge. A poster's
-  // 900x1200 export frame is 25 tiles against a cap of 24, so EVERY card that
-  // drew a basemap ran the loop to the floor and drew the whole world.
+  // wrong once, as a map of the whole planet behind every route.
   group('the frame zooms to the route', () {
     // A ~3 km park loop, a ~40 km ride and a ~900 km flight-shaped glitch.
     // Each must get its OWN zoom, and none may land on the floor.
@@ -103,6 +99,7 @@ void main() {
           hiLng: 77.590 + lngSpan,
           width: 900,
           height: 1200,
+          scale: 3,
         )!;
 
     test('a city loop gets a street-level zoom, not the world', () {
@@ -122,28 +119,33 @@ void main() {
       expect(glitch.zoom, greaterThan(2));
     });
 
-    test('the export frame fits inside the tile budget', () {
-      // The regression itself: 900x1200 asks for 25 tiles. If the ceiling is
-      // ever set under what a real card needs, this fails instead of silently
-      // zooming every poster out to the whole planet.
-      for (final f in [frameFor(.008, .012), frameFor(.35, .40)]) {
-        expect(f.tiles, lessThanOrEqualTo(64));
-        expect(f.tiles, greaterThan(1));
+    test('the route fills the frame up to its margin', () {
+      final f = frameFor(.008, .012);
+      final a = f.project(12.978, 77.590), b = f.project(12.970, 77.602);
+      expect(b.dx - a.dx, closeTo(900 * .96, .5));
+      expect((a.dy + b.dy) / 2, closeTo(600, .5));
+      expect((a.dx + b.dx) / 2, closeTo(450, .5));
+    });
+
+    test('a frame asks for a handful of tiles at any zoom', () {
+      // The frame is a fixed number of points, so the count follows its size
+      // and not the route's.
+      for (final f in [
+        frameFor(.0001, .0001), frameFor(.008, .012),
+        frameFor(.35, .40), frameFor(8.0, 9.0),
+      ]) {
+        expect(f.tiles, inInclusiveRange(1, 9));
+        expect(f.z, lessThanOrEqualTo(14), reason: 'there are none deeper');
       }
     });
 
-    test('tile count is frame-bound, not zoom-bound', () {
-      // The false assumption the old loop rested on, pinned so nobody writes
-      // it again. A 3 km loop and a 900 km one are three zoom levels apart and
-      // still ask for the same handful of tiles — the count follows the card's
-      // pixel size, and only wobbles by a row when the centre lands mid-tile.
-      // So there is no zoom you can step down to in order to fetch fewer.
-      final tight = frameFor(.008, .012);
-      final wide = frameFor(8.0, 9.0);
-      expect(wide.zoom, lessThan(tight.zoom));
-      expect((tight.tiles - wide.tiles).abs(), lessThanOrEqualTo(11),
-          reason: 'tight=${tight.tiles} wide=${wide.tiles} — if these ever '
-              'diverge, the count has started tracking the route.');
+    test('a part of the picture is the same ground, closer', () {
+      final f = frameFor(.008, .012);
+      final near = f.part(const Rect.fromLTWH(225, 300, 450, 600));
+      expect(near.zoom, closeTo(f.zoom + 1, 1e-9));
+      final was = f.project(12.974, 77.596), now = near.project(12.974, 77.596);
+      expect(now.dx, closeTo((was.dx - 225) * 2, .01));
+      expect(now.dy, closeTo((was.dy - 300) * 2, .01));
     });
   });
 
@@ -152,6 +154,7 @@ void main() {
           geo,
           width: 128,
           height: 64,
+          scale: 1,
           bg: C.n900,
           ink: C.white,
         );
@@ -191,7 +194,7 @@ void main() {
     test('a zero-sized box is refused', () async {
       expect(
           await buildRouteMosaic(const [(51.5, -0.12), (51.6, -0.11)],
-              width: 0, height: 64, bg: C.n900, ink: C.white),
+              width: 0, height: 64, scale: 1, bg: C.n900, ink: C.white),
           isNull);
     });
   });

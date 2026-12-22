@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../health/health_import_state.dart' show storeName;
 import '../../l10n/display_text.dart';
 import '../screens/watch_compare_screen.dart' show WatchCompareScreen;
 import '../ui2.dart';
@@ -27,7 +28,7 @@ class HealthConnectGuideScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(uiText(c, name),
-                sub: uiText(c, 'Through Health Connect')),
+                sub: uiText(c, 'Through $storeName')),
           ),
           Expanded(
             child: ListView(

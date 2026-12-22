@@ -9274,9 +9274,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "Asks openstreetmap.org for the tiles covering this route. Off, the route draws on its own",
+  "activityShareMapHint": "Asks openfreemap.org for the tiles covering this route. Off, the route draws on its own",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks openfreemap.org for tiles"
   },
   "activityShareFetchingMapTitle": "Fetching the map",
   "@activityShareFetchingMapTitle": {
@@ -11143,10 +11143,6 @@
   "@settingsSyncFinishesAndroidBody": {
     "description": "Section body on Android explaining the sync-complete broadcast"
   },
-  "settingsSyncFinishesIosBody": "iOS can’t do this: Shortcuts automations only start on Apple’s own fixed events, and apps can’t add one. This is an iOS limit, not a setting.",
-  "@settingsSyncFinishesIosBody": {
-    "description": "Section body on iOS explaining why the sync-complete trigger cannot work"
-  },
   "settingsSyncFinishesExtras": "Extras: records (int), at (unix seconds)",
   "@settingsSyncFinishesExtras": {
     "description": "Technical detail line listing the broadcast intent's extras"
@@ -11167,7 +11163,7 @@
   "@settingsBuzzFromShortcutAndroidBody": {
     "description": "Section body on Android explaining how to trigger the band buzz"
   },
-  "settingsBuzzFromShortcutIosBody": "This direction works on iOS: a shortcut you run yourself can reach the app. What it cannot do is run itself when the band syncs.",
+  "settingsBuzzFromShortcutIosBody": "In the Shortcuts app, add Locus’s Buzz Band action to any shortcut or automation, or ask Siri to buzz your band. The band buzzes at once when it is connected.",
   "@settingsBuzzFromShortcutIosBody": {
     "description": "Section body on iOS explaining the inbound band-buzz endpoint"
   },

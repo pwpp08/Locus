@@ -26,10 +26,12 @@ import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:url_launcher/url_launcher.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/series_codec.dart';
 import 'health_heart_rate_batch.dart';
+import 'health_read_access.dart' show healthSigned;
 import 'health_sleep_session.dart';
 
 /// What we can do with the health store right now.
@@ -684,6 +686,7 @@ class HealthExporter {
   /// writable-in-principle; we can't reliably know the per-type grant, so the
   /// app attempts writes regardless. Never throws.
   Future<HealthLinkState> check() async {
+    if (!healthSigned) return HealthLinkState.unsupported;
     await _ensureConfigured();
     try {
       return await _androidUnavailable() ?? HealthLinkState.ready;
@@ -697,6 +700,7 @@ class HealthExporter {
   /// Call from a user gesture. Returns availability; we never block on the
   /// (unreliable) post-grant permission read.
   Future<HealthLinkState> request() async {
+    if (!healthSigned) return HealthLinkState.unsupported;
     await _ensureConfigured();
     final un = await _androidUnavailable();
     if (un != null) return un;
@@ -723,9 +727,14 @@ class HealthExporter {
 
   /// Open the Health Connect app / settings so the user can enable Locus's
   /// access manually — the reliable path when the in-app request dialog is locked
-  /// out. Android-only. API 34+ folds HC into system settings; older uses the HC
+  /// out. On iPhone, the Health app, whose Sharing tab holds the same switches.
+  /// API 34+ folds HC into system settings; older uses the HC
   /// app, so try the modern action first then fall back.
   Future<void> openSettings() async {
+    if (Platform.isIOS) {
+      await launchUrl(Uri.parse('x-apple-health://'));
+      return;
+    }
     if (!Platform.isAndroid) return;
     for (final action in const [
       'android.health.connect.action.HEALTH_HOME_SETTINGS',

@@ -1,10 +1,13 @@
-// app_blocker.dart — the goal app blocker (Android only, opt-in, off by
-// default). The user picks apps that stay closed until today's ONE goal is
+// app_blocker.dart — the goal app blocker (opt-in, off by default). The user picks apps that stay closed until today's ONE goal is
 // reached, steps or strain (their pick), and three five-minute passes a day.
 //
 // Dart decides the goal; `AppBlocker.kt` only acts on what this writes to it
 // (on/off, the list, the day the goal was met, a pass for one app), because
 // the accessibility service runs while Dart may not.
+//
+// On iPhone the same rule runs through Screen Time (ios/Shared/AppBlock.swift):
+// the system never says which apps were picked, so the list and the passes live
+// on that side, and Dart sends the goal plus the words for the blocked screen.
 
 import 'dart:io' show Platform;
 
@@ -36,6 +39,22 @@ class BlockProgress {
 
   bool get met => now >= target;
   double get fraction => target <= 0 ? 1 : (now / target).clamp(0.0, 1.0);
+
+  /// The blocked screen's words on iPhone, which Screen Time draws: "Instagram
+  /// opens [needs]" and how far today is.
+  String get needs => switch (goal) {
+        BlockGoal.steps => "once you reach today's step goal",
+        BlockGoal.strain => "once your strain reaches today's target",
+      };
+  String get words => switch (goal) {
+        BlockGoal.steps =>
+          '${_thousands(now.round())} of ${_thousands(target.round())} steps',
+        BlockGoal.strain =>
+          'Strain ${now.toStringAsFixed(1)} of ${target.toStringAsFixed(1)}',
+      };
+
+  static String _thousands(int n) => '$n'
+      .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
 }
 
 /// The pure rule. Steps: today's estimate against the step goal. Strain:
@@ -69,7 +88,29 @@ class AppBlocker extends ChangeNotifier {
   static const _kPassDay = 'app_block_pass_day';
   static const _kPassCount = 'app_block_pass_count';
 
-  static bool get supported => !kIsWeb && Platform.isAndroid;
+  static bool get supported => !kIsWeb && (Platform.isAndroid || _screenTime);
+
+  /// An iPhone build that carries Apple's Family Controls entitlement.
+  static bool _screenTime = false;
+
+  /// Asks the iPhone side once, at start.
+  static Future<void> init() async {
+    if (kIsWeb || !Platform.isIOS) return;
+    try {
+      _screenTime = await _ch.invokeMethod<bool>('available') ?? false;
+    } catch (_) {}
+  }
+
+  /// iPhone: Apple's own app picker. How many apps, groups and sites are
+  /// picked afterwards.
+  static Future<int> pickApps() async =>
+      await _ch.invokeMethod<int>('pickApps') ?? 0;
+  static Future<int> pickedCount() async =>
+      await _ch.invokeMethod<int>('pickedCount') ?? 0;
+
+  /// iPhone: the Screen Time question. True when it is allowed afterwards.
+  static Future<bool> requestAccess() async =>
+      await _ch.invokeMethod<bool>('requestAccess') ?? false;
 
   bool enabled = false;
   BlockGoal goal = BlockGoal.steps;
@@ -145,6 +186,8 @@ class AppBlocker extends ChangeNotifier {
         'enabled': enabled,
         'packages': apps.toList(),
         'metDay': open ? todayLabel() : null,
+        'needs': pr.needs,
+        'progress': pr.words,
       });
       return pr;
     } catch (e) {

@@ -287,7 +287,9 @@ class PosterCard extends StatelessWidget {
                 Positioned(
                   right: S.x2,
                   bottom: S.x1,
-                  child: Text(kOsmAttribution,
+                  // One credit to a line: the date is beside it.
+                  child: Text(kOsmAttribution.replaceFirst(' ©', '\n©'),
+                      textAlign: TextAlign.right,
                       style: F.over.copyWith(
                           color: C.white.withValues(alpha: .55),
                           letterSpacing: 0)),

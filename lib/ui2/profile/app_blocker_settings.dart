@@ -1,8 +1,11 @@
-// Settings for the goal app blocker (Android only, off by default): on or
+// Settings for the goal app blocker (off by default): on or
 // off, the one goal that unlocks (steps or strain), the phone's permission to
-// see which app opens, and the apps to keep closed.
+// see which app opens, and the apps to keep closed. On iPhone the permission is
+// Screen Time and the apps are picked in Apple's own picker, because an app may
+// not see what is installed.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -25,6 +28,9 @@ class _AppBlockerSettingsState extends State<AppBlockerSettings> {
   final _b = AppBlocker.instance;
   bool _service = false;
   List<({String package, String label, Uint8List? icon})>? _apps;
+
+  /// iPhone: how many apps, groups and sites are picked.
+  int _picked = 0;
   late final AppLifecycleListener _life;
 
   @override
@@ -36,10 +42,29 @@ class _AppBlockerSettingsState extends State<AppBlockerSettings> {
     _b.addListener(_changed);
     unawaited(_b.load());
     unawaited(_check());
+    if (Platform.isIOS) {
+      unawaited(AppBlocker.pickedCount().then(_setPicked, onError: (_) {}));
+      return;
+    }
     unawaited(AndroidBackground.launcherApps().then((a) {
       a.sort((x, y) => x.label.toLowerCase().compareTo(y.label.toLowerCase()));
       if (mounted) setState(() => _apps = a);
     }));
+  }
+
+  void _setPicked(int n) {
+    if (mounted) setState(() => _picked = n);
+  }
+
+  Future<bool> _allow() async {
+    final ok = await AppBlocker.requestAccess();
+    if (mounted) setState(() => _service = ok);
+    return ok;
+  }
+
+  Future<void> _pick() async {
+    if (!_service && !await _allow()) return;
+    _setPicked(await AppBlocker.pickApps());
   }
 
   void _changed() {
@@ -88,6 +113,7 @@ class _AppBlockerSettingsState extends State<AppBlockerSettings> {
             'today\'s target zone'),
       ]),
       const SizedBox(height: S.x4),
+      if (Platform.isIOS) ..._iphone(note) else ...[
       settingsGroup(c, 'Permission', [
         SetRow(LucideIcons.shieldCheck, C.dialStrain, 'App detection',
             value: _service ? 'On' : 'Off',
@@ -118,8 +144,35 @@ class _AppBlockerSettingsState extends State<AppBlockerSettings> {
             on: _b.apps.contains(a.package),
             onChanged: (v) => _b.setApp(a.package, v),
           ),
+      ],
     ]);
   }
+
+  List<Widget> _iphone(TextStyle note) => [
+        settingsGroup(context, 'Apps', [
+          SetRow(LucideIcons.shieldCheck, C.dialStrain, 'Screen Time access',
+              value: _service ? 'On' : 'Off',
+              onTap: _service ? null : () => unawaited(_allow())),
+          SetRow(LucideIcons.appWindow, C.dialStrain, 'Apps to block',
+              value: _picked == 0 ? 'None' : '$_picked',
+              onTap: () => unawaited(_pick())),
+        ]),
+        const SizedBox(height: S.x2),
+        Text(
+          'Your iPhone keeps the list: Locus never learns which apps you '
+          'picked. To take the access back, open Settings, then Screen Time.',
+          textAlign: TextAlign.center,
+          style: note,
+        ),
+        if (_b.enabled && (!_service || _picked == 0)) ...[
+          const SizedBox(height: S.x4),
+          StatusCard(
+              'Not blocking yet',
+              _service
+                  ? 'Pick at least one app to block.'
+                  : 'Allow Screen Time access, or nothing is blocked.'),
+        ],
+      ];
 }
 
 class _AppRow extends StatelessWidget {

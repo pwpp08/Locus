@@ -7,8 +7,12 @@
 // extra or two swapped. Nothing under three letters: one or two letters
 // match half the tree and say nothing.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
+import '../../blocker/app_blocker.dart' show AppBlocker;
+import '../../health/health_read_access.dart' show healthSigned;
 import '../screens/heart_rate_settings.dart' show HeartRateSettingsScreen;
 import '../ui2.dart';
 import 'alarm.dart' show AlarmScreen;
@@ -81,6 +85,8 @@ SettingsEntry _page(
   Widget Function() page, {
   String keys = '',
 }) => SettingsEntry(title, where, page, keys: keys, isPage: true);
+
+final bool _iphone = Platform.isIOS;
 
 /// The tree, written out. A new settings row belongs here too.
 final List<SettingsEntry> kSettingsIndex = [
@@ -177,7 +183,7 @@ final List<SettingsEntry> kSettingsIndex = [
     keys: 'whoop export',
   ),
   _page(
-    'Tasker and Shortcuts',
+    _iphone ? 'Shortcuts' : 'Tasker and Shortcuts',
     '$_app › Integrations',
     () => const AutomationSettings(),
     keys: 'automation intents',
@@ -212,7 +218,7 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const MyDevices(),
     keys: 'sensor chest strap watch scale',
   ),
-  _page(
+  if (!_iphone) _page(
     'Band buzzes',
     _dev,
     () => const BandNotifications(),
@@ -224,12 +230,13 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const FindBandScreen(),
     keys: 'lost locate',
   ),
-  _page(
-    'App blocker',
-    _app,
-    () => const AppBlockerSettings(),
-    keys: 'block apps goal steps strain focus',
-  ),
+  if (AppBlocker.supported)
+    _page(
+      'App blocker',
+      _app,
+      () => const AppBlockerSettings(),
+      keys: 'block apps goal steps strain focus',
+    ),
   _page(
     'Double-tap',
     _dev,
@@ -356,7 +363,7 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const DataScreen(),
     keys: 'rebuild recompute reanalyse',
   ),
-  SettingsEntry(
+  if (healthSigned) SettingsEntry(
     'Write to health store',
     '$_app › Integrations',
     () => const IntegrationsSettings(),
@@ -399,13 +406,13 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const AboutSettings(),
     keys: 'open source',
   ),
-  SettingsEntry(
+  if (!_iphone) SettingsEntry(
     'Buzz on app notifications',
     '$_dev › Band buzzes',
     () => const BandNotifications(),
     keys: 'relay calls',
   ),
-  SettingsEntry(
+  if (!_iphone) SettingsEntry(
     'Incoming calls',
     '$_dev › Band buzzes',
     () => const BandNotifications(),

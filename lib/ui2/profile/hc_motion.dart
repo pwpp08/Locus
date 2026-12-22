@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../health/health_import_state.dart' show storeName;
 import '../../l10n/display_text.dart';
 import '../ui2.dart';
 
@@ -192,7 +193,7 @@ class HcSetupFrame extends StatelessWidget {
               tile(DeviceIcon(device, size: I.xl, color: p.ink), app, lit1,
                   toggle: share, done: done1),
               tile(Icon(LucideIcons.heartPulse, size: I.xl, color: p.ink),
-                  uiText(c, 'Health Connect'), lit2,
+                  storeName, lit2,
                   toggle: allow, done: done2),
               tile(
                   SizedBox.square(

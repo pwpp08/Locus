@@ -31,6 +31,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../platform/phone_alarm.dart';
 import 'alarm_headsup.dart';
 import 'notification_event.dart';
 import 'notification_ids.dart';
@@ -39,6 +40,10 @@ import 'tap_router.dart'
 
 /// The button on "Workout in progress?": start tracking the bout live.
 const String kOngoingActionTrack = 'ongoing_track';
+
+/// iOS names a notification's buttons by category, set up once in [init].
+const String _kIosOngoing = 'workout_ongoing';
+const String _kIosAlarmSound = 'alarm_sound';
 
 /// The next wall-clock instant at [hour]:[minute] — optionally the next
 /// [weekday] — strictly after [now], in [now]'s own timezone.
@@ -330,6 +335,19 @@ class NotificationService {
             DarwinNotificationAction.plain(kAlarmActionPlus30, '+30 min'),
           ],
         ),
+        DarwinNotificationCategory(
+          _kIosAlarmSound,
+          actions: [
+            DarwinNotificationAction.plain(kAlarmActionStopSound, 'Stop'),
+          ],
+        ),
+        DarwinNotificationCategory(
+          _kIosOngoing,
+          actions: [
+            DarwinNotificationAction.plain(kOngoingActionTrack, 'Track it',
+                options: {DarwinNotificationActionOption.foreground}),
+          ],
+        ),
       ],
     );
     await _plugin.initialize(
@@ -505,7 +523,8 @@ class NotificationService {
       enableVibration: false,
       silent: true,
     ),
-    iOS: DarwinNotificationDetails(presentSound: false),
+    iOS: DarwinNotificationDetails(
+        presentSound: false, interruptionLevel: InterruptionLevel.passive),
   );
 
   NotificationDetails _details(NotifCategory c,
@@ -540,7 +559,8 @@ class NotificationService {
               ]
             : null,
       ),
-      iOS: const DarwinNotificationDetails(),
+      iOS: DarwinNotificationDetails(
+          categoryIdentifier: trackAction ? _kIosOngoing : null),
     );
   }
 
@@ -779,8 +799,12 @@ class NotificationService {
                 cancelNotification: true, showsUserInterface: false),
           ],
         ),
+        // Where there is no system alarm ([PhoneAlarm]): 29 seconds of ringing,
+        // which is all iOS lets a notification play.
         iOS: const DarwinNotificationDetails(
           presentSound: true,
+          sound: 'locus_alarm.wav',
+          categoryIdentifier: _kIosAlarmSound,
           interruptionLevel: InterruptionLevel.timeSensitive,
         ),
       );
@@ -795,6 +819,7 @@ class NotificationService {
     required String payload,
   }) async {
     if (!_maySchedule(idAlarmSound)) return;
+    if (await PhoneAlarm.schedule(at, title)) return;
     try {
       if (!await ensurePermission(allowPrompt: false)) return;
     } catch (_) {
@@ -830,6 +855,10 @@ class NotificationService {
     required String body,
     required String payload,
   }) async {
+    if (await PhoneAlarm.schedule(
+        DateTime.now().add(const Duration(seconds: 1)), title)) {
+      return;
+    }
     try {
       if (!await ensurePermission(allowPrompt: false)) return;
       await _plugin.show(
@@ -864,9 +893,12 @@ class NotificationService {
             silent: true,
             category: AndroidNotificationCategory.status,
           ),
+          // Into the notification list without a banner, a sound or a lit
+          // screen: iOS has no line that stays put.
           iOS: DarwinNotificationDetails(
             presentSound: false,
-            presentAlert: false,
+            presentBanner: false,
+            interruptionLevel: InterruptionLevel.passive,
           ),
         ),
         payload: kRouteSleep,
@@ -875,6 +907,7 @@ class NotificationService {
   }
 
   Future<void> cancel(int id) async {
+    if (id == idAlarmSound) await PhoneAlarm.cancel();
     try {
       await _plugin.cancel(id);
     } catch (_) {}
@@ -882,6 +915,7 @@ class NotificationService {
 
   /// Whether a card with [id] is still showing. False when it cannot tell.
   Future<bool> isShowing(int id) async {
+    if (id == idAlarmSound && await PhoneAlarm.ringing()) return true;
     try {
       final active = await _plugin.getActiveNotifications();
       return active.any((n) => n.id == id);
@@ -897,6 +931,7 @@ class NotificationService {
   /// per-id [cancel] cannot reach them, because the ids live in the
   /// preferences the reset is clearing at the same time.
   Future<void> cancelAll() async {
+    await PhoneAlarm.cancel();
     try {
       await _plugin.cancelAll();
     } catch (_) {}

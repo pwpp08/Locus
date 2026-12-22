@@ -1,5 +1,5 @@
-// The Zepp sign-in WebView's cookies, through the small Android channel in
-// `NativeChannels.kt`. Android only: elsewhere the channel is missing and the
+// The Zepp sign-in WebView's cookies, through a small channel in
+// `NativeChannels.kt` and `ZeppCookies.swift`. Where the channel is missing the
 // reads return null, so the sign-in screen falls back to typing the key.
 
 import 'package:flutter/services.dart';

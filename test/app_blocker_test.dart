@@ -78,4 +78,13 @@ void main() {
     expect(find.textContaining(RegExp('open instagram', caseSensitive: false)),
         findsOneWidget);
   });
+
+  test('the words the iPhone blocked screen shows', () {
+    final steps = blockProgress(BlockGoal.steps, steps: 3200, stepGoal: 12000);
+    expect(steps.words, '3,200 of 12,000 steps');
+    expect(steps.needs, "once you reach today's step goal");
+    final strain =
+        blockProgress(BlockGoal.strain, strain: 4.26, stepGoal: 0, recovery: 50);
+    expect(strain.words, startsWith('Strain 4.3 of '));
+  });
 }

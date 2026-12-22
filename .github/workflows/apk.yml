@@ -51,6 +51,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # to replace the rolling `latest` pre-release
+    outputs:
+      name: ${{ steps.count.outputs.name }}
+      build: ${{ steps.count.outputs.build }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -145,3 +148,14 @@ jobs:
             --prerelease \
             --title "Locus $LABEL" \
             --notes-file "$RUNNER_TEMP/notes.md"
+
+  # The iPhone build of the same commit, onto the release the job above made.
+  ios:
+    needs: apk
+    permissions:
+      contents: write
+    uses: ./.github/workflows/ios.yml
+    with:
+      name: ${{ needs.apk.outputs.name }}
+      build: ${{ needs.apk.outputs.build }}
+      tag: latest

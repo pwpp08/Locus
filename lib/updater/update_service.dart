@@ -26,6 +26,10 @@
 // the phone asks for the usual confirmation. Android allows an update only over
 // a build signed with the same key, which the CI keeps the same.
 //
+// On an iPhone an app cannot install anything, so the release's .ipa is handed
+// to AltStore or SideStore (whichever installed Locus), which signs and
+// installs it; without either, the browser downloads the file.
+//
 // How it tidies up. The downloaded file is deleted the next time the app
 // starts, which is, after a successful install, the first thing the new build
 // does.
@@ -55,6 +59,8 @@ class ReleaseInfo {
   final String body;
   final DateTime? publishedAt;
   final String htmlUrl;
+
+  /// The build this phone installs: the .apk, on an iPhone the .ipa.
   final String? apkUrl;
   final String? apkName;
   final int? apkSize;
@@ -80,7 +86,7 @@ class ReleaseInfo {
   /// `locus-0.11.4.87-c07d50f.apk` → 0.11.4, build 87 and c07d50f; the older
   /// `locus-0.11.4-c07d50f.apk` has no build.
   static final _name =
-      RegExp(r'^locus-(\d+\.\d+\.\d+)(?:\.(\d+))?-([0-9a-f]{7,40})\.apk$');
+      RegExp(r'^locus-(\d+\.\d+\.\d+)(?:\.(\d+))?-([0-9a-f]{7,40})\.(?:apk|ipa)$');
   String? get apkVersion => _name.firstMatch(apkName ?? '')?.group(1);
 
   /// The CI build number, when the file's name carries one.
@@ -113,7 +119,8 @@ class ReleaseInfo {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
-  factory ReleaseInfo.fromJson(Map<String, dynamic> json) {
+  factory ReleaseInfo.fromJson(Map<String, dynamic> json, {bool? iphone}) {
+    final ext = (iphone ?? Platform.isIOS) ? '.ipa' : '.apk';
     String? apkUrl, apkName, apkSha;
     int? apkSize;
     final assets = json['assets'] as List?;
@@ -121,7 +128,7 @@ class ReleaseInfo {
       for (final a in assets) {
         if (a is Map) {
           final name = (a['name'] as String? ?? '');
-          if (name.toLowerCase().endsWith('.apk')) {
+          if (name.toLowerCase().endsWith(ext)) {
             apkUrl = a['browser_download_url'] as String?;
             apkName = name;
             apkSize = (a['size'] as num?)?.toInt();
@@ -240,7 +247,7 @@ class UpdateService extends ChangeNotifier {
     ];
   }
 
-  /// The newest release that carries an APK, from GitHub's list (newest
+  /// The newest release that carries a build for this phone, from GitHub's list (newest
   /// first). The `/releases/latest` endpoint is not used: it never returns a
   /// pre-release, and the rolling `latest` build is one.
   static ReleaseInfo? pickRelease(List<dynamic> releases) {
@@ -419,6 +426,16 @@ class UpdateService extends ChangeNotifier {
   /// Open the release in the browser, to download and install by hand (also the
   /// way out when Android refuses an install).
   static Future<bool> startDownload(ReleaseInfo release) async {
+    if (Platform.isIOS && release.apkUrl != null) {
+      final ipa = Uri.encodeComponent(release.apkUrl!);
+      for (final store in const ['altstore', 'sidestore']) {
+        try {
+          if (await launchUrl(Uri.parse('$store://install?url=$ipa'))) {
+            return true;
+          }
+        } catch (_) {/* not on this phone */}
+      }
+    }
     try {
       return await launchUrl(
         Uri.parse(release.apkUrl ?? release.htmlUrl),

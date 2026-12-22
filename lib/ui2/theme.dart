@@ -67,6 +67,13 @@ class C {
   static const startDiscEdge = Color(0xFF0B1F2D);
   static const startMap = Color(0xFF1A1F23);
 
+  /// A dark map's lightest ink (its roads); its darkest is [startMap].
+  static const mapInk = Color(0xFF56616B);
+
+  /// Every dark map's water and its parks, on either ground.
+  static const mapWater = Color(0xFF123749);
+  static const mapGreen = Color(0xFF1A312A);
+
   // ── the data palette ── domain hues for charts, aurora, hero glow.
   // Every one clears 4.5:1 as text on card2 and as a fill under dark ink.
   /// The Total sleep hero's aurora (the one aurora left in the app) and the
@@ -132,23 +139,10 @@ class C {
   static const routeHard = Color(0xFF7DD3FC);
   static const routeSlow = Color(0xFF3D9BFF);
 
-  /// The basemap's two ends, which is the whole of the map's styling: every
-  /// tile pixel is mapped onto the line between them by `_themeFilter`.
-  ///
-  /// What makes the map READABLE is the distance between these two, not how
-  /// low either one is. Both ends have been wrong once:
-  ///
-  ///   · ceiling `#4A5568` — OSM's land polygon is near-white and lands on
-  ///     the ceiling, so the whole card became a mid-grey slab.
-  ///   · ceiling `#232B39` — dark enough that land, water and roads all
-  ///     collapsed into each other and the map vanished entirely. On a card
-  ///     with no photo the map IS the content, so that is worse.
-  ///
-  /// This pair keeps the card unmistakably dark while leaving enough range
-  /// between water, land and roads to read as a place. It is also the only
-  /// lever there is on the labels and street names, which are rendered into
-  /// the raster and cannot be asked for separately — they sit near the
-  /// ceiling, so a ceiling this far down leaves them as texture, not type.
+  /// The share card's basemap: its land and its biggest roads. Smaller roads,
+  /// buildings and names sit between or just above the two (vector_tile.dart).
+  /// The card is dark whichever theme drew it. The distance between them is
+  /// what makes the map readable: a ceiling of `#232B39` lost it entirely.
   static const mapFloor = Color(0xFF0A1018);
   static const mapCeil = Color(0xFF44536D);
 
@@ -185,11 +179,6 @@ class C {
   static const refZone3 = Color(0xFF59B896);
   static const refZone4 = Color(0xFFFBAC5D);
   static const refZone5 = Color(0xFFFF6422);
-
-  /// A route on the natural (light) map: one bold orange line, as the
-  /// reference's (2026-12-03), and the land colour under tiles still loading.
-  static const routeLine = Color(0xFFFC5A1E);
-  static const mapLand = Color(0xFFF4F2EE);
 
   // Stress Monitor: the three levels, and the warm stop the line and gauge pass
   // through between green and orange.
@@ -1156,6 +1145,58 @@ class F {
   /// everything else as it was.
   static TextStyle num(TextStyle style) =>
       style.copyWith(fontFamily: _n, fontFamilyFallback: _nb);
+}
+
+/// ── THE LIVE SCREEN ── read off its reference (480 px = 393 pt, so 1 pt =
+/// 1.22 px): the blue header, the three pages, the paused bar, the dialog.
+class LVA {
+  LVA._();
+
+  /// The strain ring: its arc from the top round to its end, and its track.
+  static const arcA = Color(0xFF122B5B);
+  static const arcB = Color(0xFF0263AC);
+  static const track = Color(0x14FFFFFF);
+
+  /// The heart-rate page's wide halo behind the black disc.
+  static const halo = Color(0x33101619);
+
+  /// Labels, stat icons and the names of the other pages.
+  static const soft = Color(0xFF969C9F);
+  static const icon = Color(0xFF606467);
+  static const rule = Color(0xFF32383B);
+
+  /// The disc behind the heart rate, and the paused header's resume bar.
+  static const black = Color(0xFF000000);
+
+  /// The header under the status bar, and its two buttons when paused.
+  static const headH = 81.0;
+  static const headButton = Color(0x2EFFFFFF);
+  static const statH = 97.0;
+  static const barH = 6.0;
+  static const knob = 14.0;
+  static const line = 2.0;
+  static const statIcon = 28.0;
+
+  static final clock = F.num(F.head).copyWith(
+      fontSize: 21, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: .3);
+  static final action = F.body.copyWith(
+      fontSize: 15, height: 1.2, fontWeight: FontWeight.w600);
+  static final title = F.caps.copyWith(
+      fontSize: 14.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static final sub = F.caps.copyWith(
+      fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static final hero = F.n64.copyWith(fontSize: 76, fontWeight: FontWeight.w700);
+  static final zone =
+      F.num(F.head).copyWith(fontSize: 17.5, fontWeight: FontWeight.w700);
+  static final zoneTick = F.num(F.over).copyWith(
+      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .1);
+  static final label = F.caps.copyWith(
+      fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1);
+  static final value = F.n34.copyWith(fontSize: 37, fontWeight: FontWeight.w700);
+  static final unit = F.num(F.head).copyWith(
+      fontSize: 19, height: 1, fontWeight: FontWeight.w700);
+  static final nav = F.body.copyWith(
+      fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w500);
 }
 
 /// ── THE DIAL DETAIL SCREENS ── (Sleep, Recovery, Behavior Insights)
