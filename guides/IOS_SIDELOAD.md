@@ -3,7 +3,7 @@
 Every [release](https://github.com/pwpp08/Locus/releases/tag/latest) has a file
 ending in `.ipa` beside the Android APK. It is free. Apple does not let an iPhone
 install it by itself, so a small tool does it for you. You need iOS 15 or newer
-(home-screen widgets need iOS 17).
+(home-screen widgets and the live workout in the Dynamic Island need iOS 17).
 
 Which tool depends on your iOS version (Settings, General, About):
 
@@ -42,7 +42,7 @@ Download the `.ipa` and open it in the tool.
 ## What is different in a copy installed this way
 
 - **Apple Health.** SideStore and AltStore leave the Health permission out when they
-  sign an app, so Locus cannot read or write Apple Health there and says so. Bands,
+  sign an app, so Locus leaves out everything that needs Apple Health there. Bands,
   rings and watches over Bluetooth do not need it. TrollStore keeps the permission.
 - **App blocker.** It uses Apple's Screen Time, which needs a paid developer account.
   Without one Locus hides it.
