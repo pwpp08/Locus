@@ -67,6 +67,9 @@ class C {
   static const startDiscEdge = Color(0xFF0B1F2D);
   static const startMap = Color(0xFF1A1F23);
 
+  /// A dark map's lightest ink (its roads); its darkest is [startMap].
+  static const mapInk = Color(0xFF4A535B);
+
   // ── the data palette ── domain hues for charts, aurora, hero glow.
   // Every one clears 4.5:1 as text on card2 and as a fill under dark ink.
   /// The Total sleep hero's aurora (the one aurora left in the app) and the
@@ -185,11 +188,6 @@ class C {
   static const refZone3 = Color(0xFF59B896);
   static const refZone4 = Color(0xFFFBAC5D);
   static const refZone5 = Color(0xFFFF6422);
-
-  /// A route on the natural (light) map: one bold orange line, as the
-  /// reference's (2026-12-03), and the land colour under tiles still loading.
-  static const routeLine = Color(0xFFFC5A1E);
-  static const mapLand = Color(0xFFF4F2EE);
 
   // Stress Monitor: the three levels, and the warm stop the line and gauge pass
   // through between green and orange.

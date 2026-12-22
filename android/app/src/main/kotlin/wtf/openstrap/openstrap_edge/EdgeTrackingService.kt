@@ -93,16 +93,40 @@ class EdgeTrackingService : Service() {
             if (location != null) intent.putExtra(EXTRA_LOCATION, location)
             ContextCompat.startForegroundService(context, intent)
         }
+
+        private var instance: EdgeTrackingService? = null
+
+        /** The id the service is in the foreground under; 0 while it is not. */
+        @Volatile
+        private var shownId = 0
+
+        /**
+         * Puts the right notification up for right now: the live workout's
+         * card while one runs, the keep-alive line otherwise. The two have
+         * ids of their own, and moving the service to the other id is what
+         * takes the first one down: Android removes a foreground service's
+         * old notification itself. Posting one over the other on a shared id
+         * is only an update, which the system may drop or keep back, and it
+         * left a finished workout's card in the shade. False when no service
+         * runs, or when it may not be moved now.
+         */
+        fun showCurrent(): Boolean = instance?.foreground() ?: false
+
+        /** Whether the service already stands on the live workout's card. */
+        fun standsOnCard(): Boolean = running && shownId == LiveActivityNotifier.CARD_ID
     }
 
     override fun onCreate() {
         super.onCreate()
         running = true
+        instance = this
         createChannel()
     }
 
     override fun onDestroy() {
         running = false
+        instance = null
+        shownId = 0
         // The latch is per-process and per-service-lifetime; a fresh service
         // must not inherit a stale "route session live" claim.
         locationSessionActive = false
@@ -110,52 +134,14 @@ class EdgeTrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // A live workout's card stands in for the keep-alive line while it runs
-        // (see LiveActivityNotifier), so a restart mid-session keeps showing it.
-        val notif = LiveActivityNotifier.current(this) ?: baseNotification(this)
         // Tri-state (see [locationSessionActive]): only an intent that actually
         // carries the extra may change the mode. A bare start() from CDM /
         // KeepAliveWorker / boot inherits the live session's type instead of
         // downgrading it.
-        val withLocation = if (intent?.hasExtra(EXTRA_LOCATION) == true) {
-            intent.getBooleanExtra(EXTRA_LOCATION, false).also {
-                locationSessionActive = it
-            }
-        } else {
-            locationSessionActive
+        if (intent?.hasExtra(EXTRA_LOCATION) == true) {
+            locationSessionActive = intent.getBooleanExtra(EXTRA_LOCATION, false)
         }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-                if (withLocation) {
-                    // Route workout live: also claim the location FGS type so GPS
-                    // fixes keep flowing while the screen is off. The manifest
-                    // declares connectedDevice|location and the run starts in the
-                    // foreground with while-in-use permission granted.
-                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                }
-                try {
-                    startForeground(NOTIF_ID, notif, type)
-                } catch (e: Exception) {
-                    if (withLocation) {
-                        // Location type can be refused (permission revoked mid-run,
-                        // FGS-while-in-use restrictions) — fall back to the plain
-                        // connectedDevice keep-alive rather than losing the BLE link.
-                        Log.w(TAG, "startForeground with location failed, retrying without: $e")
-                        startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-                    } else {
-                        throw e
-                    }
-                }
-            } else {
-                startForeground(NOTIF_ID, notif)
-            }
-        } catch (e: Exception) {
-            // Defensive: a background start without an FGS exemption can throw on
-            // API 31+. The watchdog/CDM/boot paths all carry exemptions, but never
-            // crash the process over a keep-alive notification.
-            Log.w(TAG, "startForeground failed: $e")
-        }
+        foreground()
         // AFTER startForeground, so the 5 s foreground-service deadline is met
         // before any heavier work runs on the main thread:
         //
@@ -176,6 +162,49 @@ class EdgeTrackingService : Service() {
         // STICKY: recreate after an OS kill so the headless engine reconnects the
         // band without waiting for the user to reopen the app.
         return START_STICKY
+    }
+
+    /** startForeground with whichever notification belongs up now. */
+    private fun foreground(): Boolean {
+        val card = LiveActivityNotifier.current(this)
+        val notif = card ?: baseNotification(this)
+        val id = if (card != null) LiveActivityNotifier.CARD_ID else NOTIF_ID
+        val withLocation = locationSessionActive
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                if (withLocation) {
+                    // Route workout live: also claim the location FGS type so GPS
+                    // fixes keep flowing while the screen is off. The manifest
+                    // declares connectedDevice|location and the run starts in the
+                    // foreground with while-in-use permission granted.
+                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                }
+                try {
+                    startForeground(id, notif, type)
+                } catch (e: Exception) {
+                    if (withLocation) {
+                        // Location type can be refused (permission revoked mid-run,
+                        // FGS-while-in-use restrictions) — fall back to the plain
+                        // connectedDevice keep-alive rather than losing the BLE link.
+                        Log.w(TAG, "startForeground with location failed, retrying without: $e")
+                        startForeground(id, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+                    } else {
+                        throw e
+                    }
+                }
+            } else {
+                startForeground(id, notif)
+            }
+        } catch (e: Exception) {
+            // Defensive: a background start without an FGS exemption can throw on
+            // API 31+. The watchdog/CDM/boot paths all carry exemptions, but never
+            // crash the process over a keep-alive notification.
+            Log.w(TAG, "startForeground failed: $e")
+            return false
+        }
+        shownId = id
+        return true
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

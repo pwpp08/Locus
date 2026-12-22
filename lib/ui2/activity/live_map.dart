@@ -1,24 +1,21 @@
 // live_map.dart — the map behind a session: the start screen (where you
-// are), the live MAP tab (the route so far and where you are now). A light,
-// natural map (tiles.dart, MapStyle.natural) under one bold orange line, as
-// the person's reference (2026-12-03); the drawn line on the card's own
-// ground when tiles may not be fetched or do not arrive, so offline still
-// shows the shape.
+// are), the live MAP tab (the route so far and where you are now). A dark map
+// (tiles.dart) under one bold blue line and a white-ringed blue dot, as the
+// person's start screen reference (2026-12-21) and the finished route's card.
+//
+// The line is painted by us, over whatever ground there is, so it is on
+// screen from the second fix with or without a connection. A native map view
+// stood here before and drew the line only once its style had downloaded:
+// started offline, it was a black rectangle for the whole walk.
 
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 import '../theme.dart';
 import 'tiles.dart';
-
-/// The vector map's look: OpenFreeMap's Liberty style — free, no account and
-/// no key, drawn on the phone so it is sharp at any zoom. The tiles still say
-/// roughly where you are, so [mapTilesAllowed] gates it like the raster one.
-const kVectorMapStyle = 'https://tiles.openfreemap.org/styles/liberty';
 
 class LiveMap extends StatefulWidget {
   /// The route so far, oldest first.
@@ -37,16 +34,11 @@ class LiveMap extends StatefulWidget {
       {super.key,
       this.route = const [],
       this.here,
-      this.ink = C.routeLine,
+      this.ink = C.dialStrain,
       this.pad = .18});
 
   /// Widget tests have no network and must not leave a fetch timer behind.
   static bool fetch = !Platform.environment.containsKey('FLUTTER_TEST');
-
-  /// The phone draws a vector map (MapLibre); elsewhere, and in tests, the
-  /// fetched raster picture below.
-  static bool get vector =>
-      fetch && (Platform.isAndroid || Platform.isIOS) && mapTilesAllowed;
 
   @override
   State<LiveMap> createState() => _LiveMapState();
@@ -58,6 +50,9 @@ class _LiveMapState extends State<LiveMap> {
   bool _busy = false;
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Picture pixels to a point: streets stay crisp, their names readable.
+  static const _sharp = 2.0;
+
   (double, double)? get _here =>
       widget.here ?? (widget.route.isEmpty ? null : widget.route.last);
 
@@ -68,7 +63,8 @@ class _LiveMapState extends State<LiveMap> {
   }
 
   /// Refetch when there is no map, the box changed, or where the person is
-  /// has walked off the middle of it — at most every 30 s.
+  /// has walked off the middle of it: at most every 30 s, and a fetch that
+  /// failed (no connection) is tried again after 10.
   /// ponytail: one still mosaic refetched whole, not a tiled pannable map.
   void _maybeFetch(Size size) {
     if (_busy || !LiveMap.fetch || !mapTilesAllowed) return;
@@ -83,7 +79,7 @@ class _LiveMapState extends State<LiveMap> {
       need = !inset.contains(o);
     }
     if (!need) return;
-    if (m != null && DateTime.now().difference(_at).inSeconds < 30) return;
+    if (DateTime.now().difference(_at).inSeconds < (m == null ? 10 : 30)) return;
     _busy = true;
     _at = DateTime.now();
     final pts = widget.route.isEmpty ? [h] : widget.route;
@@ -98,14 +94,12 @@ class _LiveMapState extends State<LiveMap> {
     final cy = (lo.$1 + hi.$1) / 2, cx = (lo.$2 + hi.$2) / 2;
     final dy = math.max(span, hi.$1 - lo.$1) / 2;
     final dx = math.max(span, hi.$2 - lo.$2) / 2;
-    final p = P.of(context);
     unawaited(buildRouteMosaic([(cy - dy, cx - dx), (cy + dy, cx + dx)],
-            width: size.width.round(),
-            height: size.height.round(),
-            bg: C.char,
-            ink: p.ink3,
-            pad: widget.pad,
-            style: MapStyle.natural)
+            width: (size.width * _sharp).round(),
+            height: (size.height * _sharp).round(),
+            bg: C.startMap,
+            ink: C.mapInk,
+            pad: widget.pad)
         .then((got) {
       _busy = false;
       if (!mounted) {
@@ -114,18 +108,17 @@ class _LiveMapState extends State<LiveMap> {
       }
       if (got == null) return;
       setState(() {
-        _m?.dispose();
+        final old = _m;
         _m = got;
         _for = size;
+        // Still in the frame on screen: let that go first.
+        WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
       });
     }));
   }
 
   @override
   Widget build(BuildContext c) {
-    if (LiveMap.vector && _here != null) {
-      return _VectorMap(route: widget.route, here: _here!, ink: widget.ink);
-    }
     return LayoutBuilder(builder: (_, box) {
       final size = box.biggest;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -139,18 +132,15 @@ class _LiveMapState extends State<LiveMap> {
             route: widget.route,
             here: _here,
             ink: widget.ink,
-            ground: Color.alphaBlend(C.white.withValues(alpha: .04), C.char),
+            ground: C.startMap,
           ),
         ),
         if (m != null)
           Positioned(
             right: S.x2,
             bottom: S.x1,
-            child: Text(mapAttribution(m.style),
-                style: F.over.copyWith(
-                    color: m.style == MapStyle.natural
-                        ? C.char.withValues(alpha: .55)
-                        : C.white.withValues(alpha: .45))),
+            child: Text(kOsmAttribution,
+                style: F.over.copyWith(color: C.white.withValues(alpha: .45))),
           ),
       ]);
     });
@@ -162,13 +152,15 @@ class _MapPainter extends CustomPainter {
   final List<(double, double)> route;
   final (double, double)? here;
   final Color ink, ground;
+  final int length;
 
   _MapPainter(
       {this.mosaic,
       required this.route,
       this.here,
       required this.ink,
-      required this.ground});
+      required this.ground})
+      : length = route.length;
 
   @override
   void paint(Canvas cv, Size s) {
@@ -178,9 +170,10 @@ class _MapPainter extends CustomPainter {
       cv.drawImageRect(
           m.image,
           Rect.fromLTWH(0, 0, m.image.width.toDouble(), m.image.height.toDouble()),
-          Rect.fromLTWH(0, 0, m.width, m.height),
+          Offset.zero & s,
           Paint()..filterQuality = FilterQuality.medium);
-      at = (g) => m.project!(g.$1, g.$2);
+      final kx = s.width / m.width, ky = s.height / m.height;
+      at = (g) => m.project!(g.$1, g.$2).scale(kx, ky);
     } else {
       cv.drawRect(Offset.zero & s, Paint()..color = ground);
       // No tiles: the route framed on its own, north up, one scale both ways.
@@ -218,125 +211,16 @@ class _MapPainter extends CustomPainter {
     final h = here;
     if (h != null) {
       final o = at(h);
-      cv.drawCircle(o, 16, Paint()..color = ink.withValues(alpha: .22));
-      cv.drawCircle(o, 8, Paint()..color = C.white);
-      cv.drawCircle(o, 5.5, Paint()..color = ink);
+      cv.drawCircle(o, 18, Paint()..color = ink.withValues(alpha: .22));
+      cv.drawCircle(o, 10, Paint()..color = C.white);
+      cv.drawCircle(o, 7, Paint()..color = ink);
     }
   }
 
   @override
   bool shouldRepaint(covariant _MapPainter o) =>
-      o.mosaic != mosaic || o.route != route || o.here != here || o.ink != ink;
-}
-
-
-/// The route and where you are on a vector map: one bold line, a dot, the
-/// camera framing both. Still, like the picture it replaces: no panning, so a
-/// sheet dragged over it is never taken for a map gesture.
-class _VectorMap extends StatefulWidget {
-  final List<(double, double)> route;
-  final (double, double) here;
-  final Color ink;
-  const _VectorMap({required this.route, required this.here, required this.ink});
-
-  @override
-  State<_VectorMap> createState() => _VectorMapState();
-}
-
-class _VectorMapState extends State<_VectorMap> {
-  ml.MapLibreMapController? _c;
-  ml.Line? _line;
-  ml.Circle? _dot;
-  bool _ready = false;
-  DateTime _framed = DateTime.fromMillisecondsSinceEpoch(0);
-
-  static String _hex(Color c) =>
-      '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
-
-  ml.LatLng _ll((double, double) g) => ml.LatLng(g.$1, g.$2);
-
-  @override
-  void didUpdateWidget(_VectorMap old) {
-    super.didUpdateWidget(old);
-    if (old.route.length != widget.route.length || old.here != widget.here) {
-      unawaited(_draw());
-    }
-  }
-
-  Future<void> _draw() async {
-    final c = _c;
-    if (c == null || !_ready) return;
-    try {
-      final r = widget.route;
-      if (r.length > 1) {
-        final opts = ml.LineOptions(
-          geometry: [for (final g in r) _ll(g)],
-          lineColor: _hex(widget.ink),
-          lineWidth: 5,
-          lineJoin: 'round',
-        );
-        if (_line == null) {
-          _line = await c.addLine(opts);
-        } else {
-          await c.updateLine(_line!, opts);
-        }
-      }
-      final dot = ml.CircleOptions(
-        geometry: _ll(widget.here),
-        circleRadius: 7,
-        circleColor: _hex(widget.ink),
-        circleStrokeWidth: 3,
-        circleStrokeColor: '#ffffff',
-      );
-      if (_dot == null) {
-        _dot = await c.addCircle(dot);
-      } else {
-        await c.updateCircle(_dot!, dot);
-      }
-      // Re-frame at most every 10 s, so the map does not jitter per fix.
-      if (DateTime.now().difference(_framed).inSeconds >= 10) {
-        _framed = DateTime.now();
-        await _frame(c);
-      }
-    } catch (_) {/* a map that cannot draw keeps its last picture */}
-  }
-
-  Future<void> _frame(ml.MapLibreMapController c) async {
-    final pts = [...widget.route, widget.here];
-    var lo = pts.first, hi = pts.first;
-    for (final p in pts) {
-      lo = (math.min(lo.$1, p.$1), math.min(lo.$2, p.$2));
-      hi = (math.max(hi.$1, p.$1), math.max(hi.$2, p.$2));
-    }
-    if (hi.$1 - lo.$1 < .002 && hi.$2 - lo.$2 < .002) {
-      await c.moveCamera(ml.CameraUpdate.newLatLngZoom(_ll(widget.here), 15.5));
-      return;
-    }
-    await c.moveCamera(ml.CameraUpdate.newLatLngBounds(
-      ml.LatLngBounds(southwest: _ll(lo), northeast: _ll(hi)),
-      left: 48, top: 48, right: 48, bottom: 48,
-    ));
-  }
-
-  @override
-  Widget build(BuildContext c) {
-    return ml.MapLibreMap(
-      styleString: kVectorMapStyle,
-      initialCameraPosition:
-          ml.CameraPosition(target: _ll(widget.here), zoom: 15.5),
-      onMapCreated: (ctl) => _c = ctl,
-      onStyleLoadedCallback: () {
-        _ready = true;
-        unawaited(_draw());
-      },
-      rotateGesturesEnabled: false,
-      scrollGesturesEnabled: false,
-      zoomGesturesEnabled: false,
-      tiltGesturesEnabled: false,
-      doubleClickZoomEnabled: false,
-      compassEnabled: false,
-      logoEnabled: false,
-      attributionButtonPosition: ml.AttributionButtonPosition.bottomRight,
-    );
-  }
+      o.mosaic != mosaic ||
+      // The tracker grows one list in place, so its length says it moved.
+      o.length != length ||
+      o.route != route || o.here != here || o.ink != ink;
 }

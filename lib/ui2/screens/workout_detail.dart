@@ -2543,8 +2543,8 @@ class _RouteCardState extends State<_RouteCard> {
                     w,
                     _mapH,
                     MediaQuery.devicePixelRatioOf(c),
-                    ground,
-                    p.ink,
+                    C.startMap,
+                    C.mapInk,
                   );
                 }
                 return Stack(
@@ -2562,6 +2562,7 @@ class _RouteCardState extends State<_RouteCard> {
                               mosaic: _mosaic,
                               ground: ground,
                               line: C.dialStrain,
+                              view: _view,
                             ),
                             child: const SizedBox.expand(),
                           ),
@@ -2581,51 +2582,50 @@ class _RouteCardState extends State<_RouteCard> {
                       ),
                     ),
                     Positioned(
-                      right: S.x5,
-                      top: S.x5,
+                      right: S.x3,
+                      top: S.x3,
                       child: Pressable(
                         onTap: widget.onShare,
                         semanticLabel: 'Share',
                         child: Container(
-                          width: S.x12 + S.x1,
-                          height: S.x12 + S.x1,
+                          width: S.x8 + S.x1,
+                          height: S.x8 + S.x1,
                           decoration: BoxDecoration(
                             color: C.char,
                             borderRadius: R.rMd,
                           ),
                           child: const Icon(
                             LucideIcons.share2,
-                            size: I.lg,
+                            size: I.sm,
                             color: C.white,
                           ),
                         ),
                       ),
                     ),
+                    // Two small squares, each inside a full-size hit box.
                     Positioned(
-                      right: S.x4,
-                      bottom: S.x5,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: C.cream.withValues(alpha: .85),
-                          borderRadius: R.rSm,
-                        ),
-                        child: Column(
-                          children: [
-                            for (final (icon, by, name) in [
-                              (LucideIcons.plus, 1.6, 'Zoom in'),
-                              (LucideIcons.minus, 1 / 1.6, 'Zoom out'),
-                            ])
-                              Pressable(
-                                onTap: () => _zoom(by),
-                                semanticLabel: name,
-                                child: SizedBox(
-                                  width: S.tap + S.x2,
-                                  height: S.tap + S.x2,
-                                  child: Icon(icon, size: I.xl, color: C.n500),
+                      right: S.x3,
+                      bottom: S.x3,
+                      child: Column(
+                        children: [
+                          for (final (icon, by, name) in [
+                            (LucideIcons.plus, 1.6, 'Zoom in'),
+                            (LucideIcons.minus, 1 / 1.6, 'Zoom out'),
+                          ])
+                            Pressable(
+                              onTap: () => _zoom(by),
+                              semanticLabel: name,
+                              child: Container(
+                                width: S.x8 + S.x1,
+                                height: S.x8 + S.x1,
+                                decoration: const BoxDecoration(
+                                  color: C.char,
+                                  borderRadius: R.rMd,
                                 ),
+                                child: Icon(icon, size: I.sm, color: C.white),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                     ),
                     if (_mosaic != null)
@@ -2748,15 +2748,21 @@ class _RoutePaint extends CustomPainter {
   final List<RoutePoint> points;
   final RouteMosaic? mosaic;
   final Color ground, line;
+
+  /// The card's zoom. The line and the two marks are drawn against it, so
+  /// they keep one size on screen while the map under them grows.
+  final TransformationController view;
   _RoutePaint({
     required this.points,
     required this.mosaic,
     required this.ground,
     required this.line,
-  });
+    required this.view,
+  }) : super(repaint: view);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final zoom = view.value.getMaxScaleOnAxis();
     final m = mosaic;
     List<Offset> path;
     if (m != null) {
@@ -2782,12 +2788,12 @@ class _RoutePaint extends CustomPainter {
       Paint()
         ..color = line
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
+        ..strokeWidth = 4 / zoom
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
     // The start: a dark disc ringed in white. The finish: a chequered disc.
-    const r = S.x4 + S.half;
+    final r = 9 / zoom, ring = 2 / zoom;
     canvas.drawCircle(path.first, r, Paint()..color = C.char);
     canvas.drawCircle(
       path.first,
@@ -2795,13 +2801,13 @@ class _RoutePaint extends CustomPainter {
       Paint()
         ..color = C.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
+        ..strokeWidth = ring,
     );
     final f = path.last;
     canvas.drawCircle(f, r, Paint()..color = C.white);
     canvas.save();
-    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: f, radius: r - 3)));
-    const sq = 4.0;
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: f, radius: r - ring)));
+    final sq = r / 3;
     for (var i = -5; i < 5; i++) {
       for (var j = -5; j < 5; j++) {
         if ((i + j).isEven) {
