@@ -24,4 +24,8 @@ void main() {
     onLabel('pace_of_aging', [0.9, 1.1], line: true); // was 0.25, 0.75…
     onLabel('resp_rate', [12.0, 12.1], line: true);
   });
+
+  test('a shortfall under an hour keeps its minus', () {
+    expect(trendTickText(trendMetricOf('hvn_hours')!, -30), '−0:30');
+  });
 }

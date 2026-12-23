@@ -2586,10 +2586,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   }) => trendAxis(m, vs, line: line);
 
   static String _tickText(TrendMetric m, double t) {
-    if (m.fmt == TrendFmt.hmm) {
-      final h = t ~/ 60, mi = (t.abs() % 60).round();
-      return '$h:${mi.toString().padLeft(2, '0')}';
-    }
+    if (m.fmt == TrendFmt.hmm) return hMm(t.round());
     if (m.fmt == TrendFmt.decimal1 && t % 1 != 0) return t.toStringAsFixed(1);
     // Whole figures with their thousands marked, as the reference's axis.
     return thousands(t.round());
