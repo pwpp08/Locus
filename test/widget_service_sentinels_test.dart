@@ -142,6 +142,21 @@ void main() {
       expect(written['sleep_need_min'], 462);
     });
 
+    // The widget's sleep dial reads `coach.performance`, which `getToday` never
+    // carried: the Sleep and Dials faces said "No score" on a night Home scored.
+    test('the night\'s sleep score reaches the widget', () async {
+      final db = await LocalDb.instance;
+      await db.delete('metric_series');
+      await db.insert('metric_series',
+          {'date': todayLabel(), 'key': 'sleep_performance', 'value': 83.6});
+
+      await WidgetService.push(TodayData.fromJson(await repo.getToday()));
+      expect(written['sleep_pct'], 84);
+      final face = jsonDecode(written['face_data'] as String) as Map;
+      expect((face['sleep'] as Map)['value'], '84');
+      expect((face['sleep'] as Map)['suffix'], '%');
+    });
+
     test('today hrv and sleeping-hr baselines leave tonight out, like the day '
         'screens', () async {
       final db = await LocalDb.instance;

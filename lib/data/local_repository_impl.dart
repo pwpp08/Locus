@@ -419,6 +419,15 @@ class LocalRepositoryImpl extends LocalRepository {
         ? const <String, dynamic>{}
         : (_sub(sleepBundle, 'clinical') ?? const <String, dynamic>{});
     final cd = await _crossDay();
+    // The night's sleep score, for the widget's sleep dial (Home reads the same
+    // series). Only today's own night, never one the cross-day bundle lags on.
+    final sleepPerf = overnightState != 'ready'
+        ? null
+        : [
+            for (final r in await LocalDb.metricSeries('sleep_performance'))
+              if (r['date'] == todayDay) r['value'],
+          ].lastOrNull;
+    final coach = coachToday(cd);
 
     final rhrEnv = clinical['resting_hr'] is Map
         ? (clinical['resting_hr'] as Map).cast<String, dynamic>()
@@ -636,7 +645,14 @@ class LocalRepositoryImpl extends LocalRepository {
       'anomaly': cd?['anomaly'],
       // Today's strain target, in the shape CoachData reads. Absent until
       // `strainTarget` has a recovery value, which the surfaces already handle.
-      'coach': coachToday(cd),
+      'coach': sleepPerf == null
+          ? coach
+          : {
+              ...?coach,
+              'performance': {
+                'value': {'pct': sleepPerf},
+              },
+            },
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
