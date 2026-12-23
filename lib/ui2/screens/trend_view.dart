@@ -4346,7 +4346,15 @@ const List<double> _minuteSteps = [15, 30, 45, 60, 120, 180, 240, 360, 480, 720,
   }
   // The reference's axes read in four or five spans, never more.
   final maxIntervals = line ? 7 : 5;
-  final steps = m.fmt == TrendFmt.hmm ? _minuteSteps : _niceSteps;
+  // Only steps the label can say (_tickText): a 2.5 step on a whole figure
+  // labels 47.5 as 48, and 0.25 on one decimal labels it 0.3.
+  final unit = m.fmt == TrendFmt.decimal1 ? .1 : 1.0;
+  final steps = m.fmt == TrendFmt.hmm
+      ? _minuteSteps
+      : [
+          for (final s in _niceSteps)
+            if ((s / unit - (s / unit).round()).abs() < 1e-9) s,
+        ];
   var step = steps.last;
   for (final c in steps) {
     final n = (hi / c - 1e-9).ceil() - (lo / c + 1e-9).floor();
