@@ -576,12 +576,14 @@ class WidgetService {
   /// over the network — it renders whatever we last wrote here. Call from the
   /// device-state hook, but only when pct/charging actually changed (the hook
   /// fires ~1 Hz on live HR; reloading the widget every tick is wasteful).
-  /// Sentinel: pct -1 = never seen the band. [name] is the strap's advertising
-  /// name (the widget falls back to "Strap" when empty/null).
+  /// Sentinel: pct -1 = never seen the band. A null [pct] (not read yet on this
+  /// launch) writes nothing, so the last known level stays. [name] is the
+  /// strap's advertising name (the widget falls back to "Band" when empty).
   static Future<void> pushBattery(int? pct, bool? charging, String? name) async {
+    if (pct == null) return;
     try {
       await init();
-      await HomeWidget.saveWidgetData<int>('batt_pct', pct ?? -1);
+      await HomeWidget.saveWidgetData<int>('batt_pct', pct);
       await HomeWidget.saveWidgetData<bool>('batt_charging', charging ?? false);
       await HomeWidget.saveWidgetData<String>('batt_name', name ?? '');
       await HomeWidget.saveWidgetData<int>(

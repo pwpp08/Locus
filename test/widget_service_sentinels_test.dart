@@ -322,6 +322,14 @@ void main() {
       expect(iosConfigCalls, contains('syncWatch'));
     });
 
+    // A fresh process reports the strap before its battery has been read.
+    test('an unread battery leaves the last known level alone', () async {
+      await WidgetService.pushBattery(80, false, 'Strap');
+      await WidgetService.pushBattery(null, null, null);
+      expect(written['batt_pct'], 80);
+      expect(written['batt_name'], 'Strap');
+    });
+
     test('clear syncs the watch', () async {
       await WidgetService.clear();
       expect(iosConfigCalls, contains('syncWatch'));
