@@ -1177,12 +1177,15 @@ class TrendLoader {
         final on = w['onset_ts'], off = w['wake_ts'];
         if (on is! num || off is! num || off <= on) continue;
         final a = DateTime.fromMillisecondsSinceEpoch(on.toInt() * 1000);
+        final b = DateTime.fromMillisecondsSinceEpoch(off.toInt() * 1000);
         final bed = ((a.hour * 60 + a.minute) - 720) % 1440;
-        out[dayLabelOf(
-          DateTime.fromMillisecondsSinceEpoch(off.toInt() * 1000),
-        )] = (
+        out[dayLabelOf(b)] = (
           bed: bed.toDouble(),
-          wake: bed + (off - on) / 60,
+          // Where the clock said, on a night the clocks changed too.
+          wake:
+              bed +
+              (off - on) / 60 +
+              (b.timeZoneOffset - a.timeZoneOffset).inMinutes,
         );
       }
       return out;
