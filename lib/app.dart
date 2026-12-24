@@ -119,7 +119,14 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // the chance to read it. No-op unless a key is known to exist and is
       // currently unreadable.
       unawaited(context.read<CoachConfig>().refreshKeyOnResume());
-      app.maybeFinishFromLiveActivity();
+      // With no workout running, a workout card still up is a leftover: take
+      // it down whenever the app comes back, not only when the card is tapped.
+      unawaited(app
+          .maybeFinishFromLiveActivity()
+          .then((_) => app.liveReconciled)
+          .then((_) async {
+        if (app.activeWorkout == null) await LiveActivity.end();
+      }));
       unawaited(app.maybeStopBreathingFromLiveActivity());
       unawaited(app.alarmManager.reloadFromStore());
       app.alarmManager.refreshSystemAlarm();
