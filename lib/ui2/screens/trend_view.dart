@@ -2693,6 +2693,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     // The headline: an average, or a total for a weekly metric.
     double? avg, prev, lineAvg;
     var leavesOutToday = false;
+    // Under a week's total: how much of the week it stands on.
+    String? totalNote;
     if (!isDay) {
       final skipped = trendAverage(
         trendBars(m, daily, _range, end, firstDay: _firstDay, skip: _today),
@@ -2701,6 +2703,27 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       if (m.weekly) {
         avg = _weeklyTotal(m, daily, end);
         prev = _weeklyTotal(m, daily, shiftDay(end, -_win));
+        if (_range == TrendRange.week && avg != null) {
+          int days(String last) =>
+              trendBars(m, daily, _range, last, firstDay: _firstDay)
+                  .where((b) => b.v != null)
+                  .length;
+          final now = days(end), before = days(shiftDay(end, -_win));
+          final today = _back == 0 ? 'Today is still counting.' : null;
+          // Two totals only compare when both weeks are whole; a week with
+          // days missing reads lower for no other reason.
+          if (now < 7 || (prev != null && before < 7)) {
+            totalNote = [
+              'Data on $now of 7 days'
+                  '${prev != null && before < 7 ? ', and $before of 7 the week before' : ''}'
+                  ', so the weeks are not compared.',
+              ?today,
+            ].join(' ');
+            prev = null;
+          } else {
+            totalNote = today;
+          }
+        }
       } else {
         prev = trendAverage(
           trendBars(
@@ -3085,7 +3108,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   )
                 else
                   _Bleed(child: _chartFor(m, bars, layerBars, lineAvg, band, l)),
-                if (leavesOutToday) ...[
+                if (leavesOutToday || totalNote != null) ...[
                   const SizedBox(height: S.x4),
                   Row(
                     children: [
@@ -3093,7 +3116,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                       const SizedBox(width: S.x3),
                       Expanded(
                         child: Text(
-                          'Average does not include today (${_shortDate(_today, l)})',
+                          totalNote ??
+                              'Average does not include today (${_shortDate(_today, l)})',
                           style: F.trendNote.copyWith(color: p.ink3),
                         ),
                       ),
