@@ -8,6 +8,7 @@
 // so they work with the app closed.
 
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -237,10 +238,17 @@ void listenForAlarmActions() {
 }
 
 /// True when the main isolate took the button. False when there is none (or
-/// its port outlived it), and the caller handles the button itself.
+/// its port outlived it), and the caller handles the button itself. [boot] is
+/// how long to give a main isolate that is still starting to show up.
 Future<bool> forwardAlarmAction(NotificationResponse r,
-    {Duration timeout = const Duration(seconds: 5)}) async {
-  final to = IsolateNameServer.lookupPortByName(_kActionPort);
+    {Duration timeout = const Duration(seconds: 5),
+    Duration boot = Duration.zero}) async {
+  var to = IsolateNameServer.lookupPortByName(_kActionPort);
+  for (final started = Stopwatch()..start();
+      to == null && started.elapsed < boot;) {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    to = IsolateNameServer.lookupPortByName(_kActionPort);
+  }
   if (to == null) return false;
   final reply = ReceivePort();
   try {
@@ -295,6 +303,15 @@ Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
 @pragma('vm:entry-point')
 Future<void> alarmHeadsUpBackground(NotificationResponse r) async {
   DartPluginRegistrant.ensureInitialized();
+  // On an iPhone this is a second engine in the app's own process: the app
+  // isolate starts with it and owns the band. Band ownership is kept per
+  // isolate, so a sync from here would be a second one beside the app's.
+  if (Platform.isIOS) {
+    if (!await forwardAlarmAction(r, boot: const Duration(seconds: 15))) {
+      await handleAlarmHeadsUpAction(r);
+    }
+    return;
+  }
   if (await forwardAlarmAction(r)) return;
   // No live manager here: the band is re-armed by a headless sync pass, which
   // reads the stored list. It skips itself when the foreground owns the band.
