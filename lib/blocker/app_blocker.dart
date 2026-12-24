@@ -26,7 +26,8 @@ enum BlockGoal { steps, strain }
 const int kBlockPassesPerDay = 3;
 const int kBlockPassMinutes = 5;
 
-/// Recovery assumed for the strain target before today's is known.
+/// Recovery the strain target is drawn from before today's is known, so an
+/// unscored day (the first nights, a band left off) can still be met.
 const double kBlockFallbackRecovery = 50;
 
 /// Where today stands against the chosen goal.
@@ -35,7 +36,13 @@ class BlockProgress {
   final BlockGoal goal;
   final double now;
   final double target;
-  const BlockProgress(this.goal, this.now, this.target);
+
+  /// Today's recovery is not in yet, so [target] is the middle day's, and the
+  /// words say so.
+  final bool provisional;
+
+  const BlockProgress(this.goal, this.now, this.target,
+      {this.provisional = false});
 
   bool get met => now >= target;
   double get fraction => target <= 0 ? 1 : (now / target).clamp(0.0, 1.0);
@@ -50,7 +57,8 @@ class BlockProgress {
         BlockGoal.steps =>
           '${_thousands(now.round())} of ${_thousands(target.round())} steps',
         BlockGoal.strain =>
-          'Strain ${now.toStringAsFixed(1)} of ${target.toStringAsFixed(1)}',
+          'Strain ${now.toStringAsFixed(1)} of ${target.toStringAsFixed(1)}'
+              '${provisional ? ' (a middle day’s target until your recovery is in)' : ''}',
       };
 
   static String _thousands(int n) => '$n'
@@ -74,6 +82,7 @@ BlockProgress blockProgress(
           goal,
           strain ?? 0,
           whoopStrainTarget(recovery ?? kBlockFallbackRecovery)!.lo,
+          provisional: recovery == null,
         ),
     };
 

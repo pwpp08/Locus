@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 import '../../ai/lab_ai.dart';
 import '../../coach/coach_files.dart' show readCoachFile;
 import '../../data/db.dart' show LocalDb;
+import '../../state/clock_format.dart' show formatClock;
 import '../../state/app_state.dart' show AppState;
 import '../../data/hormonal_store.dart';
 import '../../data/lab_catalogue.dart';
@@ -396,11 +397,7 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
     super.dispose();
   }
 
-  String get _timeText {
-    final h = _time.hourOfPeriod == 0 ? 12 : _time.hourOfPeriod;
-    return '$h:${_time.minute.toString().padLeft(2, '0')}'
-        '${_time.period == DayPeriod.am ? 'AM' : 'PM'}';
-  }
+  String get _timeText => formatClock(_time.hour, _time.minute);
 
   @override
   Widget build(BuildContext c) {

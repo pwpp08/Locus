@@ -1331,7 +1331,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               case PlusChoice.start:
                 go(c, const StartActivityScreen());
               case PlusChoice.add:
-                if (await openAddActivity(c) == true) _load();
+                if (await openAddActivity(c, day: _day) == true) _load();
               case PlusChoice.strength:
                 go(c, const StrengthTrainerScreen());
               case PlusChoice.journal:
@@ -1454,7 +1454,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           if (changed == true && mounted) _load();
         },
         onAdd: () async {
-          if (await openAddActivity(c) == true) _load();
+          if (await openAddActivity(c, day: _day) == true) _load();
         },
         onStart: isToday ? () => go(c, const StartActivityScreen()) : null,
         onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),

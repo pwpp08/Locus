@@ -1943,7 +1943,11 @@ import 'vendor_sleep.dart';
 // temperature. A gen4 night now carries a centi-°C mean like gen5, gets the
 // same `skin_temp_dev_c`, and band baselines keep only 20-45 °C nights, so the
 // old @68 nights drop out and the baseline refills in °C.
-const int kAlgoVersion = 126;
+//
+// v127 — `readiness_lnrmssd` is absent on a night without HRV. It took the
+// last value of the history, which is an earlier night's, and stored it as
+// tonight's. No screen shows it; every other number is as at v126.
+const int kAlgoVersion = 127;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///

@@ -48,7 +48,7 @@ Future<void> askFeelingIll(BuildContext c) async {
 }
 
 /// Home's card while the mode runs: what it does, which day of it this is,
-/// and the two ways out of it. Nothing at all when it is not running.
+/// and the way out of it. Nothing at all when it is not running.
 class IllnessHomeCard extends StatefulWidget {
   const IllnessHomeCard({super.key});
 
@@ -72,17 +72,12 @@ class _IllnessHomeCardState extends State<IllnessHomeCard> {
           duration: motion(c, Motion.slow),
           curve: Ease.standard,
           alignment: Alignment.topCenter,
-          child: _m.progress == null
+          child: _m.day == null
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(bottom: S.x3),
                   child: IllnessCardView(
-                    day: _m.progress!.day,
-                    of: _m.progress!.of,
-                    onStillIll: () async {
-                      await _m.extend();
-                      if (c.mounted) _apply(c);
-                    },
+                    day: _m.day!,
                     onWell: () async {
                       await _m.end();
                       if (c.mounted) _apply(c);
@@ -95,14 +90,9 @@ class _IllnessHomeCardState extends State<IllnessHomeCard> {
 
 /// The card itself, for the gallery and tests.
 class IllnessCardView extends StatelessWidget {
-  final int day, of;
-  final VoidCallback? onStillIll, onWell;
-  const IllnessCardView(
-      {super.key,
-      required this.day,
-      required this.of,
-      this.onStillIll,
-      this.onWell});
+  final int day;
+  final VoidCallback? onWell;
+  const IllnessCardView({super.key, required this.day, this.onWell});
 
   @override
   Widget build(BuildContext c) {
@@ -138,43 +128,14 @@ class IllnessCardView extends StatelessWidget {
                   children: [
                     Text('Taking it easy',
                         style: F.body.copyWith(color: p.ink)),
-                    Text('Day $day of $of · easy strain target, gentle coach',
+                    Text('Day $day · easy strain target, gentle coach',
                         style: F.cap.copyWith(color: p.ink3)),
                   ]),
             ),
           ]),
-          const SizedBox(height: S.x3),
-          // One segment per day, today's and the past ones filled.
-          Row(children: [
-            for (var i = 0; i < of; i++) ...[
-              if (i > 0) const SizedBox(width: S.x1),
-              Expanded(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: i < day ? 1 : 0),
-                  duration: motion(c, Motion.hero),
-                  curve: Ease.standard,
-                  builder: (c, v, _) => Container(
-                    height: S.x1,
-                    decoration: BoxDecoration(
-                      color: Color.lerp(p.line, p.ink, v),
-                      borderRadius: R.rSm,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ]),
           const SizedBox(height: S.x4),
-          Row(children: [
-            Expanded(
-                child: BigButton('Still ill',
-                    compact: true, fill: true, outline: true,
-                    onTap: onStillIll)),
-            const SizedBox(width: S.x2),
-            Expanded(
-                child: BigButton('I feel well again',
-                    compact: true, fill: true, onTap: onWell)),
-          ]),
+          BigButton('I feel well again',
+              compact: true, fill: true, onTap: onWell),
         ]),
       ),
     );

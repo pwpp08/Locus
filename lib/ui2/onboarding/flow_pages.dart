@@ -3,6 +3,8 @@
 // work behind each (accounts, Health Connect, pairing) lives in the flow.
 
 import 'package:flutter/material.dart';
+import 'package:openstrap_analytics/onehz.dart'
+    show readinessCompositeMinBaseline;
 
 import '../profile/device_settings.dart' show BandArt;
 import '../profile/hc_connect.dart' show hcDeviceKind;
@@ -826,7 +828,8 @@ class FlowCapabilitiesView extends StatelessWidget {
         ],
         const SizedBox(height: S.x4),
         can('Sleep, sleep need and bedtime planning', true),
-        can('Recovery, after 7 nights', true),
+        // This page is the health store's: those devices score on the composite.
+        can('Recovery, after $readinessCompositeMinBaseline nights', true),
         can('Workouts, steps and calories', true),
         can('Locus Age and trends', true),
         can('Live stress and silent wrist alarms need a WHOOP band', false),
@@ -1099,114 +1102,33 @@ class FlowBrandView extends StatelessWidget {
 
 // ══════════════════ THE BAND ══════════════════
 
-enum WhoopGen { five, four }
-
-/// Which WHOOP: the two generations, each with the band on it.
+/// The WHOOP to connect. No generation is asked for: pairing finds out.
 class FlowChooseBandView extends StatelessWidget {
-  final WhoopGen chosen;
-  final ValueChanged<WhoopGen>? onChoose;
   final VoidCallback? onConnect, onOther, onLater, onBack;
-
-  /// A notice for 5.0 owners, set only once it is checked.
-  final String? fiveNotice;
 
   const FlowChooseBandView({
     super.key,
-    this.chosen = WhoopGen.four,
-    this.onChoose,
     this.onConnect,
     this.onOther,
     this.onLater,
     this.onBack,
-    this.fiveNotice,
   });
 
   @override
-  Widget build(BuildContext c) {
-    Widget card(WhoopGen g, String title, String sub) {
-      final on = g == chosen;
-      return Semantics(
-        selected: on,
-        child: Pressable(
-          onTap: onChoose == null ? null : () => onChoose!(g),
-          semanticLabel: '$title. $sub',
-          child: AnimatedContainer(
-            duration: motion(c, OV.fade),
-            height: OV.bandCardH,
-            margin: const EdgeInsets.only(bottom: S.x3),
-            decoration: BoxDecoration(
-              color: OV.band,
-              borderRadius: OV.rCard,
-              border: Border.all(
-                  color: on ? OV.chosen : OV.bandEdge,
-                  width: on ? S.half + .5 : S.hair),
-            ),
-            child: Row(children: [
-              SizedBox(
-                width: S.x16 + S.x6,
-                height: OV.bandCardH,
-                // The whole band, small: the render has no sensor side to
-                // close in on.
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: S.x2),
-                  child: BandArt(),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: OV.bandTitle),
-                      const SizedBox(height: S.x1),
-                      Text(sub, style: OV.small),
-                    ]),
-              ),
-              const SizedBox(width: S.x3),
-            ]),
-          ),
-        ),
+  Widget build(BuildContext c) => FlowPage(
+        onBack: onBack,
+        corner: FlowCorner('Later', onTap: onLater),
+        title: 'Connect your WHOOP',
+        body: 'Wear your band or keep it close, and close the WHOOP app so it '
+            'doesn’t hold the band.',
+        content: [
+          const SizedBox(height: S.x6),
+          const SizedBox(height: OV.bandCardH * 2, child: BandArt()),
+          const SizedBox(height: S.x5),
+          FlowLink('Use another watch or ring ›', caps: false, onTap: onOther),
+        ],
+        foot: FlowPill('Connect WHOOP', onTap: onConnect),
       );
-    }
-
-    final label = chosen == WhoopGen.five ? 'WHOOP 5.0 / MG' : 'WHOOP 4.0';
-    return FlowPage(
-      onBack: onBack,
-      corner: FlowCorner('Later', onTap: onLater),
-      title: 'Connect your WHOOP',
-      body: 'Pick your band’s generation so Locus starts the right Bluetooth '
-          'session.',
-      content: [
-        const SizedBox(height: S.x5),
-        card(WhoopGen.five, 'WHOOP 5.0 / MG', 'Latest generation strap & MG family'),
-        card(WhoopGen.four, 'WHOOP 4.0', 'WHOOP 4.0 band family'),
-        AnimatedSize(
-          duration: motion(c, Motion.slow),
-          curve: Ease.standard,
-          child: chosen == WhoopGen.five && fiveNotice != null
-              ? Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(S.x3),
-                  decoration: BoxDecoration(
-                    borderRadius: OV.rCard,
-                    border: Border.all(color: OV.amberEdge),
-                  ),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('WHOOP 5.0 / MG firmware',
-                            style: OV.small.copyWith(color: OV.amber)),
-                        const SizedBox(height: S.x1),
-                        Text(fiveNotice!, style: OV.small.copyWith(color: C.white)),
-                      ]),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-        FlowLink('Use another watch or ring ›', caps: false, onTap: onOther),
-      ],
-      foot: FlowPill('Connect $label', onTap: onConnect),
-    );
-  }
 }
 
 /// Looking for the band: the band large, a bar running, then the result.

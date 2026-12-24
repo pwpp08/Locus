@@ -23,6 +23,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../state/clock_format.dart' show formatClockOf;
 import '../../community/community_service.dart';
 import '../../community/leaderboard.dart';
 import '../../data/day_label.dart';

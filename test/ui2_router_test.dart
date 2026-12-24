@@ -316,11 +316,7 @@ void main() {
       await tester.pump();
       await next(tester);
 
-      // Where you live is asked last, and skipping it ends setup.
-      expect(find.text('Where Do You Live?'), findsOneWidget);
-      expect(saved, isNull);
-      await tester.tap(find.text('SKIP'));
-      await tester.pumpAndSettle();
+      // Sex is the last question: country and city are not asked here.
 
       expect(saved, isNotNull);
       expect(saved!.containsKey('country'), isFalse);

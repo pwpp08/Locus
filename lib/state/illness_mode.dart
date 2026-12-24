@@ -1,7 +1,6 @@
 // illness_mode.dart — "I feel ill", logged by the user.
 //
-// Three days from the day it is logged (today and the two after), extended
-// three more by "Still ill". Each start also opens a sick period, which runs
+// Each start opens a sick period, which runs
 // until the user ends it ("I feel well again", "I'm recovered") and is kept
 // as history: the Sick period screen, the recaps and every normal that leaves
 // sick days out read it. While it
@@ -18,7 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/day_label.dart' show todayLabel, dayLabelOf;
 
-/// How long one "I feel ill" lasts, in days, counting the day it is logged.
+/// How far ahead "I feel ill" keeps the strain target easy, counting the day it
+/// is logged, should the sick period be gone.
 const int kIllDays = 3;
 
 class IllnessMode extends ChangeNotifier {
@@ -67,15 +67,13 @@ class IllnessMode extends ChangeNotifier {
 
   bool get active => activeOn();
 
-  /// Which day of the mode today is, 1-based, and how many it has.
-  ({int day, int of})? get progress {
+  /// Which day of the illness today is, 1-based; null when not ill. No
+  /// total: it runs until the user ends it.
+  int? get day {
     final s = openPeriod?.from ?? since;
     if (s == null || !active) return null;
     final t = todayLabel();
-    final day = SickPeriod(s, t).days(t);
-    final u = until;
-    final of = u == null || u.compareTo(s) < 0 ? day : SickPeriod(s, u).days(t);
-    return (day: day, of: of < day ? day : of);
+    return SickPeriod(s, t).days(t);
   }
 
   Future<void> load() async {
@@ -136,15 +134,6 @@ class IllnessMode extends ChangeNotifier {
     await _save();
   }
 
-  /// "Still ill": three more days from the later of today and the end.
-  Future<void> extend() async {
-    final t = todayLabel();
-    final from = until != null && until!.compareTo(t) > 0 ? until! : t;
-    since ??= t;
-    until = _plus(from, kIllDays);
-    await _save();
-  }
-
   /// "I feel well again".
   Future<void> end() async {
     until = null;
@@ -191,9 +180,8 @@ class IllnessMode extends ChangeNotifier {
   /// The line the coach is given while the mode runs, else null.
   String? get coachNote {
     if (!active) return null;
-    final pr = progress;
-    return 'The user said they feel ill (since $since; day ${pr?.day} of '
-        '${pr?.of}). Keep every suggestion gentle: rest, sleep, fluids, easy '
+    return 'The user said they feel ill (since $since; day $day). Keep every '
+        'suggestion gentle: rest, sleep, fluids, easy '
         'walking at most. Do not suggest training hard, chasing strain or '
         'step goals. Advise seeing a doctor if symptoms are severe or '
         'lasting.';

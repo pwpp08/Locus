@@ -1846,10 +1846,15 @@ class DashboardRows extends StatelessWidget {
             ),
           ),
           const SizedBox(width: S.x2),
-          // Nothing to show yet: the row is a way in, a chevron, as the
-          // reference's dashboard before its first numbers.
+          // Nothing to show yet: `--`, as every absent number reads
+          // (DESIGN §3.3), so the row does not look broken.
           if (m.absent != null || h.value == null)
-            BoldChevron(left: false, color: p.ink, height: S.x4)
+            Padding(
+              padding: const EdgeInsets.only(right: _triangle / 2),
+              child: Text('--',
+                  style: F.n24.copyWith(
+                      color: p.ink3, fontWeight: FontWeight.w700)),
+            )
           else
           Padding(
             // The figure sits a touch low in the reference's row.
@@ -5152,8 +5157,9 @@ const _about = <String, String>{
   'recovery':
       'Recovery says how ready your body is to take on strain today. It is built '
       'each morning from your overnight heart rate variability, resting heart '
-      'rate, respiratory rate and sleep, each held against your own recent '
-      'baseline. Green is 67% and above, yellow 34 to 66%, red below that.',
+      'rate and respiratory rate, each held against your own recent '
+      'baseline; a watch or ring that records no heart rate variability uses '
+      'skin temperature instead of it. Green is 67% and above, yellow 34 to 66%, red below that.',
   'hrv':
       'Heart rate variability is how much the time between heartbeats varies. A '
       'higher number generally means your nervous system is well recovered '

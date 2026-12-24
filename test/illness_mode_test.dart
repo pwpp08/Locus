@@ -1,5 +1,4 @@
-// "I feel ill": three days from today, "Still ill" adds three, "I feel well
-// again" ends it; the coach is told while it runs; the strain target is the
+// "I feel ill": runs from today until "I feel well again" ends it; the coach is told while it runs; the strain target is the
 // recover band whatever the night scored.
 
 import 'package:flutter/material.dart';
@@ -23,7 +22,7 @@ void main() {
   setUpAll(loadAppFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('start, extend, end', () async {
+  test('start, end', () async {
     final m = IllnessMode.instance;
     await m.end();
     expect(m.active, isFalse);
@@ -31,12 +30,9 @@ void main() {
     await m.start();
     expect(m.active, isTrue);
     expect(m.until, _plus(kIllDays - 1));
-    expect(m.progress, (day: 1, of: kIllDays));
+    expect(m.day, 1);
     expect(m.coachNote, contains('feel ill'));
     expect(await IllnessMode.untilForDerive(), m.until);
-    await m.extend();
-    expect(m.until, _plus(kIllDays * 2 - 1));
-    expect(m.progress!.of, kIllDays * 2);
     await m.end();
     expect(m.active, isFalse);
     expect(await IllnessMode.untilForDerive(), isNull);
@@ -68,17 +64,18 @@ void main() {
   testWidgets('Home card', (t) async {
     await t.pumpWidget(MaterialApp(
         theme: buildTheme(),
-        home: const Scaffold(body: IllnessCardView(day: 2, of: 3))));
+        home: const Scaffold(body: IllnessCardView(day: 2))));
     await t.pumpAndSettle();
     expect(find.text('Taking it easy'), findsOneWidget);
-    expect(find.textContaining('Day 2 of 3'), findsOneWidget);
+    expect(find.textContaining('Day 2 ·'), findsOneWidget);
+    expect(find.text('Still ill'), findsNothing);
     await shot(
         t,
         'illness_card',
         const Scaffold(
             body: Padding(
                 padding: EdgeInsets.fromLTRB(S.x4, S.x16, S.x4, 0),
-                child: IllnessCardView(day: 2, of: 3))),
+                child: IllnessCardView(day: 2))),
         height: 600);
   });
 }
