@@ -48,7 +48,7 @@ import 'home/illness_card.dart' show IllnessHomeCard;
 import '../../compute/stood_out.dart';
 import '../plans/plan_home_card.dart' show HomeMyPlan;
 import '../../state/ai_master.dart';
-import 'coach.dart' show openCoachSheet;
+import 'coach.dart' show coachReady, coachReadyNow, openCoachSheet;
 import 'coach_workout.dart' show TodayPlanCard;
 import '../../coach/workout_plan.dart';
 import '../activity/catalogue.dart' show activityByName;
@@ -1376,8 +1376,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             return DailyOutlookRow(
               evening: period == BriefingPeriod.evening,
               read: read,
+              needsSetup: !coachReady(c),
               onOutlook: () {
-                if (read) {
+                // Going off to set the coach up is not reading an outlook.
+                if (read || !coachReadyNow(c)) {
                   openCoachSheet(c);
                   return;
                 }

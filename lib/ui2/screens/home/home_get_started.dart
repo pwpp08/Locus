@@ -11,13 +11,14 @@ import 'package:provider/provider.dart';
 
 import '../../../data/auto_backup.dart' show BackupCadence;
 import '../../../state/alarm_manager.dart';
+import '../../../state/ai_master.dart';
 import '../../../state/app_state.dart';
 import '../../../state/prefs.dart';
 import '../../profile/alarm_editor.dart' show openAlarmEditor;
 import '../../profile/data.dart' show DataScreen;
 import '../../ui2.dart';
 import '../../community/community.dart' show CommunityScreen;
-import '../coach.dart' show openCoachSheet;
+import '../coach.dart' show coachReadyNow, openCoachSheet;
 import '../home_screen.dart' show go;
 import '../journal_compose.dart' show JournalCompose;
 import '../sleep_planner.dart' show SleepPlannerScreen;
@@ -122,7 +123,11 @@ class _GetStartedSectionState extends State<GetStartedSection> {
 
   @override
   Widget build(BuildContext c) {
-    final left = [for (final k in _cards) if (!_done(k.id)) k];
+    final left = [
+      for (final k in _cards)
+        // The goals card is a question for the coach: none with AI off.
+        if (!_done(k.id) && (k.id != 'goals' || AiMaster.on)) k
+    ];
     if (left.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -142,7 +147,10 @@ class _GetStartedSectionState extends State<GetStartedSection> {
           side: left[i].side,
           featured: left[i].featured,
           onOpen: () {
-            Prefs.setBool(GetStartedSection.donePref(left[i].id), true);
+            // Sent off to set the coach up, the goals are still to be asked.
+            if (left[i].id != 'goals' || coachReadyNow(c)) {
+              Prefs.setBool(GetStartedSection.donePref(left[i].id), true);
+            }
             left[i].open(c);
             setState(() {});
           },
