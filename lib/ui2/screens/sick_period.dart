@@ -832,14 +832,14 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
                 style: F.dTiny.copyWith(
                     color: DC.ink2, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
             const SizedBox(height: S.x1),
-            Text(sub, style: F.dText.copyWith(color: DC.ink3)),
+            Text(sub, style: F.dText.copyWith(color: DC.ink2)),
           ]),
         );
     final boxes = <Widget>[];
     if (st.worst['recovery'] case final w?) {
       boxes.add(box('${w.value.round()}', '%', 'Lowest recovery',
           'Day ${dayOfRun(_p.from, w.day)}',
-          color: recoveryColor(w.value)));
+          color: const P().on(recoveryColor(w.value))));
     }
     if (st.worst['hrv'] case final w?) {
       final m = w.normal?.mean;
@@ -1137,8 +1137,7 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
         const SizedBox(height: S.x1),
         Text('No end while still sick', style: F.dText.copyWith(color: DC.ink3)),
         const SizedBox(height: S.x5),
-        _WhiteButton('Delete this sick period', _delete,
-            soft: true, ink: C.recRed),
+        _WhiteButton('Delete this sick period', _delete, ink: C.danger),
       ]),
     );
   }

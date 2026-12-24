@@ -336,7 +336,8 @@ class _ForecastCardState extends State<_ForecastCard> {
           data: SliderThemeData(
             trackHeight: S.x1 + S.half / 2,
             activeTrackColor: DC.pure,
-            inactiveTrackColor: DC.track,
+            // The plain track is invisible on the card's own ground.
+            inactiveTrackColor: DC.dim,
             thumbColor: DC.pure,
             overlayColor: DC.pure.withValues(alpha: .08),
             trackShape: const RoundedRectSliderTrackShape(),
