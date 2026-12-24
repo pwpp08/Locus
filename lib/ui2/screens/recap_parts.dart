@@ -452,7 +452,7 @@ String dayMonth(String day, AppLocalizations? l) {
 
 /// One signal across [days]: each day a dot, the 7-day average a line, the
 /// typical range (the normal, ± one SD) a band and the sick days shaded.
-class SignalChart extends StatelessWidget {
+class SignalChart extends StatefulWidget {
   final List<String> days;
   final Map<String, double> values;
   final Set<String> sick;
@@ -472,17 +472,49 @@ class SignalChart extends StatelessWidget {
   });
 
   @override
+  State<SignalChart> createState() => _SignalChartState();
+}
+
+class _SignalChartState extends State<SignalChart> {
+  int? _at;
+
+  String _day(int i) {
+    final v = widget.values[widget.days[i]];
+    return '${dayMonth(widget.days[i], widget.l)}: '
+        '${v == null ? '--' : v.toStringAsFixed(widget.decimals)}';
+  }
+
+  /// The day under the finger; at rest the span of the values drawn, so the
+  /// line can be read without touching it.
+  String _words() {
+    if (_at case final i? when i < widget.days.length) return _day(i);
+    final vs = [for (final d in widget.days) ?widget.values[d]];
+    if (vs.isEmpty) return '--';
+    return 'Between ${vs.reduce(math.min).toStringAsFixed(widget.decimals)} '
+        'and ${vs.reduce(math.max).toStringAsFixed(widget.decimals)}';
+  }
+
+  @override
   Widget build(BuildContext c) {
+    final days = widget.days, l = widget.l;
     final ticks = <int>[
       for (var i = 0; i < days.length; i += math.max(1, (days.length / 5).ceil()))
         i,
     ];
-    return Column(children: [
-      SizedBox(
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(_words(), style: F.dTiny.copyWith(color: DC.ink2)),
+      const SizedBox(height: S.x1),
+      ScrubArea(
+        count: days.length,
+        slots: false,
         height: S.x16 * 2,
-        child: CustomPaint(
+        label: 'Daily values',
+        describe: _day,
+        onScrub: (i) => setState(() => _at = i),
+        builder: (c, at) => CustomPaint(
           size: Size.infinite,
-          painter: _SignalPaint(days, values, sick, normal, color, decimals),
+          painter: _SignalPaint(days, widget.values, widget.sick,
+              widget.normal, widget.color, widget.decimals, at),
         ),
       ),
       const SizedBox(height: S.x1),
@@ -514,8 +546,9 @@ class _SignalPaint extends CustomPainter {
   final Normal? normal;
   final Color color;
   final int decimals;
-  _SignalPaint(
-      this.days, this.values, this.sick, this.normal, this.color, this.decimals);
+  final int? at;
+  _SignalPaint(this.days, this.values, this.sick, this.normal, this.color,
+      this.decimals, this.at);
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -556,6 +589,13 @@ class _SignalPaint extends CustomPainter {
       if (v == null) continue;
       canvas.drawCircle(Offset(i * step, y(v)), S.half, dot);
     }
+    // The finger's day.
+    if (at case final i?) {
+      canvas.drawLine(Offset(i * step, 0), Offset(i * step, s.height),
+          Paint()
+            ..color = DC.ink3
+            ..strokeWidth = S.hair);
+    }
     // The 7-day average.
     final path = Path();
     var started = false;
@@ -595,7 +635,7 @@ class _SignalPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_SignalPaint o) =>
-      o.days != days || o.values != values || o.sick != sick;
+      o.days != days || o.values != values || o.sick != sick || o.at != at;
 }
 
 /// The weeks around an illness as one bar per morning in its recovery

@@ -912,6 +912,8 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
                     : (mean: st.normals[key]!.mean / 60, sd: st.normals[key]!.sd / 60, n: st.normals[key]!.n))
                 : st.normals[key],
             color: color,
+            // Milliseconds and beats are whole numbers everywhere else.
+            decimals: key == 'hrv' || key == 'resting_hr' ? 0 : 1,
             l: l,
           ),
         ]);
