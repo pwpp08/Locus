@@ -17,6 +17,8 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../ble/adapters/_registry.dart';
+import '../../ble/band_status_l10n.dart' show localizedBandStatus;
+import '../../ble/ble_state.dart' show bandStatusFor;
 import '../../ble/hrs_link.dart';
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../community/community_service.dart';
@@ -43,7 +45,7 @@ import '../profile/pair_sensor.dart' show PairSensorScreen;
 import '../ui2.dart';
 import 'flow_pages.dart';
 import 'flow_parts.dart';
-import 'pairing.dart' show OnboardingBypass;
+import 'pairing.dart' show OnboardingBypass, pairBlocker;
 import 'profile_setup.dart' show ProfileSetupScreen;
 import 'story.dart';
 import 'welcome.dart' show runImport, askBackupPassphrase, PassphraseCancelled;
@@ -395,10 +397,17 @@ class _SetupFlowState extends State<SetupFlow> {
       if (mounted) _swap(SetupStep.history);
     } catch (e) {
       if (mounted) {
+        // Bluetooth off or not allowed is the phone's, not the band's: say so.
+        final blocker = pairBlocker(e);
+        final blocked = blocker == null
+            ? null
+            : localizedBandStatus(context,
+                bandStatusFor(connection: 'disconnected', blocker: blocker));
         setState(() {
           _pairFailed = true;
-          _pairStatus = 'Pairing didn’t finish. Keep the band close and try '
-              'again.';
+          _pairStatus = blocked == null
+              ? 'Pairing didn’t finish. Keep the band close and try again.'
+              : [blocked.title, ?blocked.fix].join('. ');
         });
       }
     }
