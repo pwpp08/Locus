@@ -795,7 +795,9 @@ class TrendLoader {
         recovery: await _chart('recovery'),
         sleepMin: await _chart('tst_min'),
         consistency: await _chart('sleep_consistency'),
-        steps: await _chart('steps'),
+        // Today's steps are still counting; as a finished day they read as a
+        // lazy one and age the wearer until evening.
+        steps: {...await _chart('steps')}..remove(todayLabel()),
         zones13Min: await _zones(const [1, 2, 3]),
         zones45Min: await _zones(const [4, 5]),
         strengthMin: await _strengthBy(false),
