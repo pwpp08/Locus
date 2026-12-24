@@ -917,8 +917,14 @@ class _WhereTime extends StatelessWidget {
           ),
         const SizedBox(height: S.x2),
         Wrap(spacing: S.x5, runSpacing: S.x2, children: [
-          _key(DC.ink,
-              word && r.partial ? 'This week' : _capital(_periodName(r, false, l))),
+          // This period's bars take their session's tone, so its key shows
+          // the tones rather than one colour none of them may have.
+          _key(
+              DC.ink,
+              word && r.partial ? 'This week' : _capital(_periodName(r, false, l)),
+              tones: [
+                for (var i = 0; i < math.min(rows.length, 3); i++) sessionTone(i)
+              ]),
           _key(DC.pastBar,
               word && r.partial ? 'Last week' : _capital(_periodName(r, true, l))),
         ]),
@@ -947,11 +953,14 @@ class _WhereTime extends StatelessWidget {
         ]);
       });
 
-  Widget _key(Color color, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            width: S.x3,
-            height: S.x3,
-            decoration: BoxDecoration(color: color, borderRadius: R.rSm)),
+  Widget _key(Color color, String text, {List<Color> tones = const []}) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final t in tones.length > 1 ? tones : [tones.firstOrNull ?? color])
+          Container(
+              width: tones.length > 1 ? S.x2 : S.x3,
+              height: S.x3,
+              decoration: BoxDecoration(
+                  color: t, borderRadius: tones.length > 1 ? null : R.rSm)),
         const SizedBox(width: S.x2),
         Flexible(child: Text(text, style: F.dBody.copyWith(color: DC.ink2))),
       ]);
@@ -967,8 +976,10 @@ class _StoodOut extends StatelessWidget {
     final parts = <Widget>[];
     final best = r.bestWeek;
     if (best != null && r.mean != null) {
-      parts.add(_section('Best week', '${best.mean!.round()}%', C.optimal, [
-        _pair(dayRange(best.from, best.to, l), best.mean! / 100, C.optimal,
+      // The week's own recovery colour, the one "Recovery by week" gives it.
+      final tone = recoveryColor(best.mean!);
+      parts.add(_section('Best week', '${best.mean!.round()}%', tone, [
+        _pair(dayRange(best.from, best.to, l), best.mean! / 100, tone,
             '${best.mean!.round()}%'),
         _pair('${_periodName(r, false, l)} average', r.mean! / 100, DC.pastBar,
             '${r.mean!.round()}%'),

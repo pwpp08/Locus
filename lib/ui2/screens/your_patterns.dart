@@ -687,7 +687,10 @@ class _MovesCardState extends State<_MovesCard> {
       rows.sort((a, b) => order.indexOf(a.key).compareTo(order.indexOf(b.key)));
     }
     final shown = rows.take(8).toList();
-    final top = shown.fold<double>(.1, (a, r) => math.max(a, r.delta.abs()));
+    // The scale never zooms in past 5 ms of HRV or 3 bpm of resting heart
+    // rate, so a difference of a fraction does not fill the bar like a big one.
+    final top = shown.fold<double>(
+        _outcome == 0 ? 5 : 3, (a, r) => math.max(a, r.delta.abs()));
     String name(String k) => switch (k) {
           '<6' => 'Under 6 h',
           '6-7' => '6-7 h',
@@ -777,7 +780,7 @@ class _MovesCardState extends State<_MovesCard> {
             height: S.x4,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _ZeroBarPaint(r.delta / top, tone),
+              painter: _ZeroBarPaint(shownDelta / top, tone),
             ),
           ),
         ),
@@ -809,6 +812,8 @@ class _ZeroBarPaint extends CustomPainter {
         Paint()
           ..color = DC.line
           ..strokeWidth = S.hair);
+    // What prints as 0.0 is no move: no bar, and no verdict colour.
+    if (frac == 0) return;
     final w = math.max(S.half, (s.width / 2) * frac.abs().clamp(0.0, 1.0));
     final r = frac >= 0
         ? Rect.fromLTWH(mid, 0, w, s.height)
