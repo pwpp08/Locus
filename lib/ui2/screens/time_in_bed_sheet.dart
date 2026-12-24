@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../data/day_label.dart' show calendarDaysBetween;
 import '../../state/clock_format.dart';
 import '../ui2.dart';
 import 'movement_lane.dart';
@@ -180,10 +181,8 @@ class _TimeInBedSheetState extends State<TimeInBedSheet> {
   ];
 
   String _day(DateTime d) {
-    final n = _now;
-    final today = DateTime(n.year, n.month, n.day);
-    final that = DateTime(d.year, d.month, d.day);
-    final ago = today.difference(that).inHours ~/ 24;
+    // Calendar days: elapsed hours call a 23 h yesterday "Today".
+    final ago = calendarDaysBetween(d, _now);
     if (ago == 0) return 'Today';
     if (ago == 1) return 'Yesterday';
     return '${_mo[d.month - 1]} ${d.day}';

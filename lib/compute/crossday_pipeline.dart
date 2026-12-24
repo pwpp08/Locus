@@ -113,6 +113,11 @@ Map<String, dynamic> buildCrossDayBundle(
     for (final d in days) _numOrNull(d['trimp']),
   ]);
   final load = ana.ctlAtlTsb(dailyTrimp);
+  // Training status compares today's load with last week's. Every date reads
+  // this one rollup, so the week-ago figure has to travel in it.
+  final loadWeekAgo = dailyTrimp.length > 7
+      ? ana.ctlAtlTsb(dailyTrimp.sublist(0, dailyTrimp.length - 7)).value
+      : null;
 
   // ── skin-temp illness flag (Smarr, cycle-aware) ────────────────────────────
   // WH-01 — the `luteal` argument was written, typed and never passed, so the
@@ -619,7 +624,10 @@ Map<String, dynamic> buildCrossDayBundle(
     'illness': latestIllness?.toJson(),
     'anomaly': latestAnomaly?.toJson(),
     'temp_illness': latestTemp?.toJson(),
-    'load': load.toJson((v) => v.toJson()),
+    'load': {
+      ...load.toJson((v) => v.toJson()),
+      if (loadWeekAgo != null) 'week_ago': loadWeekAgo.toJson(),
+    },
     // `value.pairs[]` carries the two night labels (SLP-08) alongside the
     // headline SRI — same arithmetic, decomposed.
     'regularity': sriJson,
@@ -1220,17 +1228,13 @@ bool _isNextDay(String a, String b) {
         // line ~100) already exists to avoid.
         final startMin = _localTodMin(start.round()).floor();
         // end is exclusive of the segment's trailing edge; cover [start,end).
-        final endMinRaw = _localTodMin(end.round()).ceil();
-        // WRAP, don't clamp. Both bounds are clock-minutes-of-day in [0,1440),
-        // so a segment crossing local midnight reads e.g. start=1430,
-        // end=20 — and the old `for (m = startMin; m < endMin; m++)` simply
-        // never executed, silently DROPPING that segment (the comment claimed
-        // it "clamps into grid"; it didn't). Every night has exactly one such
-        // segment, so sleep-regularity was always computed with a hole at the
-        // boundary. Unwrap the end past 1440 and write back modulo the grid.
-        // `endMinRaw == startMin` stays a genuinely empty (sub-minute) segment.
+        // Its length is the time that PASSED, not the difference of two clock
+        // readings: across the repeated hour of a fall-back night 01:50 → 01:10
+        // read as a wrap and marked nearly the whole day asleep. An end past
+        // 1440 (a segment crossing local midnight) wraps onto the grid below.
+        final startSecOfDay = (_localTodMin(start.round()) * 60).round();
         final endMin =
-            endMinRaw < startMin ? endMinRaw + epochsPerDay : endMinRaw;
+            (startSecOfDay + end.round() - start.round() + 59) ~/ 60;
         final span = math.min(endMin - startMin, epochsPerDay);
         // 'unobserved' is the band seeing nothing (off wrist, lost contact):
         // neither asleep nor awake, so those minutes stay uncovered.

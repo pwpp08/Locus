@@ -132,12 +132,15 @@ class AlarmItem {
       if (_moved(candidate).isAfter(from)) {
         return _moved(candidate);
       }
-      return candidate.add(const Duration(days: 1));
+      // Calendar arithmetic: 24 elapsed hours is an hour off across DST.
+      return DateTime(from.year, from.month, from.day + 1, hour, minute);
     }
 
     // Check upcoming 14 days
     for (int offset = 0; offset <= 14; offset++) {
-      final date = from.add(Duration(days: offset));
+      // Noon of the calendar day, not `from + 24 h × n`: late on the eve of a
+      // spring forward that stepped over the whole 23 h day.
+      final date = DateTime(from.year, from.month, from.day + offset, 12);
       if (days.contains(date.weekday)) {
         final candidate = DateTime(date.year, date.month, date.day, hour, minute);
         final rings = _moved(candidate);
