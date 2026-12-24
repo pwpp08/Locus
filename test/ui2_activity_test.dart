@@ -1263,7 +1263,8 @@ void main() {
       expect(handed, isNotNull, reason: 'the app has to be told, or the '
           'session exists only on this screen');
       expect(handed!.strength.setCount, 1);
-      expect(handed!.strength.sets.first.loadKg, 40);
+      // Nothing was typed and there is no history, so no load is claimed.
+      expect(handed!.strength.sets.first.loadKg, isNull);
       expect(tester.takeException(), isNull);
     });
 
@@ -1875,6 +1876,11 @@ void main() {
       final activity = activityByName('weight_training')!;
       LiveDraft.begin(activity, weightKg: 72.4);
       LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      LiveDraft.current!.put('planned', {
+        'bench_press': [
+          for (var i = 0; i < 3; i++) {'reps': 8, 'kg': 40.0},
+        ],
+      });
       SharedPreferences.setMockInitialValues(const {});
       await Prefs.ensureLoaded();
       Prefs.setBool(kStrengthExercisesMark, true);
@@ -1889,7 +1895,7 @@ void main() {
       await tester.tap(find.text('EXERCISES'));
       await tester.pumpAndSettle();
 
-      // Default entry is 40 kg, shown as its lb rounding — never "40 kg".
+      // A planned 40 kg, shown as its lb rounding — never "40 kg".
       expect(find.text('88'), findsWidgets);
       expect(find.text('WEIGHT (LB)'), findsOneWidget);
       expect(find.textContaining('KG'), findsNothing);
