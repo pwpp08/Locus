@@ -1436,7 +1436,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
         null,
         d.maxHr == null || d.avg.maxHr == null
             ? null
-            : (d.maxHr! >= d.avg.maxHr!, '${d.maxHr!.round()}bpm'),
+            : (d.maxHr! >= d.avg.maxHr!, '${d.avg.maxHr!.round()}bpm'),
       ),
       _Stat(
         LucideIcons.timer,
