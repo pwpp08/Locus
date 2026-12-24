@@ -95,10 +95,7 @@ class _BoardTabState extends State<_BoardTab> {
     };
   }
 
-  String _clock(DateTime t) {
-    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
-  }
+  String _clock(DateTime t) => formatClockOf(t);
 
   Future<void> _filter() async {
     final r = await AppSheet.open<(BoardPeriod, DateTime, BoardSort)>(

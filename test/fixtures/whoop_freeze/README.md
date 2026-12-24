@@ -12,6 +12,11 @@ means a WHOOP number moved. Fix the change, not the golden.
 
 ## History
 
+- v127, 2026-12-24: regenerated with the owner's approval. `readiness_lnrmssd`
+  is absent on a night without HRV; the synthetic nights have HRV, so the only
+  difference in any of the six files is `algo_version` 126 → 127. Generated
+  locally under UTC, +05:30 and -04:00.
+
 - v126, 2026-12-21: regenerated with the owner's approval, covering 125 and 126. 125 reads the band's own SpO2 result; the fixtures carry none, so only `algo_version` moves for it. 126 reads WHOOP 4 skin temperature from the inner[72] sensor (tenths of °C) instead of the u16 @68 count. The fixture now seeds that sensor (gen4's `g4Word72`, gen5's `skinTempC`, 31.5-34.2 °C) and a °C baseline, so only the skin-temperature values move: `skin_temp_adc`, `skin_temp_z`, `skin_temp_dev_c`, the skin_temp baseline, wellness envelope and day curve, plus the payload hashes. Generated locally under UTC, +05:30 and -04:00.
 
 - v124, 2026-12-12: regenerated with the owner's approval, covering 122 to 124. 122 learns from the person's own answers (no answers in the fixtures). 123 looks further back for a detected workout's start, so each `activity_suggestions` entry's `start_ts` and `detection_start` moved 60 s earlier (ids still key on the detector's start). 124 adds `steps.band_motion`, null here (`too_little_counted_walking`). The two-device golden did not move. Generated on CI under UTC, +05:30 and -04:00 (temporary `golden-regen-v124` branch).

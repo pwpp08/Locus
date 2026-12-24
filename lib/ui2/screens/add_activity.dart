@@ -36,11 +36,12 @@ import 'activity_window_chart.dart';
 import 'movement_lane.dart' show MovePoint;
 import 'window_editor.dart';
 
-/// Opens the sheet. Resolves true when an activity was saved.
-Future<bool?> openAddActivity(BuildContext c, {DateTime? now}) =>
+/// Opens the sheet, its times on [day] (a day label) when the person is
+/// looking at an earlier one. Resolves true when an activity was saved.
+Future<bool?> openAddActivity(BuildContext c, {DateTime? now, String? day}) =>
     AppSheet.open<bool>(
       c,
-      builder: (_) => _AddActivitySheet(now: now),
+      builder: (_) => _AddActivitySheet(now: now, day: day),
       scroll: true,
       bare: true,
     );
@@ -303,6 +304,7 @@ class _SheetFrame extends StatelessWidget {
 
 class _AddActivitySheet extends StatefulWidget {
   final DateTime? now;
+  final String? day;
 
   /// Set when this edits a saved session instead of adding one.
   final EditedSession? edit;
@@ -310,7 +312,8 @@ class _AddActivitySheet extends StatefulWidget {
   /// The chart's heart rate and movement; the band's store when null.
   final HrReader? hr;
   final Future<List<MovePoint>> Function(int from, int to)? movement;
-  const _AddActivitySheet({this.now, this.edit, this.hr, this.movement});
+  const _AddActivitySheet(
+      {this.now, this.day, this.edit, this.hr, this.movement});
 
   @override
   State<_AddActivitySheet> createState() => _AddActivitySheetState();
@@ -342,17 +345,26 @@ class _AddActivitySheetState extends State<_AddActivitySheet> {
     _loadSpans();
   }
 
-  /// An hour, ending now to the minute.
-  void _hourToNow() {
+  /// This time of day on the asked day; now when none was asked for.
+  DateTime get _on {
     final n = _now;
+    final d = DateTime.tryParse(widget.day ?? '');
+    if (d == null) return n;
+    final at = DateTime(d.year, d.month, d.day, n.hour, n.minute);
+    return at.isBefore(n) ? at : n;
+  }
+
+  /// An hour, ending at [_on] to the minute.
+  void _hourToNow() {
+    final n = _on;
     _end = DateTime(n.year, n.month, n.day, n.hour, n.minute);
     _start = DateTime(n.year, n.month, n.day, n.hour - 1, n.minute);
   }
 
   /// Last night: eight hours to 07:00, or to now on a morning before it.
   void _lastNight() {
-    final n = _now;
-    var end = DateTime(n.year, n.month, n.day, 7);
+    final on = _on, n = _now;
+    var end = DateTime(on.year, on.month, on.day, 7);
     if (end.isAfter(n)) {
       end = DateTime(n.year, n.month, n.day, n.hour, n.minute);
     }

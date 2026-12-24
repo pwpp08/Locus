@@ -440,7 +440,7 @@ const _notComponents = {
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'OnboardingPage',
-  'ProfileSetupScreen', 'ProfileSetupView', 'CountryPage', 'CityPage',
+  'ProfileSetupScreen', 'ProfileSetupView',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'AboutSettings', 'AboutView',
   // Notices and licences: Scaffold routes; the licence list reads Flutter's

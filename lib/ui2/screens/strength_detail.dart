@@ -254,7 +254,12 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
       const SizedBox(height: S.x4),
       SizedBox(
         height: 170,
-        child: CustomPaint(
+        // No sets in the window: say so, not an axis over nothing.
+        child: have.isEmpty
+            ? Center(
+                child: Text('Nothing logged in these dates.',
+                    style: F.stBody.copyWith(color: p.ink3)))
+            : CustomPaint(
           size: Size.infinite,
           painter: _BarsPainter(
             bars: bars,

@@ -338,10 +338,7 @@ class _DatePill extends StatelessWidget {
   }
 }
 
-String _timeOf(DateTime t) {
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
-}
+String _timeOf(DateTime t) => formatClockOf(t);
 
 /// One message: avatar, NAME @handle and time, the words, the picture.
 class _MessageView extends StatelessWidget {

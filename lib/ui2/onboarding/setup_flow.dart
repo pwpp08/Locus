@@ -1,7 +1,7 @@
 // First-run setup, start to finish: welcome and the device first (the band,
 // or a watch, ring or strap through the phone's health store), the WHOOP
-// history, then the person's own pages, the optional account, the terms and
-// notifications, and the last page (the user, 2026-12-03: the device picked
+// history, then the person's own pages, the terms and notifications, and the
+// last page. The optional account is not asked here: More → My account adds it (the user, 2026-12-03: the device picked
 // on the first page is set up right after it, not at the end). One widget holds the order and the work behind each page; the
 // pages themselves are the views in flow_pages.dart.
 
@@ -55,9 +55,6 @@ enum SetupStep {
   story,
   welcome,
   profile,
-  email,
-  createPassword,
-  logIn,
   terms,
   chooseBand,
   connecting,
@@ -151,14 +148,8 @@ class _SetupFlowState extends State<SetupFlow> {
   /// Bumped on every move, so the page switcher always sees a new page.
   int _nav = 0;
 
-  AccountMode _mode = AccountMode.create;
-  String _email = '';
-  String _password = '';
-  bool _creating = false;
   bool _busy = false;
-  String? _error;
 
-  WhoopGen _gen = WhoopGen.four;
   bool _pairFailed = false;
   String _pairStatus = 'Searching for your band…';
 
@@ -224,8 +215,7 @@ class _SetupFlowState extends State<SetupFlow> {
         }
         _nav++;
         _forward = true;
-        _error = null;
-        _busy = false;
+          _busy = false;
         _stack.add(s);
       });
 
@@ -233,8 +223,7 @@ class _SetupFlowState extends State<SetupFlow> {
   void _swap(SetupStep s) => setState(() {
         _nav++;
         _forward = true;
-        _error = null;
-        _busy = false;
+          _busy = false;
         _stack
           ..removeLast()
           ..add(s);
@@ -246,7 +235,6 @@ class _SetupFlowState extends State<SetupFlow> {
     setState(() {
       _nav++;
       _forward = false;
-      _error = null;
       _busy = false;
       _stack.removeLast();
     });
@@ -258,85 +246,6 @@ class _SetupFlowState extends State<SetupFlow> {
     if (!app.isPaired) OnboardingBypass.mark(OnboardingBypass.kPairing);
     Prefs.setBool(SetupFlow.kRunning, false);
     OnboardingBypass.mark(OnboardingBypass.kProfile);
-  }
-
-  // ── account ───────────────────────────────────────────────────────────
-
-  String _say(Object e) {
-    final m = e is AuthException ? e.message.toLowerCase() : '$e'.toLowerCase();
-    if (m.contains('already') || m.contains('registered')) {
-      return 'That email already has an account. Choose Log in.';
-    }
-    if (m.contains('invalid login') || m.contains('credentials')) {
-      return 'That password doesn’t match this account.';
-    }
-    if (m.contains('rate') || m.contains('too many')) {
-      return 'Too many tries. Wait a minute, then try again.';
-    }
-    if (m.contains('socket') || m.contains('network') || m.contains('host')) {
-      return 'Couldn’t reach the server. Check your connection, or skip for '
-          'now.';
-    }
-    return e is AuthException ? e.message : 'That didn’t work. Try again.';
-  }
-
-  Map<String, dynamic> get _me => context.read<AppState>().user ?? const {};
-
-  Future<void> _createAccount() async {
-    setState(() => _busy = true);
-    try {
-      final me = _me;
-      final birth = DateTime.tryParse('${me['birth_date'] ?? ''}');
-      await CommunityService.instance.signUpWithEmail(_email, _password,
-          name: me['name'] as String?,
-          username: me['username'] as String?,
-          birthYear: birth?.year);
-      await _afterTerms();
-    } catch (e) {
-      if (!mounted) return;
-      // Back to the email page, saying why.
-      setState(() {
-        _busy = false;
-        _nav++;
-        _forward = false;
-        _stack.removeWhere((s) =>
-            s == SetupStep.terms || s == SetupStep.createPassword);
-        _error = _say(e);
-      });
-    }
-  }
-
-  Future<void> _logIn(String password) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await CommunityService.instance.logInWithEmail(_email, password);
-      if (!mounted) return;
-      _creating = false;
-      _go(SetupStep.terms);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = _say(e);
-        });
-      }
-    }
-  }
-
-  Future<void> _forgot() async {
-    try {
-      await CommunityService.instance.sendPasswordReset(_email);
-      if (mounted) {
-        _sheet('Check your email',
-            'We sent a link to $_email. Open it on this phone to set a new '
-            'password.');
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = _say(e));
-    }
   }
 
   void _sheet(String title, String body) => AppSheet.open<void>(context,
@@ -691,7 +600,7 @@ class _SetupFlowState extends State<SetupFlow> {
             'emailed you, or the CSV files inside it.');
         return;
       }
-      _go(SetupStep.email);
+      _go(SetupStep.terms);
     } on PassphraseCancelled {
       if (mounted) setState(() => _busy = false);
     } catch (e) {
@@ -725,60 +634,17 @@ class _SetupFlowState extends State<SetupFlow> {
         ProfileSetupScreen(onDone: () => _go(switch (_way) {
               _Way.band => SetupStep.chooseBand,
               _Way.data => SetupStep.health,
-              _Way.none => SetupStep.email,
+              _Way.none => SetupStep.terms,
             })),
-      SetupStep.email => FlowEmailView(
-          mode: _mode,
-          initial: _email,
-          error: _error,
-          busy: _busy,
-          onMode: (m) => setState(() {
-            _mode = m;
-            _error = null;
-          }),
-          onBack: _back,
-          onHelp: () => AppSheet.open<void>(c,
-              scroll: true,
-              builder: (_) => const SafeArea(child: FlowAccountHelp())),
-          onSkip: () {
-            _creating = false;
-            _go(SetupStep.terms);
-          },
-          onNext: (email) {
-            _email = email;
-            _go(_mode == AccountMode.create
-                ? SetupStep.createPassword
-                : SetupStep.logIn);
-          },
-        ),
-      SetupStep.createPassword => FlowCreatePasswordView(
-          email: _email,
-          onBack: _back,
-          onNext: (pw) {
-            _password = pw;
-            _creating = true;
-            _go(SetupStep.terms);
-          },
-        ),
-      SetupStep.logIn => FlowLogInView(
-          email: _email,
-          busy: _busy,
-          error: _error,
-          onBack: _back,
-          onForgot: _forgot,
-          onLogIn: _logIn,
-        ),
       SetupStep.terms => FlowTermsView(
-          creating: _creating,
+          creating: false,
           busy: _busy,
           onBack: _back,
           onReadAll: () => Navigator.of(c).push(MaterialPageRoute<void>(
               builder: (_) => const FullTermsScreen())),
-          onAgree: _creating ? _createAccount : _afterTerms,
+          onAgree: _afterTerms,
         ),
       SetupStep.chooseBand => FlowChooseBandView(
-          chosen: _gen,
-          onChoose: (g) => setState(() => _gen = g),
           onBack: _back,
           onLater: () => _go(SetupStep.history),
           onOther: () => _go(SetupStep.health),
@@ -888,7 +754,7 @@ class _SetupFlowState extends State<SetupFlow> {
       SetupStep.history => FlowHistoryView(
           busy: _busy,
           onBack: _back,
-          onSkip: () => _go(SetupStep.email),
+          onSkip: () => _go(SetupStep.terms),
           onChoose: _chooseExport,
         ),
       SetupStep.done => FlowDoneView(
@@ -1042,25 +908,75 @@ class AccountLaterScreen extends StatefulWidget {
 }
 
 class _AccountLaterScreenState extends State<AccountLaterScreen> {
-  SetupStep _step = SetupStep.email;
+  _Account _step = _Account.email;
   AccountMode _mode = AccountMode.create;
   String _email = '', _password = '';
   bool _busy = false;
   String? _error;
 
-  void _to(SetupStep s) => setState(() {
+  /// The server's refusal, in words a person can act on.
+  String _say(Object e) {
+    final m = e is AuthException ? e.message.toLowerCase() : '$e'.toLowerCase();
+    if (m.contains('already') || m.contains('registered')) {
+      return 'That email already has an account. Choose Log in.';
+    }
+    if (m.contains('invalid login') || m.contains('credentials')) {
+      return 'That password doesn’t match this account.';
+    }
+    if (m.contains('rate') || m.contains('too many')) {
+      return 'Too many tries. Wait a minute, then try again.';
+    }
+    if (m.contains('socket') || m.contains('network') || m.contains('host')) {
+      return 'Couldn’t reach the server. Check your connection, or try again '
+          'later.';
+    }
+    return e is AuthException ? e.message : 'That didn’t work. Try again.';
+  }
+
+  /// A link to set a new password; the page stays, and says it was sent.
+  Future<void> _forgot() async {
+    try {
+      await CommunityService.instance.sendPasswordReset(_email);
+      if (!mounted) return;
+      await AppSheet.open<void>(context,
+          builder: (c) => SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      OV.margin, S.x6, OV.margin, S.x6),
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Check your email', style: OV.title),
+                        const SizedBox(height: S.x3),
+                        Text(
+                            'We sent a link to $_email. Open it on this phone '
+                            'to set a new password.',
+                            style: OV.body),
+                        const SizedBox(height: S.x6),
+                        FlowPill('Got it',
+                            onTap: () => Navigator.of(c).pop()),
+                      ]),
+                ),
+              ));
+    } catch (e) {
+      if (mounted) setState(() => _error = _say(e));
+    }
+  }
+
+  void _to(_Account s) => setState(() {
         _step = s;
         _error = null;
         _busy = false;
       });
 
-  void _back() => _step == SetupStep.email
+  void _back() => _step == _Account.email
       ? Navigator.of(context).pop()
-      : _to(_step == SetupStep.terms
-          ? SetupStep.createPassword
-          : SetupStep.email);
+      : _to(_step == _Account.terms
+          ? _Account.createPassword
+          : _Account.email);
 
-  Future<void> _run(Future<void> Function() work, SetupStep onFail) async {
+  Future<void> _run(Future<void> Function() work, _Account onFail) async {
     setState(() => _busy = true);
     try {
       await work();
@@ -1070,8 +986,7 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
       setState(() {
         _step = onFail;
         _busy = false;
-        _error =
-            e is AuthException ? e.message : 'That didn’t work. Try again.';
+        _error = _say(e);
       });
     }
   }
@@ -1079,26 +994,25 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
   @override
   Widget build(BuildContext c) {
     final me = c.read<AppState>().user ?? const <String, dynamic>{};
+    final birth = DateTime.tryParse('${me['birth_date'] ?? ''}');
     final Widget page = switch (_step) {
-      SetupStep.createPassword => FlowCreatePasswordView(
+      _Account.createPassword => FlowCreatePasswordView(
           email: _email,
           onBack: _back,
           onNext: (pw) {
             _password = pw;
-            _to(SetupStep.terms);
+            _to(_Account.terms);
           }),
-      SetupStep.logIn => FlowLogInView(
+      _Account.logIn => FlowLogInView(
           email: _email,
           busy: _busy,
           error: _error,
           onBack: _back,
-          onForgot: () => _run(
-              () => CommunityService.instance.sendPasswordReset(_email),
-              SetupStep.logIn),
+          onForgot: _forgot,
           onLogIn: (pw) => _run(
               () => CommunityService.instance.logInWithEmail(_email, pw),
-              SetupStep.logIn)),
-      SetupStep.terms => FlowTermsView(
+              _Account.logIn)),
+      _Account.terms => FlowTermsView(
           creating: true,
           busy: _busy,
           onBack: _back,
@@ -1108,9 +1022,10 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
               () => CommunityService.instance.signUpWithEmail(
                   _email, _password,
                   name: me['name'] as String?,
-                  username: me['username'] as String?),
-              SetupStep.email)),
-      _ => FlowEmailView(
+                  username: me['username'] as String?,
+                  birthYear: birth?.year),
+              _Account.email)),
+      _Account.email => FlowEmailView(
           mode: _mode,
           initial: _email,
           error: _error,
@@ -1123,8 +1038,8 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
           onNext: (e) {
             _email = e;
             _to(_mode == AccountMode.create
-                ? SetupStep.createPassword
-                : SetupStep.logIn);
+                ? _Account.createPassword
+                : _Account.logIn);
           }),
     };
     return AnimatedSwitcher(
@@ -1133,6 +1048,9 @@ class _AccountLaterScreenState extends State<AccountLaterScreen> {
     );
   }
 }
+
+/// The pages of [AccountLaterScreen].
+enum _Account { email, createPassword, logIn, terms }
 
 /// The three ways on from the story's last page: pair a band, bring data
 /// already kept elsewhere, or look around with neither.

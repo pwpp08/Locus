@@ -19,6 +19,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../state/clock_format.dart';
 import '../../models/alarm_item.dart';
 import '../../state/alarm_manager.dart';
 import '../../state/alarm_mode.dart';
@@ -447,11 +448,7 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
   }
 
   /// `11:31 PM`, the way a sentence says a time (the bar keeps the clock's own).
-  static String _said(int min) {
-    final h = min ~/ 60 % 24, m = min % 60;
-    final h12 = h % 12 == 0 ? 12 : h % 12;
-    return '$h12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'AM' : 'PM'}';
-  }
+  static String _said(int min) => formatClockMinute(min);
 
   @override
   Widget build(BuildContext c) {

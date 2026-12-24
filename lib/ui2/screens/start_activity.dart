@@ -26,6 +26,7 @@ import '../../models/alarm_item.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../../state/prefs.dart';
+import '../../state/units_controller.dart';
 import '../../state/workout_alerts.dart';
 import '../../state/zone_alert.dart' show ZoneLimitAlert;
 import '../activity/catalogue.dart';
@@ -258,7 +259,11 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
     );
     Prefs.setString(
       Prefs.activityDistanceTarget,
-      on && _distOn && _route && _gps ? _distKm.toStringAsFixed(1) : '',
+      // Three decimals only when a goal in miles needs them.
+      on && _distOn && _route && _gps
+          ? _distKm.toStringAsFixed(
+              _distKm == (_distKm * 10).round() / 10 ? 1 : 3)
+          : '',
     );
     Prefs.setBool(Prefs.activityTimerHalf, _durHalf);
     Prefs.setBool(Prefs.activityDistanceHalf, _distHalf);
@@ -842,6 +847,7 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
 
   /// The targets: one switch for all of them, then a row each.
   Widget _targetCard(BuildContext c, bool route) {
+    final kmPer = _kmPer(c);
     final rows = <Widget>[
       _TargetRow(
         label: 'Duration',
@@ -854,9 +860,9 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
       if (route && _gps)
         _TargetRow(
           label: 'Distance',
-          unit: 'km',
+          unit: kmPer == 1 ? 'km' : 'mi',
           on: _distOn,
-          value: _distOn ? _km(_distKm) : null,
+          value: _distOn ? _km((_distKm / kmPer * 10).round() / 10) : null,
           onCheck: (v) => _change(() => _distOn = v),
           onEdit: () => _pickDistance(c),
         ),
@@ -929,6 +935,18 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
     );
   }
 
+  /// Kilometres in one of the person's distance units. The goal is stored in
+  /// km and picked in theirs; metric when no unit setting is in scope.
+  double _kmPer(BuildContext c, {bool listen = true}) {
+    try {
+      return Provider.of<UnitsController>(c, listen: listen)
+              .distanceUnitMeters /
+          1000;
+    } catch (_) {
+      return 1;
+    }
+  }
+
   // ── the target editors ─────────────────────────────────────────────────
   Future<void> _pickDuration(BuildContext c) async {
     final v = await pickGoal(
@@ -956,23 +974,29 @@ class _StartActivityScreenState extends State<StartActivityScreen> {
   }
 
   Future<void> _pickDistance(BuildContext c) async {
-    final tenths = (_distKm * 10).round();
+    final kmPer = _kmPer(c, listen: false);
+    final unit = kmPer == 1 ? 'km' : 'mi';
+    final tenths = (_distKm / kmPer * 10).round();
     final v = await pickGoal(
       c,
       title: 'Distance',
       initial: (whole: tenths ~/ 10, part: tenths % 10, half: _distHalf),
-      whole: (label: 'Kilometres', count: 201, text: (i) => '$i'),
-      part: (label: 'Tenths', count: 10, text: (i) => '$i km'),
+      whole: (
+        label: kmPer == 1 ? 'Kilometres' : 'Miles',
+        count: kmPer == 1 ? 201 : 125,
+        text: (i) => '$i'
+      ),
+      part: (label: 'Tenths', count: 10, text: (i) => '$i $unit'),
       between: '.',
       halfWay: (k, t) {
         final half = (k * 10 + t) / 20;
-        return '${half.toStringAsFixed(t.isEven ? 1 : 2)} km';
+        return '${half.toStringAsFixed(t.isEven ? 1 : 2)} $unit';
       },
       note: 'Your band buzzes twice when the route reaches it.',
     );
     if (v != null && mounted) {
       _change(() {
-        _distKm = (v.whole * 10 + v.part) / 10;
+        _distKm = (v.whole * 10 + v.part) / 10 * kmPer;
         _distHalf = v.half;
         _distOn = true;
       });
