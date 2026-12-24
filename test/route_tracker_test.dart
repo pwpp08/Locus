@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/gps/route_math.dart' as rmath;
 import 'package:openstrap_edge/gps/route_models.dart';
 import 'package:openstrap_edge/gps/route_tracker.dart';
 
@@ -668,5 +669,64 @@ void main() {
       await ctrl.close();
       await ctrl2.close();
     });
+  });
+
+  test('a resumed route carries on after what was stored', () async {
+    final saved = <int, RoutePoint>{
+      for (var i = 0; i < 4; i++)
+        i: RoutePoint(seq: i, tsMs: i * 1000, lat: 0, lng: i * 20 / _mPerDegLngAtEq),
+    };
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(
+      sink: (b) async {
+        for (final p in b) {
+          saved[p.seq] = p; // the table's (session_id, seq) replace
+        }
+      },
+      batchSize: 2,
+    )..resume(saved.values.toList());
+    expect(t.distanceMeters.value, closeTo(60, 0.1));
+    expect(t.path.value, hasLength(4));
+    t.start(ctrl.stream);
+    for (var i = 20; i < 24; i++) {
+      ctrl.add(_fix(i));
+    }
+    await pumpEventQueue();
+    await t.stop();
+    await ctrl.close();
+
+    final pts = saved.values.toList()..sort((a, b) => a.seq.compareTo(b.seq));
+    expect(pts, hasLength(8), reason: 'nothing stored is overwritten');
+    // 60 m before, 60 m after; the 340 m in between was not recorded.
+    expect(rmath.totalDistanceMeters(pts), closeTo(120, 0.1));
+  });
+
+  test('a paused workout records and counts nothing', () async {
+    var paused = false;
+    final saved = <RoutePoint>[];
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(
+      sink: (b) async => saved.addAll(b),
+      isPaused: () => paused,
+    )..start(ctrl.stream);
+    Future<void> walk(int from, int to) async {
+      for (var i = from; i < to; i++) {
+        ctrl.add(_fix(i));
+      }
+      await pumpEventQueue();
+    }
+
+    await walk(0, 4);
+    paused = true;
+    await walk(4, 14);
+    paused = false;
+    await walk(14, 18);
+    expect(t.distanceMeters.value, closeTo(120, 0.1));
+    await t.stop();
+    await ctrl.close();
+    expect(saved, hasLength(8));
+    expect(rmath.totalDistanceMeters(saved), closeTo(120, 0.1));
+    final km = rmath.computeSplits(saved, const [], unitMeters: 100);
+    expect(km.first.endTsMs, greaterThan(saved[3].tsMs + 10000));
   });
 }

@@ -47,6 +47,7 @@ import '../data/db.dart';
 import '../data/local_repository.dart';
 import '../import/strava_share.dart' show StravaShare;
 import '../gps/gps_source.dart';
+import '../gps/route_models.dart';
 import '../gps/route_tracker.dart';
 import '../gps/route_types.dart';
 import '../gps/screen_wake.dart';
@@ -256,6 +257,9 @@ class WorkoutController {
   // no session is live or the type isn't route-eligible / permission denied.
   RouteTracker? _routeTracker;
   RouteTracker? get routeTracker => _routeTracker;
+  // Counts route teardowns, so a start still awaiting when a workout is being
+  // stopped cannot leave a recorder (and GPS) running behind it.
+  int _routeEpoch = 0;
   // A hike is a walk that goes somewhere, so it records a route like one.
   // Ski and snowboard are deliberately NOT here despite being outdoors: the
   // route screen's hero numbers are distance and pace, and pace down a
@@ -666,6 +670,7 @@ class WorkoutController {
     // `type` column is free-form text and older rows carry mixed case.
     if (!typeRecordsRoute(type)) return;
     if (_routeTracker != null) return;
+    final epoch = _routeEpoch;
     routeLocationIssue = null;
     var perm = GpsPermissionStatus.error;
     try {
@@ -684,13 +689,27 @@ class WorkoutController {
       _notify();
       return;
     }
+    // What a process that died mid-workout already recorded.
+    final List<RoutePoint> stored;
+    try {
+      stored = [
+        for (final r in await LocalDb.routePoints(id)) RoutePoint.fromRow(r),
+      ];
+    } catch (e) {
+      // Recording over a route that cannot be read would overwrite it.
+      _log('Route tracking unavailable: $e');
+      return;
+    }
+    if (_hostDisposed() || activeWorkout?.workoutId != id) return;
+    if (_routeTracker != null || epoch != _routeEpoch) return;
     final tracker = RouteTracker(
       sink: (batch) => LocalDb.appendRoutePoints(
         id,
         [for (final p in batch) p.toRow(id)],
       ),
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),
-    );
+      isPaused: () => LiveDraft.current?.pausedAt != null,
+    )..resume(stored);
     _routeTracker = tracker;
     try {
       tracker.start(GpsSource.stream());
@@ -965,6 +984,7 @@ class WorkoutController {
     // and the finish/detail map missed the last batch of fixes.
     final rt = _routeTracker;
     _routeTracker = null;
+    _routeEpoch++;
     routeLocationIssue = null;
     if (rt != null) {
       try {
@@ -1117,6 +1137,7 @@ class WorkoutController {
     if (tallyId != null) unawaited(LocalDb.deleteLiveWorkoutTally(tallyId));
     final rt = _routeTracker;
     _routeTracker = null;
+    _routeEpoch++;
     routeLocationIssue = null;
     if (rt != null) {
       try {

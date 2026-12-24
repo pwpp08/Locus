@@ -3694,14 +3694,12 @@ class LocalRepositoryImpl extends LocalRepository {
         unitMeters: rmath.kMetersPerKm,
       );
       if (splits.isEmpty) return;
-      // Splits are CONTIGUOUS in time by construction (each one starts where
-      // the last crossed), so walking the durations reproduces their exact
-      // boundaries without `computeSplits` having to return them.
+      // Splits are contiguous: each one starts where the last ended.
       var edgeMs = points.first.tsMs;
       final out = <Map<String, Object?>>[];
       for (final s in splits) {
         final startMs = edgeMs;
-        edgeMs += s.durationSec * 1000;
+        edgeMs = s.endTsMs;
         out.add({
           'km': s.index,
           'meters': s.meters,
@@ -3759,7 +3757,7 @@ class LocalRepositoryImpl extends LocalRepository {
       var edgeMs = points.first.tsMs;
       for (final s in splits) {
         final startMs = edgeMs;
-        edgeMs += s.durationSec * 1000;
+        edgeMs = s.endTsMs;
         if (s.index != best.index) continue;
         final net = _netElevation(points, startMs, edgeMs);
         final grade = net == null ? null : net / best.meters * 100;

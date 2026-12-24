@@ -73,6 +73,9 @@ class RouteTracker {
   /// map. Optional; when null, vertices are drawn in the neutral colour.
   final int Function()? zoneNow;
 
+  /// Whether the workout is paused right now.
+  final bool Function()? isPaused;
+
   /// No accepted fix for this long while running → [stalled] flips true. This
   /// is DISTINCT from [error] (an explicit stream error): geolocator can just
   /// stop delivering fixes silently (OS killed the location service, screen
@@ -91,6 +94,7 @@ class RouteTracker {
     this.maxSpeedMps = rmath.kMaxPlausibleSpeedMps,
     this.rejectStreakLimit = 3,
     this.zoneNow,
+    this.isPaused,
     this.stallAfter = const Duration(seconds: 15),
     this.pathEmitEvery = const Duration(seconds: 1),
   });
@@ -130,6 +134,8 @@ class RouteTracker {
   int _seq = 0;
   RoutePoint? _last;
   int _rejectStreak = 0;
+  // The next accepted fix starts a new segment: after a pause or [resume].
+  bool _breakNext = false;
   int _movingMs = 0;
   bool _stopped = false;
   DateTime _lastFixAt = clock.now();
@@ -154,6 +160,19 @@ class RouteTracker {
   /// gaps > 60 s (paused / no signal). Drives the LIVE pace so pre-first-fix
   /// waiting and pauses don't dilute it. Mirrors route_math.movingSeconds.
   int get movingSeconds => _movingMs ~/ 1000;
+
+  /// Carry on a route an earlier process recorded under the same session.
+  /// Without it numbering restarts at 0 and the sink's (session_id, seq)
+  /// replace overwrites what was already saved. Call before [start].
+  void resume(List<RoutePoint> stored) {
+    if (stored.isEmpty) return;
+    _seq = stored.last.seq + 1;
+    _breakNext = true;
+    distanceMeters.value = rmath.totalDistanceMeters(stored);
+    _movingMs = rmath.movingSeconds(stored) * 1000;
+    _vertices.addAll(rmath.buildVertices(stored, const [], null));
+    path.value = List<RouteVertex>.unmodifiable(_vertices);
+  }
 
   /// Begin consuming [source]. Safe to call once per tracker instance.
   void start(Stream<GpsSample> source) {
@@ -191,7 +210,21 @@ class RouteTracker {
     _lastFixAt = clock.now();
     if (stalled.value) stalled.value = false;
 
+    // Paused: the position dot keeps up, but nothing is recorded or counted.
+    if (isPaused?.call() ?? false) {
+      current.value = LatLng(s.lat, s.lng);
+      _last = null;
+      _rejectStreak = 0;
+      _breakNext = _seq > 0;
+      return;
+    }
+
     var gapBefore = false;
+    if (_breakNext) {
+      _breakNext = false;
+      _seq++; // the skipped number is the break (rmath.isSegmentBreak)
+      gapBefore = true;
+    }
     final prev = _last;
     if (prev != null) {
       final jump = haversineMeters(prev.lat, prev.lng, s.lat, s.lng);

@@ -41,6 +41,11 @@ bool isImplausibleSegment(
   return meters > allowed;
 }
 
+/// True when the recorder skipped a point number between [a] and [b]: the
+/// workout was paused or the app restarted in between, so that stretch is not
+/// part of the workout.
+bool isSegmentBreak(RoutePoint a, RoutePoint b) => b.seq - a.seq > 1;
+
 /// Exponential moving average for instantaneous speed. Raw GPS speed (even
 /// the platform's Doppler-derived value) jitters fix-to-fix; a live "current
 /// pace" readout built straight off it visibly flickers. [alpha] is the
@@ -82,7 +87,10 @@ double totalDistanceMeters(List<RoutePoint> pts) {
   for (var i = 1; i < pts.length; i++) {
     final m = haversineMeters(
         pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
-    if (isImplausibleSegment(m, pts[i].tsMs - pts[i - 1].tsMs)) continue;
+    if (isSegmentBreak(pts[i - 1], pts[i]) ||
+        isImplausibleSegment(m, pts[i].tsMs - pts[i - 1].tsMs)) {
+      continue;
+    }
     sum += m;
   }
   return sum;
@@ -97,7 +105,11 @@ int movingSeconds(List<RoutePoint> pts, {int maxGapSec = 60}) {
   var ms = 0;
   for (var i = 1; i < pts.length; i++) {
     final dt = pts[i].tsMs - pts[i - 1].tsMs;
-    if (dt <= 0 || dt > maxGapSec * 1000) continue;
+    if (dt <= 0 ||
+        dt > maxGapSec * 1000 ||
+        isSegmentBreak(pts[i - 1], pts[i])) {
+      continue;
+    }
     ms += dt;
   }
   return (ms / 1000).round();
@@ -158,11 +170,12 @@ List<RouteVertex> buildVertices(
               : zoneForHr(bpm, zoneSet);
         }(),
         gapBefore: i > 0 &&
-            isImplausibleSegment(
-              haversineMeters(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat,
-                  pts[i].lng),
-              pts[i].tsMs - pts[i - 1].tsMs,
-            ),
+            (isSegmentBreak(pts[i - 1], pts[i]) ||
+                isImplausibleSegment(
+                  haversineMeters(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat,
+                      pts[i].lng),
+                  pts[i].tsMs - pts[i - 1].tsMs,
+                )),
       ),
   ];
 }
@@ -182,16 +195,19 @@ List<Split> computeSplits(
   var splitStartTsMs = pts.first.tsMs;
   var accum = 0.0; // metres accumulated in the current split
   var splitIndex = 1;
+  var breakMs = 0; // time inside the current split that was not recorded
 
   void emit(int endTsMs, double meters) {
     final avg = _avgHrInWindow(hr, splitStartTsMs, endTsMs);
     splits.add(Split(
       index: splitIndex,
       meters: meters,
-      durationSec: ((endTsMs - splitStartTsMs) / 1000).round(),
+      durationSec: ((endTsMs - splitStartTsMs - breakMs) / 1000).round(),
       avgHr: avg,
+      endTsMs: endTsMs,
     ));
     splitIndex++;
+    breakMs = 0;
   }
 
   for (var i = 1; i < pts.length; i++) {
@@ -207,6 +223,11 @@ List<Split> computeSplits(
     // Time still elapses across the break, so the split it lands in keeps its
     // real duration — only the bogus distance is dropped.
     if (isImplausibleSegment(segLen, segEndTs - segStartTs)) segLen = 0.0;
+    // A pause or restart is neither distance nor time of the split.
+    if (isSegmentBreak(prev, cur)) {
+      segLen = 0.0;
+      breakMs += segEndTs - segStartTs;
+    }
 
     // A single segment may cross one or more split boundaries. Walk the
     // boundaries, interpolating the crossing time linearly along the segment.
