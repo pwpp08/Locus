@@ -6,6 +6,8 @@
 // A measure with fewer than [kReportMinDays] values in the period is left
 // out; the report says which were not measured rather than printing dashes.
 
+import '../data/day_label.dart' show calendarDaysBetween;
+
 const int kReportMinDays = 3;
 
 /// The periods offered.
@@ -116,6 +118,7 @@ String reportFrom(String to, int days) => _shift(to, -(days - 1));
   String to,
   Map<String, Map<String, double>> series, {
   List<ReportMeasure> measures = kReportMeasures,
+  String? today,
 }) {
   final out = <ReportSection>[];
   final missing = <String>[];
@@ -125,7 +128,10 @@ String reportFrom(String to, int days) => _shift(to, -(days - 1));
       for (final e in s.entries)
         if (e.key.compareTo(from) >= 0 &&
             e.key.compareTo(to) <= 0 &&
-            e.value.isFinite)
+            e.value.isFinite &&
+            // Today's strain is still building; as a day's figure it would be
+            // the period's lowest.
+            !(m.key == 'strain' && e.key == today))
           (day: e.key, v: e.value),
     ]..sort((a, b) => a.day.compareTo(b.day));
     if (pts.length < kReportMinDays) {
@@ -134,7 +140,10 @@ String reportFrom(String to, int days) => _shift(to, -(days - 1));
     }
     final vs = [for (final p in pts) p.v];
     final mean = vs.reduce((a, b) => a + b) / vs.length;
-    final mid = _shift(from, (DateTime.parse(to).difference(DateTime.parse(from)).inDays + 1) ~/ 2);
+    // Calendar days: a 23 h day in the period must not move the half-way day.
+    final span =
+        calendarDaysBetween(DateTime.parse(from), DateTime.parse(to)) + 1;
+    final mid = _shift(from, span ~/ 2);
     final a = [for (final p in pts) if (p.day.compareTo(mid) < 0) p.v];
     final b = [for (final p in pts) if (p.day.compareTo(mid) >= 0) p.v];
     double? change;
@@ -159,7 +168,8 @@ String reportFigure(ReportSection s, double v) {
 String reportChange(ReportSection s, double d) {
   final v = s.show(d);
   final n = v.abs().toStringAsFixed(s.measure.decimals);
-  final sign = v > 0 ? '+' : (v < 0 ? '−' : '±');
+  // Signed by what is printed: "+0" says nothing moved and that it did.
+  final sign = double.parse(n) == 0 ? '±' : (v > 0 ? '+' : '−');
   final u = s.measure.unit;
   return u.isEmpty ? '$sign$n' : (u == '%' ? '$sign$n%' : '$sign$n $u');
 }

@@ -844,12 +844,12 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
     if (st.worst['hrv'] case final w?) {
       final m = w.normal?.mean;
       boxes.add(box('${w.value.round()}', 'ms', 'Lowest HRV',
-          m == null || m <= 0 ? 'Day ${dayOfRun(_p.from, w.day)}' : '${((w.value / m - 1) * 100).round()}%'.replaceFirst('-', '−')));
+          m == null || m <= 0 ? 'Day ${dayOfRun(_p.from, w.day)}' : '${_signed(((w.value / m - 1) * 100).round())}%'));
     }
     if (st.worst['resting_hr'] case final w?) {
       final m = w.normal?.mean;
       boxes.add(box('${w.value.round()}', 'bpm', 'Highest RHR',
-          m == null ? 'Day ${dayOfRun(_p.from, w.day)}' : '+${(w.value - m).round()}'));
+          m == null ? 'Day ${dayOfRun(_p.from, w.day)}' : _signed((w.value - m).round())));
     }
     if (st.worst['skin_temp_dev_c'] case final w?) {
       boxes.add(box(
@@ -1191,3 +1191,6 @@ class _SleepBarsPaint extends CustomPainter {
   @override
   bool shouldRepaint(_SleepBarsPaint o) => o.days != days || o.tst != tst;
 }
+
+/// "+4", "−2", "0".
+String _signed(int n) => n > 0 ? '+$n' : (n < 0 ? '−${-n}' : '0');

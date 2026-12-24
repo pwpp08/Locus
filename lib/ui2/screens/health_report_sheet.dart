@@ -9,6 +9,7 @@ import '../../compute/findings.dart';
 import '../../compute/health_report.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
+import '../../data/lab_catalogue.dart';
 import '../../data/local_repository.dart';
 import '../../report/health_report_pdf.dart';
 import '../../sync/background_sync.dart' show loadHeadlessProfile;
@@ -29,7 +30,7 @@ Future<HealthReport> loadHealthReport(
       if (m.key != 'weight') m.key: await loader.series(m.key),
     'weight': await loader.daily(kWeightTrend),
   };
-  final s = reportSections(from, today, series);
+  final s = reportSections(from, today, series, today: today);
   bool inside(String? d) =>
       d != null && d.compareTo(from) >= 0 && d.compareTo(today) <= 0;
 
@@ -44,14 +45,34 @@ Future<HealthReport> loadHealthReport(
       }
     }
   } catch (_) {}
+  // Rhythm flags are not in the rollup; they live in the metric series.
+  try {
+    for (final r in await LocalDb.metricSeries('irregular_rhythm_flag')) {
+      final d = r['date'] as String?;
+      if (inside(d) && ((r['value'] as num?) ?? 0) > 0) {
+        flags.add((
+          day: d!,
+          title: Finding(FindingKind.irregularRhythm, d).title,
+        ));
+      }
+    }
+  } catch (_) {}
+  // Newest first, as the rollup's flags already are.
+  flags.sort((a, b) => b.day.compareTo(a.day));
 
   final labs = <LabLine>[];
   try {
+    final custom = {
+      for (final d in await LocalDb.labMarkerDefs())
+        '${d['key']}': '${d['label']}',
+    };
     for (final r in await LocalDb.labResults()) {
       final d = r['taken_on'] as String?;
       final v = (r['value'] as num?)?.toDouble();
       if (inside(d) && v != null) {
-        labs.add(LabLine('${r['marker']}', d!, v, '${r['unit'] ?? ''}'));
+        final key = '${r['marker']}';
+        final label = labMarker(key)?.label ?? custom[key] ?? key;
+        labs.add(LabLine(label, d!, v, '${r['unit'] ?? ''}'));
       }
     }
   } catch (_) {}

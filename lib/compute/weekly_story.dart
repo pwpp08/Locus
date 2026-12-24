@@ -23,7 +23,7 @@ DateTime lastFinishedSunday(DateTime today) {
 String _v(PatternMetric m, double v) => switch (m) {
       PatternMetric.recovery => '${v.round()}%',
       PatternMetric.sleep =>
-        '${v ~/ 60}h ${(v.round() % 60).toString().padLeft(2, '0')}m',
+        '${v.round() ~/ 60}h ${(v.round() % 60).toString().padLeft(2, '0')}m',
       PatternMetric.strain => v.toStringAsFixed(1),
     };
 

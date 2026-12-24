@@ -196,6 +196,9 @@ class PeriodRecap {
   final String? sickFrom, sickTo;
   bool get sickMode => sickFrom != null;
 
+  /// [sickFrom]–[sickTo] has healthy days in it: two illnesses, not one run.
+  final bool sickBroken;
+
   /// Each day's morning recovery, sick days included (the grid stripes them).
   final Map<String, double> recovery;
 
@@ -233,6 +236,7 @@ class PeriodRecap {
     required this.sick,
     required this.sickFrom,
     required this.sickTo,
+    this.sickBroken = false,
     required this.recovery,
     required this.now,
     required this.before,
@@ -412,6 +416,8 @@ PeriodRecap periodRecap({
     sick: sickNow,
     sickFrom: sickFrom,
     sickTo: sickTo,
+    sickBroken: sickFrom != null &&
+        sickRunEnd(sickFrom, sick, today).compareTo(sickTo!) < 0,
     recovery: recovery,
     now: now,
     before: before,
