@@ -265,7 +265,11 @@ class DialRing extends StatelessWidget {
                   softEnds: true,
                   t: animate(c, 1)),
             ),
-            FittedBox(fit: BoxFit.scaleDown, child: child),
+            // Inside the stroke, so large text never runs over the ring.
+            Padding(
+              padding: EdgeInsets.all(side * .067 + S.x1),
+              child: FittedBox(fit: BoxFit.scaleDown, child: child),
+            ),
           ]),
         ),
       );

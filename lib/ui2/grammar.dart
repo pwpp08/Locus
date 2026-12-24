@@ -3807,10 +3807,12 @@ class Numeral extends StatelessWidget {
         spacing: S.x1,
         crossAxisAlignment: WrapCrossAlignment.end,
         children: [
-          Text(value,
-              style: style.copyWith(color: color ?? p.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
+          // A number that outgrows its box shrinks: cut short it would read
+          // as a different number.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: style.copyWith(color: color ?? p.ink)),
+          ),
           if (unit.isNotEmpty) unitText,
         ],
       );
@@ -3999,11 +4001,13 @@ class RangeSegments extends StatelessWidget {
                       decoration: i == index
                           ? BoxDecoration(color: p.card, borderRadius: R.rLg)
                           : null,
-                      child: Text(
-                        labels[i],
-                        maxLines: 1,
-                        style: (labelStyle ?? F.caps)
-                            .copyWith(color: i == index ? p.ink : p.ink3),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          labels[i],
+                          style: (labelStyle ?? F.caps)
+                              .copyWith(color: i == index ? p.ink : p.ink3),
+                        ),
                       ),
                     ),
                   ),

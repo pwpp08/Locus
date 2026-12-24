@@ -159,10 +159,14 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
           Row(children: [
             for (final w in _weekdays)
               Expanded(
-                child: Center(
-                  child: Text(w,
-                      style: F.caps
-                          .copyWith(color: p.ink3, fontWeight: FontWeight.w800)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: S.half),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(w,
+                        style: F.caps.copyWith(
+                            color: p.ink3, fontWeight: FontWeight.w800)),
+                  ),
                 ),
               ),
           ]),

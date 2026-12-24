@@ -64,8 +64,8 @@ class _PatternsNewsCardState extends State<PatternsNewsCard> {
                     Pressable(
                       onTap: open,
                       semanticLabel: 'View Your Patterns',
-                      child: SizedBox(
-                        height: S.tap,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: S.tap),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(
                             child: Text('VIEW YOUR PATTERNS',

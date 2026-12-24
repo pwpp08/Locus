@@ -743,8 +743,8 @@ class HormonalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: HT.vitalIcon,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: HT.vitalIcon),
             child: Row(
               children: [
                 Expanded(
