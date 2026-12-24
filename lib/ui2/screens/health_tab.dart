@@ -316,13 +316,14 @@ class HealthTabView extends StatelessWidget {
             if (hormonal) inset(const HormonalHealthCards()),
             inset(_Card(
               'YOUR PATTERNS',
-              'Your patterns: your weekdays, your body clock and when you train',
+              'Your patterns: tomorrow\'s recovery, what moves your HRV and '
+                  'resting heart rate, and your weekly training hours',
               onPatterns,
               Padding(
                 padding: const EdgeInsets.only(top: S.x2),
                 child: Text(
-                  'Your weekdays, your body clock and when you train, '
-                  'read from your own last 12 weeks.',
+                  'Tomorrow\'s recovery, what moves your HRV and resting '
+                  'heart rate, and your weekly training hours.',
                   style: F.dBody.copyWith(color: DC.ink2),
                 ),
               ),

@@ -1303,8 +1303,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // The first weeks: what to set up, under the dials.
       if (firstWeeks) const GetStartedSection(),
 
-      // New in Locus: the patterns card, until it is put away.
-      if (isToday) const PatternsNewsCard(),
+      // New in Locus: the patterns card, until it is put away. Not in the
+      // first weeks, when everything is new and there is no pattern yet.
+      if (isToday && !firstWeeks) const PatternsNewsCard(),
 
       if (widget.data == null) ...[
         const SizedBox(height: S.x3),
