@@ -63,6 +63,12 @@ class SportAverage {
   });
 }
 
+/// Whether a session that started at [ts] belongs to the thirty days before
+/// the one that started at [start] (both epoch seconds).
+@visibleForTesting
+bool isInPriorMonth(int? ts, int start) =>
+    ts != null && ts < start && ts >= start - 30 * 86400;
+
 class WorkoutDetail {
   final String id, type;
   final Activity activity;
@@ -267,14 +273,18 @@ class WorkoutDetail {
       }
     }
 
-    // The same sport over the last thirty days, this session left out.
+    // The same sport over the thirty days BEFORE this session, so an old
+    // workout is compared with what was typical then. The query counts back
+    // from today, so ask far enough and cut the window here.
     var avg = const SportAverage();
     try {
-      final rows = (await repo.getWorkouts(range: 'month'))['workouts'];
+      final rows = (await repo.getWorkouts(
+          range: nowSec - start < 59 * 86400 ? 'quarter' : 'all'))['workouts'];
       final same = [
         for (final r in (rows is List ? rows : const []))
           if (r is Map &&
               r['id'] != id &&
+              isInPriorMonth((r['start_ts'] as num?)?.toInt(), start) &&
               (r['type'] as String?)?.toLowerCase() == type.toLowerCase())
             r.cast<String, dynamic>(),
       ];
