@@ -37,6 +37,7 @@ import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../ble/accessory_setup.dart';
 import '../../ble/adapters/_registry.dart';
 import '../../ble/band_status_l10n.dart' show localizedBandStatus;
 import '../../ble/ble_state.dart'
@@ -88,8 +89,11 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
   /// than starting a second pairing attempt underneath the first.
   String? _busy;
 
-  static List<BandEntry> get _notifyEntries =>
-      kBandRegistry.where((e) => !e.isFramed).toList(growable: false);
+  /// iOS 18+: only what the system pairing sheet offers.
+  bool _askOnly = false;
+
+  List<BandEntry> get _notifyEntries =>
+      reachableEntries(kBandRegistry.where((e) => !e.isFramed), _askOnly);
 
   @override
   void initState() {
@@ -112,6 +116,9 @@ class _DevicePickerScreenState extends State<DevicePickerScreen> {
   }
 
   Future<void> _start() async {
+    final askOnly = await AccessorySetup.isSupported();
+    if (!mounted) return;
+    if (askOnly) setState(() => _askOnly = true);
     final held = await HrsLink.scanHeldBackReason();
     if (!mounted) return;
     if (held != null) {

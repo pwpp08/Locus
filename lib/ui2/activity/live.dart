@@ -188,7 +188,18 @@ class SetHistory {
   /// Empty when it was not trained that day.
   final List<LoggedSet> weekAgo;
 
-  const SetHistory({this.previous, this.best, this.weekAgo = const []});
+  /// The sets from the last session that had this exercise, whenever it was.
+  final List<LoggedSet> last;
+
+  const SetHistory(
+      {this.previous,
+      this.best,
+      this.weekAgo = const [],
+      this.last = const []});
+
+  /// What today's sets are read against and filled from: a week ago when it
+  /// was trained then, else the last session.
+  List<LoggedSet> get reference => weekAgo.isNotEmpty ? weekAgo : last;
 }
 
 /// Everything the activity screens need FROM the app, in one object.
@@ -931,7 +942,7 @@ class LiveShellState extends State<LiveShell> {
         LiveDraft.current?.setPaused(paused);
       });
 
-  /// Running: a flag and the clock, one button that pauses. Paused: Discard
+  /// Running: a flag, the clock and a pause mark, one button that pauses. Paused: Discard
   /// and End & Save as two buttons, over a black one that carries on.
   Widget _blueHeader(BuildContext c, P p, AppLocalizations? l, Activity a) {
     final top = MediaQuery.paddingOf(c).top;
@@ -978,6 +989,10 @@ class LiveShellState extends State<LiveShell> {
                   size: Size.square(I.md), painter: _FlagPainter(C.white)),
               const SizedBox(width: S.x2),
               time(),
+              // Says the clock is a button, and what it does.
+              const SizedBox(width: S.x2),
+              Icon(LucideIcons.pause,
+                  size: I.md, color: C.white.withValues(alpha: .85)),
             ]),
             if (widget.subtitle.isNotEmpty)
               Text(widget.subtitle.toUpperCase(),

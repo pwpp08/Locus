@@ -235,6 +235,15 @@ Future<void> _shot(WidgetTester t, GlobalKey key, String path) async {
 }
 
 void main() {
+  test('the 30 day average is the 30 days before that workout', () {
+    final start = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
+    expect(isInPriorMonth(start - 86400, start), isTrue);
+    expect(isInPriorMonth(start - 31 * 86400, start), isFalse);
+    expect(isInPriorMonth(start + 86400, start), isFalse);
+    expect(isInPriorMonth(start, start), isFalse);
+    expect(isInPriorMonth(null, start), isFalse);
+  });
+
   test('a lit zone is coloured exactly where the drawn line is inside it', () {
     // Zone 2 is 121-140 bpm. The line climbs 110 → 130 over 0..100 s, holds,
     // then climbs to 150 by 300 s.

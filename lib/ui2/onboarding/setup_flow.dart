@@ -16,7 +16,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../../ble/accessory_setup.dart';
 import '../../ble/adapters/_registry.dart';
+import '../../ble/band_status_l10n.dart' show localizedBandStatus;
+import '../../ble/ble_state.dart' show bandStatusFor;
 import '../../ble/hrs_link.dart';
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../community/community_service.dart';
@@ -43,7 +46,7 @@ import '../profile/pair_sensor.dart' show PairSensorScreen;
 import '../ui2.dart';
 import 'flow_pages.dart';
 import 'flow_parts.dart';
-import 'pairing.dart' show OnboardingBypass;
+import 'pairing.dart' show OnboardingBypass, pairBlocker;
 import 'profile_setup.dart' show ProfileSetupScreen;
 import 'story.dart';
 import 'welcome.dart' show runImport, askBackupPassphrase, PassphraseCancelled;
@@ -178,6 +181,9 @@ class _SetupFlowState extends State<SetupFlow> {
 
   bool _notifications = false;
 
+  /// iOS 18+: only what the system pairing sheet offers can be paired.
+  bool _askOnly = false;
+
   SetupStep get _step => _stack.last;
   bool get _apple => Platform.isIOS;
   String get _store => _apple ? 'Apple Health' : 'Health Connect';
@@ -187,6 +193,9 @@ class _SetupFlowState extends State<SetupFlow> {
     super.initState();
     Prefs.setBool(SetupFlow.kRunning, true);
     unawaited(_readPhone());
+    unawaited(AccessorySetup.isSupported().then((on) {
+      if (on && mounted) setState(() => _askOnly = true);
+    }));
   }
 
   @override
@@ -395,10 +404,17 @@ class _SetupFlowState extends State<SetupFlow> {
       if (mounted) _swap(SetupStep.history);
     } catch (e) {
       if (mounted) {
+        // Bluetooth off or not allowed is the phone's, not the band's: say so.
+        final blocker = pairBlocker(e);
+        final blocked = blocker == null
+            ? null
+            : localizedBandStatus(context,
+                bandStatusFor(connection: 'disconnected', blocker: blocker));
         setState(() {
           _pairFailed = true;
-          _pairStatus = 'Pairing didn’t finish. Keep the band close and try '
-              'again.';
+          _pairStatus = blocked == null
+              ? 'Pairing didn’t finish. Keep the band close and try again.'
+              : [blocked.title, ?blocked.fix].join('. ');
         });
       }
     }
@@ -588,7 +604,7 @@ class _SetupFlowState extends State<SetupFlow> {
     });
     try {
       await HrsLink.scanForAny(
-        brandEntries(_brand?.id ?? ''),
+        reachableEntries(brandEntries(_brand?.id ?? ''), _askOnly),
         owner: this,
         onResults: (c) {
           if (mounted) setState(() => _found = c);
@@ -834,7 +850,10 @@ class _SetupFlowState extends State<SetupFlow> {
       SetupStep.hrList => FlowHrListView(
           brands: [
             for (final b in kHrBrands)
-              if (healthSigned || !_hcOnly.contains(b.id)) b,
+              if (_hcOnly.contains(b.id)
+                  ? healthSigned
+                  : reachableEntries(brandEntries(b.id), _askOnly).isNotEmpty)
+                b,
           ],
           onBack: _back,
           onBrand: _openBrand,

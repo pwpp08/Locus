@@ -316,13 +316,14 @@ class HealthTabView extends StatelessWidget {
             if (hormonal) inset(const HormonalHealthCards()),
             inset(_Card(
               'YOUR PATTERNS',
-              'Your patterns: your weekdays, your body clock and when you train',
+              'Your patterns: tomorrow\'s recovery, what moves your HRV and '
+                  'resting heart rate, and your weekly training hours',
               onPatterns,
               Padding(
                 padding: const EdgeInsets.only(top: S.x2),
                 child: Text(
-                  'Your weekdays, your body clock and when you train, '
-                  'read from your own last 12 weeks.',
+                  'Tomorrow\'s recovery, what moves your HRV and resting '
+                  'heart rate, and your weekly training hours.',
                   style: F.dBody.copyWith(color: DC.ink2),
                 ),
               ),
@@ -384,8 +385,8 @@ class _Card extends StatelessWidget {
         borderRadius: const BorderRadius.all(Radius.circular(HT.radius)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: HT.vitalIcon,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: HT.vitalIcon),
           child: Row(children: [
             Expanded(
               child: Text(title,
@@ -417,7 +418,7 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) => Container(
-        height: HT.pillH,
+        constraints: const BoxConstraints(minHeight: HT.pillH),
         padding: const EdgeInsets.symmetric(horizontal: S.x1 + S.hair),
         decoration: BoxDecoration(color: fill, borderRadius: R.rSm),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -438,7 +439,8 @@ class _Strip extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) => Container(
-        height: height,
+        // A floor, not a height: large text makes the strip taller.
+        constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: S.x2 - S.hair),
         alignment: Alignment.centerLeft,
         decoration: const BoxDecoration(
@@ -787,7 +789,7 @@ class HealthMonitorCard extends StatelessWidget {
             const SizedBox(width: S.x2 + S.hair),
             Expanded(
               child: Text(line,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: HT.stripText.copyWith(color: DC.pure)),
             ),

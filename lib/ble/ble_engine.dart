@@ -1498,6 +1498,20 @@ class BleEngine {
   /// reset by a successful arm.
   int _autoConnectArmFailures = 0;
 
+  /// The armed autoConnect [waitForOsAutoConnect] is parked on. Any
+  /// `disconnect()` for the same band cancels that pending connect (a failed
+  /// foreground connect does, and so does unpair), so the waiter has to be told
+  /// or it waits out its whole window for a connect that no longer exists.
+  /// Completes null for "cancelled by someone else".
+  ({String remoteId, Completer<bool?> done})? _osWait;
+
+  void _endOsWait(String remoteId) {
+    final wait = _osWait;
+    if (wait == null || wait.remoteId != remoteId) return;
+    _osWait = null;
+    if (!wait.done.isCompleted) wait.done.complete(null);
+  }
+
   /// Arm a flutter_blue_plus `autoConnect` pending connection and wait for the
   /// OS to complete it. Unlike the direct `connect(autoConnect:false)` retry
   /// loop (which needs our Dart timer alive to fire the next attempt), an armed
@@ -1544,9 +1558,13 @@ class BleEngine {
         return false;
       }
     } catch (_) {/* adapter state unavailable — fall through to the arm */}
+    final done = Completer<bool?>();
     try {
       // Arm under the op lock so it can't overlap a connect/disconnect.
-      await _locked(() => device.connect(autoConnect: true, mtu: null));
+      await _locked(() async {
+        await device.connect(autoConnect: true, mtu: null);
+        _osWait = (remoteId: remoteId, done: done);
+      });
       _autoConnectArmFailures = 0;
     } catch (e) {
       // Bounded backoff before handing back the failure. The reconnect loop's
@@ -1563,7 +1581,6 @@ class BleEngine {
     }
     _log('OS autoConnect armed for $remoteId — waiting (max '
         '${wait.inMinutes} min) for the band to reappear.');
-    final done = Completer<bool>();
     final sub = device.connectionState.listen((s) {
       if (s == BluetoothConnectionState.connected && !done.isCompleted) {
         done.complete(true);
@@ -1581,6 +1598,11 @@ class BleEngine {
     await sub.cancel();
     poll.cancel();
     deadline.cancel();
+    if (identical(_osWait?.done, done)) _osWait = null;
+    if (ok == null) {
+      _log('OS autoConnect was cancelled by a disconnect — will re-arm.');
+      return false;
+    }
     if (!ok) {
       // Cancel the pending autoConnect — an unsupervised OS connect later
       // (no subscriptions, no heartbeat) would just confuse the band.
@@ -5289,11 +5311,17 @@ class BleEngine {
     final seq = _seq.nextLive();
     final pending = _awaiter.register(seq, opcode, timeout: timeout);
     final frame = buildCommand(seq, opcode, payload, session.band);
-    if (!await _write(frame, flashToken: token)) {
+    // "Sent" means handed to the radio, not acknowledged: a write that errors or
+    // times out may still have arrived (a strap that reboots on PROCESS_FW can
+    // drop the link before the write response), and a commit that may have
+    // arrived must never be offered for retry.
+    if (!await _write(frame, flashToken: token, beforeTransport: () {
+      firmwareCommandSent = true;
+      return true;
+    })) {
       pending.cancel();
       return null;
     }
-    firmwareCommandSent = true;
     return pending.response;
   }
 
@@ -9302,6 +9330,16 @@ class BleEngine {
 
   /// Idempotent, intentional teardown. Safe to call repeatedly.
   Future<void> disconnect() => _locked(() async {
+    // With no session, the teardown below never reaches the radio: cancel a
+    // pending OS autoConnect here, or unpair leaves the phone to pick the
+    // forgotten band up with nothing managing it.
+    final pending = _osWait;
+    if (pending != null && _session == null) {
+      try {
+        await BluetoothDevice.fromId(pending.remoteId).disconnect();
+      } catch (_) {}
+      _endOsWait(pending.remoteId);
+    }
     // Desired is forced to OFF for the shutdown reconcile AND the teardown, so
     // an owner change cannot re-arm the closing link in either await window.
     // Not gated on `liveEnabled`: an ON may be in flight with applied still
@@ -9458,6 +9496,7 @@ class BleEngine {
     try {
       await device.disconnect();
     } catch (_) {}
+    _endOsWait(device.remoteId.str);
   }
 
   /// The offload claim. Only a history task's own lifecycle may move it —

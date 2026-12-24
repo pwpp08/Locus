@@ -1,16 +1,18 @@
 // The Action (+) button's sheet and the coach button.
 //
-// The (+) is the quickest route to the three things you START: an activity,
-// the journal, and the live heart rate. Each row closes the sheet and pushes
+// The (+) is the quickest route to what you log: weight, an activity to start
+// or add, the journal, and feeling ill. Each row closes the sheet and pushes
 // the screen that already does the work — nothing here records anything.
 
 import 'package:flutter/material.dart';
 
 import '../ui2.dart';
+import 'add_activity.dart' show openAddActivity;
 import 'coach.dart';
 import '../../state/illness_mode.dart';
 import 'home/illness_card.dart' show askFeelingIll;
 import 'home_screen.dart' show go;
+import 'journal_compose.dart' show JournalCompose;
 import 'log_weight_sheet.dart' show LogWeightSheet;
 import 'start_activity.dart' show StartActivityScreen;
 
@@ -40,6 +42,19 @@ Future<void> openActionSheet(BuildContext c) {
           'Track a workout live with strain and heart rate',
           // The same door My Day's + opens, not the bare picker.
           () => then(() => go(c, const StartActivityScreen())),
+        ),
+        // The other two things Home's + offers for a day already lived.
+        _ActionRow(
+          LucideIcons.plus,
+          'Add activity',
+          'Log one you did not track live',
+          () => then(() => openAddActivity(c)),
+        ),
+        _ActionRow(
+          LucideIcons.notebookPen,
+          'Add to my journal',
+          'Note the habits that may move your recovery',
+          () => then(() => go(c, const JournalCompose())),
         ),
         // While it runs, Home's card carries the way out; here it reads as
         // already on.

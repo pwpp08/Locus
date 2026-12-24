@@ -336,7 +336,8 @@ class _ForecastCardState extends State<_ForecastCard> {
           data: SliderThemeData(
             trackHeight: S.x1 + S.half / 2,
             activeTrackColor: DC.pure,
-            inactiveTrackColor: DC.track,
+            // The plain track is invisible on the card's own ground.
+            inactiveTrackColor: DC.dim,
             thumbColor: DC.pure,
             overlayColor: DC.pure.withValues(alpha: .08),
             trackShape: const RoundedRectSliderTrackShape(),
@@ -687,7 +688,10 @@ class _MovesCardState extends State<_MovesCard> {
       rows.sort((a, b) => order.indexOf(a.key).compareTo(order.indexOf(b.key)));
     }
     final shown = rows.take(8).toList();
-    final top = shown.fold<double>(.1, (a, r) => math.max(a, r.delta.abs()));
+    // The scale never zooms in past 5 ms of HRV or 3 bpm of resting heart
+    // rate, so a difference of a fraction does not fill the bar like a big one.
+    final top = shown.fold<double>(
+        _outcome == 0 ? 5 : 3, (a, r) => math.max(a, r.delta.abs()));
     String name(String k) => switch (k) {
           '<6' => 'Under 6 h',
           '6-7' => '6-7 h',
@@ -777,7 +781,7 @@ class _MovesCardState extends State<_MovesCard> {
             height: S.x4,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _ZeroBarPaint(r.delta / top, tone),
+              painter: _ZeroBarPaint(shownDelta / top, tone),
             ),
           ),
         ),
@@ -809,6 +813,8 @@ class _ZeroBarPaint extends CustomPainter {
         Paint()
           ..color = DC.line
           ..strokeWidth = S.hair);
+    // What prints as 0.0 is no move: no bar, and no verdict colour.
+    if (frac == 0) return;
     final w = math.max(S.half, (s.width / 2) * frac.abs().clamp(0.0, 1.0));
     final r = frac >= 0
         ? Rect.fromLTWH(mid, 0, w, s.height)
@@ -879,19 +885,14 @@ class _WeeklyHoursCard extends StatelessWidget {
               ]),
           ]),
           const SizedBox(height: S.x4),
-          SizedBox(
-            height: S.x16 * 3 + S.x6,
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _HoursPaint(
-                stacks,
-                [
-                  for (final (i, k) in keys.indexed)
-                    k == 'other' ? DC.ink3 : sessionTone(i)
-                ],
-                [for (final (from, _) in weeks) dayMonth(from, l)],
-              ),
-            ),
+          _HoursChart(
+            stacks: stacks,
+            tones: [
+              for (final (i, k) in keys.indexed)
+                k == 'other' ? DC.ink3 : sessionTone(i)
+            ],
+            names: [for (final k in keys) sessionName(k, l)],
+            weeks: [for (final (from, _) in weeks) dayMonth(from, l)],
           ),
         ],
         const SizedBox(height: S.x4),
@@ -916,57 +917,69 @@ class _WeeklyHoursCard extends StatelessWidget {
 }
 
 /// Twelve weeks of stacked columns, hours up the side and every third week's
-/// Monday along the foot.
-class _HoursPaint extends CustomPainter {
+/// Monday along the foot. The line above reads the week under the finger, and
+/// the latest week at rest.
+class _HoursChart extends StatefulWidget {
   final List<List<double>> stacks;
   final List<Color> tones;
-  final List<String> labels;
-  _HoursPaint(this.stacks, this.tones, this.labels);
+  final List<String> names, weeks;
+  const _HoursChart({
+    required this.stacks,
+    required this.tones,
+    required this.names,
+    required this.weeks,
+  });
 
   @override
-  void paint(Canvas canvas, Size s) {
-    final total = stacks.map((x) => x.fold<double>(0, (a, b) => a + b)).fold<double>(0, math.max);
-    final stepH = total <= 5 ? 1.0 : (total <= 10 ? 5.0 : (total / 2 / 5).ceil() * 5.0);
-    final top = math.max(stepH * 2, (total / stepH).ceil() * stepH);
-    const left = S.x8;
-    const foot = S.x6;
-    final h = s.height - foot;
-    final w = s.width - left;
-    double y(double v) => h - v / top * (h - S.x2);
-    TextPainter text(String t) => TextPainter(
-          text: TextSpan(text: t, style: F.dTiny.copyWith(color: DC.ink3)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-    for (var v = 0.0; v <= top + 1e-6; v += stepH) {
-      canvas.drawLine(Offset(left, y(v)), Offset(s.width, y(v)),
-          Paint()
-            ..color = DC.grid
-            ..strokeWidth = S.hair);
-      final tp = text('${v.round()}h');
-      tp.paint(canvas, Offset(0, y(v) - tp.height / 2));
-    }
-    final col = w / stacks.length;
-    for (var i = 0; i < stacks.length; i++) {
-      var base = 0.0;
-      for (var k = 0; k < stacks[i].length; k++) {
-        final v = stacks[i][k];
-        if (v <= 0) continue;
-        final r = Rect.fromLTRB(left + i * col + col * .14, y(base + v),
-            left + (i + 1) * col - col * .14, y(base) - (base > 0 ? S.hair : 0));
-        canvas.drawRect(r, Paint()..color = tones[k]);
-        base += v;
-      }
-      if ((stacks.length - 1 - i) % 3 == 0) {
-        final tp = text(labels[i]);
-        final cx = left + (i + .5) * col;
-        tp.paint(
-            canvas,
-            Offset((cx - tp.width / 2).clamp(left, s.width - tp.width),
-                h + S.x2));
-      }
-    }
+  State<_HoursChart> createState() => _HoursChartState();
+}
+
+class _HoursChartState extends State<_HoursChart> {
+  int? _at;
+
+  double _sum(int i) => widget.stacks[i].fold<double>(0, (a, b) => a + b);
+
+  /// "Week of 3 Nov, 4.5 h: Running 2.5 h, Cycling 2.0 h".
+  String _words(int i) {
+    final parts = [
+      for (var k = 0; k < widget.stacks[i].length; k++)
+        if (widget.stacks[i][k] > 0)
+          '${widget.names[k]} ${widget.stacks[i][k].toStringAsFixed(1)}\u00a0h',
+    ];
+    return 'Week of ${widget.weeks[i]}, ${_sum(i).toStringAsFixed(1)}\u00a0h'
+        '${parts.isEmpty ? '' : ': ${parts.join(', ')}'}';
   }
 
   @override
-  bool shouldRepaint(_HoursPaint o) => o.stacks != stacks;
+  Widget build(BuildContext c) {
+    final n = widget.stacks.length;
+    final total = [for (var i = 0; i < n; i++) _sum(i)].fold<double>(0, math.max);
+    final step =
+        total <= 5 ? 1.0 : (total <= 10 ? 5.0 : (total / 2 / 5).ceil() * 5.0);
+    final top = math.max(step * 2, (total / step).ceil() * step);
+    final at = _at != null && _at! < n ? _at! : n - 1;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(_words(at), style: F.dText.copyWith(color: DC.ink2)),
+      const SizedBox(height: S.x2),
+      ScrubColumns(
+        values: [for (var i = 0; i < n; i++) _sum(i)],
+        stacks: widget.stacks,
+        segmentColors: widget.tones,
+        xLabels: [
+          for (var i = 0; i < n; i++)
+            (n - 1 - i) % 3 == 0 ? widget.weeks[i] : ''
+        ],
+        lo: 0,
+        hi: top,
+        ticks: [for (var v = 0.0; v <= top + 1e-6; v += step) v],
+        tickText: (v) => '${v.round()}h',
+        color: C.dialStrain,
+        height: S.x16 * 3 + S.x10,
+        gutter: S.x8,
+        label: 'Hours by week',
+        describe: _words,
+        onScrub: (i) => setState(() => _at = i),
+      ),
+    ]);
+  }
 }

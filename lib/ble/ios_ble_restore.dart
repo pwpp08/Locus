@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../sync/background_sync.dart';
+import '../sync/band_ownership.dart';
 import '../sync/headless_gate.dart';
 
 class IosBleRestore {
@@ -33,6 +34,12 @@ class IosBleRestore {
         await _done();
         return null;
       }
+      // The in-app reconnect loop wants the band: a headless sync would be
+      // refused it, and reporting that as done drops the native link with
+      // nothing synced. Leave the hand-off open instead, so the link and the
+      // background time last while the loop connects. Native lets go by itself
+      // after 60 s.
+      if (BandOwnership.foregroundIntent) return null;
       // Shared gate with the BGProcessingTask/BGAppRefreshTask entry points
       // (HeadlessSyncGate): if another headless sync is mid-flight, skip this
       // wake — matching the old private-_busy semantics (no syncDone signal;

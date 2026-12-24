@@ -24,7 +24,9 @@ import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart'
     show deviceFlagOn, withoutWearableEstimates;
 import '../compute/manual_session.dart';
-import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
+import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
+import '../compute/onehz_pipeline.dart'
+    show kSkinTempMaxCenti, kSkinTempMinCenti, kUnknownAbsenceNote, needInputNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -419,6 +421,15 @@ class LocalRepositoryImpl extends LocalRepository {
         ? const <String, dynamic>{}
         : (_sub(sleepBundle, 'clinical') ?? const <String, dynamic>{});
     final cd = await _crossDay();
+    // The night's sleep score, for the widget's sleep dial (Home reads the same
+    // series). Only today's own night, never one the cross-day bundle lags on.
+    final sleepPerf = overnightState != 'ready'
+        ? null
+        : [
+            for (final r in await LocalDb.metricSeries('sleep_performance'))
+              if (r['date'] == todayDay) r['value'],
+          ].lastOrNull;
+    final coach = coachToday(cd);
 
     final rhrEnv = clinical['resting_hr'] is Map
         ? (clinical['resting_hr'] as Map).cast<String, dynamic>()
@@ -636,7 +647,14 @@ class LocalRepositoryImpl extends LocalRepository {
       'anomaly': cd?['anomaly'],
       // Today's strain target, in the shape CoachData reads. Absent until
       // `strainTarget` has a recovery value, which the surfaces already handle.
-      'coach': coachToday(cd),
+      'coach': sleepPerf == null
+          ? coach
+          : {
+              ...?coach,
+              'performance': {
+                'value': {'pct': sleepPerf},
+              },
+            },
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -884,10 +902,19 @@ class LocalRepositoryImpl extends LocalRepository {
         'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
       };
     }
-    final have = (await LocalDb.metricSeries('skin_temp_adc')).length;
+    // The nights the pipeline would have scored this one against: earlier
+    // ones, and on a band only those that are a temperature (20-45 °C).
+    final prior = await LocalDb.trailingSeriesValues('skin_temp_adc', 28,
+        before: b['date'] as String?);
+    final have = isWearableFamily(b['device_family'] as String?)
+        ? prior.length
+        : prior
+            .where((v) => v >= kSkinTempMinCenti && v <= kSkinTempMaxCenti)
+            .length;
     return {
       'value': null,
-      'note': 'need_baseline:have=$have,need=3',
+      // With the baseline there, what is missing is this night's own reading.
+      'note': have < 3 ? 'need_baseline:have=$have,need=3' : kUnknownAbsenceNote,
       'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
     };
   }
@@ -3678,14 +3705,12 @@ class LocalRepositoryImpl extends LocalRepository {
         unitMeters: rmath.kMetersPerKm,
       );
       if (splits.isEmpty) return;
-      // Splits are CONTIGUOUS in time by construction (each one starts where
-      // the last crossed), so walking the durations reproduces their exact
-      // boundaries without `computeSplits` having to return them.
+      // Splits are contiguous: each one starts where the last ended.
       var edgeMs = points.first.tsMs;
       final out = <Map<String, Object?>>[];
       for (final s in splits) {
         final startMs = edgeMs;
-        edgeMs += s.durationSec * 1000;
+        edgeMs = s.endTsMs;
         out.add({
           'km': s.index,
           'meters': s.meters,
@@ -3743,7 +3768,7 @@ class LocalRepositoryImpl extends LocalRepository {
       var edgeMs = points.first.tsMs;
       for (final s in splits) {
         final startMs = edgeMs;
-        edgeMs += s.durationSec * 1000;
+        edgeMs = s.endTsMs;
         if (s.index != best.index) continue;
         final net = _netElevation(points, startMs, edgeMs);
         final grade = net == null ? null : net / best.meters * 100;

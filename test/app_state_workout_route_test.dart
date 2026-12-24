@@ -245,6 +245,23 @@ void main() {
     });
   });
 
+  test('a recorder starting over a stored route (relaunch) adds to it and '
+      'overwrites nothing', () async {
+    await LocalDb.appendRoutePoints('w4-rs', [
+      for (var i = 0; i < 3; i++)
+        {'session_id': 'w4-rs', 'seq': i, 'ts_ms': i, 'lat': 50.0 + i / 1000, 'lng': 0.0},
+    ]);
+    final app = await run('w4-rs', 'running');
+    expect(app.liveDistanceKm, closeTo(0.222, 0.005));
+    spies.emitFix(51.0, 0.0);
+    await until(() => app.routeTracker!.pointCount > 3);
+    await app.stopWorkout();
+    final rows = await LocalDb.routePoints('w4-rs');
+    expect([for (final r in rows) r['seq']], [0, 1, 2, 4]);
+    expect(rows.first['lat'], 50.0);
+    await finish(app);
+  });
+
   group('teardown', () {
     test('stop ends the recorder: cancelled stream, dropped tracker, cleared '
         'refusal', () async {

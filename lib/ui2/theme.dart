@@ -2248,7 +2248,7 @@ class HM {
   static const sheetTop = Color(0xFF2E3D43);
   static const sheetBottom = Color(0xFF20282C);
   static const sheetScrim = Color(0xB3000000);
-  static const footnote = Color(0xFF626669);
+  static const footnote = Color(0xFF85898D);
 
   static const title = TextStyle(
       fontFamily: F.family,

@@ -138,11 +138,18 @@ jobs:
           # commit message is untrusted text.
           COMMIT_MSG: ${{ github.event.head_commit.message }}
         # The notes are the commit message, which the app shows as "What's
-        # new", without co-author trailers.
+        # new", without commit trailers.
         run: |
-          printf '%s\n' "$COMMIT_MSG" | grep -v '^Co-Authored-By:' > "$RUNNER_TEMP/notes.md" || true
+          printf '%s\n' "$COMMIT_MSG" | grep -vE '^(Co-Authored-By|Claude-Session):' > "$RUNNER_TEMP/notes.md" || true
+          # The last iPhone build and its feed ride along until the ios job
+          # below replaces them, or AltStore gets a 404 for half an hour.
+          mkdir -p "$RUNNER_TEMP/ios"
+          gh release download latest --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ios" \
+            --pattern '*.ipa' --pattern apps.json || true
+          shopt -s nullglob
+          ios=("$RUNNER_TEMP"/ios/*)
           gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
-          gh release create latest "$APK" \
+          gh release create latest "$APK" "${ios[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \

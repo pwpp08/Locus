@@ -113,8 +113,11 @@ class Calibration {
     bool health = false,
   }) {
     final rec = recovery || (baselineNights == null && days > total);
-    final nights =
-        rec ? math.max(days, total) : (baselineNights ?? days).clamp(0, total);
+    // A recovery score can be in before two weeks are: the count stays the
+    // real one then, so it does not unlock the Health monitor by itself.
+    final nights = rec && days >= total
+        ? days
+        : (baselineNights ?? days).clamp(0, total);
     return Calibration(
       nights: nights,
       days: days,
@@ -328,6 +331,10 @@ class CalibrationCard extends StatelessWidget {
     if (cal.nights <= 0) {
       return 'Wear the band to bed tonight$who, and your first night '
           'starts the count.';
+    }
+    if (cal.recovery) {
+      return 'Good progress$who. Your Recovery score is calibrated, and more '
+          'is still to unlock.';
     }
     if (left <= 0) return 'Nearly there$who. Recovery is being worked out.';
     return 'Good progress$who. $left more ${left == 1 ? 'night' : 'nights'} '

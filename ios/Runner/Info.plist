@@ -191,6 +191,8 @@
 	<string>Locus never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device and is never uploaded.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Locus opens only the photos you pick, for a meal, a lab report or a post. It never looks through the rest of your library.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Locus saves a picture to your library only when you choose Save Image for something you are sharing.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Locus rings this iPhone together with your band, for the alarms you give a phone sound.</string>
 	<!-- "YES" only in a build signed with the Family Controls entitlement

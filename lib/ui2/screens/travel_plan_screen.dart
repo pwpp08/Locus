@@ -9,6 +9,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../compute/travel_plan.dart';
+import '../../data/day_label.dart' show calendarDaysBetween;
 import '../../data/db.dart';
 import '../../state/clock_format.dart' show formatClockMinute;
 import '../../state/travel_store.dart';
@@ -41,6 +42,16 @@ class TravelLink extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Days from the landing day to the adapted one; null without both.
+int? travelDaysToAdapt(String? landedLabel, String? adaptedLabel) {
+  final landed = DateTime.tryParse(landedLabel ?? '');
+  final adapted = DateTime.tryParse(adaptedLabel ?? '');
+  // Calendar days: a 23 h day in between must not cost one.
+  return landed == null || adapted == null
+      ? null
+      : calendarDaysBetween(landed, adapted);
 }
 
 /// The trip's page, or the setup sheet when there is no trip.
@@ -368,8 +379,6 @@ class _TravelPlanScreenState extends State<TravelPlanScreen> {
           if (plan.days[i].wakeSec < DateTime.now().millisecondsSinceEpoch ~/ 1000)
             ?travelDayAdherence(plan, trip, _since, i),
     ];
-    final landed = DateTime.tryParse(travelLabel(trip.arriveSec, trip.destOffsetMin));
-    final adapted = _adapted == null ? null : DateTime.tryParse(_adapted!);
     final today = travelLabel(
         DateTime.now().millisecondsSinceEpoch ~/ 1000, trip.destOffsetMin);
     TravelStore.finish(TripReport(
@@ -378,9 +387,8 @@ class _TravelPlanScreenState extends State<TravelPlanScreen> {
       // Ended early: protect only what has happened.
       to: _adapted ?? (today.compareTo(trip.protectTo) < 0 ? today : trip.protectTo),
       adaptedOn: _adapted,
-      daysToAdapt: landed == null || adapted == null
-          ? null
-          : adapted.difference(landed).inDays,
+      daysToAdapt: travelDaysToAdapt(
+          travelLabel(trip.arriveSec, trip.destOffsetMin), _adapted),
       adherence: scored.isEmpty
           ? null
           : (scored.reduce((a, b) => a + b) / scored.length).round(),

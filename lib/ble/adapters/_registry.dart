@@ -1136,6 +1136,14 @@ const List<BandEntry> kAskPickerSensors = <BandEntry>[
   kMiScale2,
 ];
 
+/// The entries of [all] this phone can pair. [askOnly] is iOS 18 and later,
+/// where only what the system pairing sheet offers can be reached; the rest is
+/// not shown there.
+List<BandEntry> reachableEntries(Iterable<BandEntry> all, bool askOnly) => [
+      for (final e in all)
+        if (!askOnly || kAskPickerSensors.any((a) => a.id == e.id)) e,
+    ];
+
 /// A service UUID as Core Bluetooth spells it: a Bluetooth-base UUID
 /// (`0000XXXX-0000-1000-8000-00805F9B34FB`) collapses to its 16-bit `XXXX`,
 /// which is what `CBUUID.uuidString` returns and what AccessorySetup.swift

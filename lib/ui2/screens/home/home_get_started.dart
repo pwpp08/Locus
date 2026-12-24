@@ -9,13 +9,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/auto_backup.dart' show BackupCadence;
 import '../../../state/alarm_manager.dart';
+import '../../../state/ai_master.dart';
 import '../../../state/app_state.dart';
 import '../../../state/prefs.dart';
 import '../../profile/alarm_editor.dart' show openAlarmEditor;
+import '../../profile/data.dart' show DataScreen;
 import '../../ui2.dart';
 import '../../community/community.dart' show CommunityScreen;
-import '../coach.dart' show openCoachSheet;
+import '../coach.dart' show coachReadyNow, openCoachSheet;
 import '../home_screen.dart' show go;
 import '../journal_compose.dart' show JournalCompose;
 import '../sleep_planner.dart' show SleepPlannerScreen;
@@ -89,6 +92,17 @@ class _GetStartedSectionState extends State<GetStartedSection> {
       side: S.x16 + S.x8,
     ),
     _Card(
+      'backup',
+      'Keep Your History Safe',
+      'Your history lives only on this phone. Turn on automatic backup, and '
+          'keep a copy somewhere a lost phone cannot take with it.',
+      'SET UP BACKUP',
+      Builder(
+          builder: (c) => Icon(LucideIcons.hardDriveDownload,
+              size: S.x16, color: P.of(c).ink2)),
+      (c) => go(c, const DataScreen()),
+    ),
+    _Card(
       'crew',
       'Find Your Crew',
       'Start a team with a friend to keep each other going, or join one and '
@@ -101,11 +115,19 @@ class _GetStartedSectionState extends State<GetStartedSection> {
   ];
 
   bool _done(String id) =>
-      Prefs.getBool(GetStartedSection.donePref(id), false);
+      Prefs.getBool(GetStartedSection.donePref(id), false) ||
+      // Already switched on from Settings.
+      (id == 'backup' &&
+          BackupCadence.fromName(Prefs.getString(Prefs.backupCadence, '')) !=
+              BackupCadence.off);
 
   @override
   Widget build(BuildContext c) {
-    final left = [for (final k in _cards) if (!_done(k.id)) k];
+    final left = [
+      for (final k in _cards)
+        // The goals card is a question for the coach: none with AI off.
+        if (!_done(k.id) && (k.id != 'goals' || AiMaster.on)) k
+    ];
     if (left.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
@@ -125,7 +147,10 @@ class _GetStartedSectionState extends State<GetStartedSection> {
           side: left[i].side,
           featured: left[i].featured,
           onOpen: () {
-            Prefs.setBool(GetStartedSection.donePref(left[i].id), true);
+            // Sent off to set the coach up, the goals are still to be asked.
+            if (left[i].id != 'goals' || coachReadyNow(c)) {
+              Prefs.setBool(GetStartedSection.donePref(left[i].id), true);
+            }
             left[i].open(c);
             setState(() {});
           },

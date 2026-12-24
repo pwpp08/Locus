@@ -138,11 +138,15 @@ class DailyOutlookRow extends StatelessWidget {
   /// Today's outlook has been read: the strip is now the way into the coach
   /// and says so.
   final bool read;
+
+  /// No coach is set up yet, so the tap leads to its setup, and says so.
+  final bool needsSetup;
   const DailyOutlookRow({
     super.key,
     required this.evening,
     required this.onOutlook,
     this.read = false,
+    this.needsSetup = false,
   });
 
   /// The day whose outlook was last opened, as a day label.
@@ -153,11 +157,15 @@ class DailyOutlookRow extends StatelessWidget {
   @override
   Widget build(BuildContext c) => MyDayStrip(
         icon: evening ? LucideIcons.sunset : LucideIcons.sunrise,
-        title: read ? 'Locus Coach' : 'Daily Outlook',
+        title: needsSetup
+            ? 'Set Up AI Coach'
+            : read
+                ? 'Locus Coach'
+                : 'Daily Outlook',
         fill: const [DC.outlookFillA, DC.outlookFillB, DC.outlookFillC],
         onTap: onOutlook,
         caps: true,
-        coach: read,
+        coach: read && !needsSetup,
       );
 }
 

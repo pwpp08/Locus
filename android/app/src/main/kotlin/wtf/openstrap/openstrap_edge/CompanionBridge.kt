@@ -307,6 +307,9 @@ class EdgeCompanionService : CompanionDeviceService() {
         // rebuilds and re-posts the notification. `running` is exact in-process,
         // and a dead process initializes it false, so the cold path still starts.
         if (EdgeTrackingService.running) return
+        // Observation outlives "Forget band": a forgotten band advertising nearby
+        // must not bring the tracking service and its notification back.
+        if (!KeepAliveWorker.hasPairedDevice(this)) return
         try {
             EdgeTrackingService.start(this)
         } catch (e: Exception) {

@@ -609,8 +609,10 @@ class _ExploreCard extends StatelessWidget {
                 onTap: () => go(c, const JournalCompose()),
                 semanticLabel: 'Open journal',
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('OPEN JOURNAL',
-                      style: F.dLabel.copyWith(color: DC.line2)),
+                  Flexible(
+                    child: Text('OPEN JOURNAL',
+                        style: F.dLabel.copyWith(color: DC.line2)),
+                  ),
                   const SizedBox(width: S.x2),
                   const Icon(LucideIcons.arrowRight, size: I.md, color: DC.line2),
                 ]),

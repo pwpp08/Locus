@@ -795,7 +795,9 @@ class TrendLoader {
         recovery: await _chart('recovery'),
         sleepMin: await _chart('tst_min'),
         consistency: await _chart('sleep_consistency'),
-        steps: await _chart('steps'),
+        // Today's steps are still counting; as a finished day they read as a
+        // lazy one and age the wearer until evening.
+        steps: {...await _chart('steps')}..remove(todayLabel()),
         zones13Min: await _zones(const [1, 2, 3]),
         zones45Min: await _zones(const [4, 5]),
         strengthMin: await _strengthBy(false),
@@ -1177,12 +1179,15 @@ class TrendLoader {
         final on = w['onset_ts'], off = w['wake_ts'];
         if (on is! num || off is! num || off <= on) continue;
         final a = DateTime.fromMillisecondsSinceEpoch(on.toInt() * 1000);
+        final b = DateTime.fromMillisecondsSinceEpoch(off.toInt() * 1000);
         final bed = ((a.hour * 60 + a.minute) - 720) % 1440;
-        out[dayLabelOf(
-          DateTime.fromMillisecondsSinceEpoch(off.toInt() * 1000),
-        )] = (
+        out[dayLabelOf(b)] = (
           bed: bed.toDouble(),
-          wake: bed + (off - on) / 60,
+          // Where the clock said, on a night the clocks changed too.
+          wake:
+              bed +
+              (off - on) / 60 +
+              (b.timeZoneOffset - a.timeZoneOffset).inMinutes,
         );
       }
       return out;
@@ -2586,10 +2591,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   }) => trendAxis(m, vs, line: line);
 
   static String _tickText(TrendMetric m, double t) {
-    if (m.fmt == TrendFmt.hmm) {
-      final h = t ~/ 60, mi = (t.abs() % 60).round();
-      return '$h:${mi.toString().padLeft(2, '0')}';
-    }
+    if (m.fmt == TrendFmt.hmm) return hMm(t.round());
     if (m.fmt == TrendFmt.decimal1 && t % 1 != 0) return t.toStringAsFixed(1);
     // Whole figures with their thousands marked, as the reference's axis.
     return thousands(t.round());
@@ -2691,6 +2693,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     // The headline: an average, or a total for a weekly metric.
     double? avg, prev, lineAvg;
     var leavesOutToday = false;
+    // Under a week's total: how much of the week it stands on.
+    String? totalNote;
     if (!isDay) {
       final skipped = trendAverage(
         trendBars(m, daily, _range, end, firstDay: _firstDay, skip: _today),
@@ -2699,6 +2703,27 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       if (m.weekly) {
         avg = _weeklyTotal(m, daily, end);
         prev = _weeklyTotal(m, daily, shiftDay(end, -_win));
+        if (_range == TrendRange.week && avg != null) {
+          int days(String last) =>
+              trendBars(m, daily, _range, last, firstDay: _firstDay)
+                  .where((b) => b.v != null)
+                  .length;
+          final now = days(end), before = days(shiftDay(end, -_win));
+          final today = _back == 0 ? 'Today is still counting.' : null;
+          // Two totals only compare when both weeks are whole; a week with
+          // days missing reads lower for no other reason.
+          if (now < 7 || (prev != null && before < 7)) {
+            totalNote = [
+              'Data on $now of 7 days'
+                  '${prev != null && before < 7 ? ', and $before of 7 the week before' : ''}'
+                  ', so the weeks are not compared.',
+              ?today,
+            ].join(' ');
+            prev = null;
+          } else {
+            totalNote = today;
+          }
+        }
       } else {
         prev = trendAverage(
           trendBars(
@@ -3083,7 +3108,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   )
                 else
                   _Bleed(child: _chartFor(m, bars, layerBars, lineAvg, band, l)),
-                if (leavesOutToday) ...[
+                if (leavesOutToday || totalNote != null) ...[
                   const SizedBox(height: S.x4),
                   Row(
                     children: [
@@ -3091,7 +3116,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                       const SizedBox(width: S.x3),
                       Expanded(
                         child: Text(
-                          'Average does not include today (${_shortDate(_today, l)})',
+                          totalNote ??
+                              'Average does not include today (${_shortDate(_today, l)})',
                           style: F.trendNote.copyWith(color: p.ink3),
                         ),
                       ),
@@ -4346,7 +4372,15 @@ const List<double> _minuteSteps = [15, 30, 45, 60, 120, 180, 240, 360, 480, 720,
   }
   // The reference's axes read in four or five spans, never more.
   final maxIntervals = line ? 7 : 5;
-  final steps = m.fmt == TrendFmt.hmm ? _minuteSteps : _niceSteps;
+  // Only steps the label can say (_tickText): a 2.5 step on a whole figure
+  // labels 47.5 as 48, and 0.25 on one decimal labels it 0.3.
+  final unit = m.fmt == TrendFmt.decimal1 ? .1 : 1.0;
+  final steps = m.fmt == TrendFmt.hmm
+      ? _minuteSteps
+      : [
+          for (final s in _niceSteps)
+            if ((s / unit - (s / unit).round()).abs() < 1e-9) s,
+        ];
   var step = steps.last;
   for (final c in steps) {
     final n = (hi / c - 1e-9).ceil() - (lo / c + 1e-9).floor();

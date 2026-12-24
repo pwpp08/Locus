@@ -480,8 +480,11 @@ void main() {
       expect(timers.activePeriodic(kBackfillEvery), hasLength(1));
       expect(timers.activePeriodic(kSuperviseEvery), hasLength(1));
       r.trace.clear();
+      r.engine.link = false;
       await r.c.startBackgroundSession();
-      expect(r.trace, ['connect']);
+      // The band is handed back, so a headless sync can have it.
+      expect(r.trace, ['connect', 'lease-']);
+      expect(BandOwnership.foregroundIntent, isFalse);
       expect(r.logged('[init] bg connect returned false — arming recovery'),
           isTrue);
       await r.c.startBackgroundSession();

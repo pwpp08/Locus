@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/doc_files.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../community/community_service.dart';
@@ -428,7 +429,7 @@ class ProfilePhoto {
   static final ValueNotifier<String?> path = ValueNotifier<String?>(_saved());
 
   static String? _saved() {
-    final p = Prefs.getString(_key, '');
+    final p = resolveDocFile(Prefs.getString(_key, ''));
     return p.isNotEmpty && File(p).existsSync() ? p : null;
   }
 

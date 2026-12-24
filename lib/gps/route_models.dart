@@ -112,11 +112,15 @@ class Split {
   final double meters; // distance covered in this split (< unit on the last)
   final int durationSec;
   final double? avgHr; // null when no HR samples fell in this split
+  // When the split ends. Its start is the previous one's end; [durationSec]
+  // alone cannot say, because it leaves unrecorded stretches out.
+  final int endTsMs;
 
   const Split({
     required this.index,
     required this.meters,
     required this.durationSec,
+    required this.endTsMs,
     this.avgHr,
   });
 

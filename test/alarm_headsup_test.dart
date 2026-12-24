@@ -118,4 +118,17 @@ void main() {
     listenForAlarmActions();
     expect(await forwardAlarmAction(press), isTrue);
   });
+
+  test('a button waits for a main isolate that is still starting', () async {
+    const press = NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      actionId: 'not_ours',
+    );
+    IsolateNameServer.removePortNameMapping('locus.alarm_action');
+    final sent = forwardAlarmAction(press, boot: const Duration(seconds: 5));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    listenForAlarmActions();
+    expect(await sent, isTrue);
+  });
 }

@@ -574,11 +574,17 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 }
 
-/// 'September' for a month, 'this week' / 'last week' for a week.
+/// 'September' for a month; 'this week' / 'last week' for the running week,
+/// 'that week' / 'the week before' for one paged back to.
 String _periodName(PeriodRecap r, bool before, AppLocalizations? l) {
-  if (r.span == ReportSpan.week) return before ? 'last week' : 'this week';
+  if (r.span == ReportSpan.week) {
+    if (!r.partial) return before ? 'the week before' : 'that week';
+    return before ? 'last week' : 'this week';
+  }
   return monthName(DateTime.parse(before ? r.prevFrom : r.from).month, l);
 }
+
+String _capital(String s) => '${s[0].toUpperCase()}${s.substring(1)}';
 
 /// The headline: one sentence, its figure in its recovery colour, and the
 /// line under it.
@@ -592,14 +598,19 @@ String _periodName(PeriodRecap r, bool before, AppLocalizations? l) {
     final runDays = daysBetween(r.sickFrom!, r.sickTo!) + 1;
     return (
       spans: [('$n sick ${n == 1 ? 'day' : 'days'} $inName.', null)],
-      sub: 'Sick ${dayMonth(r.sickFrom!, l)} - ${dayMonth(r.sickTo!, l)} '
-          '($runDays days). Every number here is compared with your healthy '
+      // Two illnesses in one period are not one as long as the gap.
+      sub: '${r.sickBroken ? 'Sick in spells between ${dayMonth(r.sickFrom!, l)} and ${dayMonth(r.sickTo!, l)}' : 'Sick ${dayMonth(r.sickFrom!, l)} - ${dayMonth(r.sickTo!, l)} ($runDays days)'}. '
+          'Every number here is compared with your healthy '
           'normal, the 4 weeks before you got sick.',
     );
   }
   final rec = r.now['recovery'], recB = r.before['recovery'];
   final dh = r.hoursNow - r.hoursBefore;
-  if (rec != null && r.hoursBefore > 0 && dh.abs() >= 3) {
+  // A week still running is not short of hours against a whole one.
+  if (rec != null &&
+      r.hoursBefore > 0 &&
+      dh.abs() >= 3 &&
+      !(r.partial && dh < 0)) {
     final more = dh > 0;
     final dRec = recB == null ? 0.0 : rec - recB;
     final steady = dRec.abs() < 3;
@@ -906,8 +917,16 @@ class _WhereTime extends StatelessWidget {
           ),
         const SizedBox(height: S.x2),
         Wrap(spacing: S.x5, runSpacing: S.x2, children: [
-          _key(DC.ink, word ? 'This week' : _periodName(r, false, l)),
-          _key(DC.pastBar, word ? 'Last week' : _periodName(r, true, l)),
+          // This period's bars take their session's tone, so its key shows
+          // the tones rather than one colour none of them may have.
+          _key(
+              DC.ink,
+              word && r.partial ? 'This week' : _capital(_periodName(r, false, l)),
+              tones: [
+                for (var i = 0; i < math.min(rows.length, 3); i++) sessionTone(i)
+              ]),
+          _key(DC.pastBar,
+              word && r.partial ? 'Last week' : _capital(_periodName(r, true, l))),
         ]),
       ]),
     );
@@ -934,11 +953,14 @@ class _WhereTime extends StatelessWidget {
         ]);
       });
 
-  Widget _key(Color color, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            width: S.x3,
-            height: S.x3,
-            decoration: BoxDecoration(color: color, borderRadius: R.rSm)),
+  Widget _key(Color color, String text, {List<Color> tones = const []}) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final t in tones.length > 1 ? tones : [tones.firstOrNull ?? color])
+          Container(
+              width: tones.length > 1 ? S.x2 : S.x3,
+              height: S.x3,
+              decoration: BoxDecoration(
+                  color: t, borderRadius: tones.length > 1 ? null : R.rSm)),
         const SizedBox(width: S.x2),
         Flexible(child: Text(text, style: F.dBody.copyWith(color: DC.ink2))),
       ]);
@@ -954,8 +976,10 @@ class _StoodOut extends StatelessWidget {
     final parts = <Widget>[];
     final best = r.bestWeek;
     if (best != null && r.mean != null) {
-      parts.add(_section('Best week', '${best.mean!.round()}%', C.optimal, [
-        _pair(dayRange(best.from, best.to, l), best.mean! / 100, C.optimal,
+      // The week's own recovery colour, the one "Recovery by week" gives it.
+      final tone = recoveryColor(best.mean!);
+      parts.add(_section('Best week', '${best.mean!.round()}%', tone, [
+        _pair(dayRange(best.from, best.to, l), best.mean! / 100, tone,
             '${best.mean!.round()}%'),
         _pair('${_periodName(r, false, l)} average', r.mean! / 100, DC.pastBar,
             '${r.mean!.round()}%'),

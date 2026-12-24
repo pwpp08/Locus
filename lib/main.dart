@@ -3,6 +3,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'data/doc_files.dart';
 import 'blocker/app_blocker.dart';
 import 'health/health_read_access.dart' show loadHealthSigned;
 import 'telemetry/telemetry_service.dart';
@@ -194,6 +195,9 @@ Future<void> main() async {
               debugPrint('[main] CoachConfig.load failed/timed out: $e'),
         ),
   );
+
+  // Saved photo paths are read against where the documents folder is now.
+  await initDocFiles().timeout(_kStartupInitTimeout, onTimeout: () {});
 
   runApp(
     MultiProvider(

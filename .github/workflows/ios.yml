@@ -117,3 +117,10 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
           python3 .github/scripts/gen_altstore_source.py dist/*.ipa apps.json "$GITHUB_REPOSITORY" "$TAG" notes.md
           gh release upload "$TAG" dist/*.ipa apps.json --clobber --repo "$GITHUB_REPOSITORY"
+          # The build carried over from the last release goes.
+          new=$(basename dist/*.ipa)
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+            { grep '\.ipa$' | grep -vxF "$new" || true; } |
+            while read -r old; do
+              gh release delete-asset "$TAG" "$old" --yes --repo "$GITHUB_REPOSITORY"
+            done

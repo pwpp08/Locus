@@ -32,6 +32,7 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
   late final TextEditingController _controller;
   double _currentVal = 70.0;
   bool _saving = false;
+  String? _error;
 
   /// Once saved: the weight logged before this one and this one, in the
   /// user's unit. The sheet rolls from the first to the second, says the
@@ -45,9 +46,9 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
     if (NutritionGoals.lastGoal == null) NutritionGoals.load();
     final app = context.read<AppState>();
     final currentKg = (app.user?['weight_kg'] as num?)?.toDouble() ?? 70.0;
-    final initialStr = _units.weightField(currentKg);
-    _currentVal =
-        double.tryParse(initialStr) ?? (_units.isImperial ? 154.0 : 70.0);
+    // To the tenth, in either unit: the steps are tenths, and a whole-pound
+    // prefill would drop the one just logged.
+    _currentVal = (_units.weightValue(currentKg) * 10).round() / 10;
     _controller = TextEditingController(
       text: _currentVal == _currentVal.roundToDouble()
           ? _currentVal.round().toString()
@@ -63,11 +64,15 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
 
   void _step(double delta) {
     setState(() {
-      final parsed = double.tryParse(_controller.text.trim()) ?? _currentVal;
+      _error = null;
+      final parsed =
+          double.tryParse(_controller.text.trim().replaceAll(',', '.')) ??
+              _currentVal;
       const stepSize = 0.1;
+      // The limits are kg; the field may be pounds.
       final next = (parsed + (delta > 0 ? stepSize : -stepSize)).clamp(
-        20.0,
-        300.0,
+        _units.weightValue(UnitsController.minBodyKg),
+        _units.weightValue(UnitsController.maxBodyKg),
       );
       final rounded = (next * 10).round() / 10.0;
       _currentVal = rounded;
@@ -92,8 +97,16 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
   Future<void> _save() async {
     final text = _controller.text.trim();
     final kg = _units.weightToKg(text);
-    if (kg == null || kg <= 0) return;
-    setState(() => _saving = true);
+    final problem =
+        kg == null ? 'Type your weight as a number.' : _units.bodyWeightProblem(kg);
+    if (kg == null || problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final app = context.read<AppState>();
       final before = await _lastLogged();
@@ -272,6 +285,10 @@ class _LogWeightSheetState extends State<LogWeightSheet> {
               ),
             ],
           ),
+          if (_error != null) ...[
+            const SizedBox(height: S.x3),
+            ErrorLine(_error!),
+          ],
           const SizedBox(height: S.x6),
           BigButton(
             _saving ? 'Saving…' : 'Save weight',

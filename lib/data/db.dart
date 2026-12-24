@@ -5135,6 +5135,28 @@ class LocalDb {
   /// Every set logged between [fromSec] (inclusive) and [toSec] (exclusive),
   /// by exercise, then in the order they were lifted: one day's sets, for
   /// the "last week" reference beside today's.
+  /// Every set of each exercise's newest session that started logging before
+  /// [beforeSec], so a session never reads its own sets back as history.
+  static Future<List<Map<String, Object?>>> strengthLastSessionSets(
+      int beforeSec) async {
+    final db = await instance;
+    return db.rawQuery('''
+      SELECT s.* FROM strength_set s
+      JOIN (
+        SELECT a.exercise_key, a.session_id
+        FROM strength_set a
+        JOIN (
+          SELECT exercise_key, MAX(at_ts) AS newest_at
+          FROM strength_set
+          WHERE at_ts < ?
+          GROUP BY exercise_key
+        ) n ON n.exercise_key = a.exercise_key AND n.newest_at = a.at_ts
+        GROUP BY a.exercise_key
+      ) l ON l.exercise_key = s.exercise_key AND l.session_id = s.session_id
+      ORDER BY s.exercise_key ASC, s.at_ts ASC, s.seq ASC
+    ''', [beforeSec]);
+  }
+
   static Future<List<Map<String, Object?>>> strengthSetsBetween(
       int fromSec, int toSec) async {
     final db = await instance;
@@ -9495,6 +9517,12 @@ class LocalDb {
     return {for (final r in rows) r['day_id'] as String};
   }
 
+  /// Locked days this device really measured. A skip marker or an imported
+  /// snapshot is replaceable ([isMeasuredDayRow]), so a restore must not let
+  /// one hold off the backup's measured day.
+  static const String _measuredFinalSql = 'finalized = 1 AND skipped = 0 '
+      "AND payload_json NOT LIKE '%\"imported\":true%'";
+
   /// Normalize a day_result row to also carry a `date` key (== day_id) so legacy
   /// readers that keyed on `date` keep working.
   static Map<String, dynamic> _withDate(Map<String, dynamic> row) {
@@ -10462,7 +10490,7 @@ class LocalDb {
       for (final r in await db.query(
         'day_result',
         columns: ['day_id'],
-        where: 'finalized = 1',
+        where: _measuredFinalSql,
         distinct: true,
       ))
         '${r['day_id']}',
@@ -10568,7 +10596,7 @@ class LocalDb {
             final fin = await db.query(
               'day_result',
               columns: ['day_id', 'algo_version'],
-              where: 'finalized = 1',
+              where: _measuredFinalSql,
             );
             protectedKeys = {
               for (final r in fin) '${r['day_id']}|${r['algo_version']}',
@@ -12769,6 +12797,21 @@ class LocalDb {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  /// Whether a session that did not come from a WHOOP export overlaps
+  /// [startSec, endSec), so importing that export would count it twice.
+  static Future<bool> hasOwnSessionBetween(int startSec, int endSec) async {
+    final db = await instance;
+    final rows = await db.query(
+      'sessions',
+      columns: ['id'],
+      where: "COALESCE(source, '') <> 'whoop' AND start_ts < ? "
+          'AND COALESCE(end_ts, start_ts) > ?',
+      whereArgs: [endSec, startSec],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
   }
 
   static Future<Map<String, dynamic>?> session(String id) async {

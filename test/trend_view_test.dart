@@ -339,6 +339,21 @@ void main() {
     await t.pump();
   }
 
+  testWidgets('a week with days missing is not compared with a whole one',
+      (t) async {
+    final days = {
+      for (var i = 0; i < 5; i++) shiftDay(_today, -i): 30.0,
+      for (var i = 7; i < 14; i++) shiftDay(_today, -i): 30.0,
+    };
+    await pumpTrend(
+        t,
+        'zones_13',
+        _Loader({'zones_13': days},
+            layered: {'zones_13': [days, days, days]}));
+    expect(find.textContaining('Data on 5 of 7 days'), findsOneWidget);
+    expect(find.textContaining('previous 7-day total'), findsNothing);
+  });
+
   testWidgets('a weekly metric reads as a total, with its zones broken down',
       (t) async {
     // Ten minutes a day in each of zones 1-3, this week and the one before.

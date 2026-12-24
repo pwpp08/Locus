@@ -57,15 +57,15 @@ class _PatternsNewsCardState extends State<PatternsNewsCard> {
                         style: F.head.copyWith(color: p.ink, height: 1.35)),
                     const SizedBox(height: S.x1),
                     Text(
-                        'See what your habits, sleep and training do to '
-                        'your recovery, from your own days.',
+                        'Tomorrow\'s recovery, what moves your HRV and '
+                        'resting heart rate, and your weekly training hours.',
                         style: F.body.copyWith(color: p.ink2, height: 1.45)),
                     const SizedBox(height: S.x3),
                     Pressable(
                       onTap: open,
                       semanticLabel: 'View Your Patterns',
-                      child: SizedBox(
-                        height: S.tap,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: S.tap),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Flexible(
                             child: Text('VIEW YOUR PATTERNS',

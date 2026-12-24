@@ -763,9 +763,12 @@ class HiMonth extends StatelessWidget {
                       ? null
                       : Border.all(color: p.ink, width: 1.5),
                 ),
-                child: Text('$d',
-                    style: HI.day.copyWith(
-                        color: p.ink.withValues(alpha: off ? .55 : 1))),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('$d',
+                      style: HI.day.copyWith(
+                          color: p.ink.withValues(alpha: off ? .55 : 1))),
+                ),
               ),
             ),
           );
@@ -794,7 +797,9 @@ class HiMonth extends StatelessWidget {
         for (final w in ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'])
           Expanded(
             child: Center(
-                child: Text(w, style: HI.sec.copyWith(color: p.ink2))),
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(w, style: HI.sec.copyWith(color: p.ink2)))),
           ),
       ]),
       const SizedBox(height: S.x1),

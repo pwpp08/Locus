@@ -378,8 +378,9 @@ class _LiveStrengthState extends State<LiveStrength> {
     return -1;
   }
 
-  /// A built workout's plan, else last time's set three times, else 8 reps at
-  /// 40 kg (or bodyweight for a bodyweight lift) — the old stepper's start.
+  /// A built workout's plan, else the reference session set by set, else last
+  /// time's set three times, else three sets of 8 with no weight: a load
+  /// nobody typed must never be banked as lifted.
   List<_SetRow> _rowsFor(String k) => _rows.putIfAbsent(k, () {
         final all = LiveDraft.current?.data['planned'];
         final list = all is Map ? all[k] : null;
@@ -392,12 +393,14 @@ class _LiveStrengthState extends State<LiveStrength> {
                     SetKind.of(e['kind'])),
           ];
         }
+        final ref = widget.history[k]?.reference ?? const <LoggedSet>[];
+        if (ref.isNotEmpty) {
+          return [for (final s in ref) _SetRow(s.reps, s.loadKg, s.kind)];
+        }
         final prev = widget.history[k]?.previous;
-        final bw = prev != null
-            ? prev.loadKg == null
-            : exerciseByKey(k)?.bodyweight ?? false;
-        final kg0 = bw ? null : (prev?.loadKg ?? 40.0);
-        return [for (var i = 0; i < 3; i++) _SetRow(prev?.reps ?? 8, kg0)];
+        return [
+          for (var i = 0; i < 3; i++) _SetRow(prev?.reps ?? 8, prev?.loadKg),
+        ];
       });
 
   int _rowCount(String k) => math.max(_rowsFor(k).length, _done(k));
@@ -1180,7 +1183,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                                 : 'If lifting two dumbbells, enter the combined weight of both.',
                             style: F.stNote.copyWith(color: p.ink3)),
                       ),
-                    ..._weekAgoLine(c, k),
+                    ..._referenceLine(c, k),
                     const SizedBox(height: S.x4),
                     Row(children: [
                       const SizedBox(width: _kNum),
@@ -1228,12 +1231,21 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   static const _kNum = 55.0, _kPlay = 66.0;
 
-  /// What this exercise was a week ago, set by set, over its table:
-  /// "LAST WEEK  80 × 8 · 82.5 × 7 · 80 × 8". Nothing when it was not
-  /// trained that day.
-  List<Widget> _weekAgoLine(BuildContext c, String k) {
-    final sets = widget.history[k]?.weekAgo ?? const <LoggedSet>[];
+  /// What this exercise was last week (or, if it was not trained that day,
+  /// last time), set by set, over its table:
+  /// "LAST WEEK  80 × 8 · 82.5 × 7 · 80 × 8". Nothing when it is new.
+  List<Widget> _referenceLine(BuildContext c, String k) {
+    final h = widget.history[k];
+    final sets = h?.reference ?? const <LoggedSet>[];
     if (sets.isEmpty) return const [];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final at = sets.first.at;
+    final label = h!.weekAgo.isNotEmpty
+        ? 'Last week'
+        : 'Last time, ${at.day} ${months[at.month - 1]}';
     final p = P.of(c);
     final u = unitsOf(c);
     String one(LoggedSet s) => s.loadKg == null
@@ -1245,14 +1257,14 @@ class _LiveStrengthState extends State<LiveStrength> {
         child: Text.rich(
           TextSpan(children: [
             TextSpan(
-                text: 'LAST WEEK  ',
+                text: '${label.toUpperCase()}  ',
                 style: F.stTag.copyWith(color: p.ink3)),
             TextSpan(
                 text: [for (final s in sets) one(s)].join('  ·  '),
                 style: F.stNote.copyWith(color: p.ink2)),
           ]),
           semanticsLabel:
-              'Last week: ${[for (final s in sets) one(s)].join(', ')}',
+              '$label: ${[for (final s in sets) one(s)].join(', ')}',
         ),
       ),
     ];

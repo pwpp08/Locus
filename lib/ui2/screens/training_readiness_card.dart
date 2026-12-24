@@ -59,11 +59,17 @@ String recoveryTimeText(double hours) => durationText(hours * 60);
 }
 
 /// The acute and chronic load stored for [day], each null when absent.
+/// [weekAgo] reads the pair as it stood seven days before the latest one.
 Future<({double? acute, double? chronic})> storedLoads(
-    LocalRepository repo, String day) async {
+    LocalRepository repo, String day,
+    {bool weekAgo = false}) async {
   try {
     final load = (await repo.getDayStrain(day))['load'];
-    final v = load is Map && load['value'] is Map ? load['value'] as Map : load;
+    final v = weekAgo
+        ? (load is Map ? load['week_ago'] : null)
+        : load is Map && load['value'] is Map
+            ? load['value'] as Map
+            : load;
     if (v is Map) {
       return (
         acute: (v['atl'] as num?)?.toDouble(),

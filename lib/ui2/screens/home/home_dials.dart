@@ -257,9 +257,12 @@ class HomeScoreDial extends StatelessWidget {
           ),
         ),
         const SizedBox(height: S.x2),
-        Text(name.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: F.caps.copyWith(color: p.ink)),
+        // One line: "RECOVE / RY" at large text reads as two words.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child:
+              Text(name.toUpperCase(), style: F.caps.copyWith(color: p.ink)),
+        ),
         if (r.provisional || r.calibrating) ...[
           const SizedBox(height: S.half),
           Text(presentationText(l, r.sub),

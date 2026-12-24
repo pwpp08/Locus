@@ -832,24 +832,24 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
                 style: F.dTiny.copyWith(
                     color: DC.ink2, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
             const SizedBox(height: S.x1),
-            Text(sub, style: F.dText.copyWith(color: DC.ink3)),
+            Text(sub, style: F.dText.copyWith(color: DC.ink2)),
           ]),
         );
     final boxes = <Widget>[];
     if (st.worst['recovery'] case final w?) {
       boxes.add(box('${w.value.round()}', '%', 'Lowest recovery',
           'Day ${dayOfRun(_p.from, w.day)}',
-          color: recoveryColor(w.value)));
+          color: const P().on(recoveryColor(w.value))));
     }
     if (st.worst['hrv'] case final w?) {
       final m = w.normal?.mean;
       boxes.add(box('${w.value.round()}', 'ms', 'Lowest HRV',
-          m == null || m <= 0 ? 'Day ${dayOfRun(_p.from, w.day)}' : '${((w.value / m - 1) * 100).round()}%'.replaceFirst('-', '−')));
+          m == null || m <= 0 ? 'Day ${dayOfRun(_p.from, w.day)}' : '${_signed(((w.value / m - 1) * 100).round())}%'));
     }
     if (st.worst['resting_hr'] case final w?) {
       final m = w.normal?.mean;
       boxes.add(box('${w.value.round()}', 'bpm', 'Highest RHR',
-          m == null ? 'Day ${dayOfRun(_p.from, w.day)}' : '+${(w.value - m).round()}'));
+          m == null ? 'Day ${dayOfRun(_p.from, w.day)}' : _signed((w.value - m).round())));
     }
     if (st.worst['skin_temp_dev_c'] case final w?) {
       boxes.add(box(
@@ -912,6 +912,8 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
                     : (mean: st.normals[key]!.mean / 60, sd: st.normals[key]!.sd / 60, n: st.normals[key]!.n))
                 : st.normals[key],
             color: color,
+            // Milliseconds and beats are whole numbers everywhere else.
+            decimals: key == 'hrv' || key == 'resting_hr' ? 0 : 1,
             l: l,
           ),
         ]);
@@ -1137,8 +1139,7 @@ class _SickPeriodDetailState extends State<SickPeriodDetail> {
         const SizedBox(height: S.x1),
         Text('No end while still sick', style: F.dText.copyWith(color: DC.ink3)),
         const SizedBox(height: S.x5),
-        _WhiteButton('Delete this sick period', _delete,
-            soft: true, ink: C.recRed),
+        _WhiteButton('Delete this sick period', _delete, ink: C.danger),
       ]),
     );
   }
@@ -1191,3 +1192,6 @@ class _SleepBarsPaint extends CustomPainter {
   @override
   bool shouldRepaint(_SleepBarsPaint o) => o.days != days || o.tst != tst;
 }
+
+/// "+4", "−2", "0".
+String _signed(int n) => n > 0 ? '+$n' : (n < 0 ? '−${-n}' : '0');

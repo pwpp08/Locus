@@ -86,7 +86,9 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
   if (result.disabled) {
     await prefs.remove('alarm_epoch');
     await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove(AlarmManager.kUserEdit);
   } else if (result.epoch != null) {
+    await prefs.remove(AlarmManager.kUserEdit);
     final confirmed = await awaitAlarmLatch(() => latchedSince(armedAtMs));
     await prefs.setInt('alarm_epoch', result.epoch!);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);

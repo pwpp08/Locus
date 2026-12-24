@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/doc_files.dart';
 import '../../ai/food_ai.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart' show CoachException;
@@ -292,7 +293,10 @@ Future<void> repeatEntries(
 Widget foodPhoto(Uint8List? bytes, String? path, {BoxFit fit = BoxFit.cover}) {
   Widget gap(BuildContext c, Object e, StackTrace? s) => const SizedBox.shrink();
   if (bytes != null) return Image.memory(bytes, fit: fit, errorBuilder: gap);
-  if (path != null) return Image.file(File(path), fit: fit, errorBuilder: gap);
+  if (path != null) {
+    return Image.file(File(resolveDocFile(path, folder: 'food_photos')),
+        fit: fit, errorBuilder: gap);
+  }
   return const SizedBox.shrink();
 }
 

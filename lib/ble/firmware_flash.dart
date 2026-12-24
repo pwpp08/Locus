@@ -335,7 +335,9 @@ class FirmwareFlashController extends ChangeNotifier {
     // this is sent only on a clean, answered commit and is best-effort: the
     // strap restarts and may never reply, so its result is ignored. Mirrors
     // straplab's REBOOT after PROCESS_FW.
-    if (r == _Reply.ok && !_disposed) {
+    // Sent even if the screen went away meanwhile: the strap has accepted the
+    // image and the link is still claimed.
+    if (r == _Reply.ok) {
       await _cmd(Cmd.rebootStrap, const []);
     }
     _release();

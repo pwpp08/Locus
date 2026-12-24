@@ -50,6 +50,7 @@ private final class WorkoutCard {
     let startedAt = num(a, "startedAtMs").map {
       Date(timeIntervalSince1970: $0.doubleValue / 1000)
     } ?? Date()
+    if a["keep"] as? Bool == true, !Card.activities.isEmpty { return }
     // Relaunched behind the lock screen (the band's Bluetooth does that) with
     // the workout still going: iOS lets only an app in front start a card, so
     // the one already up is carried on with.

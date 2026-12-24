@@ -259,6 +259,12 @@ String? readinessInputShortfallNote(
   String metricName = 'readiness',
 }) {
   if (diag == null) return null;
+  // WHOOP-style recovery's own refusal: no HRV last night. No number of
+  // further nights fixes that.
+  if (diag['note'] == 'need_inputs:hrv') {
+    return 'No heart rate variability was measured last night, and '
+        '$metricName is built on it.';
+  }
   if (!'${diag['note']}'.startsWith('need_inputs:')) return null;
   // ponytail: ignores temp as the second input (HRV 0.40 + temp 0.10 also
   // clears the weight floor), so it can overstate by a few nights then.
@@ -290,6 +296,23 @@ String? readinessInputShortfallNote(
 
   return 'Needs $shortfall more night${shortfall == 1 ? '' : 's'} '
       'before $metricName can score.';
+}
+
+/// Which recovery formula wrote [diag], for the rows that list its inputs: the
+/// nights each input needs, and whether skin temperature is one of them.
+/// WHOOP-style recovery (a band with beats) needs [kWhoopRecoveryMinNights]
+/// and does not read skin temperature; the composite a beat-less wearable
+/// keeps needs [readinessCompositeMinBaseline] and does. Told apart by the
+/// note, so days already stored read right too.
+({int nights, bool temp}) readinessDiagGate(Map<String, dynamic> diag) {
+  final note = '${diag['note']}';
+  final whoop = note == 'need_inputs:hrv' ||
+      note.startsWith('hrv:') ||
+      (note.startsWith('need_baseline:') &&
+          note.endsWith('need=$kWhoopRecoveryMinNights'));
+  return whoop
+      ? (nights: kWhoopRecoveryMinNights, temp: false)
+      : (nights: readinessCompositeMinBaseline, temp: true);
 }
 
 final _unstableBaselinePattern = RegExp(r'^unstable_baseline:');

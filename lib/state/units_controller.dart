@@ -162,12 +162,23 @@ class UnitsController extends ChangeNotifier {
   String heightField(num? cm) =>
       cm == null ? '' : (isImperial ? (cm / _cmPerIn).round().toString() : _trim(cm));
 
-  /// Parse a weight field (display units) → kg for storage.
+  /// Parse a weight field (display units) → kg for storage. A comma is a
+  /// decimal point: it is the only one many locales' number keyboards have.
   double? weightToKg(String text) {
-    final v = double.tryParse(text.trim());
+    final v = double.tryParse(text.trim().replaceAll(',', '.'));
     if (v == null) return null;
     return isImperial ? v * _kgPerLb : v;
   }
+
+  /// Body weights outside this are a slip of the keys (725 for 72.5), and the
+  /// profile weight feeds calories and strain. The top is the journal field's.
+  static const double minBodyKg = 20, maxBodyKg = 400;
+
+  /// Why [kg] cannot be stored as a body weight, or null when it can.
+  String? bodyWeightProblem(double kg) => kg >= minBodyKg && kg <= maxBodyKg
+      ? null
+      : 'Weight must be between ${weightValue(minBodyKg).ceil()} and '
+          '${weightValue(maxBodyKg).floor()} $weightUnit.';
 
   /// Parse a height field (display units = total inches when imperial) → cm.
   double? heightToCm(String text) {
