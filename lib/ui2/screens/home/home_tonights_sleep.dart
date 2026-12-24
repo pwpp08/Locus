@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../state/alarm_manager.dart';
+import '../../../state/app_state.dart';
 import '../../../state/clock_format.dart' show formatClockOf;
 import '../../../theme/theme_switcher.dart' show themedRoute;
 import '../../profile/alarm.dart' show AlarmArmState, AlarmScreen;
+import '../../profile/alarm_editor.dart' show openAlarmEditor;
 import '../../theme.dart' show C, F, I, P, R, S;
 import '../../ui2.dart' show LucideIcons, Pressable, Surface;
 import '../sleep_planner.dart' show SleepPlannerScreen;
@@ -46,6 +50,19 @@ class HomeTonightsSleep extends StatelessWidget {
           };
     void openAlarm() => Navigator.of(c).push(
         themedRoute((_) => const AlarmScreen(), name: 'AlarmScreen'));
+    // With no alarm yet the list is empty, so "Set alarm" goes straight to
+    // making one.
+    void setAlarm() {
+      AlarmManager? mgr;
+      try {
+        mgr = c.read<AppState>().alarmManager;
+      } catch (_) {}
+      if (at == null && mgr != null && mgr.alarms.isEmpty) {
+        openAlarmEditor(c, mgr);
+      } else {
+        openAlarm();
+      }
+    }
 
     Widget half(IconData icon, String time, Widget under) =>
         Column(children: [
@@ -129,7 +146,7 @@ class HomeTonightsSleep extends StatelessWidget {
         ]),
         const SizedBox(height: S.x3),
         Pressable(
-          onTap: openAlarm,
+          onTap: setAlarm,
           semanticLabel: at == null ? 'Set alarm' : 'Edit alarm',
           child: Container(
             height: S.x10,
