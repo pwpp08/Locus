@@ -38,6 +38,12 @@ class AlarmItem {
   /// comes round" reading.
   final int? onceAt;
 
+  /// [onceAt] as the wall time it was stamped for, `YYYY-MM-DD HH:MM`. The
+  /// alarm is a clock time, so after a time zone change it is this day at this
+  /// time that rings, not the old instant. Ignored once [hour]:[minute] no
+  /// longer match it.
+  final String? onceLocal;
+
   /// One day's later ring, as a local `YYYY-MM-DD` and the minutes it moves:
   /// that day's occurrence rings [moveMin] minutes later, every other day
   /// rings at the set time. Set from the heads-up notification's delay
@@ -66,6 +72,7 @@ class AlarmItem {
     this.mode = AlarmMode.exact,
     this.skipDay,
     this.onceAt,
+    this.onceLocal,
     this.moveDay,
     this.moveMin = 0,
     this.ring = true,
@@ -77,6 +84,23 @@ class AlarmItem {
       '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
+
+  /// A ring-once alarm's stamped instant in the phone's present zone.
+  DateTime? get _onceTime {
+    final at = onceAt;
+    if (at == null) return null;
+    final local = onceLocal;
+    if (local != null && local.endsWith(' ${_clock(hour, minute)}')) {
+      final day = DateTime.tryParse(local.substring(0, 10));
+      if (day != null) {
+        return DateTime(day.year, day.month, day.day, hour, minute);
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(at);
+  }
+
+  static String _clock(int h, int m) =>
+      '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
 
   /// The minutes before the set time inside which this alarm may buzz early:
   /// its Smart Wake window, or a goal mode's own.
@@ -123,17 +147,18 @@ class AlarmItem {
 
     if (days.isEmpty) {
       // Ring once
-      final at = onceAt;
+      final at = _onceTime;
       if (at != null) {
-        final t = _moved(DateTime.fromMillisecondsSinceEpoch(at));
+        final t = _moved(at);
         return t.isAfter(from) ? t : null;
       }
       final candidate = DateTime(from.year, from.month, from.day, hour, minute);
       if (_moved(candidate).isAfter(from)) {
         return _moved(candidate);
       }
-      // Calendar arithmetic: 24 elapsed hours is an hour off across DST.
-      return DateTime(from.year, from.month, from.day + 1, hour, minute);
+      // Calendar days, not 24 hours: the clocks change twice a year.
+      return _moved(
+          DateTime(from.year, from.month, from.day + 1, hour, minute));
     }
 
     // Check upcoming 14 days
@@ -203,6 +228,7 @@ class AlarmItem {
     String? skipDay,
     bool clearSkip = false,
     int? onceAt,
+    String? onceLocal,
     bool clearOnce = false,
     bool? ring,
     String? moveDay,
@@ -221,6 +247,7 @@ class AlarmItem {
         mode: mode ?? this.mode,
         skipDay: clearSkip ? null : (skipDay ?? this.skipDay),
         onceAt: clearOnce ? null : (onceAt ?? this.onceAt),
+        onceLocal: clearOnce ? null : (onceLocal ?? this.onceLocal),
         moveDay: clearMove ? null : (moveDay ?? this.moveDay),
         moveMin: clearMove ? 0 : (moveMin ?? this.moveMin),
         ring: ring ?? this.ring,
@@ -234,8 +261,7 @@ class AlarmItem {
     if (!enabled || !ring || days.isNotEmpty) {
       return onceAt == null ? this : copyWith(clearOnce: true);
     }
-    final kept =
-        onceAt == null ? null : DateTime.fromMillisecondsSinceEpoch(onceAt!);
+    final kept = _onceTime;
     if (kept != null &&
         kept.isAfter(now) &&
         kept.hour == hour &&
@@ -243,7 +269,10 @@ class AlarmItem {
       return this;
     }
     final next = copyWith(clearOnce: true).nextOccurrence(now)!;
-    return copyWith(onceAt: next.millisecondsSinceEpoch);
+    return copyWith(
+        onceAt: next.millisecondsSinceEpoch,
+        // The set clock time, not [next]'s: a delayed morning is [moveMin]'s.
+        onceLocal: '${dayKey(next)} ${_clock(hour, minute)}');
   }
 
   /// A ring-once alarm whose instant has passed by [now].
@@ -251,7 +280,7 @@ class AlarmItem {
       enabled &&
       days.isEmpty &&
       onceAt != null &&
-      !DateTime.fromMillisecondsSinceEpoch(onceAt!).isAfter(now);
+      !_onceTime!.isAfter(now);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -264,6 +293,7 @@ class AlarmItem {
         'mode': mode.name,
         if (skipDay != null) 'skipDay': skipDay,
         if (onceAt != null) 'onceAt': onceAt,
+        if (onceLocal != null) 'onceLocal': onceLocal,
         if (moveDay != null && moveMin != 0) ...{
           'moveDay': moveDay,
           'moveMin': moveMin,
@@ -283,6 +313,7 @@ class AlarmItem {
         mode: AlarmMode.fromName(json['mode']),
         skipDay: json['skipDay'] as String?,
         onceAt: (json['onceAt'] as num?)?.toInt(),
+        onceLocal: json['onceLocal'] as String?,
         moveDay: json['moveDay'] as String?,
         moveMin: (json['moveMin'] as num?)?.toInt() ?? 0,
         ring: json['ring'] != false,

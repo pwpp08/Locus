@@ -168,19 +168,25 @@ which stores the data below on our behalf.
   no email) or with Google. If you use Google, Google tells Supabase your email
   address, name and profile picture link, and your Google account ID; we use
   them only to sign you in. We never see or store your Google password.
-- **Your profile.** A display name you choose and a colour.
-- **Your scores, only the ones you tick.** Under "What I share", each of
-  recovery, strain and sleep is off until you tick it. For a ticked one, one
-  number per day is uploaded (recovery %, day strain, minutes asleep) so your
-  teams' leaderboards can show it. Untick it and those numbers are deleted
-  from the server. No other health data, raw sensor data or location ever
-  goes to the Community.
+- **Your profile.** A display name, a username and a colour. A photo, your
+  birth year and your region if you add them; a profile photo set in the App is
+  copied to your Community profile. You choose who sees each one.
+- **Your scores and workouts.** One row a day of recovery, HRV, resting heart
+  rate, strain, calories, maximum heart rate, sleep minutes and sleep
+  performance, Locus Age and pace, and one row per workout that is not marked
+  private (type, start time, strain, calories). A metric is uploaded only while
+  a team you joined ranks it or your follower settings allow it. **Followers
+  are allowed by default**: open Community › Privacy and set a metric to "No
+  One" to stop sharing it, and its numbers are removed from the server. No raw
+  sensor data or location ever goes to the Community.
 - **What you post.** Team chat messages, pictures you post to a team feed and
   their captions, the teams you create or join, people you block, and reports
   you send about content. Messages and posts are visible to the members of
   that team; you can delete your own.
-- **Who sees it.** Your name, colour and shared scores are visible to people in
-  the teams you are in, including the open community team if you join it.
+- **Who sees it.** People in your teams see what that team ranks, including in
+  the open community team if you join it. Followers you accept see what your
+  privacy settings allow. Your name, username, colour and, unless you change
+  it, your photo can be found by other Community users.
 - **Deleting it.** Community › Account › "Delete my account" removes your
   account and everything above from the server. An anonymous account has no
   sign-out, because it could never be signed back into; deleting it is the

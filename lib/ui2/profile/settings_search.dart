@@ -257,13 +257,13 @@ final List<SettingsEntry> kSettingsIndex = [
     () => const LiveActivitySettings(),
     keys: 'switch on off',
   ),
-  SettingsEntry(
+  if (!_iphone) SettingsEntry(
     'Status bar chip',
     '$_act › Live activity',
     () => const LiveActivitySettings(),
     keys: 'now bar android 16 promoted',
   ),
-  SettingsEntry(
+  if (!_iphone) SettingsEntry(
     'Live alerts',
     '$_act › Live activity',
     () => const LiveActivitySettings(),

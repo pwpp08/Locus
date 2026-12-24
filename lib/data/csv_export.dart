@@ -237,6 +237,7 @@ const kCsvExportSets = <CsvExportSet>[
       'exercise',
       'exercise_name',
       'set_index',
+      'kind',
       'reps',
       'load_kg',
       'rpe',
@@ -252,7 +253,7 @@ const kCsvExportSets = <CsvExportSet>[
     addColumns: _exerciseName,
     sql: '''
       SELECT s.at_ts, s.session_id, s.exercise_key AS exercise,
-             s.set_index, s.reps, s.load_kg, s.rpe, s.hold_sec, s.rest_sec, s.note
+             s.set_index, s.kind, s.reps, s.load_kg, s.rpe, s.hold_sec, s.rest_sec, s.note
       FROM strength_set s
       WHERE s.session_id NOT IN (SELECT id FROM sessions WHERE private = 1)
       ORDER BY s.at_ts ASC, s.session_id ASC, s.seq ASC

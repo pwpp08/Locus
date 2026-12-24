@@ -24,6 +24,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/doc_files.dart';
 import '../ai/ai_prefs.dart';
 import '../ai/briefing.dart';
 import '../ai/briefing_engine.dart';
@@ -97,6 +98,7 @@ import 'prefs.dart';
 import '../health/watch_step_reference.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
+import '../ui2/profile/profile.dart' show ProfilePhoto;
 import '../data/db.dart';
 import '../data/sleep_discard.dart';
 import '../ecg/ble_ecg_transport.dart';
@@ -1330,6 +1332,13 @@ class AppState extends ChangeNotifier {
       // 2 · every row in every table (see LocalDb.wipeAll for why it is not a
       // hand-written table list, and for the sync_cursor decision).
       await LocalDb.wipeAll();
+      try {
+        await deleteDocFiles();
+        await FileLog.clear();
+      } catch (e) {
+        _log('[reset] file cleanup failed: $e');
+      }
+      ProfilePhoto.path.value = null;
 
       // Surfaces outside the database that were still showing it.
       await NotificationService.instance.cancelAll();
@@ -1792,7 +1801,8 @@ class AppState extends ChangeNotifier {
     final weekday = await WidgetService.consumeEnableTomorrowAlarmWeekday();
     if (weekday == null) return;
     try {
-      await setScheduleDay(weekday: weekday, enabled: true);
+      // [weekday] is 0 = Monday; an alarm's days are 1 = Monday.
+      await alarmManager.enableFor(weekday + 1, DateTime.now());
     } catch (e) {
       _log('[alarm] siri enable-tomorrow failed, will retry next resume: $e');
       await WidgetService.relatchEnableTomorrowAlarm(weekday);
@@ -4603,6 +4613,16 @@ class AppState extends ChangeNotifier {
       AndroidBackground.openOemAutostartSettings();
 
   Future<void> unpair() async {
+    // The old band would otherwise still ring, and the arm remembered for it
+    // would read as already set for the next one, which then never gets it.
+    if (isConnected) {
+      try {
+        await engine.disableAlarm();
+      } catch (e) {
+        _log('[alarm] could not cancel on the unpaired band: $e');
+      }
+    }
+    _clearArmedAlarmState();
     await _sync.unpairSession();
     await PairedDevice.clear();
     pairedIsMaverick = false;
@@ -5111,7 +5131,9 @@ class AppState extends ChangeNotifier {
             // ring: only the person changing their alarms does. A morning was
             // lost this way (2026-12-04: DISABLE_ALARM on a reconnect seven
             // minutes before the ring, with no line saying why).
-            if (!fromUser && ahead > 0 && ahead < 12 * 3600) {
+            final byUser = fromUser ||
+                (prefs.getBool(AlarmManager.kUserEdit) ?? false);
+            if (!byUser && ahead > 0 && ahead < 12 * 3600) {
               _log('[alarm] nothing to arm, but the band holds a ring in '
                   '${ahead ~/ 60} min — kept (enabled alarms: $enabled, '
                   'system sync: ${alarmManager.syncSystem}).');
@@ -5119,9 +5141,10 @@ class AppState extends ChangeNotifier {
               return;
             }
             _log('[alarm] nothing to arm — disabling the band alarm '
-                '(enabled alarms: $enabled, from user: $fromUser).');
+                '(enabled alarms: $enabled, from user: $byUser).');
             try {
               await engine.disableAlarm();
+              await prefs.remove(AlarmManager.kUserEdit);
             } catch (_) {}
             _clearArmedAlarmState();
             notifyListeners();
@@ -5146,8 +5169,9 @@ class AppState extends ChangeNotifier {
         final legacyPattern = prefs.getString('alarm_armed_buzz');
         if (!force &&
             currentArmed != null &&
-            (currentArmed - targetEpoch).abs() <= 60 &&
+            currentArmed ~/ 60 == targetEpoch ~/ 60 &&
             (legacyPattern == null || legacyPattern == 'standard')) {
+          await prefs.remove(AlarmManager.kUserEdit);
           _scheduleAlarmShakeWatch(currentArmed);
           return;
         }
@@ -5155,6 +5179,7 @@ class AppState extends ChangeNotifier {
         final armed = await engine.setAlarm(target);
         if (armed != null) {
           await prefs.remove('alarm_armed_buzz');
+          await prefs.remove(AlarmManager.kUserEdit);
           await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000, confirmedImmediately: true);
           _scheduleAlarmShakeWatch(armed.millisecondsSinceEpoch ~/ 1000);
         }
@@ -6179,6 +6204,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> maybeFinishFromLiveActivity() =>
       _workoutController.maybeFinishFromLiveActivity();
+
+  void reassertLiveActivity() => _workoutController.reassertLiveActivity();
 
   /// Same idea as [maybeFinishFromLiveActivity] but for the breathing
   /// session's own Live Activity stop button (EndBreathingIntent sets

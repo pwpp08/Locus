@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/doc_files.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/local_repository.dart';
@@ -787,7 +788,7 @@ class CommunityService extends ChangeNotifier {
     try {
       final key = 'community.avatar_from.$me';
       final done = Prefs.getString(key, '');
-      final app = Prefs.getString('profile.photo_path', '');
+      final app = resolveDocFile(Prefs.getString('profile.photo_path', ''));
       if (app.isEmpty) {
         if (done.isEmpty) return;
         if (p.avatarPath != null) await setAvatar(null);

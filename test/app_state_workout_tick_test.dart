@@ -386,7 +386,9 @@ void main() {
         expect(w.zoneSeconds.reduce((a, b) => a + b), 1,
             reason: 'nothing is billed while paused');
         expect(w.currentHr, 150, reason: 'the held reading is left as it was');
-        expect(spies.liveActivity.length, pushes);
+        expect(spies.liveActivity.length, pushes + 1,
+            reason: 'the card is told of the pause once, so its clock stops');
+        expect((spies.liveActivity.last.args as Map)['paused'], isTrue);
         expect(await LocalDb.liveWorkoutTally('w4-paused'), isNull);
 
         draft.setPaused(false);

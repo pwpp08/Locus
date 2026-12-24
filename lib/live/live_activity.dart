@@ -112,6 +112,7 @@ class LiveActivity {
     required int maxHr,
     required int rhr,
     String name = 'Live session',
+    bool keep = false,
   }) async {
     if (!enabled) return;
     // Android 13+ drops every notification until the permission is granted;
@@ -121,6 +122,8 @@ class LiveActivity {
     try {
       await _ch.invokeMethod('start', {
         'name': name,
+        // Only make the card if none is up (iOS).
+        'keep': keep,
         'startedAtMs': startedAt.millisecondsSinceEpoch,
         'targetKcal': targetKcal,
         'maxHr': maxHr,

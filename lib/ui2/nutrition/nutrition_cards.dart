@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import '../../data/doc_files.dart';
 import '../../ai/food_ai.dart' show FoodEstimate;
 import '../../ai/food_jobs.dart';
 import '../../data/nutrition_store.dart';
@@ -958,7 +959,7 @@ class _Tile extends StatelessWidget {
             gaplessPlayback: true,
             errorBuilder: (context, error, stack) => glyph)
         : path != null
-            ? Image.file(File(path),
+            ? Image.file(File(resolveDocFile(path, folder: 'food_photos')),
                 fit: BoxFit.cover,
                 cacheWidth: 160,
                 gaplessPlayback: true,

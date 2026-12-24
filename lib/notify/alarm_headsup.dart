@@ -275,6 +275,7 @@ Future<void> handleAlarmHeadsUpAction(NotificationResponse r) async {
     final updated = applyAlarmAction(stored, action, id, DateTime.now());
     if (updated == null) return;
     await prefs.setString(AlarmManager.kAlarmsList, updated);
+    await prefs.setBool(AlarmManager.kUserEdit, true);
     final live = onAlarmListChangedByAction;
     if (live != null) {
       await live();

@@ -28,6 +28,10 @@ class AlarmManager extends ChangeNotifier {
   /// AlarmManager to ask.
   static const String kAlarmsList = 'alarms_list_v2';
   static const String kSyncSystem = 'alarm_sync_system';
+  /// Set when the person changes their alarms, cleared once the band has been
+  /// told. A change made with the band out of reach must still reach it on the
+  /// next connect, so that arm counts as theirs.
+  static const String kUserEdit = 'alarm_user_edit';
   static const String _kAlarmsList = kAlarmsList;
   static const String _kSyncSystem = kSyncSystem;
 
@@ -258,6 +262,41 @@ class AlarmManager extends ChangeNotifier {
     }
   }
 
+  /// Make sure an alarm rings on [weekday] (1 = Monday), as far as that can
+  /// be done without inventing a time: one already on that day has its skip
+  /// lifted, else a switched off alarm for that day, else a switched off
+  /// ring-once alarm, is switched on. Returns false when there is none.
+  Future<bool> enableFor(int weekday, DateTime now) async {
+    // The next date that is this weekday, today included.
+    final date = DateTime(now.year, now.month,
+        now.day + (weekday - now.weekday + DateTime.daysPerWeek) % 7);
+    final list = alarms.where((a) => a.ring).toList();
+    for (final a in list) {
+      if (a.enabled && a.days.contains(weekday)) {
+        if (a.skipDay == AlarmItem.dayKey(date)) await clearSkip(a.id);
+        return true;
+      }
+    }
+    for (final a in list) {
+      if (!a.enabled && a.days.contains(weekday)) {
+        await toggleAlarm(a.id, true);
+        return true;
+      }
+    }
+    for (final a in list) {
+      // A ring-once alarm rings the next time its clock time comes round, so
+      // only one whose next time falls on that day will do.
+      if (a.days.isEmpty &&
+          a.copyWith(enabled: true, clearOnce: true).nextOccurrence(now)
+                  ?.weekday ==
+              weekday) {
+        if (!a.enabled) await toggleAlarm(a.id, true);
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Skip a repeating alarm's next morning only; it rings as usual after.
   Future<void> skipNext(String id, DateTime now) async {
     final idx = _alarms.indexWhere((a) => a.id == id);
@@ -339,7 +378,10 @@ class AlarmManager extends ChangeNotifier {
   Future<void> _persist({bool edited = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kAlarmsList, AlarmItem.encodeList(_alarms));
-    if (edited) await prefs.remove(kGoalArmKey);
+    if (edited) {
+      await prefs.remove(kGoalArmKey);
+      await prefs.setBool(kUserEdit, true);
+    }
   }
 
   /// Finds the earliest upcoming alarm occurrence after [now].

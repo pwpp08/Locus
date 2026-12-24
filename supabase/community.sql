@@ -262,7 +262,9 @@ $$;
 create or replace function public.can_see(owner uuid, metric text)
 returns boolean language sql stable security definer set search_path = public as $$
   select owner = auth.uid()
-    or exists (
+    or not exists (select 1 from blocks
+                    where blocker = owner and blocked = auth.uid())
+    and (exists (
       select 1 from team_members a
       join team_members b on a.team_id = b.team_id
       join teams t on t.id = a.team_id
@@ -275,7 +277,7 @@ returns boolean language sql stable security definer set search_path = public as
               else false end)
     or (public.i_follow(owner)
         and coalesce((select privacy -> metric ->> 'who' from profiles where id = owner),
-                     'none') = 'followers');
+                     'none') = 'followers'));
 $$;
 
 -- A follower's extra switches: 'daily' values, 'trends' beyond today. A team
@@ -283,7 +285,9 @@ $$;
 create or replace function public.can_see_part(owner uuid, metric text, part text)
 returns boolean language sql stable security definer set search_path = public as $$
   select owner = auth.uid()
-    or exists (
+    or not exists (select 1 from blocks
+                    where blocker = owner and blocked = auth.uid())
+    and (exists (
       select 1 from team_members a
       join team_members b on a.team_id = b.team_id
       join teams t on t.id = a.team_id
@@ -297,7 +301,7 @@ returns boolean language sql stable security definer set search_path = public as
         and coalesce((select (privacy -> metric ->> part)::boolean from profiles
                        where id = owner), false)
         and coalesce((select privacy -> metric ->> 'who' from profiles where id = owner),
-                     'none') = 'followers');
+                     'none') = 'followers'));
 $$;
 
 -- A profile field the owner set to 'all' / 'followers' / 'none'.
@@ -691,6 +695,22 @@ drop trigger if exists teams_keep_boards on public.teams;
 create trigger teams_keep_boards before update on public.teams
   for each row execute function public.keep_boards();
 
+-- Blocking someone ends the follow both ways.
+create or replace function public.unfollow_blocked()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from follows
+   where (follower = new.blocker and followee = new.blocked)
+      or (follower = new.blocked and followee = new.blocker);
+  return new;
+end $$;
+drop trigger if exists blocks_unfollow on public.blocks;
+create trigger blocks_unfollow after insert on public.blocks
+  for each row execute function public.unfollow_blocked();
+delete from follows f using blocks b
+ where (f.follower = b.blocker and f.followee = b.blocked)
+    or (f.follower = b.blocked and f.followee = b.blocker);
+
 drop policy if exists "members read" on public.team_members;
 create policy "members read" on public.team_members for select
   using (public.is_member(team_id));
@@ -700,6 +720,10 @@ create policy "members leave" on public.team_members for delete
 drop policy if exists "members mark read" on public.team_members;
 create policy "members mark read" on public.team_members for update
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+-- Marking read is all a member may write: without this the policy above also
+-- let them make themselves owner, or move their row into another team.
+revoke update on public.team_members from authenticated, anon;
+grant update (last_read_at) on public.team_members to authenticated;
 
 drop policy if exists "scores read" on public.daily_scores;
 create policy "scores read" on public.daily_scores for select

@@ -16,6 +16,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../../ble/accessory_setup.dart';
 import '../../ble/adapters/_registry.dart';
 import '../../ble/band_status_l10n.dart' show localizedBandStatus;
 import '../../ble/ble_state.dart' show bandStatusFor;
@@ -180,6 +181,9 @@ class _SetupFlowState extends State<SetupFlow> {
 
   bool _notifications = false;
 
+  /// iOS 18+: only what the system pairing sheet offers can be paired.
+  bool _askOnly = false;
+
   SetupStep get _step => _stack.last;
   bool get _apple => Platform.isIOS;
   String get _store => _apple ? 'Apple Health' : 'Health Connect';
@@ -189,6 +193,9 @@ class _SetupFlowState extends State<SetupFlow> {
     super.initState();
     Prefs.setBool(SetupFlow.kRunning, true);
     unawaited(_readPhone());
+    unawaited(AccessorySetup.isSupported().then((on) {
+      if (on && mounted) setState(() => _askOnly = true);
+    }));
   }
 
   @override
@@ -597,7 +604,7 @@ class _SetupFlowState extends State<SetupFlow> {
     });
     try {
       await HrsLink.scanForAny(
-        brandEntries(_brand?.id ?? ''),
+        reachableEntries(brandEntries(_brand?.id ?? ''), _askOnly),
         owner: this,
         onResults: (c) {
           if (mounted) setState(() => _found = c);
@@ -843,7 +850,10 @@ class _SetupFlowState extends State<SetupFlow> {
       SetupStep.hrList => FlowHrListView(
           brands: [
             for (final b in kHrBrands)
-              if (healthSigned || !_hcOnly.contains(b.id)) b,
+              if (_hcOnly.contains(b.id)
+                  ? healthSigned
+                  : reachableEntries(brandEntries(b.id), _askOnly).isNotEmpty)
+                b,
           ],
           onBack: _back,
           onBrand: _openBrand,

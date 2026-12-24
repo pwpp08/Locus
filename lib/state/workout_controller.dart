@@ -268,6 +268,9 @@ class WorkoutController {
 
   DateTime _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Whether the last push told the card the session is paused.
+  bool _laPaused = false;
+
   /// Last time this session's tallies were snapshotted to
   /// `live_workout_tally` — see [_persistLiveWorkoutTally]. Throttled the same
   /// way [_lastLaPush] is; a snapshot every tick would be a write per second
@@ -593,6 +596,7 @@ class WorkoutController {
       name: activityByName(type)?.name ?? 'Workout',
     );
     _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
+    _laPaused = false;
     // GPS route: only for run/ride/walk, and only if the user grants location.
     if (trackRoute) unawaited(_maybeStartRouteTracking(id, type));
     // A paired heart-rate sensor is armed by a workout and only by a workout —
@@ -1278,6 +1282,54 @@ class WorkoutController {
     }
   }
 
+  /// One frame for the Live Activity. Pushed with no heart rate too: the card
+  /// then says "--" and the timer and the other figures carry on, as they must
+  /// for an activity done without the band (a gym session, a watch-free walk).
+  /// Never a 0 bpm.
+  void _pushLiveActivity(LiveWorkoutState w, int? hr) {
+    _lastLaPush = DateTime.now();
+    final speed = _routeTracker?.currentSpeedMps.value;
+    final draft = LiveDraft.current;
+    _laPaused = draft?.pausedAt != null;
+    LiveActivity.update(
+      hr: hr,
+      zone: hr == null ? 0 : _zoneFor(hr),
+      zonePos: hr == null ? 0 : _zonePos(hr),
+      // The app's own clock, pauses taken out, so the card's timer agrees
+      // with the screen and stops while the session is paused.
+      elapsedSec: draft?.elapsedSec,
+      paused: _laPaused,
+      distanceKm: liveDistanceKm,
+      // Walking pace and up only: a standing phone's drift is not a pace.
+      paceSecPerKm: speed != null && speed > .5 ? 1000 / speed : null,
+      // Absent stays absent. These used to be coerced to 0, so a new user
+      // with no profile anchors — the case where both correctly abstain and
+      // the in-app gauge shows "—" — got a confident "0 kcal" pushed to the
+      // lock screen for the whole session. Unmeasured is not zero.
+      strain: w.strain,
+      calories: w.caloriesOrNull,
+      maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
+      rhr: _restingHr(),
+    );
+  }
+
+  /// Coming to the foreground: ask for the card again. iOS only lets an app in
+  /// front start one, so a session begun with the phone locked (a double tap
+  /// on the band) has none yet, and a swiped away one can come back. The
+  /// native side leaves a card that is already up as it is.
+  void reassertLiveActivity() {
+    final w = activeWorkout;
+    if (w == null) return;
+    unawaited(LiveActivity.start(
+      startedAt: w.startTime,
+      targetKcal: w.targetKcal.round(),
+      maxHr: w.hrMax?.round() ?? 0,
+      rhr: _restingHr(),
+      name: activityByName(w.type)?.name ?? 'Workout',
+      keep: true,
+    ).then((_) => _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0)));
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1303,6 +1355,8 @@ class WorkoutController {
       if (w.idleWatch.onPausedTick(now, pausedAt)) {
         unawaited(_nudgeIdleWorkout(w));
       }
+      // The card's own clock keeps counting until it is told of the pause.
+      if (!_laPaused) _pushLiveActivity(w, w.currentHr);
       return;
     }
     // [liveHr], not `device.liveHr`: a reading that is stale or arriving from a
@@ -1428,34 +1482,11 @@ class WorkoutController {
     // Keytel with no activity gate and no resting floor. That copy charged the
     // full active rate at any heart rate the band reported, so the number on
     // the gauge did not survive the re-score of its own stream.
-    // Push to the Live Activity at most ~every 4s (ActivityKit throttles; saves battery).
-    // Pushed with no heart rate too: the card then says "--" and the timer
-    // and the other figures carry on, as they must for an activity done
-    // without the band (a gym session, a watch-free walk). Never a 0 bpm.
-    if (DateTime.now().difference(_lastLaPush).inSeconds >= 4) {
-      _lastLaPush = DateTime.now();
-      final speed = _routeTracker?.currentSpeedMps.value;
-      final draft = LiveDraft.current;
-      LiveActivity.update(
-        hr: hr,
-        zone: hr == null ? 0 : _zoneFor(hr),
-        zonePos: hr == null ? 0 : _zonePos(hr),
-        // The app's own clock, pauses taken out, so the card's timer agrees
-        // with the screen and stops while the session is paused.
-        elapsedSec: draft?.elapsedSec,
-        paused: draft?.pausedAt != null,
-        distanceKm: liveDistanceKm,
-        // Walking pace and up only: a standing phone's drift is not a pace.
-        paceSecPerKm: speed != null && speed > .5 ? 1000 / speed : null,
-        // Absent stays absent. These used to be coerced to 0, so a new user
-        // with no profile anchors — the case where both correctly abstain and
-        // the in-app gauge shows "—" — got a confident "0 kcal" pushed to the
-        // lock screen for the whole session. Unmeasured is not zero.
-        strain: w.strain,
-        calories: w.caloriesOrNull,
-        maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
-        rhr: _restingHr(),
-      );
+    // Push to the Live Activity at most ~every 4s (ActivityKit throttles; saves
+    // battery), and at once when a pause ends.
+    if (_laPaused ||
+        DateTime.now().difference(_lastLaPush).inSeconds >= 4) {
+      _pushLiveActivity(w, hr);
     }
     // Snapshot the tallies so a hard-kill relaunch mid-workout can resume
     // near where it left off instead of zeroing strain/calories/zone minutes

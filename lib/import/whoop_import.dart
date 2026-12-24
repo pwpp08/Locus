@@ -219,11 +219,18 @@ class WhoopImporter {
     // sleeps.csv lists naps as their own rows, filed under the same date as
     // the night that ended that morning. A nap is not the day's sleep.
     if (get(['nap']).toLowerCase() == 'true') return null;
-    final wakeTs = _parseTs(get(['wake onset', 'sleep onset', 'cycle start time']));
-    final cycleStart = _parseTs(get(['cycle start time', 'sleep onset']));
-    final anchor = wakeTs ?? cycleStart;
+    // The export writes wall-clock times and names their zone beside them.
+    final zone = _zone(get(['cycle timezone']));
+    var wall = get(['wake onset', 'sleep onset', 'cycle start time']);
+    if (_parseTs(wall) == null) wall = get(['cycle start time', 'sleep onset']);
+    final anchor = _parseTs(wall, zone);
     if (anchor == null) return null;
-    final date = localDateLabel(anchor);
+    // The day is the one the row's own clock shows, whatever zone this phone
+    // is in now.
+    final written = RegExp(r'^\d{4}-\d{2}-\d{2}').stringMatch(wall);
+    final date = zone != null && written != null
+        ? written
+        : localDateLabel(anchor);
 
     num? n(List<String> names) => double.tryParse(get(names));
     return (date, {
@@ -244,8 +251,8 @@ class WhoopImporter {
       // need, a different number; _pick takes the first column that exists,
       // so listing it here stored performance as efficiency.
       'effPct': n(['sleep efficiency %']),
-      'sleepOnset': _parseTs(get(['sleep onset'])),
-      'sleepWake': _parseTs(get(['wake onset'])),
+      'sleepOnset': _parseTs(get(['sleep onset']), zone),
+      'sleepWake': _parseTs(get(['wake onset']), zone),
     });
   }
 
@@ -389,11 +396,21 @@ class WhoopImporter {
 
   static Future<bool> _writeWorkout(_Row row) async {
     String get(List<String> names) => row.get(names);
-    final start = _parseTs(get(['workout start time', 'start time']));
-    final end = _parseTs(get(['workout end time', 'end time']));
+    final zone = _zone(get(['cycle timezone']));
+    final rawStart = get(['workout start time', 'start time']);
+    final start = _parseTs(rawStart, zone);
+    final end = _parseTs(get(['workout end time', 'end time']), zone);
     if (start == null) return false;
     num? n(List<String> names) => double.tryParse(get(names));
     final id = 'whoop_$start';
+    // Keep what is here: a workout imported before (with whatever was edited
+    // on it since), also under the id an import that ignored the zone gave it,
+    // and one Locus or the person recorded over the same time.
+    if (await LocalDb.session(id) != null ||
+        await LocalDb.session('whoop_${_parseTs(rawStart)}') != null ||
+        await LocalDb.hasOwnSessionBetween(start, end ?? start + 60)) {
+      return false;
+    }
     await LocalDb.putSession({
       'id': id,
       'start_ts': start,
@@ -431,9 +448,13 @@ class WhoopImporter {
 
   /// Lenient timestamp → unix seconds. Handles ISO ("2024-01-15T06:30:12Z" /
   /// "+00:00"), the export's "2024-01-15 06:30:12", and "+0000" offsets.
-  static int? _parseTs(String s) {
+  static int? _parseTs(String s, [String? zone]) {
     if (s.isEmpty) return null;
     var t = s.trim();
+    if (zone != null && RegExp(r'\d:\d{2}(:\d{2}(\.\d+)?)?$').hasMatch(t) &&
+        !RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(t)) {
+      t = '$t$zone';
+    }
     // Normalise "+0000" → "+00:00" so DateTime.parse accepts it.
     final m = RegExp(r'([+-]\d{2})(\d{2})$').firstMatch(t);
     if (m != null) t = '${t.substring(0, m.start)}${m.group(1)}:${m.group(2)}';
@@ -448,6 +469,14 @@ class WhoopImporter {
           1000;
     }
     return null;
+  }
+
+  /// "UTC-05:00", "+0530" or "UTCZ" as an ISO offset; null when the cell
+  /// names no zone.
+  static String? _zone(String s) {
+    final m = RegExp(r'([+-])(\d{1,2}):?(\d{2})$').firstMatch(s.trim());
+    if (m != null) return '${m[1]}${m[2]!.padLeft(2, '0')}:${m[3]}';
+    return s.trim().toUpperCase().endsWith('Z') ? 'Z' : null;
   }
 
   /// "Energy burned" is exported in kcal by some WHOOP locales and in
