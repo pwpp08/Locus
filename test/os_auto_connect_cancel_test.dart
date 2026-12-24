@@ -2,6 +2,7 @@
 // back: any disconnect() for the band ends the pending connect.
 import 'dart:async';
 
+// ignore: depend_on_referenced_packages
 import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
