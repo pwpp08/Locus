@@ -282,4 +282,44 @@ void main() {
         'Set 2/3 – 10 reps');
   });
 
+
+  testWidgets('a new lift starts with no weight, not a made-up one', (t) async {
+    t.view.physicalSize = const Size(393 * 3, 882 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    LiveDraft.begin(activityByName('weight_training')!);
+    LiveDraft.current!.put('exercise_plan', ['bench_press']);
+    await t.pumpWidget(_live());
+    await t.pump(const Duration(milliseconds: 300));
+    final rows = (LiveDraft.current!.data['planned']! as Map)['bench_press'];
+    expect([for (final r in rows as List) r['kg']], [null, null, null]);
+  });
+
+  testWidgets('with nothing a week ago, the last session fills the rows',
+      (t) async {
+    t.view.physicalSize = const Size(393 * 3, 882 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    LiveDraft.begin(activityByName('weight_training')!);
+    LiveDraft.current!.put('exercise_plan', ['bench_press']);
+    final at = DateTime(2026, 12, 12, 18);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: LiveStrength(
+        activityByName('weight_training')!,
+        history: {
+          'bench_press': SetHistory(last: [
+            LoggedSet('bench_press', 8, loadKg: 60, at: at),
+            LoggedSet('bench_press', 6, loadKg: 70, at: at),
+          ]),
+        },
+      ),
+    ));
+    await t.pump(const Duration(milliseconds: 300));
+    final rows = (LiveDraft.current!.data['planned']! as Map)['bench_press'];
+    expect([for (final r in rows as List) (r['reps'], r['kg'])],
+        [(8, 60.0), (6, 70.0)]);
+    await _tap(t, 'EXERCISES');
+    expect(find.textContaining('LAST TIME, 12 DEC'), findsOneWidget);
+  });
 }

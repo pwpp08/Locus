@@ -5135,6 +5135,28 @@ class LocalDb {
   /// Every set logged between [fromSec] (inclusive) and [toSec] (exclusive),
   /// by exercise, then in the order they were lifted: one day's sets, for
   /// the "last week" reference beside today's.
+  /// Every set of each exercise's newest session that started logging before
+  /// [beforeSec], so a session never reads its own sets back as history.
+  static Future<List<Map<String, Object?>>> strengthLastSessionSets(
+      int beforeSec) async {
+    final db = await instance;
+    return db.rawQuery('''
+      SELECT s.* FROM strength_set s
+      JOIN (
+        SELECT a.exercise_key, a.session_id
+        FROM strength_set a
+        JOIN (
+          SELECT exercise_key, MAX(at_ts) AS newest_at
+          FROM strength_set
+          WHERE at_ts < ?
+          GROUP BY exercise_key
+        ) n ON n.exercise_key = a.exercise_key AND n.newest_at = a.at_ts
+        GROUP BY a.exercise_key
+      ) l ON l.exercise_key = s.exercise_key AND l.session_id = s.session_id
+      ORDER BY s.exercise_key ASC, s.at_ts ASC, s.seq ASC
+    ''', [beforeSec]);
+  }
+
   static Future<List<Map<String, Object?>>> strengthSetsBetween(
       int fromSec, int toSec) async {
     final db = await instance;

@@ -276,11 +276,20 @@ Future<Map<String, SetHistory>> loadSetHistory() async {
       if (key == null) continue;
       (weekAgo[key] ??= []).add(_logFrom([row]).sets.single);
     }
+    final last = <String, List<LoggedSet>>{};
+    final before = (LiveDraft.current?.startedAt ?? now);
+    for (final row in await LocalDb.strengthLastSessionSets(
+        before.millisecondsSinceEpoch ~/ 1000)) {
+      final key = row['exercise_key'] as String?;
+      if (key == null) continue;
+      (last[key] ??= []).add(_logFrom([row]).sets.single);
+    }
     for (final key in {...previous.keys, ...best.keys, ...weekAgo.keys}) {
       history[key] = SetHistory(
           previous: previous[key],
           best: best[key],
-          weekAgo: weekAgo[key] ?? const []);
+          weekAgo: weekAgo[key] ?? const [],
+          last: last[key] ?? const []);
     }
   } catch (_) {
     // No history is the normal state on day one.
@@ -556,6 +565,7 @@ StrengthLog _logFrom(List<Map<String, Object?>> rows) => StrengthLog([
           restSec: (r['rest_sec'] as num?)?.toInt(),
           at: DateTime.fromMillisecondsSinceEpoch(
               ((r['at_ts'] as num?)?.toInt() ?? 0) * 1000),
+          kind: SetKind.of(r['kind']),
         ),
     ]);
 

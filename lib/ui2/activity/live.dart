@@ -188,7 +188,18 @@ class SetHistory {
   /// Empty when it was not trained that day.
   final List<LoggedSet> weekAgo;
 
-  const SetHistory({this.previous, this.best, this.weekAgo = const []});
+  /// The sets from the last session that had this exercise, whenever it was.
+  final List<LoggedSet> last;
+
+  const SetHistory(
+      {this.previous,
+      this.best,
+      this.weekAgo = const [],
+      this.last = const []});
+
+  /// What today's sets are read against and filled from: a week ago when it
+  /// was trained then, else the last session.
+  List<LoggedSet> get reference => weekAgo.isNotEmpty ? weekAgo : last;
 }
 
 /// Everything the activity screens need FROM the app, in one object.
