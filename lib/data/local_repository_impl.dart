@@ -24,7 +24,9 @@ import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart'
     show deviceFlagOn, withoutWearableEstimates;
 import '../compute/manual_session.dart';
-import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
+import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
+import '../compute/onehz_pipeline.dart'
+    show kSkinTempMaxCenti, kSkinTempMinCenti, kUnknownAbsenceNote, needInputNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -900,10 +902,19 @@ class LocalRepositoryImpl extends LocalRepository {
         'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
       };
     }
-    final have = (await LocalDb.metricSeries('skin_temp_adc')).length;
+    // The nights the pipeline would have scored this one against: earlier
+    // ones, and on a band only those that are a temperature (20-45 °C).
+    final prior = await LocalDb.trailingSeriesValues('skin_temp_adc', 28,
+        before: b['date'] as String?);
+    final have = isWearableFamily(b['device_family'] as String?)
+        ? prior.length
+        : prior
+            .where((v) => v >= kSkinTempMinCenti && v <= kSkinTempMaxCenti)
+            .length;
     return {
       'value': null,
-      'note': 'need_baseline:have=$have,need=3',
+      // With the baseline there, what is missing is this night's own reading.
+      'note': have < 3 ? 'need_baseline:have=$have,need=3' : kUnknownAbsenceNote,
       'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
     };
   }

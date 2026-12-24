@@ -7,11 +7,11 @@ import '../../l10n/presentation_text.dart';
 // did not score keeps the pipeline's own reason in place of the ring.
 
 import 'package:flutter/material.dart';
-import 'package:openstrap_analytics/onehz.dart' show readinessCompositeMinBaseline;
 
 import '../../compute/onehz_pipeline.dart'
     show
         kUnknownAbsenceNote,
+        readinessDiagGate,
         readinessInputShortfallNote,
         readinessUnstableBaselineNote;
 import '../../data/day_label.dart';
@@ -402,7 +402,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
 
   /// The pipeline's own absence diagnostic, one row per input: did last night
   /// produce this input, and how many of your own nights are behind it
-  /// against the floor every input needs ([readinessCompositeMinBaseline]).
+  /// against the floor every input needs ([readinessDiagGate]).
   /// The genuine "why" sentence lives ONLY in the banner above this section
   /// now (built from the same [readinessInputShortfallNote] off the same
   /// [diag]) — this used to repeat a second copy of it here, which read as
@@ -421,14 +421,15 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
   }) {
     final l = AppLocalizations.of(c);
     final rows = <(String, String)>[];
-    for (final k in const ['hrv', 'rhr', 'resp', 'temp']) {
+    final gate = readinessDiagGate(diag);
+    for (final k in ['hrv', 'rhr', 'resp', if (gate.temp) 'temp']) {
       final e = diag[k];
       if (e is! Map) continue;
       final n = (e['baseline_n'] as num?)?.toInt() ?? 0;
       rows.add((
         driverLabel(k, l),
         '${e['value'] == true ? (l?.readinessDetailMeasured ?? 'Measured') : (l?.readinessDetailNotMeasured ?? 'Not measured')} · '
-            '${l?.readinessDetailNightsOfTarget(n, readinessCompositeMinBaseline) ?? '$n of $readinessCompositeMinBaseline nights'}',
+            '${l?.readinessDetailNightsOfTarget(n, gate.nights) ?? '$n of ${gate.nights} nights'}',
       ));
     }
 
