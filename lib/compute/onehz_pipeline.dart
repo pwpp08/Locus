@@ -1039,16 +1039,8 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
   // by this append. The engine now self-excludes the target date
   // (`_attachHistory` → `_BaselineHistoryCache.valuesBefore`), which is what
   // makes this single append the correct, non-duplicating one.
-  // No HRV tonight, no reading: the last element would be an EARLIER night,
-  // published as this one.
   final lnHist = [...d.lnRmssdHistory, ?lnToday];
-  final lnReadiness = lnToday == null
-      ? const Metric<ReadinessLnRmssd>.absent(
-          tier: Tier.high,
-          inputs_used: ['ln_rmssd_history'],
-          note: 'need_inputs:hrv',
-        )
-      : lnHist.length >= 4
+  final lnReadiness = lnHist.length >= 4
       ? readinessLnRmssd(lnHist)
       : Metric<ReadinessLnRmssd>.absent(
           tier: Tier.high,
