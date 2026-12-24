@@ -584,12 +584,15 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
               // One fixed page. The spare height is shared between the
               // groups; a phone too short for it scales the page down rather
               // than scrolling it.
-              child: LayoutBuilder(builder: (c, box) => FittedBox(
+              child: LayoutBuilder(builder: (c, box) {
+                // Larger system text needs a taller page before it scales.
+                final minH = _minBodyH * MediaQuery.textScalerOf(c).scale(1);
+                return FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.topCenter,
                 child: SizedBox(
                   width: box.maxWidth,
-                  height: box.maxHeight < _minBodyH ? _minBodyH : box.maxHeight,
+                  height: box.maxHeight < minH ? minH : box.maxHeight,
                   child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: S.x4),
                   child: Column(children: [
@@ -728,7 +731,10 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                   ),
                 ),
                 const Spacer(flex: 2),
-                _PlannerBar(
+                // Drawn to fixed heights, and its times are already large.
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1,
+                  child: _PlannerBar(
                   bed: bed,
                   wake: wake,
                   bedLabel: isNow ? 'Now' : (bed == null ? '--' : clock(bed)),
@@ -738,14 +744,15 @@ class _SleepPlannerScreenState extends State<SleepPlannerScreen> {
                   recTo: usualWake,
                   onWake: () => _pickWake(wake),
                   onInBed: () => showSleepRecommendation(c, plan),
-                ),
+                )),
                 const Spacer(flex: 1),
                 const Center(child: TravelLink()),
                 const Spacer(flex: 1),
               ]),
                   ),
                 ),
-              )),
+              );
+              }),
             ),
             if (warn)
               _LowBatteryBanner(

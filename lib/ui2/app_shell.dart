@@ -755,8 +755,9 @@ class _NavBarEditorState extends State<NavBarEditor> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    // Scrolls: a phone on its side is shorter than the list.
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(S.gutter, S.x5, S.gutter, S.x4),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Customise tabs', style: F.head.copyWith(color: p.ink)),
