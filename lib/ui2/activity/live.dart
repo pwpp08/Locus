@@ -942,7 +942,7 @@ class LiveShellState extends State<LiveShell> {
         LiveDraft.current?.setPaused(paused);
       });
 
-  /// Running: a flag and the clock, one button that pauses. Paused: Discard
+  /// Running: a flag, the clock and a pause mark, one button that pauses. Paused: Discard
   /// and End & Save as two buttons, over a black one that carries on.
   Widget _blueHeader(BuildContext c, P p, AppLocalizations? l, Activity a) {
     final top = MediaQuery.paddingOf(c).top;
@@ -989,6 +989,10 @@ class LiveShellState extends State<LiveShell> {
                   size: Size.square(I.md), painter: _FlagPainter(C.white)),
               const SizedBox(width: S.x2),
               time(),
+              // Says the clock is a button, and what it does.
+              const SizedBox(width: S.x2),
+              Icon(LucideIcons.pause,
+                  size: I.md, color: C.white.withValues(alpha: .85)),
             ]),
             if (widget.subtitle.isNotEmpty)
               Text(widget.subtitle.toUpperCase(),
