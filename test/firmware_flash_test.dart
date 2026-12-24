@@ -236,6 +236,18 @@ void main() {
     expect(l.ends, 1);
     expect(FirmwareFlashController(l).phase, FlashPhase.commitUnknown);
   });
+  test('leaving mid-commit still reboots into an accepted image', () async {
+    final l = _Link()..holdOpcode = 0x90;
+    final c = FirmwareFlashController(l)..load('a.bin', img);
+    await c.stage();
+    final f = c.commit();
+    await Future<void>.delayed(Duration.zero);
+    c.dispose();
+    l.hold!.complete();
+    await f;
+    expect(l.sent.last, 0x1D);
+    expect(l.ends, 1);
+  });
   test('dispose with nothing in flight releases at once', () async {
     final l = _Link();
     final c = FirmwareFlashController(l)..load('a.bin', img);

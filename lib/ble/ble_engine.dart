@@ -5311,11 +5311,17 @@ class BleEngine {
     final seq = _seq.nextLive();
     final pending = _awaiter.register(seq, opcode, timeout: timeout);
     final frame = buildCommand(seq, opcode, payload, session.band);
-    if (!await _write(frame, flashToken: token)) {
+    // "Sent" means handed to the radio, not acknowledged: a write that errors or
+    // times out may still have arrived (a strap that reboots on PROCESS_FW can
+    // drop the link before the write response), and a commit that may have
+    // arrived must never be offered for retry.
+    if (!await _write(frame, flashToken: token, beforeTransport: () {
+      firmwareCommandSent = true;
+      return true;
+    })) {
       pending.cancel();
       return null;
     }
-    firmwareCommandSent = true;
     return pending.response;
   }
 
