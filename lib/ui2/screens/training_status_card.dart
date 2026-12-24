@@ -63,7 +63,7 @@ Future<TrainingStatusResult> loadTrainingStatus(
     for (var i = 0; i < 28; i++) ?strain[shiftDay(day, -i)],
   ].length;
   final now = await storedLoads(repo, day);
-  final then = await storedLoads(repo, shiftDay(day, -7));
+  final then = await storedLoads(repo, day, weekAgo: true);
   return trainingStatus(
     acute: now.acute,
     chronic: now.chronic,
