@@ -1203,12 +1203,23 @@ class SyncController {
         // connection means every subsequent wake silently no-ops forever,
         // and the only way back is the user manually opening the app.
         _log('[init] bg connect returned false — arming recovery');
+        _yieldBandAfterFailedConnect();
         await _armRecovery();
       }
     } catch (e) {
       _log('[init] bg connect failed: $e — arming recovery');
+      _yieldBandAfterFailedConnect();
       await _armRecovery();
     }
+  }
+
+  /// No link and nobody retrying yet: hand the band back. Held, the lease
+  /// refuses every headless sync (restore wake, BG task) for the life of the
+  /// process. [_reconnect] takes it again itself.
+  void _yieldBandAfterFailedConnect() {
+    if (engine.isConnected || busy || _reconnecting) return;
+    BandOwnership.markForegroundIntent(false);
+    _releaseForegroundLease();
   }
 
   /// The `connected -> disconnected` branch of `_onEngineState`: reconnect while
