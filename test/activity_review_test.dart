@@ -22,13 +22,14 @@ void main() {
   late ActivityStore store;
   late LocalRepositoryImpl repo;
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  // Two hours ago, pulled earlier when the fixtures (up to start + 1 h) would
-  // cross local midnight — CI runs at 01:55 UTC put them on two different days.
+  // Two hours ago, moved up to midnight when the fixtures (up to start + 1 h)
+  // would cross it. Never earlier: a nap that ended over 2 h ago is too old to
+  // notify, which failed CI runs between 01:00 and 02:00.
   final start = () {
     final s = DateTime.fromMillisecondsSinceEpoch((now - 7200) * 1000);
     final midnight = DateTime(s.year, s.month, s.day + 1);
-    final room = midnight.millisecondsSinceEpoch ~/ 1000 - (now - 7200);
-    return room > 3600 ? now - 7200 : now - 7200 - 3600;
+    final next = midnight.millisecondsSinceEpoch ~/ 1000;
+    return next - (now - 7200) > 3600 ? now - 7200 : next;
   }();
   final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000));
   Map<String, dynamic> nap([int delta = 0]) => {
