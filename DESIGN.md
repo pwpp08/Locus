@@ -52,7 +52,7 @@ A card is a **flat translucent white veil** over the backdrop, so it darkens dow
 | Tone | From | To | Where |
 |---|---|---|---|
 | `PanelTone.subtle` (default) | ink 3.5 % over `card` | char 16 % over `card` | every ordinary `Surface` |
-| `PanelTone.rich` | ink 5 % over `bg` | char 40 % over `bg` | the figure panels under a dial: strain stats, sleep and recovery contributors |
+| `PanelTone.rich` | ink 5 % over `bg` | char 40 % over `bg` | the figure panels under a dial: strain stats, sleep and recovery contributors; training readiness and training status |
 
 A `Surface(color: …)` or `elevation: 0` is drawn **flat** (no grading). This is used for `StatusCard` and for recessed `card2` panels.
 
@@ -305,7 +305,7 @@ Nothing animates a gradient.
 |---|---|---|
 | `BoldChevron` | thick chevron, stroke = 22 % of its height, round caps and joins; width = height × 11/15 | day pager (height 12, ink; dead = ink 22 %), dial names and monitor titles (12, ink3), workout back (20) |
 | `DeltaTriangle` | solid triangle, softened corners, height 0.8 × width | dashboard rows (10), stat rows and legend (12), `_VsPill` (12, ink2) |
-| `StatIcon` | fine 1.35-unit line icons on a 24 grid: heart with bands (zones 1–3), heart with chevrons (zones 4–5), barbell (strength), shoe (steps) | strain stats panel |
+| `StatIcon` | fine 1.35-unit line icons on a 24 grid | the Profile page's badges and highlights, the Behavior Insights door. A row that names a metric never uses one: it takes that metric's `ActIcons` icon (`trendMetricOf(id).icon`), the same one its dashboard card and Trend View draw |
 | `StrapIcon` | the band drawn from the side, open at the right; a badge sits in the gap | top-right device status (height 24) |
 | `CoachMark` | a rounded-square speech bubble, its tail dropped square from the bottom edge, with a heartbeat across it; Lucide's 24 grid at 1.5, never under 1 px | the coach everywhere: `AiOrb`, the AI coach rows, the coach's insights and actions. The app has no sparkle, star or wand glyph |
 | `SyncArrowMark` | flat-cut up arrow in orange | strap badge while syncing |
@@ -885,7 +885,7 @@ Opened from a dashboard row, a week card chevron, or a detail screen. One metric
   - Inside: `LOCUS` (wordmark, ink3), the value in `F.n80`, and `STRAIN` in `F.caps` tracking 2.2. The whole block scales to fit inside the ring.
 - **Caret** (20 × 8, ink 5 % over `bg`, with an ink 9 % edge) pointing up at the ring from the **rich stats panel**.
 - **Stats panel:** four rows (zones 1–3, zones 4–5, strength time, steps).
-  - Each row: padding 20/16, a `StatIcon` at 28 ink2, 16, the label in `F.caps` w700, the value in `F.n17` over the 30-day average in `F.num(F.cap)` ink3, and a 12 triangle in a 24 slot (`optimal` above the average, `strainDown` below).
+  - Each row: padding 20/16, the metric's icon at `I.lg` ink2, 16, the label in `F.caps` w700, the value in `F.n17` over the 30-day average in `F.num(F.cap)` ink3, and a 12 triangle in a 24 slot (`optimal` above the average, `strainDown` below).
   - Rows are divided by ink 8 % hairlines indented 20.
 - **Comparison legend:** a strip of char 55 % over `bg` with radius 8 and padding 16/12. Both triangles, then `Sun, Oct 26` (`F.cap` w700) and ` vs. last 30 days` (ink2 w500).
 - **Band sentence** in `F.body` w500, line height 1.4. Light < 10, moderate 10–13.9, strenuous 14–17.9, all out 18+.
@@ -901,7 +901,7 @@ Opened from a dashboard row, a week card chevron, or a detail screen. One metric
 
 ### 14.1-r Training readiness (`training_readiness_card.dart`, `compute/training_readiness.dart`, today's Strain only)
 
-Under the band sentence, a `Surface` (padding 20/9/20/17; the score sits right under the title row): `TRAINING READINESS` in `F.over` w700 tracking 1.2 with an ⓘ at `I.md` ink2; the score in `F.n34` w700 with `of 100` in `F.cap` ink2 on its baseline; the level (`PRIME` 95+, `HIGH` 75+, `MODERATE` 50+, `LOW` 25+, `POOR`) in the label style ink2; one sentence in `F.body` w400 ink2 naming the weakest factor under 75, if any; then seven rows 44 tall on ink 8 % hairlines: a factor icon at `I.md` ink3, the label, and its value in `F.num(F.body)` w700. The sentence sits 8 under the level and 8 over the rows. The rows: Recovery time (`timer`, hours still owed, 0.2 · strain² per session over the last 72 h), Last night's sleep (`moon`), Recovery (`heartPulse`), HRV status (`activity`, the 7-night mean against the 30 nights before), Load ratio (`gauge`, 7-day over 42-day load, shown as the ratio itself, `1.24`; days before the band first measured load are unknown, not rest, so they do not count), Sleep, last 3 nights (`bedDouble`), Stress, last 3 days (`brain`). Each factor scores 0–100; the score is 0.7 of their mean plus 0.3 of the lowest, so one poor factor holds it back. Fewer than four factors with stored inputs and there is no score.
+Under the band sentence, a `TrainingCard`, which the training status card under it shares: the ground, title voice and rows of the stats panel above (`PanelTone.rich`, the title in `F.caps` w700 with an ⓘ at `I.lg` ink2, rows on ink 8 % hairlines with the factor's `ActIcons` metric icon at `I.lg` ink2, the label in `F.caps` w700 and the value in `F.n17`, padding 20/12). Under the title: the score in `F.n34` w700 with `of 100` in `F.cap` ink2 on its baseline; the level (`PRIME` 95+, `HIGH` 75+, `MODERATE` 50+, `LOW` 25+, `POOR`) in `F.caps` ink2; one sentence in `F.body` w400 ink2 naming the weakest factor under 75, if any. The rows: Recovery time (`mTimeInBed`, hours still owed, 0.2 · strain² per session over the last 72 h), Last night's sleep (`mSleepPerf`), Recovery (`mRecovery`), HRV status (`mHrv`, the 7-night mean against the 30 nights before), Load ratio (`mStrain`, 7-day over 42-day load, shown as the ratio itself, `1.24`; days before the band first measured load are unknown, not rest, so they do not count), Sleep, last 3 nights (`mConsistency`), Stress, last 3 days (`mStress`). Each factor scores 0–100; the score is 0.7 of their mean plus 0.3 of the lowest, so one poor factor holds it back. Fewer than four factors with stored inputs and there is no score.
 
 ### 14.1a The dial screens' parts (`dial_parts.dart`, tokens in `theme.dart` `DC`)
 
@@ -921,7 +921,7 @@ Sleep, Recovery, Behavior Insights and Behavior Details are one family, measured
 
 Top to bottom: the ring (`SLEEP PERFORMANCE`, `dialSleep`), the contributors panel, Last Night's Sleep, the need, then the weekly cards.
 
-- **Contributors:** Hours vs. Needed, Sleep Consistency, Sleep Efficiency and High Sleep Stress, each with a `StatMark`, a `TierBar` and its figure, over the Poor / Sufficient / Optimal legend.
+- **Contributors:** Hours vs. Needed, Sleep Consistency, Sleep Efficiency and High Sleep Stress, each with its metric's icon, a `TierBar` and its figure, over the Poor / Sufficient / Optimal legend.
 - **Last Night's Sleep** (`F.dHead`, with EDIT and a pencil at the right; EDIT opens §14.1c):
   - **Hours of Sleep** card: the figure over the prior 30 days' figure, and the night's heart rate edge to edge on a fixed 30–170 axis, with dashed lines at onset and wake. The chart scrubs. Past the raw store's retention it draws the day bundle's own curve, and it says nothing if there is neither.
   - **Stage rows:** TYPICAL RANGE and DURATION, then Awake, Light, SWS (Deep) and REM with a share, minutes and a `HatchBar`. Tapping a stage's circle picks it: the chart colours that stage's runs and the other rows dim. Scrubbing names the stage under the finger.
@@ -939,7 +939,7 @@ A bare sheet over a black scrim: the night's bed and wake, each a date chip and 
 ### 14.1d Recovery detail (`readiness_detail.dart`)
 
 - **Ring:** `RECOVERY` in the tier's colour, with no target tick.
-- **Contributors panel:** Heart Rate Variability, Resting Heart Rate, Respiratory Rate and Sleep Performance, each with a `StatMark`, the value in `F.nRow` over its 30-day figure in `F.nTiny`, and a triangle.
+- **Contributors panel:** Heart Rate Variability, Resting Heart Rate, Respiratory Rate and Sleep Performance, each with its metric's icon, the value in `F.nRow` over its 30-day figure in `F.nTiny`, and a triangle.
 - **Comparison strip:** both triangles, then `Fri, May 16 vs. last 30 days`.
 - **Behavior Insights door:** a `bulb` mark, the title and one line, opening §14.1e.
 - **Weekly cards:** recovery, HRV, resting heart rate, respiratory rate and sleep performance.

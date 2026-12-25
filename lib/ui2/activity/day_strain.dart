@@ -524,7 +524,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
 
   // ── the four comparisons, each against its own 30-day average ───────────
   Widget _statsPanel(P p, String today) {
-    Widget row(String id, StatMark mark, String label) {
+    Widget row(String id) {
       final m = trendMetricOf(id)!;
       final v = _valueOn(id, today);
       final avg = _avg30(id, today);
@@ -536,7 +536,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
                   ? -1
                   : null;
       return _StatRow(
-          mark: mark,
+          icon: m.icon,
           label: m.title.toUpperCase(),
           value: trendFormat(m, v),
           average: avg == null ? null : trendFormat(m, avg),
@@ -544,9 +544,9 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
     }
 
     final rows = [
-      row('zones_13', StatMark.zonesLow, 'Heart rate zones 1-3'),
-      row('zones_45', StatMark.zonesHigh, 'Heart rate zones 4-5'),
-      row('steps', StatMark.steps, 'Steps (beta)'),
+      row('zones_13'),
+      row('zones_45'),
+      row('steps'),
     ];
     return Column(children: [
       // The caret points up at the ring it belongs to.
@@ -881,7 +881,7 @@ const _zoneColours = <Color>[
 /// One row of the stats panel: its icon and label, the value, the 30-day
 /// average under it, and the triangle that says which side of it the value is.
 class _StatRow extends StatelessWidget {
-  final StatMark mark;
+  final IconData icon;
   final String label;
   final String value;
 
@@ -892,7 +892,7 @@ class _StatRow extends StatelessWidget {
   final int? direction;
 
   const _StatRow({
-    required this.mark,
+    required this.icon,
     required this.label,
     required this.value,
     required this.average,
@@ -905,7 +905,7 @@ class _StatRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x4),
       child: Row(children: [
-        StatIcon(mark, color: p.ink2, size: I.lg + S.x1),
+        Icon(icon, color: p.ink2, size: I.lg),
         const SizedBox(width: S.x4),
         Expanded(
           child: Text(label,

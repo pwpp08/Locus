@@ -2059,7 +2059,12 @@ class AppState extends ChangeNotifier {
   ///
   /// This is the user-need cadence hook from the derive-completion path: you
   /// wake into a new day and your recovery is ready.
+  ///
+  /// It is morning news only. A day already seen in the open app, or a night
+  /// that ended [_kRecoveryNewsFor] ago (the first pass after waking can be
+  /// hours late with the app closed), spends the day's guard silently.
   static const String _kLastRecoveryNotifDay = 'last_recovery_notif_day';
+  static const Duration _kRecoveryNewsFor = Duration(hours: 4);
   Future<void> _maybeNotifyRecoveryReady() async {
     try {
       final row = await LocalDb.latestDayResult();
@@ -2085,6 +2090,19 @@ class AppState extends ChangeNotifier {
         dataEdgeSec: await LocalDb.lastDecodedRecTs() ?? 0,
         nowSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
       )) {
+        return;
+      }
+      final sleep = payload?['sleep'];
+      final window = sleep is Map ? sleep['window'] : null;
+      final value = window is Map ? window['value'] : null;
+      final wakeMs = value is Map ? value['offset_ms'] : null;
+      final old = wakeMs is num &&
+          DateTime.now().millisecondsSinceEpoch - wakeMs >
+              _kRecoveryNewsFor.inMilliseconds;
+      final onScreen = WidgetsBinding.instance.lifecycleState ==
+          AppLifecycleState.resumed;
+      if (old || onScreen) {
+        await prefs.setString(_kLastRecoveryNotifDay, dayId);
         return;
       }
 
@@ -2147,6 +2165,8 @@ class AppState extends ChangeNotifier {
     try {
       if (!isPaired) return;
       await _ensureRemindersScheduled();
+      // Opening the app is seeing today's recovery: no note about it later.
+      await _maybeNotifyRecoveryReady();
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
       // The goal app blocker learns whether today's goal is met (a no-op

@@ -294,7 +294,8 @@ class _DotPainter extends CustomPainter {
 /// The readout that goes big above a chart: a small caption (the average, or
 /// the date under the finger), the number, and anything that qualifies it.
 class ScrubReadout extends StatelessWidget {
-  final String caption;
+  /// Null draws none: the screen has put the date on a line of its own.
+  final String? caption;
   final String value;
 
   /// What the number is measured in, written small after it.
@@ -326,20 +327,22 @@ class ScrubReadout extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final line = Text(caption.toUpperCase(),
-        style: (captionStyle ?? F.num(F.over)).copyWith(color: p.ink2));
+    final line = Text((caption ?? '').toUpperCase(),
+        style: (captionStyle ?? F.num(F.trendCaption)).copyWith(color: p.ink2));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         // A date never breaks over two lines beside a chip; only the large
         // text sizes may wrap it.
-        if (bigText(c)) line else
-          FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: line),
-        SizedBox(height: gap),
+        if (caption != null) ...[
+          if (bigText(c)) line else
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: line),
+          SizedBox(height: gap),
+        ],
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

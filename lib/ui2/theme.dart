@@ -831,8 +831,8 @@ class F {
       letterSpacing: 1.2); // 10% of 12, the guide's headline tracking
 
   // Trend View's own sizes, measured off its reference screens.
-  /// The readout's small caption: a size down from [over], tracked wider.
-  static final trendCaption = over.copyWith(fontSize: 10, letterSpacing: 1.6);
+  /// A chart readout's caption, which is its date: never smaller than this.
+  static final trendCaption = over.copyWith(fontSize: 13, letterSpacing: 1.2);
 
   /// The unit after the readout's figure.
   static final trendUnit = head.copyWith(fontSize: 15);
@@ -880,7 +880,7 @@ class F {
   static final stTab = caps.copyWith(fontSize: 10.7, letterSpacing: 1.1);
   static final stHead = t2.copyWith(
       fontSize: 21, fontWeight: FontWeight.w500, letterSpacing: -.3);
-  static final stCaption = over.copyWith(fontSize: 10.4, letterSpacing: 1.1);
+  static final stCaption = over.copyWith(fontSize: 12.5, letterSpacing: 1.1);
   static final stFigure = n34.copyWith(fontSize: 36.5);
   static final stRow = body.copyWith(
       fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: -.1);

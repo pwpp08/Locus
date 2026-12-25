@@ -129,13 +129,17 @@ tab('tabHome', stroke(TAB, 'M10 48 L50 11 L90 48', K),
 HEART = 'M50.9 34.6 L42.6 26.8 Q36.2 21.6 29.7 24.2 L19.6 33.8 Q14.1 39.9 15.9 47.7 L47.2 80.7 Q50.9 84.2 54.6 80.7 L85.8 47.7 Q87.7 39.9 82.2 33.8 L72.0 24.2 Q65.6 21.6 59.2 26.8 Z'
 tab('tabHealth', stroke(TAB, HEART, K),
     stroke(4.6, 'M36 55 L42 55 L46 44 L51 62 L55 51 L58 55 L65 55', K))
-HUMANS = (ellipse(TAB, 50, 37, 9.5, 12.5, K)
-          + stroke(TAB, 'M29.0 79.6 L28.5 67.6 Q28.5 61.6 34.0 59.6 L50.0 53.1 L66.0 59.6 Q71.5 61.6 71.5 67.6 L71.0 79.6', K)
-          + ellipse(TAB, 23.4, 43, 6, 8.5, K)
-          + stroke(TAB, 'M22.0 51.1 L14.0 53.1 Q10.0 55.1 10.0 59.1 L10.0 62.1', K)
-          + ellipse(TAB, 76.6, 43, 6, 8.5, K)
-          + stroke(TAB, 'M78.0 51.1 L86.0 53.1 Q90.0 55.1 90.0 59.1 L90.0 62.1', K))
-tab('tabHumans', HUMANS)
+def humans(w):
+    """The group of three in a line [w] wide, before `K`."""
+    return (ellipse(w, 50, 37, 9.5, 12.5, K)
+            + stroke(w, 'M29.0 79.6 L28.5 67.6 Q28.5 61.6 34.0 59.6 L50.0 53.1 L66.0 59.6 Q71.5 61.6 71.5 67.6 L71.0 79.6', K)
+            + ellipse(w, 23.4, 43, 6, 8.5, K)
+            + stroke(w, 'M22.0 51.1 L14.0 53.1 Q10.0 55.1 10.0 59.1 L10.0 62.1', K)
+            + ellipse(w, 76.6, 43, 6, 8.5, K)
+            + stroke(w, 'M78.0 51.1 L86.0 53.1 Q90.0 55.1 90.0 59.1 L90.0 62.1', K))
+
+
+tab('tabHumans', humans(TAB))
 tab('tabMore', stroke(TAB, 'M11 25 L89 25', K), stroke(TAB, 'M11 50 L89 50', K),
     stroke(TAB, 'M11 75 L89 75', K))
 
@@ -190,8 +194,8 @@ icon('setIssue',
      stroke(ROW, 'M34 64 L12 64'), stroke(ROW, 'M66 64 L88 64'),
      stroke(ROW, 'M36 78 L16 86'), stroke(ROW, 'M64 78 L84 86'),
      stroke(ROW, 'M42 13 L34 4'), stroke(ROW, 'M58 13 L66 4'))
-# The tab's group of three, at a row's size.
-icon('setHumans', *[[(pts, h) for pts, h in HUMANS]])
+# The tab's group of three, in the rows' own line (`K` widens it again).
+icon('setHumans', humans(ROW / K))
 # App settings: the reference's activity-settings heart (a finer, dimmer line
 # than its neighbours), its link, its solid bell and its export box.
 icon('setActivitySettings',

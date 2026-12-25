@@ -1088,7 +1088,7 @@ Map<String, Widget> _nutritionAndWellnessCases() {
     // Home's two monitor tiles with a reading in each: all in range, and a
     // medium stress at 8:21 in the morning. Then one out of range and a high.
     'home_monitors': HomeMonitors(
-      health: (inside: 4, total: 4),
+      health: (inside: 4, out: 0, total: 4),
       stress: StressMonitorData(
         day: '2026-08-16',
         scores: [for (var i = 0; i <= 501; i++) i < 420 ? null : 1.2],
@@ -1098,7 +1098,7 @@ Map<String, Widget> _nutritionAndWellnessCases() {
       onStress: () {},
     ),
     'home_monitors_alert': HomeMonitors(
-      health: (inside: 3, total: 5),
+      health: (inside: 3, out: 2, total: 5),
       stress: StressMonitorData(
         day: '2026-08-16',
         scores: [for (var i = 0; i <= 1094; i++) i < 420 ? null : 2.6],
@@ -2422,10 +2422,6 @@ Map<String, Widget> _stateCases() => {
       'night_wheel': const NightWheel(nights: 0),
       'stat_icons': const Row(mainAxisSize: MainAxisSize.min, children: [
         StatIcon(StatMark.zonesLow, color: C.n400),
-        SizedBox(width: S.x3),
-        StatIcon(StatMark.zonesHigh, color: C.n400),
-        SizedBox(width: S.x3),
-        StatIcon(StatMark.strength, color: C.n400),
         SizedBox(width: S.x3),
         StatIcon(StatMark.steps, color: C.n400),
       ]),
