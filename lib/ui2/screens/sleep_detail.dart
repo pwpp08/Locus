@@ -36,7 +36,7 @@ import 'review_topics.dart' show sleepReviewTopic;
 import '../../compute/stress_monitor.dart' show StressLevel;
 import 'stress_monitor.dart'
     show StressMonitorScreen, StressSource, stressLevelColor;
-import 'trend_view.dart' show TrendViewScreen, shiftDay;
+import 'trend_view.dart' show TrendViewScreen, shiftDay, trendMetricOf;
 import 'window_editor.dart';
 
 /// How far back "prior 30 days" reaches.
@@ -908,14 +908,14 @@ class _SleepHero extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(S.x4 + S.hair, 0, S.x4 + S.hair, 0),
           child: Column(children: [
             _ContributorRow(
-                mark: StatMark.hoursNeeded,
+                icon: trendMetricOf('hvn_pct')!.icon,
                 label: 'Hours vs. needed',
                 value: hvn,
                 tier: hvn == null ? null : _tierOf(hvn),
                 onTap: () => trend('hvn_pct')),
             const _Hair(),
             _ContributorRow(
-                mark: StatMark.consistency,
+                icon: trendMetricOf('consistency')!.icon,
                 label: 'Sleep consistency',
                 value: d.consistency,
                 tier: d.consistency == null
@@ -924,14 +924,14 @@ class _SleepHero extends StatelessWidget {
                 onTap: () => trend('consistency')),
             const _Hair(),
             _ContributorRow(
-                mark: StatMark.efficiency,
+                icon: trendMetricOf('efficiency')!.icon,
                 label: 'Sleep efficiency',
                 value: eff == null ? null : eff * 100,
                 tier: eff == null ? null : _tierOf(eff * 100, 90, 80),
                 onTap: () => trend('efficiency')),
             const _Hair(),
             _ContributorRow(
-                mark: StatMark.sleepStress,
+                icon: trendMetricOf('sleep_stress')!.icon,
                 label: 'High sleep stress',
                 value: stressPct,
                 tier: stressPct == null
@@ -985,13 +985,13 @@ class _Hair extends StatelessWidget {
 }
 
 class _ContributorRow extends StatelessWidget {
-  final StatMark mark;
+  final IconData icon;
   final String label;
   final double? value;
   final int? tier;
   final VoidCallback onTap;
   const _ContributorRow({
-    required this.mark,
+    required this.icon,
     required this.label,
     required this.value,
     required this.tier,
@@ -1008,7 +1008,7 @@ class _ContributorRow extends StatelessWidget {
         height: S.x12 + S.half,
         child: Row(children: [
           const SizedBox(width: S.x1 + S.hair),
-          StatIcon(mark, color: DC.ink2, size: S.x5 + S.hair),
+          Icon(icon, color: DC.ink2, size: S.x5 + S.hair),
           const SizedBox(width: S.x2 + S.hair + S.hair),
           Expanded(
             flex: 3,

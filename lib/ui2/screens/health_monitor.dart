@@ -368,9 +368,10 @@ Future<List<VitalGlance>> vitalsGlanceOf(LocalRepository? repo) async {
   ];
 }
 
-/// What Home's card says: how many of the vitals that have a reading and a
-/// usual range sit inside it.
-typedef HealthGlance = ({int inside, int total});
+/// What Home's card says: of all [total] vitals, how many sit inside their
+/// usual range and how many sit [out] of it. The rest have no reading or no
+/// range yet.
+typedef HealthGlance = ({int inside, int out, int total});
 
 /// Reads the vitals once for Home's card. Null when none has both a reading and
 /// a range to hold it against: the card says there is no data, never "5/5".
@@ -378,10 +379,8 @@ Future<HealthGlance?> healthGlanceOf(BuildContext c) async {
   final d = await _MonitorData.load(c);
   final held = [for (final v in d.vitals) if (v.present && v.side != null) v];
   if (held.isEmpty) return null;
-  return (
-    inside: held.where((v) => v.side == Side.inside).length,
-    total: held.length,
-  );
+  final inside = held.where((v) => v.side == Side.inside).length;
+  return (inside: inside, out: held.length - inside, total: d.vitals.length);
 }
 
 /// The newest heart rate the day recorded, and when (epoch seconds). Null

@@ -98,7 +98,7 @@ class HomeMonitors extends StatelessWidget {
         );
 
     final h = health;
-    final allIn = h != null && h.inside == h.total;
+    final allIn = h != null && h.out == 0;
     final hColour = h == null ? p.ink3 : (allIn ? C.stressMedium : C.stressHigh);
     // Still learning the usual ranges: no verdict, how far along it is.
     final hCal = h == null ? healthCalibrating : null;

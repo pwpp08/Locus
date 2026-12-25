@@ -666,6 +666,8 @@ const _notComponents = {
   // 72 h of sessions. Its body, TrainingReadinessView, is in the gallery.
   'TrainingReadinessCard',
   'TrainingStatusCard',
+  // The frame those two bodies are drawn in; the gallery shows both of them.
+  'TrainingCard',
   // The activity list is a sheet's whole page; the start screen owns the live
   // heart rate and opens a session.
   'ActivityChooser', 'StartActivityScreen',

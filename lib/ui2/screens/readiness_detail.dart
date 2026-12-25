@@ -24,7 +24,7 @@ import '../ui2.dart';
 import 'behavior_insights.dart';
 import 'dial_parts.dart';
 import 'home_screen.dart';
-import 'trend_view.dart' show TrendViewScreen, shiftDay;
+import 'trend_view.dart' show TrendViewScreen, shiftDay, trendMetricOf;
 
 /// How far back "last 30 days" reaches.
 const _window = 30;
@@ -339,13 +339,13 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
   Widget _contributors(BuildContext c, ReadinessData d) {
     final v = d.vitals;
     final day = d.day ?? _day;
-    Widget row(StatMark mark, String label, String metric, Map<String, double> m,
+    Widget row(String label, String metric, Map<String, double> m,
         String Function(double) text,
         {required bool higherBetter}) {
       final now = day == null ? null : m[day];
       final usual = v.prior(m, day);
       return _RecoveryRow(
-        mark: mark,
+        icon: trendMetricOf(metric)!.icon,
         label: label,
         value: now == null ? '--' : text(now),
         usual: usual == null ? '' : text(usual),
@@ -360,16 +360,16 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.x4 + S.hair),
         child: Column(children: [
-          row(StatMark.hrv, 'Heart rate variability', 'hrv', v.hrv,
+          row('Heart rate variability', 'hrv', v.hrv,
               (x) => '${x.round()}', higherBetter: true),
           hair,
-          row(StatMark.restingHr, 'Resting heart rate', 'resting_hr', v.restingHr,
+          row('Resting heart rate', 'resting_hr', v.restingHr,
               (x) => '${x.round()}', higherBetter: false),
           hair,
-          row(StatMark.respRate, 'Respiratory rate', 'resp_rate', v.resp,
+          row('Respiratory rate', 'resp_rate', v.resp,
               (x) => x.toStringAsFixed(1), higherBetter: false),
           hair,
-          row(StatMark.sleepPerf, 'Sleep performance', 'sleep_perf', v.sleepPerf,
+          row('Sleep performance', 'sleep_perf', v.sleepPerf,
               (x) => '${x.round()}%', higherBetter: true),
           const SizedBox(height: S.x3 + S.hair),
           Container(
@@ -475,12 +475,12 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
 }
 
 class _RecoveryRow extends StatelessWidget {
-  final StatMark mark;
+  final IconData icon;
   final String label, value, usual;
   final Widget? delta;
   final VoidCallback onTap;
   const _RecoveryRow({
-    required this.mark,
+    required this.icon,
     required this.label,
     required this.value,
     required this.usual,
@@ -497,7 +497,7 @@ class _RecoveryRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: S.x16),
         child: Row(children: [
           const SizedBox(width: S.x1 + S.hair),
-          StatIcon(mark, color: DC.ink2, size: S.x5 + S.hair),
+          Icon(icon, color: DC.ink2, size: S.x5 + S.hair),
           const SizedBox(width: S.x2 + S.hair + S.hair),
           Expanded(
             child: Text(label.toUpperCase(),

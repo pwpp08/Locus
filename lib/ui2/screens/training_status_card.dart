@@ -11,7 +11,8 @@ import '../../data/local_repository.dart';
 import '../ui2.dart';
 import 'dial_parts.dart' show dialSeries;
 import 'home_screen.dart' show repoOf;
-import 'training_readiness_card.dart' show hrvWeekAndBase, storedLoads;
+import 'training_readiness_card.dart'
+    show TrainingCard, hrvWeekAndBase, storedLoads;
 import 'trend_view.dart' show shiftDay;
 
 /// Left to right as load rises, which is the order the scale draws them in.
@@ -140,43 +141,11 @@ class TrainingStatusView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final status = r.status!;
-    final labelStyle = F.over.copyWith(
-        color: p.ink, fontWeight: FontWeight.w700, letterSpacing: 1.2);
     final z = r.hrvZ;
-    final rows = <(IconData, String, String)>[
-      (LucideIcons.gauge, 'Load ratio', r.ratio!.toStringAsFixed(2)),
-      (
-        LucideIcons.activity,
-        'HRV vs usual',
-        z == null
-            ? '--'
-            : z < -1
-                ? 'Below'
-                : z > 1
-                    ? 'Above'
-                    : 'In range',
-      ),
-    ];
-    return Surface(
-      color: p.card,
-      elevation: 0,
-      pad: const EdgeInsets.fromLTRB(S.x5, S.x2 + S.hair, S.x5, S.x2),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('TRAINING STATUS', style: labelStyle)),
-          Pressable(
-            onTap: () => _info(c),
-            semanticLabel: 'About training status',
-            child: SizedBox(
-              width: S.tap,
-              height: S.tap,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Icon(LucideIcons.info, size: I.md, color: p.ink2),
-              ),
-            ),
-          ),
-        ]),
+    return TrainingCard(
+      title: 'Training status',
+      onInfo: () => _info(c),
+      head: [
         Text(_word(status),
             style: F.head.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
         const SizedBox(height: S.x3),
@@ -204,32 +173,21 @@ class TrainingStatusView extends StatelessWidget {
         const SizedBox(height: S.x3),
         Text(_sentence(r),
             style: F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w400)),
-        const SizedBox(height: S.x2),
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0)
-            Container(height: S.hair, color: p.ink.withValues(alpha: .08)),
-          SizedBox(
-            height: S.tap,
-            child: Row(children: [
-              SizedBox(
-                width: I.md,
-                child: Icon(rows[i].$1, size: I.md, color: p.ink3),
-              ),
-              const SizedBox(width: S.x4 + S.hair),
-              Expanded(
-                child: Text(rows[i].$2.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: labelStyle),
-              ),
-              const SizedBox(width: S.x2),
-              Text(rows[i].$3,
-                  style: F.num(F.body)
-                      .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ],
-      ]),
+      ],
+      rows: [
+        (ActIcons.mStrain, 'Load ratio', r.ratio!.toStringAsFixed(2)),
+        (
+          ActIcons.mHrv,
+          'HRV vs usual',
+          z == null
+              ? '--'
+              : z < -1
+                  ? 'Below'
+                  : z > 1
+                      ? 'Above'
+                      : 'In range',
+        ),
+      ],
     );
   }
 

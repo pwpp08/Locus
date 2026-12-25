@@ -7,6 +7,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/data/db.dart';
@@ -166,6 +167,51 @@ void main() {
       app.debugDeriveRun = deriveHook();
       await app.debugAfterDrain();
       await until(() => sink.shown.isNotEmpty, what: 'recovery-ready emitted');
+    });
+
+    String wokeAgo(Duration d) {
+      final ms = DateTime.now().subtract(d).millisecondsSinceEpoch;
+      return '{"sleep_source":"manual",'
+          '"sleep":{"window":{"value":{"offset_ms":$ms}}}}';
+    }
+
+    test('an hour after waking it is still announced', () async {
+      await putTodayReadiness(payloadJson: wokeAgo(const Duration(hours: 1)));
+      // The band's data runs up to now, so the night counts as settled.
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await (await LocalDb.instance).insert('decoded_onehz',
+          {'ts_ms': now, 'rec_ts': now ~/ 1000, 'counter': 1});
+      // It would move the data edge under the later tests.
+      addTearDown(() async =>
+          (await LocalDb.instance).delete('decoded_onehz'));
+      final app = make();
+      app.debugDeriveRun = deriveHook();
+      await app.debugAfterDrain();
+      await until(() => sink.shown.isNotEmpty, what: 'recovery-ready emitted');
+    });
+
+    test('a first pass hours after waking says nothing', () async {
+      await putTodayReadiness(payloadJson: wokeAgo(const Duration(hours: 13)));
+      final app = make();
+      app.debugDeriveRun = deriveHook();
+      await app.debugAfterDrain();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(sink.shown, isEmpty);
+    });
+
+    test('seen in the open app, it is not announced later', () async {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      addTearDown(binding.resetInternalState);
+      await putTodayReadiness();
+      final app = make();
+      app.debugDeriveRun = deriveHook();
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await app.debugAfterDrain();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await app.debugAfterDrain();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(sink.shown, isEmpty);
     });
 
     test('once announced for the day, later passes do not repeat it',

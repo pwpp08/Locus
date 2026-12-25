@@ -682,11 +682,12 @@ class HealthMonitorCard extends StatelessWidget {
     final inside = held.where((v) => v.side == Side.inside).length;
     final anyReading = vs.any((v) => v.present);
     final allIn = held.isNotEmpty && inside == held.length;
+    // Counted against every column shown, not only the ones with a range.
     final String line = held.isEmpty
         ? (anyReading ? 'Learning your usual ranges' : 'No readings yet')
         : allIn
-            ? '$inside/${held.length} metrics within range'
-            : '${held.length - inside} of ${held.length} metrics out of range';
+            ? '$inside/${vs.length} metrics within range'
+            : '${held.length - inside} of ${vs.length} metrics out of range';
 
     Widget square(VitalGlance v) {
       final inRange = v.present && v.side == Side.inside;

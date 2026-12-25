@@ -17,6 +17,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
+import 'package:provider/provider.dart';
 
 import '../../data/day_label.dart';
 import '../../data/db.dart';
@@ -31,6 +32,7 @@ import '../../compute/vo2_norms.dart';
 import '../../compute/vo2max_estimate.dart';
 import '../../compute/whoop_age.dart' as wa;
 import '../../compute/whoop_age.dart' show WhoopAgeResult;
+import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../activity/catalogue.dart' show Track, activityByName;
 import 'compare_metrics.dart';
@@ -2177,7 +2179,7 @@ class _ExpandedTrendCardState extends State<ExpandedTrendCard> {
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: F.over.copyWith(
+                    style: F.trendCaption.copyWith(
                         color: p.ink2,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1)),
@@ -2833,6 +2835,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     ];
 
     final Widget readout;
+    // The date (or "Average") over the figure. It takes the page's width:
+    // beside the range switch a date was shrunk to fit, down to half size.
+    String? head = caption;
     if (!isDay && m.kind == TrendKind.dual && layerBars != null) {
       // Sleep need and sleep achieved, each with its own change.
       double? la(int k, String e) => trendAverage(
@@ -2869,10 +2874,10 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
               );
       }
 
+      head = i != null && i < bars.length
+          ? _caption(monthly ? sel ?? bars[i] : bars[i], l)
+          : null;
       readout = _MultiReadout(
-        caption: i != null && i < bars.length
-            ? _caption(monthly ? sel ?? bars[i] : bars[i], l)
-            : null,
         rows: [
           (
             value: at(0),
@@ -2915,8 +2920,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
         return sum;
       }
 
+      head = _caption(sel, l);
       readout = _MultiReadout(
-        caption: _caption(sel, l),
         rows: [
           for (final g in groups.reversed)
             (
@@ -2935,11 +2940,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       );
     } else {
       readout = ScrubReadout(
-        caption: caption,
+        caption: null,
         value: value,
         unit: value == '--' ? null : m.unit,
-        captionStyle: _captionStyle,
-        gap: S.x2,
         unitStyle: F.trendUnit,
         // The chip rides the pager's row, not under the figure: under it the
         // chip wrapped and pushed the pager onto a row of its own.
@@ -3019,6 +3022,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                 // that rides under the figure; with two figures (hours vs.
                 // needed) it stays beside them instead.
                 ..._header(
+                  caption: head,
                   readout: readout,
                   labels: labels,
                   pager: isDay
@@ -3175,8 +3179,9 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
                   _Vo2Panel(loader: _loader!, onLab: _vo2Changed),
                 ],
                 // The band's own motion estimate, behind a small button: a
-                // second opinion on the count, never mixed into it.
-                if (m.id == 'steps') ...[
+                // second opinion on the count, never mixed into it. Not on a
+                // WHOOP 4, whose wrist motion it read far too high.
+                if (m.id == 'steps' && !_whoop4(context)) ...[
                   const SizedBox(height: S.x5),
                   BandMotionSteps(
                     day: _dayShown,
@@ -3202,10 +3207,20 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
     );
   }
 
+  static bool _whoop4(BuildContext c) {
+    try {
+      final app = c.read<AppState>();
+      return (app.device.generation ?? app.paired?.generation) == 'gen4';
+    } catch (_) {
+      return false; // a test with no band
+    }
+  }
+
   /// The readout row and the window pager under it. Rows of figures, each with
   /// its own chip, keep the pager in the right column; otherwise the chip and
   /// the pager share a row of their own.
   List<Widget> _header({
+    required String? caption,
     required Widget readout,
     required List<String> labels,
     required String pager,
@@ -3216,7 +3231,8 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       labels,
       _ranges.indexOf(_range),
       (i) => _setRange(_ranges[i]),
-      width: null,
+      // Its own width: the column is wider than the switch, for the pager.
+      width: S.x16 * 3.4 - S.x2,
       height: S.x10 + S.half / 2,
       labelStyle: F.trendSwitch,
     );
@@ -3226,33 +3242,53 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
       onEarlier: () => _stepBack(1),
       onLater: _back == 0 ? null : () => _stepBack(-1),
     );
-    const side = S.x16 * 3.4;
-    if (readout is _MultiReadout || chip == null) {
-      return [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: readout),
-            const SizedBox(width: S.x3),
-            SizedBox(
-              width: side,
-              child: Padding(
-                padding: const EdgeInsets.only(right: S.x2),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [segments, const SizedBox(height: S.x2), pagerRow],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ];
-    }
+    // Wide enough for "JUN 27 - DEC 23, 26" on a 393 pt phone.
+    const side = S.x16 * 3.6;
+    final p = P.of(context);
+    // The line is held even with no date (hours vs. needed at rest), so the
+    // chart never moves under the finger.
+    final date = Padding(
+      padding: const EdgeInsets.only(bottom: S.x2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(caption?.toUpperCase() ?? ' ',
+            style: F.num(F.trendCaption).copyWith(color: p.ink2)),
+      ),
+    );
     // One child, whichever layout: the page's children keep their places, so
     // the chart under it is not rebuilt (and its touch lost) when a column's
     // split replaces the total.
+    if (readout is _MultiReadout || chip == null) {
+      return [
+        Column(children: [
+          date,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: readout),
+              const SizedBox(width: S.x3),
+              SizedBox(
+                width: side,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: S.x2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      segments,
+                      const SizedBox(height: S.x2),
+                      pagerRow,
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ]),
+      ];
+    }
     return [
       Column(children: [
+      date,
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3262,7 +3298,7 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
             width: side,
             child: Padding(
               padding: const EdgeInsets.only(right: S.x2),
-              child: segments,
+              child: Align(alignment: Alignment.centerRight, child: segments),
             ),
           ),
         ],
@@ -3368,10 +3404,6 @@ class _TrendViewScreenState extends State<TrendViewScreen> {
   );
 
   static const _lineBlue = C.dialStrain;
-
-  /// The readout's small caption as the reference sets it: a size down and
-  /// tracked wider than the app's overline.
-  static final _captionStyle = F.num(F.trendCaption);
 
   static Color _colorOf(TrendMetric m) => m.line
       ? _lineBlue
@@ -4410,8 +4442,6 @@ const List<double> _minuteSteps = [15, 30, 45, 60, 120, 180, 240, 360, 480, 720,
 }
 
 class _MultiReadout extends StatelessWidget {
-  /// A date over the lot, while a night is touched.
-  final String? caption;
   final List<
     ({String value, String unit, String name, Color color, Widget? chip})
   >
@@ -4421,7 +4451,6 @@ class _MultiReadout extends StatelessWidget {
   /// kind of sleep a figure is.
   final bool asAverage;
   const _MultiReadout({
-    required this.caption,
     required this.rows,
     required this.asAverage,
   });
@@ -4432,10 +4461,6 @@ class _MultiReadout extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (caption != null) ...[
-          Text(caption!.toUpperCase(), style: F.over.copyWith(color: p.ink2)),
-          const SizedBox(height: S.x1),
-        ],
         for (final r in rows) ...[
           FittedBox(
             fit: BoxFit.scaleDown,

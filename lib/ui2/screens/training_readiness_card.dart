@@ -20,13 +20,13 @@ import 'trend_view.dart' show shiftDay;
 /// What a factor is called on its row, its glyph, and how the sentence names
 /// it when it is the one holding the day back.
 const _factorRows = <ReadinessFactor, (String, IconData, String)>{
-  ReadinessFactor.recoveryTime: ('Recovery time', LucideIcons.timer, 'your recovery time'),
-  ReadinessFactor.sleep: ('Last night’s sleep', LucideIcons.moon, 'last night’s sleep'),
-  ReadinessFactor.recovery: ('Recovery', LucideIcons.heartPulse, 'your recovery'),
-  ReadinessFactor.hrv: ('HRV status', LucideIcons.activity, 'your HRV status'),
-  ReadinessFactor.load: ('Load ratio', LucideIcons.gauge, 'your load ratio'),
-  ReadinessFactor.sleepHistory: ('Sleep, last 3 nights', LucideIcons.bedDouble, 'your sleep over the last three nights'),
-  ReadinessFactor.stressHistory: ('Stress, last 3 days', LucideIcons.brain, 'your stress over the last three days'),
+  ReadinessFactor.recoveryTime: ('Recovery time', ActIcons.mTimeInBed, 'your recovery time'),
+  ReadinessFactor.sleep: ('Last night’s sleep', ActIcons.mSleepPerf, 'last night’s sleep'),
+  ReadinessFactor.recovery: ('Recovery', ActIcons.mRecovery, 'your recovery'),
+  ReadinessFactor.hrv: ('HRV status', ActIcons.mHrv, 'your HRV status'),
+  ReadinessFactor.load: ('Load ratio', ActIcons.mStrain, 'your load ratio'),
+  ReadinessFactor.sleepHistory: ('Sleep, last 3 nights', ActIcons.mConsistency, 'your sleep over the last three nights'),
+  ReadinessFactor.stressHistory: ('Stress, last 3 days', ActIcons.mStress, 'your stress over the last three days'),
 };
 
 String _levelWord(ReadinessLevel l) => switch (l) {
@@ -174,9 +174,84 @@ class _TrainingReadinessCardState extends State<TrainingReadinessCard> {
       );
 }
 
-/// A factor row: 44 from one hairline to the next. The reference's 64.6 made
-/// the seven rows the tallest thing on the strain screen.
-const double _rowH = S.tap;
+/// The frame both training cards stand in: the ground, title voice and rows of
+/// the strain screen's stats panel above them.
+class TrainingCard extends StatelessWidget {
+  final String title;
+  final VoidCallback onInfo;
+
+  /// What sits under the title: the headline and its sentence.
+  final List<Widget> head;
+
+  /// One per factor: its metric's icon, its name and its value.
+  final List<(IconData, String, String)> rows;
+  const TrainingCard({
+    super.key,
+    required this.title,
+    required this.onInfo,
+    required this.head,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final name = F.caps.copyWith(color: p.ink, fontWeight: FontWeight.w700);
+    return Container(
+      width: double.infinity,
+      decoration: panelDecoration(c, tone: PanelTone.rich),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x5, S.x2, S.x5, 0),
+          child: Row(children: [
+            Expanded(child: Text(title.toUpperCase(), style: name)),
+            Pressable(
+              onTap: onInfo,
+              semanticLabel: 'About ${title.toLowerCase()}',
+              child: SizedBox(
+                width: S.tap,
+                height: S.tap,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Icon(LucideIcons.info, size: I.lg, color: p.ink2),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x4),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: head),
+        ),
+        for (final (icon, label, value) in rows) ...[
+          Divider(
+              height: 1,
+              thickness: 1,
+              color: p.ink.withValues(alpha: .08),
+              indent: S.x5,
+              endIndent: S.x5),
+          Padding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: S.x5, vertical: S.x3),
+            child: Row(children: [
+              Icon(icon, size: I.lg, color: p.ink2),
+              const SizedBox(width: S.x4),
+              Expanded(
+                child: Text(label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: name),
+              ),
+              const SizedBox(width: S.x2),
+              Text(value, style: F.n17.copyWith(color: p.ink)),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+}
 
 /// The card itself, for a readiness already worked out.
 class TrainingReadinessView extends StatelessWidget {
@@ -193,32 +268,11 @@ class TrainingReadinessView extends StatelessWidget {
         : weakest == null
             ? 'Everything that feeds it is in good shape.'
             : 'Held back most by ${_factorRows[weakest]!.$3}.';
-    final labelStyle = F.over.copyWith(
-        color: p.ink, fontWeight: FontWeight.w700, letterSpacing: 1.2);
-    final rows = [
-      for (final f in ReadinessFactor.values) (f, _factorRows[f]!),
-    ];
 
-    return Surface(
-      color: p.card,
-      elevation: 0,
-      pad: const EdgeInsets.fromLTRB(S.x5, S.x2 + S.hair, S.x5, S.x4 + S.hair),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('TRAINING READINESS', style: labelStyle)),
-          Pressable(
-            onTap: () => _info(c),
-            semanticLabel: 'About training readiness',
-            child: SizedBox(
-              width: S.tap,
-              height: S.tap,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Icon(LucideIcons.info, size: I.md, color: p.ink2),
-              ),
-            ),
-          ),
-        ]),
+    return TrainingCard(
+      title: 'Training readiness',
+      onInfo: () => _info(c),
+      head: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
@@ -230,38 +284,19 @@ class TrainingReadinessView extends StatelessWidget {
           ],
         ),
         if (level != null) ...[
-          const SizedBox(height: S.x1 + S.half),
-          Text(_levelWord(level), style: labelStyle.copyWith(color: p.ink2)),
+          const SizedBox(height: S.x1),
+          Text(_levelWord(level),
+              style: F.caps
+                  .copyWith(color: p.ink2, fontWeight: FontWeight.w700)),
         ],
         const SizedBox(height: S.x2),
         Text(sentence,
             style: F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w400)),
-        const SizedBox(height: S.x2),
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0)
-            Container(height: S.hair, color: p.ink.withValues(alpha: .08)),
-          SizedBox(
-            height: _rowH,
-            child: Row(children: [
-              SizedBox(
-                width: I.md,
-                child: Icon(rows[i].$2.$2, size: I.md, color: p.ink3),
-              ),
-              const SizedBox(width: S.x4 + S.hair),
-              Expanded(
-                child: Text(rows[i].$2.$1.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: labelStyle),
-              ),
-              const SizedBox(width: S.x2),
-              Text(_valueOf(rows[i].$1),
-                  style: F.num(F.body)
-                      .copyWith(color: p.ink, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ],
-      ]),
+      ],
+      rows: [
+        for (final f in ReadinessFactor.values)
+          (_factorRows[f]!.$2, _factorRows[f]!.$1, _valueOf(f)),
+      ],
     );
   }
 

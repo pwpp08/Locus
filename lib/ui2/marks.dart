@@ -73,21 +73,11 @@ class _TrianglePaint extends CustomPainter {
   bool shouldRepaint(_TrianglePaint old) => old.color != color || old.up != up;
 }
 
-/// The four marks on the strain screen's stat rows.
+/// The drawn marks. A metric's own row uses its [ActIcons] icon instead.
 enum StatMark {
   zonesLow,
-  zonesHigh,
-  strength,
   steps,
-  // Sleep's contributors.
   hoursNeeded,
-  consistency,
-  efficiency,
-  sleepStress,
-  // Recovery's contributors.
-  hrv,
-  restingHr,
-  respRate,
   sleepPerf,
   // Behavior Insights' door.
   bulb,
@@ -177,34 +167,6 @@ class _StatPaint extends CustomPainter {
         canvas.drawLine(const Offset(7.2, 9.2), const Offset(16.8, 9.2), line);
         canvas.drawLine(const Offset(7.9, 12), const Offset(16.1, 12), line);
         canvas.drawLine(const Offset(9.4, 14.8), const Offset(14.6, 14.8), line);
-      case StatMark.zonesHigh:
-        canvas.drawPath(_heart(), line);
-        // Two stacked chevrons: pushing upward.
-        canvas.drawPath(
-            Path()
-              ..moveTo(8.6, 11.2)
-              ..lineTo(12, 8.2)
-              ..lineTo(15.4, 11.2),
-            line);
-        canvas.drawPath(
-            Path()
-              ..moveTo(8.6, 14.6)
-              ..lineTo(12, 11.6)
-              ..lineTo(15.4, 14.6),
-            line);
-      case StatMark.strength:
-        // A barbell on its side: bar, two plates, two collars.
-        canvas.drawLine(const Offset(7, 12), const Offset(17, 12), line);
-        final plate = Paint.from(line);
-        for (final r in const [
-          Rect.fromLTRB(4.2, 6.4, 7, 17.6),
-          Rect.fromLTRB(17, 6.4, 19.8, 17.6),
-        ]) {
-          canvas.drawRRect(
-              RRect.fromRectAndRadius(r, const Radius.circular(1.2)), plate);
-        }
-        canvas.drawLine(const Offset(2.2, 9.6), const Offset(2.2, 14.4), line);
-        canvas.drawLine(const Offset(21.8, 9.6), const Offset(21.8, 14.4), line);
       case StatMark.steps:
         // A running shoe in profile.
         canvas.drawPath(
@@ -233,103 +195,6 @@ class _StatPaint extends CustomPainter {
               ..lineTo(15.4, 12)
               ..lineTo(18.4, 15),
             line);
-      case StatMark.consistency:
-        // Three crescents, each a night like the last.
-        canvas.drawPath(_moon(const Offset(10.6, 12), 10, const Offset(13.6, 12), 8), line);
-        canvas.drawPath(
-            Path()..addArc(Rect.fromCircle(center: const Offset(16.4, 12), radius: 7),
-                math.pi * .22, math.pi * 1.56),
-            line);
-      case StatMark.efficiency:
-        // Four bars standing over a bed.
-        for (final (x, top) in const [
-          (3.2, 11.0),
-          (8.8, 7.4),
-          (14.6, 2.6),
-          (20.2, 5.0),
-        ]) {
-          canvas.drawPath(
-              Path()
-                ..moveTo(x - 1.9, 14.6)
-                ..lineTo(x - 1.9, top + 1.9)
-                ..arcToPoint(Offset(x + 1.9, top + 1.9),
-                    radius: const Radius.circular(1.9))
-                ..lineTo(x + 1.9, 14.6),
-              line);
-        }
-        canvas.drawPath(
-            Path()
-              ..moveTo(1.2, 15.8)
-              ..lineTo(1.2, 21.8)
-              ..moveTo(1.2, 19.4)
-              ..lineTo(22.8, 19.4)
-              ..lineTo(22.8, 21.8)
-              ..moveTo(3.4, 19.4)
-              ..lineTo(3.4, 17.2)
-              ..lineTo(8.4, 17.2)
-              ..cubicTo(13, 15.2, 19, 15.6, 22.4, 19),
-            line);
-      case StatMark.sleepStress:
-        // A gauge, open at the foot, its needle at the top right.
-        const dial = Rect.fromLTRB(1.8, 2.6, 22.2, 23);
-        canvas.drawArc(dial, math.pi * .85, math.pi * .87, false, line);
-        canvas.drawArc(dial, math.pi * 1.9, math.pi * .3, false, line);
-        canvas.drawLine(const Offset(15.4, 10.4), const Offset(19.6, 4.4), line);
-      case StatMark.hrv:
-        // A slanted pulse through a rounded band.
-        canvas.drawPath(
-            Path()
-              ..moveTo(9.4, 8.6)
-              ..lineTo(3, 8.6)
-              ..cubicTo(1.2, 8.6, 1.2, 12, 3, 12)
-              ..lineTo(7.2, 12)
-              ..lineTo(7, 19.4)
-              ..cubicTo(7, 21.2, 9.4, 21.2, 10.2, 19.6)
-              ..lineTo(14.6, 5)
-              ..cubicTo(15.2, 3.2, 17.4, 3.2, 17.4, 5)
-              ..lineTo(17.4, 8.6)
-              ..lineTo(21, 8.6)
-              ..cubicTo(22.8, 8.6, 22.8, 12, 21, 12)
-              ..lineTo(13.2, 12),
-            line);
-      case StatMark.restingHr:
-        // A heart and, beside it, an arrow going down.
-        canvas.save();
-        canvas.translate(-1, .4);
-        canvas.scale(.78);
-        canvas.drawPath(_heart(), line..strokeWidth = 1.7);
-        canvas.restore();
-        line.strokeWidth = 1.35;
-        canvas.drawLine(const Offset(19.2, 8.4), const Offset(19.2, 18.4), line);
-        canvas.drawPath(
-            Path()
-              ..moveTo(15.6, 14.8)
-              ..lineTo(19.2, 18.4)
-              ..lineTo(22.8, 14.8),
-            line);
-      case StatMark.respRate:
-        // A pair of lungs on a windpipe.
-        canvas.drawLine(const Offset(12, 3), const Offset(12, 12.2), line);
-        canvas.drawPath(
-            Path()
-              ..moveTo(9.6, 8.4)
-              ..cubicTo(6, 8.2, 2.4, 13.6, 2.2, 17.4)
-              ..cubicTo(2.2, 20.6, 6, 21.4, 9, 19.8)
-              ..cubicTo(10.4, 19, 10.4, 17.4, 10.4, 16)
-              ..lineTo(10.4, 10)
-              ..cubicTo(10.4, 9.2, 10.2, 8.6, 9.6, 8.4),
-            line);
-        canvas.drawPath(
-            Path()
-              ..moveTo(14.4, 8.4)
-              ..cubicTo(18, 8.2, 21.6, 13.6, 21.8, 17.4)
-              ..cubicTo(21.8, 20.6, 18, 21.4, 15, 19.8)
-              ..cubicTo(13.6, 19, 13.6, 17.4, 13.6, 16)
-              ..lineTo(13.6, 10)
-              ..cubicTo(13.6, 9.2, 13.8, 8.6, 14.4, 8.4),
-            line);
-        canvas.drawLine(const Offset(12, 12.2), const Offset(7.6, 15.6), line);
-        canvas.drawLine(const Offset(12, 12.2), const Offset(16.4, 15.6), line);
       case StatMark.bulb:
         // A bulb with its rays.
         canvas.drawArc(const Rect.fromLTRB(7, 6.4, 17, 16.4), math.pi * .75,
