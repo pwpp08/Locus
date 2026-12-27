@@ -13,7 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
 
-import '../data/day_label.dart' show todayLabel;
+import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../data/local_repository.dart';
 import '../models/metric.dart';
 import '../models/payloads.dart';
@@ -208,10 +208,7 @@ class WidgetService {
     final day = _parseDay(s.overnightDay ?? s.activityDay ?? s.todayDay);
     if (day == null) return false;
     final today = now ?? DateTime.now();
-    return DateTime(today.year, today.month, today.day)
-            .difference(day)
-            .inDays >
-        1;
+    return calendarDaysBetween(day, today) > 1;
   }
 
   /// 'yyyy-mm-dd' → local midnight. Null for anything else.

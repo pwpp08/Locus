@@ -71,6 +71,48 @@ void main() {
       expect(strainArc(10.5), closeTo(.5, 1e-9));
       expect(strainArc(21), 1);
     });
+
+    test('strainBand hides target unless today has its own scored recovery',
+        () {
+      const target = {'value': 12.6, 'low': 10.5, 'high': 14.7};
+      expect(
+        strainBand(const HomeData(strainTarget: target)),
+        isNull,
+        reason: 'missing readiness must not draw a stale target band',
+      );
+      expect(
+        strainBand(const HomeData(
+          readiness: Metric(value: 72),
+          recoveryState: 'night_in_progress',
+          strainTarget: target,
+        )),
+        isNull,
+      );
+      expect(
+        strainBand(const HomeData(
+          readiness: Metric(value: 72),
+          lastNight: '2026-12-11',
+          strainTarget: target,
+        )),
+        isNull,
+      );
+      expect(
+        strainBand(const HomeData(
+          readiness: Metric(value: 72),
+          heldOverNight: '2026-12-11',
+          strainTarget: target,
+        )),
+        isNull,
+      );
+      final band = strainBand(const HomeData(
+        readiness: Metric(value: 72),
+        strainTarget: target,
+      ));
+      expect(band, isNotNull);
+      expect(band!.band.$1, closeTo(0.5, 1e-9));
+      expect(band.band.$2, closeTo(0.7, 1e-9));
+      expect(band.optimal, closeTo(0.6, 1e-9));
+    });
   });
 
   group('labs A to Z', () {

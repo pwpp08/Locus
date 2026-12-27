@@ -6,11 +6,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
-import '../../../compute/stood_out.dart' show StoodOut;
 import '../../../compute/whoop_scores.dart' show whoopStrainTarget;
 import '../../../data/day_label.dart' show dayLabelBefore;
 import '../../../data/local_repository.dart' show kDefaultStepGoal;
 import '../../../l10n/decimal_text.dart' show displayFixed;
+import '../../../state/illness_mode.dart' show IllnessMode;
 import '../../../state/prefs.dart';
 import '../../theme.dart' show C;
 import 'home_data.dart' show HomeData, hm, recoveryColor, thousands;
@@ -77,10 +77,6 @@ enum DailyCardKind {
   /// Last week in a few sentences (home_weekly_story.dart); it opens Your
   /// Patterns.
   weeklyStory,
-
-  /// What stood out against the last 30 days (compute/stood_out.dart): a few
-  /// metrics, each row opening its own trend.
-  stoodOut,
   firstRed,
   rhrHigh,
   respHigh,
@@ -117,7 +113,7 @@ enum DailyCardKind {
         restorative => 'restorative_pct',
         consistencySlipping || consistencyHigh => 'consistency',
         stepGoalToday || stepGoal => 'steps',
-        healthspan || weeklyStory || stoodOut => 'recovery',
+        healthspan || weeklyStory => 'recovery',
       };
 }
 
@@ -130,24 +126,9 @@ class DailyCard {
   final List<double?>? bars;
   final Color? lit;
 
-  /// The "What stood out" card's metrics, furthest from usual first.
-  final List<StoodOut>? standouts;
-
   const DailyCard(this.kind, this.title, this.body,
-      {this.bars, this.lit, this.standouts});
+      {this.bars, this.lit});
 }
-
-/// The "What stood out" card for [items], or null when nothing stood out.
-DailyCard? stoodOutDailyCard(List<StoodOut> items) => items.isEmpty
-    ? null
-    : DailyCard(
-        DailyCardKind.stoodOut,
-        'What stood out',
-        'Against your last 30 days: '
-            '${items.length == 1 ? 'the number' : 'the numbers'} furthest '
-            'from your usual. Tap one to see its trend.',
-        standouts: items,
-      );
 
 /// The getChart keys the cards read.
 const kDailyCardSeries = [
@@ -172,6 +153,11 @@ Future<List<DailyCard>> loadDailyCards(
   Future<Map<String, double>> Function(String key) series,
 ) async {
   final s = {for (final k in kDailyCardSeries) k: await series(k)};
+  final nightIsToday = d.heldOverNight == null &&
+      d.lastNight == null &&
+      d.recoveryState != 'night_in_progress' &&
+      d.recoveryState != 'provisional' &&
+      (d.sleepMin.value != null || d.readiness.value != null);
   return dailyCardsFor(
     today: d.dayId ?? '',
     series: s,
@@ -179,7 +165,8 @@ Future<List<DailyCard>> loadDailyCards(
         ? null
         : d.readiness.value?.toDouble(),
     strainTarget: (d.strainTarget?['value'] as num?)?.toDouble(),
-    nightIsToday: d.heldOverNight == null,
+    nightIsToday: nightIsToday,
+    illnessShown: IllnessMode.instance.active,
     stepGoal: d.stepGoal,
     strainNow: d.strain.value?.toDouble(),
     stepsNow: d.steps.value?.toDouble(),

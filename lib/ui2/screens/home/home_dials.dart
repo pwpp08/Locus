@@ -22,6 +22,12 @@ const kDialOrder = [
 /// The day's strain target as fractions of the dial: the recommended range
 /// and its optimal, drawn exactly as on the strain screen's ring.
 ({(double, double) band, double optimal})? strainBand(HomeData d) {
+  if (d.readiness.value == null ||
+      d.recoveryState == 'night_in_progress' ||
+      d.lastNight != null ||
+      d.heldOverNight != null) {
+    return null;
+  }
   final t = d.strainTarget;
   final lo = (t?['low'] as num?)?.toDouble();
   final hi = (t?['high'] as num?)?.toDouble();

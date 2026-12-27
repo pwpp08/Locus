@@ -105,11 +105,15 @@ class IllnessMode extends ChangeNotifier {
   /// "I feel ill": today and the next [kIllDays] − 1 days. [from] is the day
   /// it really began ("Started earlier?"), today by default.
   Future<void> start({String? from}) async {
+    await load();
     final t = todayLabel();
     final f = from != null && from.compareTo(t) < 0 ? from : t;
-    since = active ? since : f;
-    until = _plus(t, kIllDays - 1);
     final open = openPeriod;
+    final currentSince = since ?? open?.from;
+    since = (active && currentSince != null && f.compareTo(currentSince) >= 0)
+        ? currentSince
+        : f;
+    until = _plus(t, kIllDays - 1);
     if (open == null) {
       periods = [...periods, SickPeriod(f, null)]
         ..sort((a, b) => a.from.compareTo(b.from));
@@ -121,6 +125,7 @@ class IllnessMode extends ChangeNotifier {
 
   /// A past period's dates changed ("Dates"); a null [to] keeps it running.
   Future<void> editPeriod(SickPeriod old, String from, String? to) async {
+    await load();
     _replace(old, SickPeriod(from, to));
     if (old.to == null && to != null) until = null;
     if (old.to == null || to == null) since = from;
@@ -129,6 +134,7 @@ class IllnessMode extends ChangeNotifier {
 
   /// "Delete this sick period".
   Future<void> deletePeriod(SickPeriod old) async {
+    await load();
     _replace(old, null);
     if (old.to == null) until = null;
     await _save();
@@ -136,6 +142,7 @@ class IllnessMode extends ChangeNotifier {
 
   /// "I feel well again".
   Future<void> end() async {
+    await load();
     until = null;
     final open = openPeriod;
     if (open != null) {
@@ -150,9 +157,16 @@ class IllnessMode extends ChangeNotifier {
     await p.setString(_kPeriods, SickPeriod.encode(periods));
     if (until == null) {
       await p.remove(_kUntil);
+      final open = openPeriod;
+      if (open != null) {
+        final s = since ?? open.from;
+        await p.setString(_kSince, s);
+      } else {
+        await p.remove(_kSince);
+      }
     } else {
       await p.setString(_kUntil, until!);
-      await p.setString(_kSince, since!);
+      await p.setString(_kSince, since ?? openPeriod?.from ?? todayLabel());
     }
     notifyListeners();
   }

@@ -45,7 +45,6 @@ import 'home/home_calibrating.dart' show HomeStressCard, PersonalizingCard;
 import 'home/home_get_started.dart' show GetStartedSection;
 import 'home/home_journal.dart' show HomeJournal;
 import 'home/illness_card.dart' show IllnessHomeCard;
-import '../../compute/stood_out.dart';
 import '../plans/plan_home_card.dart' show HomeMyPlan;
 import '../../state/ai_master.dart';
 import 'coach.dart' show coachReady, coachReadyNow, openCoachSheet;
@@ -836,14 +835,6 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     ]);
     // Today's cards only: a past day has nothing left to act on.
     var cards = const <DailyCard>[];
-    var standouts = const <StoodOut>[];
-    Future<void> readStandouts() async {
-      try {
-        standouts = stoodOut(day, {
-          for (final m in kStoodOutMetrics) m.key: await loader.series(m.key),
-        });
-      } catch (_) {}
-    }
 
     Future<void> readCards() async {
       final got = await Future.wait<Object?>([
@@ -860,10 +851,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             .catchError((Object _) => null),
       ]);
       var c = (got[0] as List<DailyCard>?) ?? const <DailyCard>[];
+      if (got[2] case final DailyCard story) c = [story, ...c];
       if (got[1] case final DailyCard hs) c = [hs, ...c];
-      if (got[2] case final DailyCard story) {
-        c = [...c.take(1), story, ...c.skip(1)];
-      }
       cards = c;
     }
 
@@ -878,17 +867,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
     // The deck and the energy reserve need the series but not each other.
     if (day == todayLabel()) {
-      await Future.wait([readCards(), readEnergy(), readStandouts()]);
-      // What stood out joins the deck after the week's specials (Locus Age,
-      // the weekly story) and ahead of the day's own cards.
-      if (stoodOutDailyCard(standouts) case final so?) {
-        final lead = cards
-            .takeWhile((k) =>
-                k.kind == DailyCardKind.healthspan ||
-                k.kind == DailyCardKind.weeklyStory)
-            .length;
-        cards = [...cards.take(lead), so, ...cards.skip(lead)];
-      }
+      await Future.wait([readCards(), readEnergy()]);
     }
     if (!mounted) return;
     unawaited(_refreshInsights(repo, day));
@@ -1331,7 +1310,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               case PlusChoice.start:
                 go(c, const StartActivityScreen());
               case PlusChoice.add:
-                if (await openAddActivity(c, day: _day) == true) _load();
+                if (await openAddActivity(c, day: _day) == true && mounted) {
+                  _load();
+                }
               case PlusChoice.strength:
                 go(c, const StrengthTrainerScreen());
               case PlusChoice.journal:
@@ -1454,7 +1435,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           if (changed == true && mounted) _load();
         },
         onAdd: () async {
-          if (await openAddActivity(c, day: _day) == true) _load();
+          if (await openAddActivity(c, day: _day) == true && mounted) _load();
         },
         onStart: isToday ? () => go(c, const StartActivityScreen()) : null,
         onAddSleep: () => _addSleep(c, d.dayId ?? _day ?? todayLabel()),

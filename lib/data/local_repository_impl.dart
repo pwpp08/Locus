@@ -429,7 +429,7 @@ class LocalRepositoryImpl extends LocalRepository {
             for (final r in await LocalDb.metricSeries('sleep_performance'))
               if (r['date'] == todayDay) r['value'],
           ].lastOrNull;
-    final coach = coachToday(cd);
+    final coach = cd?['built_for_day'] == todayDay ? coachToday(cd) : null;
 
     final rhrEnv = clinical['resting_hr'] is Map
         ? (clinical['resting_hr'] as Map).cast<String, dynamic>()

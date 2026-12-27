@@ -10,6 +10,7 @@
 // on that side, and Dart sends the goal plus the words for the blocked screen.
 
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -131,8 +132,9 @@ class AppBlocker extends ChangeNotifier {
   /// The step goal the blocker measures against; AppState keeps it current.
   int stepGoal = 8000;
 
-  int get passesLeft =>
-      _passDay == todayLabel() ? kBlockPassesPerDay - _passDayCount : kBlockPassesPerDay;
+  int get passesLeft => _passDay == todayLabel()
+      ? math.max(0, kBlockPassesPerDay - _passDayCount)
+      : kBlockPassesPerDay;
 
   Future<void> load() async {
     if (_loaded) return;
@@ -147,6 +149,7 @@ class AppBlocker extends ChangeNotifier {
   }
 
   Future<void> setEnabled(bool on) async {
+    await load();
     enabled = on;
     await (await SharedPreferences.getInstance()).setBool(_kOn, on);
     notifyListeners();
@@ -154,6 +157,7 @@ class AppBlocker extends ChangeNotifier {
   }
 
   Future<void> setGoal(BlockGoal g) async {
+    await load();
     goal = g;
     await (await SharedPreferences.getInstance()).setString(_kGoal, g.name);
     notifyListeners();
@@ -161,6 +165,7 @@ class AppBlocker extends ChangeNotifier {
   }
 
   Future<void> setApp(String pkg, bool blocked) async {
+    await load();
     blocked ? apps.add(pkg) : apps.remove(pkg);
     await (await SharedPreferences.getInstance())
         .setStringList(_kApps, apps.toList()..sort());

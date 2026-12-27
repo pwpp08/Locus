@@ -90,6 +90,9 @@ class _Pb {
   int varint() {
     var v = 0, shift = 0;
     while (true) {
+      if (at >= end || shift >= 64) {
+        throw const FormatException('tile cut short');
+      }
       final x = b[at++];
       v |= (x & 0x7f) << shift;
       if (x < 0x80) return v;
@@ -111,13 +114,22 @@ class _Pb {
         allowMalformed: true);
   }
 
-  void skip(int wire) => switch (wire) {
-        0 => varint(),
-        1 => at += 8,
-        2 => sub(),
-        5 => at += 4,
-        _ => throw const FormatException('not a tile'),
-      };
+  void skip(int wire) {
+    switch (wire) {
+      case 0:
+        varint();
+      case 1:
+        if (at + 8 > end) throw const FormatException('tile cut short');
+        at += 8;
+      case 2:
+        sub();
+      case 5:
+        if (at + 4 > end) throw const FormatException('tile cut short');
+        at += 4;
+      default:
+        throw const FormatException('not a tile');
+    }
+  }
 }
 
 const _layers = {
@@ -165,6 +177,7 @@ void _layer(_Pb pb, Map<MapInk, List<MapShape>> shapes, List<MapName> names) {
         pb.skip(tag & 7);
     }
   }
+  if (extent <= 0) throw const FormatException('bad extent');
   for (final f in features) {
     final props = <String, Object?>{};
     _Pb? geom;
@@ -175,7 +188,11 @@ void _layer(_Pb pb, Map<MapInk, List<MapShape>> shapes, List<MapName> names) {
           final t = f.sub();
           while (t.more) {
             final k = t.varint();
-            props[keys[k]] = values[t.varint()];
+            final v = t.varint();
+            if (k >= keys.length || v >= values.length) {
+              throw const FormatException('bad tag');
+            }
+            props[keys[k]] = values[v];
           }
         case 4:
           geom = f.sub();

@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../data/day_label.dart' show calendarDaysBetween;
 import '../../data/db.dart' show LocalDb;
 import '../../health/health_history_import.dart';
 import '../../health/health_import_state.dart';
@@ -52,9 +53,7 @@ String importedAgo(DateTime t, DateTime now) {
   if (d.inMinutes < 1) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
   if (d.inHours < 24) return '${d.inHours} h ago';
-  final days = DateTime(now.year, now.month, now.day)
-      .difference(DateTime(t.year, t.month, t.day))
-      .inDays;
+  final days = calendarDaysBetween(t, now);
   if (days == 1) return 'yesterday';
   const m = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -247,14 +246,19 @@ class _ImportHubScreenState extends State<ImportHubScreen> {
       _stravaBusy = true;
       _stravaResult = null;
     });
-    final err = await _strava.signIn();
-    String? result = err;
-    if (err == null) {
-      final r = await _strava.sync();
-      result = r.error ??
-          (r.workouts == 0
-              ? 'Signed in. No activities in the last 90 days.'
-              : 'Brought in ${_plural(r.workouts, 'activity', 'activities')}.');
+    String? result;
+    try {
+      final err = await _strava.signIn();
+      result = err;
+      if (err == null) {
+        final r = await _strava.sync();
+        result = r.error ??
+            (r.workouts == 0
+                ? 'Signed in. No activities in the last 90 days.'
+                : 'Brought in ${_plural(r.workouts, 'activity', 'activities')}.');
+      }
+    } catch (_) {
+      result = 'Could not reach Strava. Try again.';
     }
     if (!mounted) return;
     setState(() {
@@ -269,14 +273,20 @@ class _ImportHubScreenState extends State<ImportHubScreen> {
       _stravaBusy = true;
       _stravaResult = null;
     });
-    final r = await _strava.sync();
-    if (!mounted) return;
-    setState(() {
-      _stravaBusy = false;
-      _stravaResult = r.error ??
+    String result;
+    try {
+      final r = await _strava.sync();
+      result = r.error ??
           (r.workouts == 0
               ? 'Nothing new on Strava.'
               : 'Brought in ${_plural(r.workouts, 'activity', 'activities')}.');
+    } catch (_) {
+      result = 'Could not reach Strava. Try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _stravaBusy = false;
+      _stravaResult = result;
     });
     await _load();
   }

@@ -38,6 +38,25 @@ void main() {
     expect(await IllnessMode.untilForDerive(), isNull);
   });
 
+  test('start handles open period with null since and earlier start date',
+      () async {
+    final m = IllnessMode.instance;
+    final yesterday = _plus(-1);
+    final threeDaysAgo = _plus(-3);
+    // Simulate an open period without a stored ill_since key.
+    m.periods = [SickPeriod(yesterday, null)];
+    m.since = null;
+    m.until = null;
+    expect(m.active, isTrue);
+    await m.start();
+    expect(m.since, yesterday);
+    // Passing an earlier date while active pulls since back.
+    await m.start(from: threeDaysAgo);
+    expect(m.since, threeDaysAgo);
+    expect(m.openPeriod?.from, threeDaysAgo);
+    await m.end();
+  });
+
   test('while ill the strain target is the recover band', () {
     final t = todayLabel();
     final days = [

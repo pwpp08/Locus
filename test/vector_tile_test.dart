@@ -72,4 +72,22 @@ void main() {
             Uint8List.fromList(whole.sublist(0, whole.length - 9))),
         throwsA(anything));
   });
+
+  test('truncated varint and zero extent throw FormatException', () {
+    // Dangling continuation byte (high bit set) inside a varint.
+    expect(
+      () => decodeVectorTile(Uint8List.fromList([0x80])),
+      throwsA(isA<FormatException>()),
+    );
+    // Layer with extent = 0.
+    final zeroExtent = _bytes(3, [
+      ..._text(1, 'transportation'),
+      ..._varint(5 << 3),
+      ..._varint(0),
+    ]);
+    expect(
+      () => decodeVectorTile(Uint8List.fromList(zeroExtent)),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }

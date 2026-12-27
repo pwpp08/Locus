@@ -35,7 +35,11 @@ class _Route {
       r.add(kLocusRoute[k + 2]);
     }
     for (var k = 1; k < at.length; k++) {
-      cum.add(cum.last + (at[k] - at[k - 1]).distance);
+      cum.add(
+        kLocusRouteBreaks.contains(k)
+            ? cum.last
+            : cum.last + (at[k] - at[k - 1]).distance,
+      );
     }
   }
 
@@ -105,6 +109,7 @@ class LocusMarkPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
       for (var s = 0; s < route.at.length - 1; s++) {
+        if (kLocusRouteBreaks.contains(s + 1)) continue;
         final s0 = route.cum[s], s1 = route.cum[s + 1];
         final from = math.max(a, s0), to = math.min(b, s1);
         if (to <= from) continue;

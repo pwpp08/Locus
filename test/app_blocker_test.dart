@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/blocker/app_blocker.dart';
 import 'package:openstrap_edge/ui2/screens/app_blocked_screen.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/strength_shots.dart';
 
@@ -86,5 +87,14 @@ void main() {
     final strain =
         blockProgress(BlockGoal.strain, strain: 4.26, stepGoal: 0, recovery: 50);
     expect(strain.words, startsWith('Strain 4.3 of '));
+  });
+
+  test('setApp preserves persisted apps before explicit load', () async {
+    SharedPreferences.setMockInitialValues({
+      'app_block_apps': ['com.example.one'],
+    });
+    final b = AppBlocker.instance;
+    await b.setApp('com.example.two', true);
+    expect(b.apps, containsAll(['com.example.one', 'com.example.two']));
   });
 }

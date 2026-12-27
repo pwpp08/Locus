@@ -12,4 +12,9 @@ void main() {
     expect(importedAgo(DateTime(2026, 11, 24, 8), now), 'yesterday');
     expect(importedAgo(DateTime(2026, 11, 12, 8), now), '12 Nov');
   });
+
+  test('counts calendar days accurately across spring-forward DST', () {
+    final afterDst = DateTime(2026, 3, 30, 8);
+    expect(importedAgo(DateTime(2026, 3, 28, 12), afterDst), '28 Mar');
+  });
 }

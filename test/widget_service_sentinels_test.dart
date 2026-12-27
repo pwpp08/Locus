@@ -618,4 +618,18 @@ void main() {
       }
     });
   });
+
+  test('isStale counts calendar days across spring-forward DST', () {
+    final t = TodayData.fromJson({
+      'status': {'overnight_day': '2026-03-28'},
+    });
+    expect(
+      WidgetService.isStale(t, now: DateTime(2026, 3, 30, 8)),
+      isTrue,
+    );
+    expect(
+      WidgetService.isStale(t, now: DateTime(2026, 3, 29, 8)),
+      isFalse,
+    );
+  });
 }

@@ -3,7 +3,11 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/models/metric.dart';
+import 'package:openstrap_edge/state/illness_mode.dart';
 import 'package:openstrap_edge/ui2/screens/home/home_daily_cards.dart';
+import 'package:openstrap_edge/ui2/screens/home/home_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _today = '2026-11-08';
 
@@ -419,5 +423,63 @@ void main() {
   test('every kind has a card that can fire', () {
     // The groups above each fire one; this pins that none is left unwritten.
     expect(DailyCardKind.values.length, greaterThanOrEqualTo(15));
+  });
+
+  test('loadDailyCards suppresses overnight cards until today is final and respects illness mode',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    await IllnessMode.instance.end();
+
+    final baseSeries = <String, Map<String, double>>{
+      'resting_hr': _days({..._flat(52, n: 10), 0: 56}),
+      'skin_temp': _days({0: 2.8}),
+    };
+    Future<Map<String, double>> reader(String key) async =>
+        baseSeries[key] ?? const {};
+
+    for (final d in const [
+      HomeData(
+        dayId: _today,
+        readiness: Metric(value: 60),
+        sleepMin: Metric(value: 420),
+        recoveryState: 'provisional',
+      ),
+      HomeData(
+        dayId: _today,
+        readiness: Metric(value: 60),
+        sleepMin: Metric(value: 420),
+        recoveryState: 'night_in_progress',
+      ),
+      HomeData(
+        dayId: _today,
+        readiness: Metric(value: 60),
+        sleepMin: Metric(value: 420),
+        lastNight: '2026-11-07',
+      ),
+      HomeData(dayId: _today),
+    ]) {
+      final cards = await loadDailyCards(d, reader);
+      expect(cards, isEmpty, reason: 'must suppress overnight cards for $d');
+    }
+
+    // Final today: rhrHigh and tempOff fire.
+    final finalDay = const HomeData(
+      dayId: _today,
+      readiness: Metric(value: 60),
+      sleepMin: Metric(value: 420),
+      recoveryState: 'final',
+    );
+    expect(
+      (await loadDailyCards(finalDay, reader)).map((c) => c.kind),
+      containsAll([DailyCardKind.rhrHigh, DailyCardKind.tempOff]),
+    );
+
+    // While IllnessMode is active, rhrHigh stands down.
+    await IllnessMode.instance.start();
+    addTearDown(() => IllnessMode.instance.end());
+    expect(
+      (await loadDailyCards(finalDay, reader)).map((c) => c.kind),
+      isNot(contains(DailyCardKind.rhrHigh)),
+    );
   });
 }

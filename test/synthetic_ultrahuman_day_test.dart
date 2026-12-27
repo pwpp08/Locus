@@ -801,6 +801,18 @@ void main() {
       await estimatedOn(ago(200));
       expect((await target() as Map)['estimated'], isNull);
       expect(((await repo.getInsights())['load'] as Map)['estimated'], isNull);
+      // Yesterday's cross-day rollup must NOT leak its strain_target onto today.
+      await LocalDb.putBaseline(
+          'crossday',
+          jsonEncode({
+            'algo_version': kAlgoVersion,
+            'built_for_day': ago(1),
+            'load': {'value': <String, dynamic>{}},
+            'strain_coach': {
+              'value': {'target_min': 8, 'target_max': 12},
+            },
+          }));
+      expect(await target(), isNull);
     } finally {
       for (final t in ['day_result', 'metric_series', 'metric_method',
           'metric_series_version']) {
