@@ -678,12 +678,32 @@ class HormonalStore {
     return done;
   }
 
-  /// Deletes the test and the values it brought in.
+  /// Deletes the test and the values it brought in, leaving any marker still
+  /// referenced by another test drawn on the same day.
   static Future<void> deleteLabTest(LabTest t) async {
-    for (final m in t.markers) {
-      await LocalDb.deleteLabResult(m, t.takenOn);
-    }
     final db = await LocalDb.instance;
+    final others = await db.query(
+      'lab_test',
+      columns: ['markers_json'],
+      where: 'taken_on = ? AND id != ?',
+      whereArgs: [t.takenOn, t.id],
+    );
+    final kept = <String>{};
+    for (final r in others) {
+      try {
+        final m = jsonDecode('${r['markers_json'] ?? '[]'}');
+        if (m is List) {
+          for (final s in m) {
+            kept.add('$s');
+          }
+        }
+      } catch (_) {}
+    }
+    for (final m in t.markers) {
+      if (!kept.contains(m)) {
+        await LocalDb.deleteLabResult(m, t.takenOn);
+      }
+    }
     await db.delete('lab_test', where: 'id = ?', whereArgs: [t.id]);
   }
 

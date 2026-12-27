@@ -53,6 +53,11 @@ class AchievementDef {
   /// A Healthspan badge: its figure is years off your Locus Age, not a count.
   final bool years;
 
+  /// A Healthspan contributor whose model caps at neutral (0 years) when at or
+  /// above target (`lean_mass`), so hitting target unlocks it instead of
+  /// requiring negative years.
+  final bool atTarget;
+
   const AchievementDef({
     required this.id,
     required this.name,
@@ -63,6 +68,7 @@ class AchievementDef {
     this.unlockAt = 1,
     this.bad = false,
     this.years = false,
+    this.atTarget = false,
   });
 }
 
@@ -76,12 +82,17 @@ class Achievement {
   /// For [AchievementDef.years]: years taken off (negative is younger).
   final double? years;
 
-  const Achievement(this.def, this.days, {this.years});
+  /// For [AchievementDef.atTarget]: the measured value (e.g. lean mass %).
+  final double? value;
+
+  const Achievement(this.def, this.days, {this.years, this.value});
 
   int get count => days.length;
 
   bool get unlocked => def.years
-      ? (years != null && years! <= -yearsToUnlock)
+      ? (def.atTarget
+          ? (years != null && years! <= 1e-9)
+          : (years != null && years! <= -yearsToUnlock))
       : count >= def.unlockAt;
 
   /// The milestone counts, from the first unlock up.
@@ -319,10 +330,11 @@ const kAchievements = <AchievementDef>[
   AchievementDef(
     id: 'hs_lean_mass',
     name: 'Lean Machine',
-    line: 'Your lean mass takes years off your Locus Age',
+    line: 'Your lean body mass is at or above your Locus Age target',
     category: AchCategory.healthspan,
     icon: ActIcons.mLeanMass,
     years: true,
+    atTarget: true,
   ),
   // ── other ──
   AchievementDef(
@@ -449,6 +461,7 @@ List<Achievement> achievementsOf(
   for (final d in kAchievements) {
     List<String> earned = const [];
     double? years;
+    double? value;
     switch (d.id) {
       case 'sleep_well':
         earned = days('sleep_performance', (v) => v >= 85);
@@ -513,9 +526,13 @@ List<Achievement> achievementsOf(
           years = a!.whoopAge! - a.age!;
         }
       default:
-        if (d.years) years = input.age?.parts[d.id.substring(3)]?.years;
+        if (d.years) {
+          final part = input.age?.parts[d.id.substring(3)];
+          years = part?.years;
+          value = part?.value;
+        }
     }
-    out.add(Achievement(d, earned, years: years));
+    out.add(Achievement(d, earned, years: years, value: value));
   }
 
   // One badge per kind of activity logged, five sessions to unlock.

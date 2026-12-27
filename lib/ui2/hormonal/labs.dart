@@ -481,7 +481,7 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
                 first: DateTime(_today().year - 30),
                 last: _today(),
               );
-              if (d != null) setState(() => _date = d);
+              if (d != null && mounted) setState(() => _date = d);
             },
           ),
           label('Time collected'),
@@ -490,7 +490,7 @@ class _LabDetailsScreenState extends State<LabDetailsScreen> {
             semantic: 'Time collected',
             onTap: () async {
               final t = await pickTime(c, initial: _time);
-              if (t != null) setState(() => _time = t);
+              if (t != null && mounted) setState(() => _time = t);
             },
           ),
         ],
@@ -543,6 +543,7 @@ class _LabChooseScreenState extends State<LabChooseScreen> {
       final f = r?.files.single;
       if (f == null) return;
       final bytes = f.bytes ?? await File(f.path!).readAsBytes();
+      if (!mounted) return;
       final read = readCoachFile(f.name, bytes);
       setState(() {
         _fileName = f.name;
@@ -568,6 +569,7 @@ class _LabChooseScreenState extends State<LabChooseScreen> {
       );
       if (xs.isEmpty) return;
       final list = [for (final x in xs) await x.readAsBytes()];
+      if (!mounted) return;
       setState(() {
         _fileName = xs.length == 1 ? xs.single.name : '${xs.length} images';
         _photos = list;
@@ -1689,7 +1691,7 @@ class _LabMarkerListState extends State<LabMarkerList> {
         Pressable(
           onTap: () async {
             final r = await showLabFilter(c, _sort, _filter);
-            if (r != null) {
+            if (r != null && mounted) {
               setState(() {
                 _sort = r.$1;
                 _filter = r.$2;

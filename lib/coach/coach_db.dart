@@ -143,7 +143,10 @@ class CoachDb {
   /// Open (and cache) a read-only handle. Ensures the RW handle first so the
   /// views exist (a read-only handle can't CREATE VIEW).
   static Future<Database> _readonly() async {
-    if (_ro != null) return _ro!;
+    final existing = _ro;
+    if (existing != null && existing.isOpen) return existing;
+    _ro = null;
+    _allowedRoots = null;
     await LocalDb.instance; // creates/repairs schema + views on the RW handle
     final dir = await getDatabasesPath();
     _ro = await openDatabase(p.join(dir, LocalDb.dbName), readOnly: true);
@@ -229,11 +232,40 @@ class CoachDb {
     final refs = _tableRefs(toks, allowed: {...allowedViews, ...cte});
     if (refs.isEmpty) throw SqlGuardError('No table reference found.');
 
-    // (i) Auto-append a LIMIT to protect context.
-    if (!RegExp(r'\blimit\b', caseSensitive: false).hasMatch(lower)) {
+    // (i) Auto-append a LIMIT to protect context, unless the outermost SELECT
+    //     already carries one (ignoring LIMIT inside CTEs/subqueries or column
+    //     names/aliases).
+    if (!_hasTopLevelLimit(toks)) {
       body = '$body LIMIT $rowCap';
     }
     return body;
+  }
+
+  static bool _hasTopLevelLimit(List<_Tok> toks) {
+    var depth = 0;
+    for (var i = 0; i < toks.length; i++) {
+      final t = toks[i];
+      if (!t.ident) {
+        if (t.text == '(') depth++;
+        if (t.text == ')' && depth > 0) depth--;
+        continue;
+      }
+      if (depth == 0 && t.text == 'limit') {
+        final prev = i > 0 ? toks[i - 1] : null;
+        if (prev != null &&
+            ((prev.ident && prev.text == 'as') ||
+                (!prev.ident && prev.text == '.'))) {
+          continue;
+        }
+        final next = i + 1 < toks.length ? toks[i + 1] : null;
+        if (next != null &&
+            !(!next.ident && next.text == ',') &&
+            !(next.ident && _clauseKeywords.contains(next.text))) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /// Replace every single-quoted string literal with the neutral token `0`.

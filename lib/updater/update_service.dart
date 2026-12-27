@@ -318,7 +318,6 @@ class UpdateService extends ChangeNotifier {
           nowSec - Prefs.getInt(_kLastCheck, 0) < _recheckAfterSec) {
         return now();
       }
-      Prefs.setInt(_kLastCheck, nowSec);
 
       final resp = await c.get(
         Uri.parse('https://api.github.com/repos/$repoOwner/$repoName/'
@@ -333,6 +332,7 @@ class UpdateService extends ChangeNotifier {
         throw Exception('GitHub answered ${resp.statusCode}');
       }
       final release = pickRelease(jsonDecode(resp.body) as List<dynamic>);
+      Prefs.setInt(_kLastCheck, nowSec);
       _latestRelease = release;
       _hasUpdate = release != null &&
           isUpdate(release,

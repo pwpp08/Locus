@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/whoop_age.dart';
 import 'package:openstrap_edge/ui2/profile/achievement_rules.dart';
 
 void main() {
@@ -53,5 +54,30 @@ void main() {
     final names = kAchievements.map((d) => d.name).toSet();
     expect(ids.length, kAchievements.length);
     expect(names.length, kAchievements.length);
+  });
+
+  test('Lean Machine unlocks at or above target lean mass and stays locked below',
+      () {
+    Achievement leanFor(double? pct) {
+      final age = whoopAge(
+        today: '2026-11-07',
+        age: 30,
+        sex: 'm',
+        recovery: {
+          for (var i = 0; i < 30; i++)
+            '2026-10-${(1 + i).toString().padLeft(2, '0')}': 70.0,
+        },
+        leanMassPct: pct,
+      );
+      return achievementsOf(AchievementInputs(age: age))
+          .firstWhere((a) => a.def.id == 'hs_lean_mass');
+    }
+
+    expect(leanFor(null).unlocked, isFalse);
+    expect(leanFor(75).unlocked, isFalse);
+    final atTarget = leanFor(80);
+    expect(atTarget.unlocked, isTrue);
+    expect(atTarget.value, 80);
+    expect(leanFor(84).unlocked, isTrue);
   });
 }

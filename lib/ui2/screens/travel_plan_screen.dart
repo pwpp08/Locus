@@ -245,7 +245,7 @@ class _TravelSetupState extends State<_TravelSetup> {
             sub: 'Home time',
             value: when(_depart), onTap: () async {
           final t = await _pick(_depart, 'Departs');
-          if (t != null) setState(() => _depart = t);
+          if (t != null && mounted) setState(() => _depart = t);
         }),
         SetRow(LucideIcons.mapPin, C.dialSleep, 'Lands',
             sub: _zone == null ? 'Local time there' : '${placeOf(_zone!)} time',
@@ -253,7 +253,7 @@ class _TravelSetupState extends State<_TravelSetup> {
                 ? null
                 : () async {
                     final t = await _pick(_arrive ?? _depart, 'Lands');
-                    if (t != null) setState(() => _arrive = t);
+                    if (t != null && mounted) setState(() => _arrive = t);
                   }),
         if (d != null && a != null && a <= d)
           Padding(

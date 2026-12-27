@@ -28,6 +28,7 @@ void main() {
     final db = await LocalDb.instance;
     await db.delete('pregnancy');
     await db.delete('lab_test');
+    await db.delete('lab_result');
     HormonalPrefs.save(const HormonalSettings());
     HormonalPrefs.setHideScores(false);
   });
@@ -85,5 +86,51 @@ void main() {
     expect(back?.pending['ferritin'], 42);
     await HormonalStore.deleteLabTest(back!);
     expect(await HormonalStore.labTests(), isEmpty);
+  });
+
+  test('deleting a lab test preserves markers shared with another same-day test',
+      () async {
+    final t1 = await HormonalStore.confirmLabTest(
+      const LabTest(
+        id: 'lt_shared_a',
+        name: 'Panel A',
+        takenOn: '2026-05-01',
+        createdAt: 1,
+      ),
+      values: {'ferritin': 45, 'tsh': 2.1},
+      units: {'ferritin': 'ng/mL', 'tsh': 'mIU/L'},
+    );
+    final t2 = await HormonalStore.confirmLabTest(
+      const LabTest(
+        id: 'lt_shared_b',
+        name: 'Panel B',
+        takenOn: '2026-05-01',
+        createdAt: 2,
+      ),
+      values: {'ferritin': 45, 'vitamin_d': 38},
+      units: {'ferritin': 'ng/mL', 'vitamin_d': 'ng/mL'},
+    );
+
+    await HormonalStore.deleteLabTest(t1);
+    final db = await LocalDb.instance;
+    final afterFirst = await db.query(
+      'lab_result',
+      columns: ['marker'],
+      where: 'taken_on = ?',
+      whereArgs: ['2026-05-01'],
+    );
+    expect(
+      {for (final r in afterFirst) r['marker']},
+      {'ferritin', 'vitamin_d'},
+    );
+
+    await HormonalStore.deleteLabTest(t2);
+    final afterSecond = await db.query(
+      'lab_result',
+      columns: ['marker'],
+      where: 'taken_on = ?',
+      whereArgs: ['2026-05-01'],
+    );
+    expect(afterSecond, isEmpty);
   });
 }

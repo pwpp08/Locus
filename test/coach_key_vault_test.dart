@@ -64,4 +64,13 @@ void main() {
     await cfg.save(baseUrl: openai, apiKey: 'o-key', model: 'm');
     expect(await cfg.savedKeyFor('https://openrouter.ai/api/v1'), isNull);
   });
+
+  test('savedKeyFor sees rapid provider switches in order without pumping',
+      () async {
+    final cfg = CoachConfig();
+    await cfg.save(baseUrl: gemini, apiKey: 'g-key', model: 'm');
+    await cfg.save(baseUrl: openai, apiKey: 'o-key', model: 'm');
+    expect(await cfg.savedKeyFor(gemini), 'g-key');
+    expect(await cfg.savedKeyFor(openai), 'o-key');
+  });
 }

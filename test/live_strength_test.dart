@@ -2,6 +2,7 @@
 // superset order, and what the end-of-workout question hands back.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/live/live_activity.dart';
 import 'package:openstrap_edge/data/strength_store.dart';
@@ -282,7 +283,6 @@ void main() {
         'Set 2/3 – 10 reps');
   });
 
-
   testWidgets('a new lift starts with no weight, not a made-up one', (t) async {
     t.view.physicalSize = const Size(393 * 3, 882 * 3);
     t.view.devicePixelRatio = 3;
@@ -321,5 +321,45 @@ void main() {
         [(8, 60.0), (6, 70.0)]);
     await _tap(t, 'EXERCISES');
     expect(find.textContaining('LAST TIME, 12 DEC'), findsOneWidget);
+  });
+
+  test('LiveActivity.strengthSet retries after a channel failure', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await LiveActivity.end();
+    const ch = MethodChannel('openstrap/live_activity');
+    var strengthCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(ch, (call) async {
+      if (call.method == 'strength') {
+        strengthCalls++;
+        if (strengthCalls == 1) {
+          throw PlatformException(code: 'transient', message: 'busy');
+        }
+      }
+      return null;
+    });
+    addTearDown(() async {
+      await LiveActivity.end();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(ch, null);
+    });
+
+    await LiveActivity.start(
+      startedAt: DateTime(2026, 5, 1, 8),
+      targetKcal: 400,
+      maxHr: 190,
+      rhr: 50,
+    );
+    final notice =
+        strengthNotice('bench_press', row: 0, of: 4, reps: 8, kg: 60);
+    // First call fails on the channel — must NOT latch _strengthSent = true.
+    await LiveActivity.strengthSet(notice);
+    expect(strengthCalls, 1);
+    // Retrying with the exact same notice must try the channel again.
+    await LiveActivity.strengthSet(notice);
+    expect(strengthCalls, 2);
+    // Once delivered, identical notices are deduplicated.
+    await LiveActivity.strengthSet(notice);
+    expect(strengthCalls, 2);
   });
 }

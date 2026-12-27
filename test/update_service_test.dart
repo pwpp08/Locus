@@ -197,6 +197,24 @@ void main() {
       expect(UpdateService.instance.lastError, isNotNull);
     });
 
+    test('a failed check does not throttle the next automatic retry', () async {
+      // Seed a cached release with an expired timestamp so the next non-forced
+      // check actually hits the network.
+      await UpdateService.instance
+          .checkForUpdates(force: true, client: answering(200, [_release()]));
+      Prefs.setInt('locus_last_update_check_ts', 0);
+      final fail = await UpdateService.instance
+          .checkForUpdates(force: false, client: answering(503, const {}));
+      expect(fail.error, isNotNull);
+      // Immediately retry non-forced: must hit the network instead of
+      // returning the stale cached result for 15 minutes.
+      final seen = <Uri>[];
+      final ok = await UpdateService.instance.checkForUpdates(
+          force: false, client: answering(200, [_release()], seen: seen));
+      expect(ok.error, isNull);
+      expect(seen, hasLength(1));
+    });
+
     test('the automatic-check switch is the key the service reads', () async {
       final svc = UpdateService.instance;
       await svc.setAutoCheckEnabled(false);

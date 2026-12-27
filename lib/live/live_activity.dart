@@ -71,8 +71,10 @@ class LiveActivity {
   static Future<void> strengthSet(StrengthNotice? n) async {
     if (_strengthSent && n == _strength) return;
     _strength = n;
-    _strengthSent = true;
-    if (!_active) return;
+    if (!_active) {
+      _strengthSent = false;
+      return;
+    }
     _listen();
     try {
       await _ch.invokeMethod('strength', n == null
@@ -86,7 +88,10 @@ class LiveActivity {
               'imperial': n.imperial,
               'ref': n.ref,
             });
-    } catch (_) {/* no native side */}
+      if (_strength == n && _active) _strengthSent = true;
+    } catch (_) {
+      if (_strength == n) _strengthSent = false;
+    }
   }
 
   static const _kOn = 'live_activity.on';

@@ -55,6 +55,28 @@ void main() {
     expect(bytes.length, greaterThan(2000));
   });
 
+  test('sections across spring-forward DST split evenly and build PDF',
+      () async {
+    // 2026-03-08 (US) and 2026-03-29 (EU) both fall in this 30-day window.
+    const to = '2026-04-05';
+    final from = reportFrom(to, 30);
+    final dstSeries = {
+      'resting_hr': {
+        for (var i = 0; i < 30; i++)
+          dayLabelOf(DateTime(2026, 4, 5 - i, 12)): i < 15 ? 50.0 : 60.0,
+      },
+    };
+    final s = reportSections(from, to, dstSeries);
+    expect(s.sections.single.change, closeTo(-10.0, 0.01));
+    final bytes = await buildHealthReportPdf(HealthReport(
+      from: from,
+      to: to,
+      days: 30,
+      sections: s.sections,
+    ));
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+  });
+
   test('printed lab date', () {
     final made = DateTime(2026, 12, 17, 9).millisecondsSinceEpoch;
     expect(labDateToUse('2026-11-30', '2026-12-17', made), '2026-11-30');

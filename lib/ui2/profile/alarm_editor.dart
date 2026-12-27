@@ -231,7 +231,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                 value: _mode.title,
                 onTap: () async {
                   final m = await openAlarmModeSheet(c, current: _mode);
-                  if (m != null) setState(() => _mode = m);
+                  if (m != null && mounted) setState(() => _mode = m);
                 },
               ),
               // Smart wake is for an exact alarm; the goal modes have a
@@ -244,7 +244,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                   value: _smart == 0 ? 'Off' : '$_smart min',
                   onTap: () async {
                     final m = await _pickSmartWake(c, _smart);
-                    if (m != null) setState(() => _smart = m);
+                    if (m != null && mounted) setState(() => _smart = m);
                   },
                 ),
               // The band's buzz is always the alarm; this adds the phone's

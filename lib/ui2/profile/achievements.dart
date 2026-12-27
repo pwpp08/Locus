@@ -100,6 +100,11 @@ int _seed(String id) => id.codeUnits.fold(7, (a, b) => (a * 31 + b) & 0xFFFF);
 
 /// The figure under the badge: the count, or years off for Healthspan.
 String figureOf(Achievement a) {
+  if (a.def.atTarget) {
+    return a.unlocked
+        ? (a.value != null ? '${a.value!.round()}%' : '✓')
+        : '0';
+  }
   if (a.def.years) return a.unlocked ? yearsText(a.years!) : '0';
   return a.unlocked ? shortCount(a.count) : '0';
 }
@@ -303,7 +308,7 @@ class AchievementTile extends StatelessWidget {
   Widget build(BuildContext c) => Pressable(
     onTap: onTap ?? () => goto(c, AchievementScreen(a)),
     semanticLabel: '${a.def.name}, '
-        '${a.unlocked ? (a.def.years ? '${figureOf(a)} years' : '${a.count} times') : 'locked'}',
+        '${a.unlocked ? (a.def.atTarget ? figureOf(a) : a.def.years ? '${figureOf(a)} years' : '${a.count} times') : 'locked'}',
     child: ExcludeSemantics(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -751,7 +756,12 @@ class _YearsNote extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final y = a.years!;
-    final text = y <= -yearsToUnlock
+    final text = a.def.atTarget
+        ? (a.unlocked
+            ? 'At or above target — adding no years to your Locus Age right now.'
+            : 'Adding ${yearsText(y, signed: false)} years to your Locus Age '
+                'right now.')
+        : y <= -yearsToUnlock
         ? 'Taking ${yearsText(y.abs(), signed: false)} years off your '
               'Locus Age right now.'
         : y >= yearsToUnlock

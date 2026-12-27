@@ -258,8 +258,10 @@ class _CoachScreenState extends State<CoachScreen> {
       _items.clear();
     });
     if (widget.sessionId case final id?) await _openSession(id);
+    if (!mounted) return;
     if (widget.outlook case final period?) {
       await _openOutlook(engine, period);
+      if (!mounted) return;
     }
     if (widget.seed case final s?) {
       engine.seedAnswer(s.question, s.answer, title: s.title);

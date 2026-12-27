@@ -566,7 +566,7 @@ class _NutritionGoalsScreenState extends State<NutritionGoalsScreen> {
               c, 'Target weight', unit,
               _targetKg == null ? null : _u(_targetKg!, imperial),
               decimals: 1);
-          if (r != null && r.value != null && r.value! > 0) {
+          if (r != null && r.value != null && r.value! > 0 && mounted) {
             setState(() => _targetKg = _kg(r.value!, imperial));
           }
         },

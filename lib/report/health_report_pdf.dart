@@ -241,13 +241,18 @@ String _day(DateTime d) =>
 String _num(double v) =>
     v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(2);
 
+DateTime _utcDay(String day) {
+  final d = DateTime.parse(day);
+  return DateTime.utc(d.year, d.month, d.day);
+}
+
 /// A measure's daily values across the whole period: a dot per day joined by
 /// a line where days are adjacent, the mean as a dashed rule, the low and
 /// high labelled at the left.
 pw.Widget _chart(ReportSection s, String from, String to,
     pw.TextStyle Function(double, {bool strong, PdfColor? color}) t) {
-  final start = DateTime.parse(from);
-  final span = DateTime.parse(to).difference(start).inDays.clamp(1, 100000);
+  final start = _utcDay(from);
+  final span = _utcDay(to).difference(start).inDays.clamp(1, 100000);
   final lo = s.show(s.min), hi = s.show(s.max);
   final pad = (hi - lo).abs() < 1e-9 ? 1.0 : (hi - lo) * .12;
   final a = lo - pad, b = hi + pad;
@@ -280,7 +285,7 @@ pw.Widget _chart(ReportSection s, String from, String to,
               painter: (g, size) {
                 double x(String day) =>
                     size.x *
-                    DateTime.parse(day).difference(start).inDays /
+                    _utcDay(day).difference(start).inDays /
                     span;
                 double y(double v) => size.y * (v - a) / (b - a);
                 // The mean, dashed.
@@ -300,8 +305,8 @@ pw.Widget _chart(ReportSection s, String from, String to,
                   ..setLineWidth(1.1);
                 for (var i = 1; i < s.points.length; i++) {
                   final p0 = s.points[i - 1], p1 = s.points[i];
-                  final gap = DateTime.parse(p1.day)
-                      .difference(DateTime.parse(p0.day))
+                  final gap = _utcDay(p1.day)
+                      .difference(_utcDay(p0.day))
                       .inDays;
                   if (gap > 2) continue;
                   g

@@ -340,36 +340,59 @@ class CoachConfig extends ChangeNotifier {
   /// ever offered to the endpoint it was saved for.
   static String vaultKeyFor(String origin) => '$_kKey@$origin';
 
+  /// Serialises vault reads/writes against each other without blocking the
+  /// active-key lock (`_serialized`), so rapid provider switches never race a
+  /// stale write against a subsequent read or delete.
+  Future<void> _vaultTail = Future<void>.value();
+
+  Future<T> _vaultSerialized<T>(Future<T> Function() fn) {
+    final prev = _vaultTail;
+    final done = Completer<void>();
+    _vaultTail = done.future;
+    return prev.then((_) async {
+      try {
+        return await fn();
+      } finally {
+        done.complete();
+      }
+    });
+  }
+
   /// The key last saved for [baseUrl]'s origin, or null. Never throws.
   Future<String?> savedKeyFor(String baseUrl) async {
     final origin = coachEndpointOrigin(baseUrl);
     if (origin.isEmpty) return null;
     if (origin == coachEndpointOrigin(_baseUrl) && hasKey) return _key;
-    try {
-      final v = await _secure.read(
-          key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
-      return v == null || v.isEmpty ? null : v;
-    } catch (_) {
-      return null;
-    }
+    return _vaultSerialized(() async {
+      try {
+        final v = await _secure.read(
+            key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
+        return v == null || v.isEmpty ? null : v;
+      } catch (_) {
+        return null;
+      }
+    });
   }
 
   /// Fire and forget, outside the active key's lock: a slow keystore must
-  /// never hold up Save for a copy it does not need yet.
-  Future<void> _vaultWrite(String origin, String? key) async {
-    if (origin.isEmpty) return;
-    try {
-      if (key == null || key.isEmpty) {
-        await _secure.delete(
-            key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
-      } else {
-        await _secure.write(
-            key: vaultKeyFor(origin),
-            value: key,
-            iOptions: _apple,
-            mOptions: _macos);
-      }
-    } catch (_) {/* the active key is what matters; this is a convenience */}
+  /// never hold up Save for a copy it does not need yet, while still running
+  /// strictly in order with other vault operations.
+  Future<void> _vaultWrite(String origin, String? key) {
+    if (origin.isEmpty) return Future<void>.value();
+    return _vaultSerialized(() async {
+      try {
+        if (key == null || key.isEmpty) {
+          await _secure.delete(
+              key: vaultKeyFor(origin), iOptions: _apple, mOptions: _macos);
+        } else {
+          await _secure.write(
+              key: vaultKeyFor(origin),
+              value: key,
+              iOptions: _apple,
+              mOptions: _macos);
+        }
+      } catch (_) {/* the active key is what matters; this is a convenience */}
+    });
   }
 
   /// [trusted] marks a read taken with the app in the FOREGROUND, i.e. with the

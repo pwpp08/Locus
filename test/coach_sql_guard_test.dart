@@ -18,6 +18,16 @@ void main() {
       expect(RegExp(r'limit\s+200', caseSensitive: false).hasMatch(out), isFalse);
     });
 
+    test('appends outer LIMIT even when LIMIT appears in a CTE or column alias',
+        () {
+      final cte = CoachDb.guardAndPrepare(
+          'WITH x AS (SELECT * FROM v_daily LIMIT 5) SELECT * FROM x');
+      expect(cte.toLowerCase(), endsWith('limit 200'));
+      final alias = CoachDb.guardAndPrepare(
+          'SELECT value AS limit FROM v_metric');
+      expect(alias.toLowerCase(), endsWith('limit 200'));
+    });
+
     test('accepts a WITH/CTE query', () {
       final out = CoachDb.guardAndPrepare(
           "WITH x AS (SELECT value v FROM v_metric WHERE key='strain') "

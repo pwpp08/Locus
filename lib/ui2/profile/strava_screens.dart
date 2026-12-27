@@ -345,6 +345,7 @@ class _StravaScreenState extends State<StravaScreen> {
 
   Future<void> _setImport(bool v) async {
     await StravaPrefs.setImport(v);
+    if (!mounted) return;
     setState(() => _import = v);
     if (v) {
       setState(() => _busy = true);
