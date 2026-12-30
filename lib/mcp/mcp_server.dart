@@ -572,7 +572,7 @@ class McpServer extends ChangeNotifier {
       tables.add({
         'name': name,
         'type': type,
-        if (count != null) 'row_count': count,
+        'row_count': ?count,
         'columns': [
           for (final col in cols)
             {'name': col['name'], 'type': col['type'], 'pk': col['pk']},

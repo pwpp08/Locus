@@ -154,12 +154,23 @@ jobs:
           shopt -s nullglob
           ios=("$RUNNER_TEMP"/ios/*)
           gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
-          gh release create latest "$APK" "${ios[@]}" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "Locus $LABEL" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+          sleep 2
+          for attempt in 1 2 3 4; do
+            if gh release create latest "$APK" "${ios[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "Locus $LABEL" \
+              --notes-file "$RUNNER_TEMP/notes.md"; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              exit 1
+            fi
+            echo "gh release create failed (attempt $attempt); retrying..."
+            gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
+            sleep $(( attempt * 5 ))
+          done
 
   # The iPhone build of the same commit, onto the release the job above made.
   ios:
