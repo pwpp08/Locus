@@ -29,12 +29,15 @@ import 'ui2/profile/alarm.dart';
 import 'ui2/profile/profile.dart';
 import 'ui2/profile/settings.dart' show AiButtonSettings;
 import 'ui2/community/community.dart' show CommunityScreen;
-import 'ui2/screens/action_sheet.dart';
+import 'ui2/screens/add_activity.dart' show openAddActivity;
 import 'ui2/screens/ai_briefing.dart';
 import 'ui2/screens/app_blocked_screen.dart';
 import 'ui2/screens/calm_breathing.dart';
 import 'ui2/screens/home_screen.dart';
 import 'ui2/screens/journal_compose.dart';
+import 'ui2/screens/plus_menu.dart' show PlusChoice, showPlusMenu;
+import 'ui2/screens/sick_period.dart' show SickPeriodScreen;
+import 'ui2/screens/start_activity.dart' show StartActivityScreen;
 import 'ui2/screens/detected_activities.dart';
 import 'ui2/screens/screens.dart'
     show
@@ -693,7 +696,44 @@ class _ShellState extends State<_Shell> with WidgetsBindingObserver {
         initial: _domain,
         banner: live ? const _LiveSessionBar() : null,
         onSelect: (d) => _domain = d,
-        onAction: (c) => openActionSheet(c),
+        onActionAt: (c, at) async {
+          final pick = await showPlusMenu(
+            c,
+            at,
+            centerOnAnchor: true,
+            closeButton: Builder(
+              builder: (d) => Pressable(
+                onTap: () => Navigator.of(d).pop(),
+                semanticLabel: 'Close the menu',
+                child: Center(
+                  child: Container(
+                    width: S.x10,
+                    height: S.x10,
+                    decoration: const BoxDecoration(
+                      color: C.char,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(LucideIcons.xBold,
+                        size: I.lg, color: C.white),
+                  ),
+                ),
+              ),
+            ),
+          );
+          if (pick == null || !c.mounted) return;
+          switch (pick) {
+            case PlusChoice.start:
+              go(c, const StartActivityScreen());
+            case PlusChoice.add:
+              await openAddActivity(c);
+            case PlusChoice.strength:
+              go(c, const StrengthTrainerScreen());
+            case PlusChoice.journal:
+              go(c, const JournalCompose());
+            case PlusChoice.sick:
+              go(c, const SickPeriodScreen());
+          }
+        },
         // The floating coach button, once there is a model to ask.
         onAi: coachReady(context) ? openCoachSheet : null,
         onAiHold: (c) => Navigator.of(c).push(MaterialPageRoute<void>(

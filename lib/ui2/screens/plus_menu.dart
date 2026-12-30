@@ -12,11 +12,23 @@ enum PlusChoice { start, add, strength, journal, sick }
 
 /// Opens the menu over [anchor] (the + button's rectangle, in the screen's own
 /// coordinates). Resolves to the door taken, or null when it was dismissed.
-Future<PlusChoice?> showPlusMenu(BuildContext c, Rect anchor) =>
-    showAnchoredMenu<PlusChoice>(c, anchor, PlusMenu.homeRows,
-        closeButton: Builder(
+Future<PlusChoice?> showPlusMenu(
+  BuildContext c,
+  Rect anchor, {
+  bool centerOnAnchor = false,
+  Widget? closeButton,
+}) =>
+    showAnchoredMenu<PlusChoice>(
+      c,
+      anchor,
+      PlusMenu.homeRows,
+      centerOnAnchor: centerOnAnchor,
+      closeButton: closeButton ??
+          Builder(
             builder: (d) =>
-                PlusButton(onTap: () => Navigator.of(d).pop(), open: true)));
+                PlusButton(onTap: () => Navigator.of(d).pop(), open: true),
+          ),
+    );
 
 /// The same panel for any list of doors: [rows] as (value, glyph, label),
 /// opening above [anchor] and resolving to the value taken. [closeButton]
@@ -25,6 +37,7 @@ Future<T?> showAnchoredMenu<T>(
   BuildContext c,
   Rect anchor,
   List<(T, IconData, String)> rows, {
+  bool centerOnAnchor = false,
   Widget? closeButton,
 }) =>
     showGeneralDialog<T>(
@@ -33,8 +46,12 @@ Future<T?> showAnchoredMenu<T>(
       barrierLabel: 'Close the menu',
       barrierColor: C.char.withValues(alpha: .45),
       transitionDuration: motion(c, Motion.base),
-      pageBuilder: (_, _, _) =>
-          PlusMenu<T>(anchor: anchor, rows: rows, closeButton: closeButton),
+      pageBuilder: (_, _, _) => PlusMenu<T>(
+        anchor: anchor,
+        rows: rows,
+        centerOnAnchor: centerOnAnchor,
+        closeButton: closeButton,
+      ),
       transitionBuilder: (_, a, _, child) => FadeTransition(
         opacity: CurvedAnimation(parent: a, curve: Ease.standard),
         child: child,
@@ -78,9 +95,15 @@ class PlusButton extends StatelessWidget {
 class PlusMenu<T> extends StatelessWidget {
   final Rect anchor;
   final List<(T, IconData, String)> rows;
+  final bool centerOnAnchor;
   final Widget? closeButton;
-  const PlusMenu(
-      {super.key, required this.anchor, required this.rows, this.closeButton});
+  const PlusMenu({
+    super.key,
+    required this.anchor,
+    required this.rows,
+    this.centerOnAnchor = false,
+    this.closeButton,
+  });
 
   /// The doors behind the + beside "My Day".
   static const homeRows = [
@@ -110,9 +133,11 @@ class PlusMenu<T> extends StatelessWidget {
     }
     top = top.clamp(inset.top + S.x2, size.height - inset.bottom - h - S.x2);
     final right = (size.width - anchor.right).clamp(S.x2, size.width - w - S.x2);
-    // A button in the left half opens its panel rightward from its own edge.
-    final fromLeft = anchor.center.dx < size.width / 2;
-    final left = anchor.left.clamp(S.x2, size.width - w - S.x2);
+    // When centered on the anchor, align the panel's horizontal midpoint to
+    // the button's center. Otherwise a button in the left half opens rightward.
+    final fromLeft = centerOnAnchor || anchor.center.dx < size.width / 2;
+    final left = (centerOnAnchor ? anchor.center.dx - w / 2 : anchor.left)
+        .clamp(S.x2, size.width - w - S.x2);
 
     return Material(
       type: MaterialType.transparency,

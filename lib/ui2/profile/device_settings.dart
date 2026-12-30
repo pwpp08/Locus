@@ -25,7 +25,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:provider/provider.dart';
 
-import '../../health/hc_wearable.dart' show HcWearable;
+import '../../health/hc_wearable.dart' show HcWearable, kHealthConnectFamily;
+import '../../health/health_source.dart' show shownDeviceLabel;
+import 'hc_data_source.dart' show HcDataSourceScreen;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart' show localizedDate;
@@ -131,6 +133,31 @@ class _DeviceSettingsState extends State<DeviceSettings> {
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
     final paired = app.isPaired;
+    final hcRows = [
+      for (final r in app.sensors)
+        if (r['id'] is String &&
+            (r['adapter_id'] == kHealthConnectFamily ||
+                (r['id'] as String).startsWith('hc:')))
+          r,
+    ];
+    if (!paired && hcRows.isNotEmpty) {
+      final row = hcRows.first;
+      final id = row['id'] as String;
+      final pkg = id.startsWith('hc:') ? id.substring(3) : null;
+      final label = shownDeviceLabel(row['label'] as String?);
+      return HcDataSourceScreen(
+        packageId: pkg,
+        deviceName: label,
+        footer: [
+          settingsGroup(c, '', [
+            SetRow(LucideIcons.watch, C.dialStrain, 'Pair a band',
+                onTap: () => goto(c, const RePair())),
+            SetRow(LucideIcons.layers, C.dialStrain, 'My devices',
+                onTap: () => goto(c, const MyDevices())),
+          ]),
+        ],
+      );
+    }
     final name = app.strapName ?? 'Your band';
     final battery = deviceBatteryOf(c);
     final band = [

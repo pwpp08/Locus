@@ -233,8 +233,10 @@ class SheetButton extends StatelessWidget {
   }
 }
 
-/// Cancel outlined and the action solid white beside it, equal halves. With no
-/// [cancel] the action is the sheet's one full-width button.
+/// Cancel outlined and the action solid white beside it, equal halves in a
+/// bottom sheet — or stacked full-width [CardButton]s (action first, Cancel
+/// outlined below) inside a [CardDialog]. With no [cancel] the action is the
+/// popup's one full-width button.
 class SheetActions extends StatelessWidget {
   final String? cancel;
   final String go;
@@ -250,16 +252,33 @@ class SheetActions extends StatelessWidget {
       this.destructive = false});
 
   @override
-  Widget build(BuildContext c) => Row(children: [
-        if (cancel != null) ...[
-          Expanded(
-              child: SheetButton(cancel!,
-                  outline: true,
-                  onTap: onCancel ?? () => Navigator.of(c).maybePop())),
-          const SizedBox(width: SH.buttonGap),
+  Widget build(BuildContext c) {
+    if (c.getInheritedWidgetOfExactType<_CardDialogScope>() != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardButton(go, onTap: onGo),
+          if (cancel != null) ...[
+            const SizedBox(height: PC.buttonGap),
+            CardButton(cancel!,
+                outline: true,
+                onTap: onCancel ?? () => Navigator.of(c).maybePop()),
+          ],
         ],
-        Expanded(child: SheetButton(go, onTap: onGo, destructive: destructive)),
-      ]);
+      );
+    }
+    return Row(children: [
+      if (cancel != null) ...[
+        Expanded(
+            child: SheetButton(cancel!,
+                outline: true,
+                onTap: onCancel ?? () => Navigator.of(c).maybePop())),
+        const SizedBox(width: SH.buttonGap),
+      ],
+      Expanded(child: SheetButton(go, onTap: onGo, destructive: destructive)),
+    ]);
+  }
 }
 
 /// A sheet of actions (the menu behind a three-dot button): one tile each,
@@ -395,7 +414,16 @@ Future<T?> showCardDialog<T>(BuildContext context,
       },
     ));
 
-/// The centred question card: a spaced-caps [title], a grey [body], any
+/// Marks that we are inside a [CardDialog], so [SheetActions] stacks as full-
+/// width [CardButton]s instead of a side-by-side bottom-sheet row.
+class _CardDialogScope extends InheritedWidget {
+  const _CardDialogScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_CardDialogScope old) => false;
+}
+
+/// The centred question card: a spaced-caps [title], a centred grey [body], any
 /// [content], then [actions] stacked full width (a [CardButton] each, the
 /// white one first and Cancel outlined under it).
 class CardDialog extends StatelessWidget {
@@ -414,45 +442,56 @@ class CardDialog extends StatelessWidget {
   Widget build(BuildContext c) => Material(
         type: MaterialType.transparency,
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: S.x4),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: PC.cardW),
-                padding: const EdgeInsets.fromLTRB(PC.cardPadX, PC.cardPadTop,
-                    PC.cardPadX, PC.cardPadFoot),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(PC.cardRadius),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [PC.cardA, PC.cardB],
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(title.toUpperCase(),
-                          textAlign: TextAlign.center,
-                          style: PC.title.copyWith(color: DC.pure)),
+          child: AnimatedPadding(
+            duration: motion(c, Motion.fast),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: S.x4),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: PC.cardW),
+                  padding: const EdgeInsets.fromLTRB(PC.cardPadX, PC.cardPadTop,
+                      PC.cardPadX, PC.cardPadFoot),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(PC.cardRadius),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [PC.cardA, PC.cardB],
                     ),
-                    if (body.isNotEmpty) ...[
-                      const SizedBox(height: PC.titleToBody),
-                      Text(body, style: PC.body.copyWith(color: SH.soft)),
-                    ],
-                    if (content != null) ...[
-                      const SizedBox(height: PC.titleToBody),
-                      content!,
-                    ],
-                    const SizedBox(height: PC.toButtons),
-                    for (var i = 0; i < actions.length; i++) ...[
-                      if (i > 0) const SizedBox(height: PC.buttonGap),
-                      actions[i],
-                    ],
-                  ],
+                  ),
+                  child: _CardDialogScope(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(title.toUpperCase(),
+                              textAlign: TextAlign.center,
+                              style: PC.title.copyWith(color: DC.pure)),
+                        ),
+                        if (body.isNotEmpty) ...[
+                          const SizedBox(height: PC.titleToBody),
+                          Text(body,
+                              textAlign: TextAlign.center,
+                              style: PC.body.copyWith(color: SH.soft)),
+                        ],
+                        if (content != null) ...[
+                          const SizedBox(height: PC.titleToBody),
+                          content!,
+                        ],
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(height: PC.toButtons),
+                          for (var i = 0; i < actions.length; i++) ...[
+                            if (i > 0) const SizedBox(height: PC.buttonGap),
+                            actions[i],
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -477,7 +516,7 @@ class CardButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: outline ? null : DC.pure,
-            borderRadius: R.rButton,
+            borderRadius: R.rLg,
             border: outline
                 ? Border.all(color: PC.outline, width: SH.outlineW)
                 : null,

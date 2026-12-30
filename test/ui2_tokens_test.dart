@@ -347,6 +347,8 @@ const _notComponents = {
   'StravaScreen',
   'StravaActivitiesScreen',
   'HealthStoreSettings',
+  'HcDataSourceView',
+  'HcDataSourceScreen',
   // Full-screen routes with their own Scaffolds/lifecycles.
   'RouteEditorScreen',
   'McpScreen',

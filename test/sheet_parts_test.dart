@@ -74,7 +74,7 @@ void main() {
     expect(got, 'f');
   });
 
-  testWidgets('a confirm is a sheet: Cancel outlined beside a red action',
+  testWidgets('a confirm is a centred card: white action over outlined Cancel',
       (t) async {
     bool? got;
     await _show(
@@ -86,10 +86,15 @@ void main() {
             keep: 'Cancel'),
         'confirm');
     expect(find.byType(Dialog), findsNothing);
-    expect(find.text('Delete everything?'), findsOneWidget);
+    expect(find.byType(CardDialog), findsOneWidget);
+    expect(find.text('DELETE EVERYTHING?'), findsOneWidget);
     expect(find.text('CANCEL'), findsOneWidget);
     final go = t.widget<Text>(find.text('DELETE'));
-    expect(go.style!.color, C.danger);
+    expect(go.style!.color, DC.scrim);
+    expect(
+      t.getTopLeft(find.text('DELETE')).dy,
+      lessThan(t.getTopLeft(find.text('CANCEL')).dy),
+    );
     await t.tap(find.text('DELETE'));
     await t.pumpAndSettle();
     expect(got, isTrue);

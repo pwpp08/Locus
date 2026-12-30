@@ -44,6 +44,7 @@ import 'profile.dart';
 import 'settings.dart';
 import 'app_blocker_settings.dart' show AppBlockerSettings;
 import '../../blocker/app_blocker.dart' show AppBlocker;
+import 'hc_data_source.dart' show HcDataSourceScreen;
 import 'whoop_import_screen.dart';
 import 'mcp_screen.dart' show McpScreen;
 import 'storage_screen.dart' show StorageScreen;
@@ -765,18 +766,20 @@ class HealthStoreSettings extends StatelessWidget {
     final app = c.watch<AppState>();
     final l = AppLocalizations.of(c);
     final store = app.healthStoreName;
-    return settingsPage(c, store, [
-      settingsGroup(c, '', [
-        SetRow(LucideIcons.heartPulse, C.dialStrain,
-            l?.settingsWriteToHealthStoreRowTitle(store) ?? 'Write to $store',
-            sub: healthSyncSub(c, app.healthSyncEnabled, app.healthState, store),
-            switchValue: app.healthSyncEnabled,
-            onTap: () => toggleHealthSync(app)),
-        SetRow(LucideIcons.download, C.dialStrain, 'Import your history',
-            sub: 'Workouts, sleep, steps and heart rate from $store',
-            onTap: () => goto(c, const ImportHubScreen())),
-      ]),
-    ]);
+    return HcDataSourceScreen(
+      footer: [
+        settingsGroup(c, '', [
+          SetRow(LucideIcons.heartPulse, C.dialStrain,
+              l?.settingsWriteToHealthStoreRowTitle(store) ?? 'Write to $store',
+              sub: healthSyncSub(c, app.healthSyncEnabled, app.healthState, store),
+              switchValue: app.healthSyncEnabled,
+              onTap: () => toggleHealthSync(app)),
+          SetRow(LucideIcons.download, C.dialStrain, 'Import your history',
+              sub: 'Workouts, sleep, steps and heart rate from $store',
+              onTap: () => goto(c, const ImportHubScreen())),
+        ]),
+      ],
+    );
   }
 }
 

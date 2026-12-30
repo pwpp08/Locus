@@ -126,8 +126,12 @@ class AppShell extends StatefulWidget {
   /// (which domains conventionally use to scroll to top) and a return via Back.
   final void Function(ShellDomain domain)? onSelect;
 
-  /// The Action (+) button. Null hides it.
+  /// The Action (+) button. Null hides it (unless [onActionAt] is given).
   final void Function(BuildContext context)? onAction;
+
+  /// The Action (+) button with its global rectangle, for anchored menus.
+  /// Takes precedence over [onAction] when both are supplied.
+  final void Function(BuildContext context, Rect anchor)? onActionAt;
 
   /// The floating coach button. Null hides it; so does the user, in
   /// [AiButtonPrefs], which also sets its size, spot and strength.
@@ -148,6 +152,7 @@ class AppShell extends StatefulWidget {
     this.initial = ShellDomain.today,
     this.onSelect,
     this.onAction,
+    this.onActionAt,
     this.onAi,
     this.onAiHold,
     this.banner,
@@ -286,6 +291,9 @@ class _AppShellState extends State<AppShell> {
                     onAction: widget.onAction == null
                         ? null
                         : () => widget.onAction!(c),
+                    onActionAt: widget.onActionAt == null
+                        ? null
+                        : (at) => widget.onActionAt!(c, at),
                   ),
                 ],
               ),
@@ -355,13 +363,15 @@ class _TabBar extends StatelessWidget {
   final ShellDomain current;
   final ValueChanged<ShellDomain> onTap;
   final VoidCallback? onAction, onLongPress;
+  final ValueChanged<Rect>? onActionAt;
 
   const _TabBar(
       {required this.tabs,
       required this.current,
       required this.onTap,
       this.onLongPress,
-      this.onAction});
+      this.onAction,
+      this.onActionAt});
 
   @override
   Widget build(BuildContext c) {
@@ -376,20 +386,31 @@ class _TabBar extends StatelessWidget {
         );
     // The (+) sits in the middle of whatever is left.
     final plusAt = (tabs.length + 1) ~/ 2;
-    final plus = onAction == null
+    final plus = (onAction == null && onActionAt == null)
         ? null
         : Expanded(
             child: Center(
-              child: Pressable(
-                onTap: onAction,
-                onLongPress: onLongPress,
-                semanticLabel: l?.workoutStartWorkoutFix ?? 'Actions',
-                child: Container(
-                  width: S.x10,
-                  height: S.x10,
-                  decoration:
-                      BoxDecoration(color: p.card2, shape: BoxShape.circle),
-                  child: Icon(LucideIcons.plus, size: I.lg, color: p.ink),
+              child: Builder(
+                builder: (b) => Pressable(
+                  onTap: () {
+                    if (onActionAt != null) {
+                      final box = b.findRenderObject() as RenderBox?;
+                      if (box != null) {
+                        onActionAt!(box.localToGlobal(Offset.zero) & box.size);
+                        return;
+                      }
+                    }
+                    onAction?.call();
+                  },
+                  onLongPress: onLongPress,
+                  semanticLabel: l?.workoutStartWorkoutFix ?? 'Actions',
+                  child: Container(
+                    width: S.x10,
+                    height: S.x10,
+                    decoration:
+                        BoxDecoration(color: p.card2, shape: BoxShape.circle),
+                    child: Icon(LucideIcons.plus, size: I.lg, color: p.ink),
+                  ),
                 ),
               ),
             ),

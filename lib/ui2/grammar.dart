@@ -4416,28 +4416,21 @@ class AppSheet extends StatelessWidget {
 /// Which button closed an [AppDialog].
 enum DialogChoice { primary, secondary, destructive }
 
-/// Opens [builder] as a popup in the one sheet style (the ground, handle and
-/// corners come from the [SheetFrame] the builder returns, usually an
-/// [AppDialog]) and hands back what it pops. Replaces `showDialog`.
+/// Opens [builder] as a centred popup card over the near-black scrim (the
+/// Discard workout style in `sheet_parts.dart`) and hands back what it pops.
+/// Replaces `showDialog`.
 Future<T?> showAppDialog<T>(BuildContext context,
         {required WidgetBuilder builder, bool dismissible = true}) =>
-    showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: dismissible,
-      enableDrag: dismissible,
-      useSafeArea: true,
-      backgroundColor: const Color(0x00000000),
-      sheetAnimationStyle: sheetMotion(context),
+    showCardDialog<T>(
+      context,
+      dismissible: dismissible,
       builder: builder,
     );
 
-/// The popup: a title, a grey body line, [content] (any widget) and the
-/// buttons, on the shared sheet ground. Name the buttons — [primary],
-/// [destructive] and [secondary] — or hand [actions] over for a popup whose
-/// buttons are its own. Cancel ([secondary], outlined) sits beside the one
-/// action ([primary], or [destructive] with a red label) as equal halves; a
-/// popup with just one button gets it full width; more than two stack.
+/// The popup: centred spaced-caps [title], centred grey [body], optional
+/// [content], and stacked full-width [CardButton]s (primary/destructive in
+/// solid white with dark caps on top, [secondary] outlined below) on the
+/// slate gradient card from `sheet_parts.dart`.
 /// [AppDialog.show] covers the common confirm and returns which button was
 /// pressed, or null when dismissed. Replaces `AlertDialog`.
 class AppDialog extends StatelessWidget {
@@ -4484,40 +4477,22 @@ class AppDialog extends StatelessWidget {
     void pick(DialogChoice d) =>
         onChoice != null ? onChoice!(d) : Navigator.of(c).pop(d);
     final go = [
-      if (primary != null) (primary!, DialogChoice.primary, false),
-      if (destructive != null) (destructive!, DialogChoice.destructive, true),
+      if (primary != null) (primary!, DialogChoice.primary),
+      if (destructive != null) (destructive!, DialogChoice.destructive),
     ];
-    final paired = go.length == 1 && actions.isEmpty;
-    final stacked = [
-      if (!paired) ...[
-        for (final g in go)
-          SheetButton(g.$1, destructive: g.$3, onTap: () => pick(g.$2)),
-        if (secondary != null)
-          SheetButton(secondary!,
-              outline: true, onTap: () => pick(DialogChoice.secondary)),
-      ],
+    final stacked = <Widget>[
+      for (final g in go) CardButton(g.$1, onTap: () => pick(g.$2)),
+      if (secondary != null)
+        CardButton(secondary!,
+            outline: true, onTap: () => pick(DialogChoice.secondary)),
       ...actions,
     ];
-    return SheetFrame(children: [
-      SheetHeading(title, body: body),
-      if (content != null) ...[
-        const SizedBox(height: S.x4),
-        content!,
-      ],
-      if (paired || stacked.isNotEmpty) const SizedBox(height: SH.toButtons),
-      if (paired)
-        SheetActions(
-          cancel: secondary,
-          go: go.first.$1,
-          destructive: go.first.$3,
-          onCancel: () => pick(DialogChoice.secondary),
-          onGo: () => pick(go.first.$2),
-        ),
-      for (var i = 0; i < stacked.length; i++) ...[
-        if (i > 0) const SizedBox(height: S.x3),
-        stacked[i],
-      ],
-    ]);
+    return CardDialog(
+      title: title,
+      body: body,
+      content: content,
+      actions: stacked,
+    );
   }
 }
 

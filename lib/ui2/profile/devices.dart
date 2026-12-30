@@ -105,6 +105,8 @@ import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart' show backToRoot, settingsGround;
 import 'data_sources.dart' show DataSourcesScreen;
+import '../../health/hc_wearable.dart' show kHealthConnectFamily;
+import 'hc_data_source.dart' show HcDataSourceScreen;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
 
 /// The band-fault info strip. When the fault is a WHOOP firmware lock
@@ -2173,6 +2175,25 @@ class _DeviceDetailState extends State<DeviceDetail> {
   @override
   Widget build(BuildContext c) {
     final s = widget.s;
+    final id = s.deviceId;
+    if (s.family == kHealthConnectFamily || (id?.startsWith('hc:') ?? false)) {
+      final l = AppLocalizations.of(c);
+      return HcDataSourceScreen(
+        packageId: id != null && id.startsWith('hc:') ? id.substring(3) : null,
+        deviceName: s.displayName(c),
+        footer: [
+          if (id != null)
+            settingsGroup(c, '', [
+              SetRow(
+                LucideIcons.trash2,
+                C.danger,
+                l?.devicesForgetIt ?? 'Forget device',
+                onTap: () => _confirmForgetSensor(c, s),
+              ),
+            ]),
+        ],
+      );
+    }
     final app = s.isBand ? c.watch<AppState>() : null;
     return DeviceDetailView(
       s,

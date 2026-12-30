@@ -4653,13 +4653,13 @@ class PC {
   static const cardW = 314.0;
   static const cardA = Color(0xFF29363D);
   static const cardB = Color(0xFF1B2428);
-  static const cardRadius = 10.0;
+  static const cardRadius = 14.0;
   static const cardPadX = 20.0;
   static const cardPadTop = 26.0;
-  static const cardPadFoot = 14.0;
+  static const cardPadFoot = 20.0;
   static const titleToBody = 16.0;
   static const toButtons = 20.0;
-  static const buttonH = 41.0;
+  static const buttonH = 44.0;
   static const buttonGap = 10.0;
   static const scrim = Color(0xD9000000);
   static const outline = Color(0xFF4A5357);
@@ -4679,6 +4679,30 @@ class PC {
   static const button = TextStyle(
       fontFamily: _f, fontFamilyFallback: _fb, fontSize: 11, height: 1.2,
       fontWeight: FontWeight.w800, letterSpacing: 1.4);
+}
+
+/// ── HEALTH CONNECT DATA SOURCE ── measured off the Data Source screenshots.
+class HC {
+  HC._();
+  static const page = Color(0xFF0E1214);
+  static const card = Color(0xFF1F2224);
+  static const cardRim = Color(0x14FFFFFF);
+  static const divider = Color(0x14FFFFFF);
+  static const cardRadius = 18.0;
+  static const iconBox = 48.0;
+  static const iconRadius = 12.0;
+  static const barH = 6.0;
+  static const barTrack = Color(0xFF2D3236);
+  static const syncingFill = Color(0xFF9EA2A5);
+  static const syncingInk = Color(0xFF3E4246);
+  static const allowed = Color(0xFF22C55E);
+  static const buttonH = 48.0;
+  static const buttonRadius = 10.0;
+  static const rowH = 54.0;
+  static const logoBlue = Color(0xFF1A73E8);
+  static const logoTeal = Color(0xFF00ACC1);
+  static const logoDark = Color(0xFF0D47A1);
+  static const logoRed = Color(0xFFFF3B5C);
 }
 
 /// ── HEART SCREENER (ECG) ── the hub, the report, the capture and the Health
