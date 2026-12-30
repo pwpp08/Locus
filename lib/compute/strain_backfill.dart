@@ -281,5 +281,7 @@ Map<String, dynamic>? _decode(Object? json) {
 }
 
 /// Shift a 'YYYY-MM-DD' label by [days] calendar days.
-String _shiftDays(String day, int days) =>
-    dayLabelOf(DateTime.parse(day).add(Duration(days: days)));
+String _shiftDays(String day, int days) {
+  final d = DateTime.parse(day);
+  return dayLabelOf(DateTime(d.year, d.month, d.day + days));
+}

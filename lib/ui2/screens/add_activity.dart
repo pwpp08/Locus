@@ -1157,7 +1157,9 @@ class _ActivityChooserState extends State<ActivityChooser> {
                                     'logged as ${a.name} keep their name.',
                                 remove: 'Remove',
                               );
-                              if (ok) setState(() => removeCustomActivity(a.typeKey));
+                              if (ok && mounted) {
+                                setState(() => removeCustomActivity(a.typeKey));
+                              }
                             },
                     );
                   },

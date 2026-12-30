@@ -2012,7 +2012,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         // kilometre was drawn against. `KmSplit.km` was on the record the
         // whole time and read by nothing.
         final paces = <double?>[
-          for (final s in r.splits) s.km <= 0 ? null : s.sec / s.km,
+          for (final s in r.splits)
+            s.km <= 0 || s.sec <= 0 ? null : s.sec / s.km,
         ];
         final measured = [for (final v in paces) ?v];
         final fastest = measured.isEmpty
@@ -2066,7 +2067,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                             style: F.cap.copyWith(
                                 color: p.ink, fontWeight: FontWeight.w600))),
                     Expanded(
-                        child: fastest == null || paces[i] == null
+                        child: fastest == null ||
+                                fastest <= 0 ||
+                                paces[i] == null ||
+                                paces[i]! <= 0
                             ? const SizedBox()
                             : PaceBar(fastest / paces[i]!, C.optimal)),
                     SizedBox(
@@ -2192,7 +2196,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 icon: LucideIcons.waves),
           ];
         }
-        final fastest = r.lapSecs.reduce((x, y) => x < y ? x : y);
+        final validLaps = [
+          for (final t in r.lapSecs)
+            if (t > 0) t,
+        ];
+        final fastest = validLaps.isEmpty
+            ? 0
+            : validLaps.reduce((x, y) => x < y ? x : y);
         return [
           Surface(
             pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
@@ -2230,7 +2240,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                 color: p.ink, fontWeight: FontWeight.w600))),
                     Expanded(
                         child: PaceBar(
-                            r.lapSecs[i] <= 0 ? 1 : fastest / r.lapSecs[i],
+                            r.lapSecs[i] <= 0 || fastest <= 0
+                                ? 0
+                                : fastest / r.lapSecs[i],
                             C.dialStrain)),
                   ]),
                 ),

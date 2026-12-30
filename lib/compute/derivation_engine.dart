@@ -10602,7 +10602,7 @@ class DerivationEngine {
     // sample after it a moment the band only started recording again: its HR
     // is not the exercise peak and the drop from it is not a recovery.
     // hrRecovery's own 30 s gap tolerance, measured from the bout end.
-    if (s.tsSec[endIdx] - endSec > 30) return none;
+    if ((s.tsSec[endIdx] - endSec).abs() > 30) return none;
     // SLICE BY TIME, not by array position. The substrate is one row per
     // DECODED RECORD, not a dense 1 Hz grid, so `endIdx ± 30/75` used to cut a
     // window whose real duration depended on how gappy the tail was: on a sparse

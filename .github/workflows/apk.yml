@@ -102,6 +102,11 @@ jobs:
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signing with the debug key, so this APK cannot be installed over a previous build."
           fi
 
+      # No Firebase secrets in apk.yml — match build.yml/ios.yml by swapping in
+      # the no-op FLOSS bridge so rolling CI APKs compile without Firebase.
+      - name: Swap in the no-op Firebase bridge
+        run: cp docs/fdroid/firebase_bridge.floss.dart lib/telemetry/firebase_bridge.dart
+
       - run: flutter pub get
 
       - name: Build release APK

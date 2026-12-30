@@ -11525,6 +11525,7 @@ class LocalDb {
     final rows = await db.rawQuery(
       'SELECT value FROM metric_series '
       'WHERE key = ? AND value IS NOT NULL '
+      '${_validSql(key)}'
       '${before != null ? 'AND date < ? ' : ''}'
       '${measuredOnly ? 'AND date NOT IN ($_importedDatesSql) ' : ''}'
       'ORDER BY date DESC LIMIT ?',

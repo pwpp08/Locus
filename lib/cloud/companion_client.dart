@@ -23,10 +23,21 @@ class CompanionClient {
   static String? overrideUrl;
 
   /// Effective base: runtime override → build-time `COMPANION_URL` → '' (off).
+  /// Non-loopback URLs must use HTTPS so health data cannot be sent in cleartext.
   static String get effectiveBase {
     final o = overrideUrl?.trim();
-    if (o != null && o.isNotEmpty) return _normalize(o);
-    return _normalize(_buildCompanionUrl);
+    final raw = (o != null && o.isNotEmpty) ? o : _buildCompanionUrl.trim();
+    if (raw.isEmpty) return '';
+    final normalized = _normalize(raw);
+    final uri = Uri.tryParse(normalized);
+    if (uri == null || uri.host.isEmpty) return '';
+    final isLoopback = uri.host == 'localhost' ||
+        uri.host == '127.0.0.1' ||
+        uri.host == '::1';
+    if (uri.scheme != 'https' && !(uri.scheme == 'http' && isLoopback)) {
+      return '';
+    }
+    return normalized;
   }
 
   static String _normalize(String u) =>

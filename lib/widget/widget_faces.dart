@@ -520,7 +520,9 @@ class WidgetFaces {
     for (final f in WidgetFace.values) {
       final bytes = await png(f, d);
       if (bytes == null) continue;
-      await File('${dir.path}/${f.file}').writeAsBytes(bytes, flush: true);
+      final tmp = File('${dir.path}/${f.file}.tmp');
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename('${dir.path}/${f.file}');
     }
   }
 

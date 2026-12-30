@@ -182,14 +182,22 @@ class WidgetService {
   /// it. Read on every refresh: the push above skips an unchanged snapshot,
   /// but the day's stress keeps moving.
   static ({int low, int medium, int high})? _stress;
-  static Future<void> _refreshStress(LocalRepository repo) async {
-    try {
-      final today = todayLabel();
-      _stress = (await StressSource(repo).minutesByDay([today]))[today];
-      await _writeFaces();
-      await HomeWidget.updateWidget(
-          iOSName: 'StressWidget', androidName: 'StressWidgetProvider');
-    } catch (_) {}
+  static int _wipeGeneration = 0;
+  static Future<void> _refreshStress(LocalRepository repo) {
+    final gen = _wipeGeneration;
+    final next = _pushChain.then((_) async {
+      if (gen != _wipeGeneration) return;
+      try {
+        final today = todayLabel();
+        _stress = (await StressSource(repo).minutesByDay([today]))[today];
+        if (gen != _wipeGeneration) return;
+        await _writeFaces();
+        await HomeWidget.updateWidget(
+            iOSName: 'StressWidget', androidName: 'StressWidgetProvider');
+      } catch (_) {}
+    });
+    _pushChain = next;
+    return next;
   }
 
   /// True when [t] is describing a day that is more than one calendar day
@@ -283,7 +291,11 @@ class WidgetService {
   /// Push the latest snapshot and trigger a widget reload. Best-effort; never
   /// throws into the caller. Sentinels: ints use -1 / strings use '' for "no data".
   static Future<void> push(TodayData t) {
-    final next = _pushChain.then((_) => _pushInternal(t));
+    final gen = _wipeGeneration;
+    final next = _pushChain.then((_) async {
+      if (gen != _wipeGeneration) return;
+      await _pushInternal(t);
+    });
     _pushChain = next;
     return next;
   }
@@ -488,11 +500,19 @@ class WidgetService {
   /// `has_data: false` is the one flag every native reader gates on, so it
   /// alone is sufficient — the rest is cleared so no stale value survives to be
   /// read by some future reader that forgets to check the flag.
-  static Future<void> clear() async {
+  static Future<void> clear() {
+    _wipeGeneration++;
+    final next = _pushChain.then((_) => _clearInternal());
+    _pushChain = next;
+    return next;
+  }
+
+  static Future<void> _clearInternal() async {
     try {
       await init();
       // The change gate must not swallow the first push after a wipe.
       _lastPushFingerprint = null;
+      _stress = null;
       await HomeWidget.saveWidgetData<bool>('has_data', false);
       for (final k in const [
         'readiness',

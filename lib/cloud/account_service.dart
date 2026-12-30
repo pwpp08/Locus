@@ -131,17 +131,17 @@ class AccountService extends ChangeNotifier {
             ? BackendClient.effectiveBase
             : 'https://cloud.openstrap.org');
 
-    // Create / Authenticate account session
-    final token = base64Encode(utf8.encode('$cleanEmail:$passwordOrToken'));
+    // Do NOT store reversible plaintext credentials (`email:password`) in
+    // SharedPreferences. Real server auth must exchange credentials for an
+    // opaque session token stored in secure storage.
     final userId = 'usr_${cleanEmail.hashCode.abs()}';
 
     _current = AccountProfile(
       email: cleanEmail,
       authProvider: 'email',
-      token: token,
+      token: null,
       userId: userId,
       serverUrl: server,
-      lastSyncTime: DateTime.now(),
       autoSync: true,
     );
 
@@ -191,8 +191,10 @@ class AccountService extends ChangeNotifier {
         userId: _current!.userId,
       );
 
-      _current = _current!.copyWith(lastSyncTime: DateTime.now());
-      await _persist();
+      if (ok && _current != null) {
+        _current = _current!.copyWith(lastSyncTime: DateTime.now());
+        await _persist();
+      }
       return ok;
     } catch (e) {
       debugPrint('[account] cloud sync error: $e');

@@ -1475,9 +1475,9 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
                       inBedSec == 0
                   ? null
                   : 100.0 * wakeSec / inBedSec,
-              'nrem_pct': tstSec == null || tstSec == 0
+              'nrem_pct': nremSec == null || tstSec == null || tstSec == 0
                   ? null
-                  : 100.0 * (nremSec ?? 0) / tstSec,
+                  : 100.0 * nremSec / tstSec,
               'rem_pct': remSec == null || tstSec == null || tstSec == 0
                   ? null
                   : 100.0 * remSec / tstSec,

@@ -489,7 +489,11 @@ class GarminAdapter extends BandAdapter {
         archived.add(frame);
         final gfdi = garminParseGfdiFrame(frame);
         if (gfdi != null) {
-          dispatch = dispatch.then((_) => ackAndDispatch(gfdi));
+          dispatch = dispatch
+              .then((_) => ackAndDispatch(gfdi))
+              .catchError((Object e) {
+            link.log('garmin: dispatch error: $e');
+          });
         }
       }
     }

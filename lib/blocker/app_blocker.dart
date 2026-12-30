@@ -79,12 +79,17 @@ BlockProgress blockProgress(
     switch (goal) {
       BlockGoal.steps =>
         BlockProgress(goal, steps ?? 0, stepGoal.toDouble()),
-      BlockGoal.strain => BlockProgress(
-          goal,
-          strain ?? 0,
-          whoopStrainTarget(recovery ?? kBlockFallbackRecovery)!.lo,
-          provisional: recovery == null,
-        ),
+      BlockGoal.strain => () {
+          final r = recovery != null && recovery.isFinite
+              ? recovery
+              : kBlockFallbackRecovery;
+          return BlockProgress(
+            goal,
+            strain != null && strain.isFinite ? strain : 0,
+            whoopStrainTarget(r)!.lo,
+            provisional: recovery == null || !recovery.isFinite,
+          );
+        }(),
     };
 
 class AppBlocker extends ChangeNotifier {

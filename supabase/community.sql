@@ -476,7 +476,8 @@ language sql stable security definer set search_path = public as $$
   join team_members m on m.user_id = a.user_id and m.team_id = t
   join teams tm on tm.id = t
   where tm.board_strain and a.day >= since and (until is null or a.day <= until)
-    and public.is_member(t);
+    and public.is_member(t)
+    and a.user_id not in (select blocked from blocks where blocker = auth.uid());
 $$;
 
 -- One person's days, as the viewer may see them (a team in common, or as a
@@ -519,7 +520,8 @@ returns table (day date, started_at timestamptz, kind text, strain real, calorie
 language sql stable security definer set search_path = public as $$
   select a.day, a.started_at, a.kind, a.strain, a.calories
   from activities a
-  where a.user_id = other and a.day >= since and public.can_see(other, 'activities');
+  where a.user_id = other and a.day >= since and public.can_see(other, 'activities')
+    and other not in (select blocked from blocks where blocker = auth.uid());
 $$;
 
 -- My place in each of my teams for one board over [since, until]: strain by
@@ -619,8 +621,15 @@ end $$;
 create or replace function public.accept_follow(requester uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if auth.uid() is null or requester = auth.uid() then return; end if;
+  if exists (select 1 from blocks
+              where (blocker = auth.uid() and blocked = requester)
+                 or (blocker = requester and blocked = auth.uid())) then
+    return;
+  end if;
   update follows set status = 'accepted'
-   where follower = requester and followee = auth.uid();
+   where follower = requester and followee = auth.uid() and status = 'pending';
+  if not found then return; end if;
   if (select mutual_follow from profiles where id = auth.uid()) then
     insert into follows (follower, followee, status)
     values (auth.uid(), requester, 'accepted')

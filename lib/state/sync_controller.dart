@@ -765,10 +765,15 @@ class SyncController {
       // to the restore path, same as the background cold-launch does.
       // Not after unpair/endSession dropped keep-alive mid-connect: that would
       // re-arm a pending connect for a session nobody wants.
-      if (_keepAlive && background && !engine.isConnected) {
-        await _armRecovery();
+      try {
+        if (_keepAlive && background && !engine.isConnected) {
+          await _armRecovery();
+        }
+      } catch (e) {
+        _log('[OWNERSHIP] _armRecovery failed: $e');
+      } finally {
+        _setBusy(false);
       }
-      _setBusy(false);
     }
   }
 
@@ -827,12 +832,16 @@ class SyncController {
         if (osPending) {
           connected = await engine.waitForOsAutoConnect(
             paired!.remoteId,
-            keepWaiting: () => _keepAlive && !engine.isConnected,
+            keepWaiting: () =>
+                _keepAlive &&
+                !engine.isConnected &&
+                generation == _reconnectGeneration,
           );
-          if (connected && _keepAlive) {
+          if (connected && _keepAlive && generation == _reconnectGeneration) {
             // Mark band ownership before the actual GATT setup so a headless
             // wake can't fight this reconnect for the peripheral.
             await _ensureForegroundLease();
+            if (!_keepAlive || generation != _reconnectGeneration) break;
             connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
           } else {
@@ -840,12 +849,13 @@ class SyncController {
           }
         } else {
           await Future.delayed(engine.reconnectDelay(attempt));
-          if (!_keepAlive) break;
+          if (!_keepAlive || generation != _reconnectGeneration) break;
           await _ensureForegroundLease();
+          if (!_keepAlive || generation != _reconnectGeneration) break;
           connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
         }
-        if (connected) {
+        if (connected && generation == _reconnectGeneration) {
           // Reclaim the band from the iOS restore central so it stops competing.
           if (Platform.isIOS) {
             IosBleRestore.foregroundActive = true;

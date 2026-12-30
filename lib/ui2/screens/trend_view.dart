@@ -5650,7 +5650,7 @@ class _LabFormState extends State<_LabForm> {
             first: DateTime(2000),
             last: DateTime.now(),
           );
-          if (d != null) setState(() => _day = dayLabelOf(d));
+          if (d != null && mounted) setState(() => _day = dayLabelOf(d));
         }),
         const SizedBox(height: S.x5),
         BigButton(

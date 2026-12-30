@@ -105,6 +105,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
       remove: 'Sure',
       keep: 'Cancel',
     );
+    if (!mounted) return;
     if (sure) {
       await f.commit();
     } else {

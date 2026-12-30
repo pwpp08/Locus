@@ -966,7 +966,18 @@ class WorkoutController {
   /// [endAt] moves the end back to when the user actually stopped — the
   /// answer to "you stopped moving at 15:58, end it there?". Only an instant
   /// inside the session is honoured.
+  bool _stopping = false;
   Future<void> stopWorkout({DateTime? endAt}) async {
+    if (activeWorkout == null || _stopping) return;
+    _stopping = true;
+    try {
+      await _stopWorkoutImpl(endAt: endAt);
+    } finally {
+      _stopping = false;
+    }
+  }
+
+  Future<void> _stopWorkoutImpl({DateTime? endAt}) async {
     if (activeWorkout == null) return;
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.

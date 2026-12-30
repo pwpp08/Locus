@@ -99,7 +99,10 @@ extension BleEngineTransport on BleEngine {
     });
     try {
       await FlutterBluePlus.startScan(withServices: wanted, timeout: timeout);
-      await FlutterBluePlus.isScanning.where((on) => on == false).first;
+      await FlutterBluePlus.isScanning
+          .where((on) => on == false)
+          .first
+          .timeout(timeout + const Duration(seconds: 5), onTimeout: () => false);
     } catch (e) {
       // Android reports a missing runtime permission by throwing here rather
       // than through the adapter state, so the pre-check above cannot catch it.

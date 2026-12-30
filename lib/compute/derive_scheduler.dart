@@ -247,48 +247,66 @@ class DeriveScheduler {
     onChanged();
   }
 
+  bool _draining = false;
+  bool _refreshDirty = false;
+
   Future<void> _drain() async {
-    if (_running || _offloadActive || _background || _workoutHeld) return;
+    if (_disposed || _draining || _running || _offloadActive || _background || _workoutHeld) {
+      return;
+    }
+    _draining = true;
     _timer?.cancel();
     _timer = null;
-    final job = await LocalDb.takeNextComputeJob();
-    if (job == null) {
-      await _refreshSnapshot();
-      return;
-    }
-    final id = job['id']?.toString();
-    // RE-CHECK THE GATES AFTER ACQUISITION. The checks above happened before a
-    // DB round-trip, and a workout can start (or an offload/background flip can
-    // land) inside it — at which point running the pass is exactly what the
-    // gate exists to prevent. The job is already marked `running` by
-    // takeNextComputeJob, so hand it back rather than leaving it claimed.
-    if (_offloadActive || _background || _workoutHeld) {
-      if (id != null && id.isNotEmpty) {
-        await LocalDb.requeueComputeJob(id);
-      }
-      await _refreshSnapshot();
-      return;
-    }
-    final kind = _parseKind(job['type']?.toString());
-    _running = true;
-    _runningKind = kind;
-    await _refreshSnapshot();
-    log('[derive-scheduler] running ${kind == DeriveJobKind.heavy ? "heavy" : "light"} pass');
     try {
-      await run(kind: kind);
-      if (id != null && id.isNotEmpty) {
-        await LocalDb.completeComputeJob(id);
+      final job = await LocalDb.takeNextComputeJob();
+      if (_disposed) return;
+      if (job == null) {
+        await _refreshSnapshot();
+        return;
       }
-    } catch (e) {
-      if (id != null && id.isNotEmpty) {
-        await LocalDb.failComputeJob(id, '$e');
+      final id = job['id']?.toString();
+      // RE-CHECK THE GATES AFTER ACQUISITION. The checks above happened before a
+      // DB round-trip, and a workout can start (or an offload/background flip can
+      // land) inside it — at which point running the pass is exactly what the
+      // gate exists to prevent. The job is already marked `running` by
+      // takeNextComputeJob, so hand it back rather than leaving it claimed.
+      if (_offloadActive || _background || _workoutHeld) {
+        if (id != null && id.isNotEmpty) {
+          await LocalDb.requeueComputeJob(id);
+        }
+        await _refreshSnapshot();
+        return;
       }
-      rethrow;
-    } finally {
-      _running = false;
+      final kind = _parseKind(job['type']?.toString());
+      _running = true;
+      _runningKind = kind;
+      await _refreshSnapshot();
+      if (_disposed) {
+        if (id != null && id.isNotEmpty) {
+          await LocalDb.requeueComputeJob(id);
+        }
+        return;
+      }
+      log('[derive-scheduler] running ${kind == DeriveJobKind.heavy ? "heavy" : "light"} pass');
+      try {
+        await run(kind: kind);
+        if (id != null && id.isNotEmpty) {
+          await LocalDb.completeComputeJob(id);
+        }
+      } catch (e) {
+        if (id != null && id.isNotEmpty) {
+          await LocalDb.failComputeJob(id, '$e');
+        }
+        log('[derive-scheduler] ${kind == DeriveJobKind.heavy ? "heavy" : "light"} pass failed: $e');
+      } finally {
+        _running = false;
+      }
+      if (_disposed) return;
       await _refreshSnapshot();
       if (_pendingHeavy || _pendingLight) _arm();
-      onChanged();
+      if (!_disposed) onChanged();
+    } finally {
+      _draining = false;
     }
   }
 
@@ -303,21 +321,25 @@ class DeriveScheduler {
   }
 
   Future<void> _refreshSnapshot() async {
-    if (_refreshing) return;
+    if (_refreshing) {
+      _refreshDirty = true;
+      return;
+    }
     _refreshing = true;
     try {
-      final jobs = await LocalDb.computeJobs(state: 'queued', limit: 50);
-      _pendingLight = jobs.any(
-        (job) =>
-            job['type']?.toString() == 'derive_light',
-      );
-      _pendingHeavy = jobs.any(
-        (job) =>
-            job['type']?.toString() == 'derive_heavy',
-      );
+      do {
+        _refreshDirty = false;
+        final jobs = await LocalDb.computeJobs(state: 'queued', limit: 50);
+        _pendingLight = jobs.any(
+          (job) => job['type']?.toString() == 'derive_light',
+        );
+        _pendingHeavy = jobs.any(
+          (job) => job['type']?.toString() == 'derive_heavy',
+        );
+      } while (_refreshDirty && !_disposed);
     } finally {
       _refreshing = false;
-      onChanged();
+      if (!_disposed) onChanged();
     }
   }
 }

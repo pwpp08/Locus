@@ -519,7 +519,10 @@ class HrsLink {
         timeout: timeout,
       );
       // The scan's own timeout is what stops it; this waits that out.
-      await FlutterBluePlus.isScanning.where((on) => on == false).first;
+      await FlutterBluePlus.isScanning
+          .where((on) => on == false)
+          .first
+          .timeout(timeout + const Duration(seconds: 5), onTimeout: () => false);
     } catch (e) {
       // Android reports a missing runtime permission by throwing HERE rather
       // than through the adapter state, so the pre-check above cannot see it.

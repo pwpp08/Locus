@@ -157,8 +157,9 @@ SleepStress? sleepStress(
   if (n == null) return null;
   // The Stress Monitor's scorer takes a day of 1440 minutes; a night is
   // shorter, so it sits at the start of one.
-  List<double?> pad(List<double?> xs) =>
-      [...xs, ...List<double?>.filled(StressDayInput.minutes - xs.length, null)];
+  List<double?> pad(List<double?> xs) => xs.length >= StressDayInput.minutes
+      ? xs.sublist(0, StressDayInput.minutes)
+      : [...xs, ...List<double?>.filled(StressDayInput.minutes - xs.length, null)];
   final scores = stressScores(
       StressDayInput(
         day: 'night',

@@ -205,7 +205,7 @@ class _LogWorkoutState extends State<LogWorkout> {
 
   Future<void> _pickActivity() async {
     final picked = (await chooseActivity(context, sleep: false))?.activity;
-    if (picked != null) setState(() => _activity = picked);
+    if (picked != null && mounted) setState(() => _activity = picked);
   }
 
   Future<void> _save() async {

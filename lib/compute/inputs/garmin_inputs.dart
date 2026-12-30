@@ -247,7 +247,7 @@ final Map<String, Cell> kGarminColumn = {
   // ponytail: off HR zones, not the watch's activity records; move to those
   // once its FIT activity fields are decoded and checked against a real watch.
   'movement': Cell(
-    estimated: (d, _) => d['zones'] is Map
+    estimated: (d, _) => d['zones'] is Map && (d['zones'] as Map).isNotEmpty
         ? (d['zones'] as Map).values.whereType<num>().fold<num>(0, (a, b) => a + b)
         : null,
     estimatedMethod: 'hr_1min_zone_minutes',

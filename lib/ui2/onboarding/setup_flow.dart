@@ -522,11 +522,12 @@ class _SetupFlowState extends State<SetupFlow> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _searching = false;
           _problem = 'Locus couldn’t search. Allow '
               '${_apple ? 'Bluetooth for Locus in Settings' : 'Nearby devices for Locus in Android settings'}, turn Bluetooth on, then try again.';
         });
       }
+    } finally {
+      if (mounted) setState(() => _searching = false);
     }
   }
 

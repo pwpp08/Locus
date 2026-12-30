@@ -303,7 +303,7 @@ double? whoopSleepPerformance({
   if (tstMin == null || needMin == null || efficiencyPct == null) return null;
   if (tstMin <= 0 || needMin <= 0) return null;
   final hvn = math.min(100.0, tstMin / needMin * 100);
-  final eff = efficiencyPct <= 1 ? efficiencyPct * 100 : efficiencyPct;
+  final eff = efficiencyPct.clamp(0.0, 100.0).toDouble();
   final score = consistencyPct == null
       ? (0.272 * hvn + 0.368 * eff) * (0.967 / 0.640)
       : 0.272 * hvn + 0.327 * consistencyPct + 0.368 * eff;
