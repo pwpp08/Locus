@@ -61,9 +61,9 @@ class _EditTimeInBedSheetState extends State<EditTimeInBedSheet> {
   late DateTime _start = widget.start, _end = widget.end;
   late String _where = Prefs.getString(wearLocationKey(widget.day), '');
 
-  static const Duration _maxSleepSpan = Duration(hours: 18);
+  static const int _maxSleepMinutes = 18 * 60;
 
-  bool get _tooLong => _end.difference(_start) > _maxSleepSpan;
+  bool get _tooLong => _end.difference(_start).inMinutes > _maxSleepMinutes;
   bool get _valid => _end.isAfter(_start) && !_tooLong;
   bool get _changed => _start != widget.start || _end != widget.end;
 

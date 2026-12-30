@@ -45,6 +45,7 @@ import 'settings.dart';
 import 'app_blocker_settings.dart' show AppBlockerSettings;
 import '../../blocker/app_blocker.dart' show AppBlocker;
 import 'whoop_import_screen.dart';
+import 'mcp_screen.dart' show McpScreen;
 import 'storage_screen.dart' show StorageScreen;
 import 'devices.dart' show MyDevices;
 import '../onboarding/setup_flow.dart' show AccountLaterScreen;
@@ -740,6 +741,8 @@ class IntegrationsSettings extends StatelessWidget {
       storeName: store,
       healthStore: healthSigned ? const HealthStoreSettings() : null,
       more: [
+        MoreRow(LucideIcons.server, 'MCP Server',
+            onTap: () => goto(c, const McpScreen())),
         MoreRow(LucideIcons.upload, 'Import WHOOP data',
             onTap: () => goto(c, const WhoopImportScreen())),
         MoreRow(LucideIcons.workflow,

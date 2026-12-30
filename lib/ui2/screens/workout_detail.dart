@@ -25,6 +25,8 @@ import '../../state/clock_format.dart';
 import '../activity/catalogue.dart';
 import '../activity/exercise_image.dart';
 import '../activity/load_split.dart' show muscularShare;
+import '../activity/route_editor.dart'
+    show canActivityHaveRoute, openDistanceSheet, openRouteEditor;
 import '../activity/share.dart' show ShareSheet;
 import '../activity/summary.dart' show LoggedSet, StrengthLog;
 import '../activity/tiles.dart';
@@ -97,6 +99,11 @@ class WorkoutDetail {
   final SportAverage avg;
   final WorkoutRoute? route;
 
+  /// Explicitly entered (or route-derived) distance in metres stored on
+  /// `sessions.distance_m`. Used when no GPS route exists so manual distance
+  /// stays honest (no fake GPS path or splits).
+  final double? manualDistanceMeters;
+
   /// Seconds under zone 1's floor, or null when the band's seconds are gone
   /// and only the five zones' minutes were banked.
   final int? zone0Sec;
@@ -125,6 +132,7 @@ class WorkoutDetail {
     this.zoneRuns = const [[], [], [], [], []],
     this.avg = const SportAverage(),
     this.route,
+    this.manualDistanceMeters,
     this.zone0Sec,
     this.strength = StrengthLog.empty,
     this.strengthPr = const [],
@@ -343,6 +351,14 @@ class WorkoutDetail {
       }
     } catch (_) {}
 
+    double? manualDistanceMeters = (s['distance_m'] as num?)?.toDouble();
+    try {
+      if (id.isNotEmpty) {
+        final row = await LocalDb.session(id);
+        manualDistanceMeters = (row?['distance_m'] as num?)?.toDouble();
+      }
+    } catch (_) {}
+
     // The sets of a strength session, and the ones that beat what the same
     // exercise had done before it started.
     var strength = StrengthLog.empty;
@@ -425,6 +441,7 @@ class WorkoutDetail {
       zoneRuns: runs,
       avg: avg,
       route: route,
+      manualDistanceMeters: manualDistanceMeters,
       zone0Sec: zone0Sec,
       strength: strength,
       strengthPr: strengthPr,
@@ -672,7 +689,18 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                               children: [
                                 if (d.route != null) ...[
                                   const SizedBox(height: S.x6),
-                                  _RouteCard(d: d, onShare: () => _share()),
+                                  _RouteCard(
+                                    d: d,
+                                    onShare: () => _share(),
+                                    onEdit: () => _editRoute(d),
+                                  ),
+                                ] else if (canActivityHaveRoute(d.activity)) ...[
+                                  const SizedBox(height: S.x6),
+                                  _DistanceRouteCard(
+                                    d: d,
+                                    onEditDistance: () => _editDistance(d),
+                                    onMarkRoute: () => _editRoute(d),
+                                  ),
                                 ],
                                 const SizedBox(height: S.x8),
                                 _keyStatsHead(p),
@@ -689,6 +717,40 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _editDistance(WorkoutDetail d) async {
+    if (d.id.isEmpty) return;
+    final imperial = unitsOf(context)?.isImperial ?? false;
+    final res = await openDistanceSheet(
+      context,
+      initialMeters: d.manualDistanceMeters,
+      imperial: imperial,
+    );
+    if (res == null || !res.saved) return;
+    await LocalDb.setSessionDistance(d.id, res.meters);
+    if (!mounted) return;
+    bumpInsights(context);
+    unawaited(_load());
+  }
+
+  Future<void> _editRoute(WorkoutDetail d) async {
+    if (d.id.isEmpty) return;
+    final imperial = unitsOf(context)?.isImperial ?? false;
+    final initial = d.route != null
+        ? [for (final pt in d.route!.points) (pt.lat, pt.lng)]
+        : const <(double, double)>[];
+    final saved = await openRouteEditor(
+      context,
+      sessionId: d.id,
+      startSec: d.start,
+      endSec: d.end,
+      imperial: imperial,
+      initialPoints: initial,
+    );
+    if (saved != true || !mounted) return;
+    bumpInsights(context);
+    unawaited(_load());
   }
 
   Future<void> _share() async {
@@ -2461,12 +2523,152 @@ class _TypicalBox extends CustomPainter {
   bool shouldRepaint(_TypicalBox o) => o.line != line;
 }
 
+// ── manual distance & add-route prompt ─────────────────────────────────────
+
+class _DistanceRouteCard extends StatelessWidget {
+  final WorkoutDetail d;
+  final VoidCallback onEditDistance;
+  final VoidCallback onMarkRoute;
+
+  const _DistanceRouteCard({
+    required this.d,
+    required this.onEditDistance,
+    required this.onMarkRoute,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final imperial = unitsOf(c)?.isImperial ?? false;
+    final meters = d.manualDistanceMeters;
+    final hasDist = meters != null && meters.isFinite && meters > 0;
+    final factor = imperial ? 1609.344 : 1000.0;
+    final unit = imperial ? 'mi' : 'km';
+    final dist = hasDist ? meters / factor : null;
+    final hours = d.durationSec / 3600;
+    final speed = (dist != null && hours > 0) ? dist / hours : null;
+
+    return Container(
+      padding: const EdgeInsets.all(S.x5),
+      decoration: BoxDecoration(color: p.card, borderRadius: R.rXl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                'DISTANCE & ROUTE',
+                style: F.body.copyWith(
+                  color: p.ink,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.6,
+                ),
+              ),
+              const Spacer(),
+              if (hasDist)
+                Pill('MANUAL', p.ink2, icon: LucideIcons.pencil),
+            ],
+          ),
+          const SizedBox(height: S.x4),
+          if (hasDist)
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            dist!.toStringAsFixed(2),
+                            style: F.num(F.n34).copyWith(
+                              color: p.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: S.x1),
+                          Text(unit, style: F.head.copyWith(color: p.ink)),
+                        ],
+                      ),
+                      Text('DISTANCE', style: F.over.copyWith(color: p.ink3)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            speed == null ? '—' : speed.toStringAsFixed(1),
+                            style: F.num(F.n34).copyWith(
+                              color: p.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: S.x1),
+                          Text(
+                            imperial ? 'mph' : 'kph',
+                            style: F.head.copyWith(color: p.ink),
+                          ),
+                        ],
+                      ),
+                      Text('AVG SPEED', style: F.over.copyWith(color: p.ink3)),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else
+            Text(
+              'No GPS route or distance recorded for this session.',
+              style: F.body.copyWith(color: p.ink2),
+            ),
+          const SizedBox(height: S.x5),
+          Row(
+            children: [
+              Expanded(
+                child: BigButton(
+                  hasDist ? 'Edit distance' : 'Add distance',
+                  icon: LucideIcons.ruler,
+                  color: C.dialStrain,
+                  soft: true,
+                  onTap: onEditDistance,
+                ),
+              ),
+              const SizedBox(width: S.x3),
+              Expanded(
+                child: BigButton(
+                  'Mark route',
+                  icon: LucideIcons.mapPin,
+                  color: C.dialStrain,
+                  onTap: onMarkRoute,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ── the route ──────────────────────────────────────────────────────────────
 
 class _RouteCard extends StatefulWidget {
   final WorkoutDetail d;
   final VoidCallback onShare;
-  const _RouteCard({required this.d, required this.onShare});
+  final VoidCallback onEdit;
+  const _RouteCard({
+    required this.d,
+    required this.onShare,
+    required this.onEdit,
+  });
 
   @override
   State<_RouteCard> createState() => _RouteCardState();
@@ -2644,22 +2846,45 @@ class _RouteCardState extends State<_RouteCard> {
                     Positioned(
                       right: S.x3,
                       top: S.x3,
-                      child: Pressable(
-                        onTap: widget.onShare,
-                        semanticLabel: 'Share',
-                        child: Container(
-                          width: S.x8 + S.x1,
-                          height: S.x8 + S.x1,
-                          decoration: BoxDecoration(
-                            color: C.char,
-                            borderRadius: R.rMd,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Pressable(
+                            onTap: widget.onEdit,
+                            semanticLabel: 'Edit route',
+                            child: Container(
+                              width: S.x8 + S.x1,
+                              height: S.x8 + S.x1,
+                              decoration: BoxDecoration(
+                                color: C.char,
+                                borderRadius: R.rMd,
+                              ),
+                              child: const Icon(
+                                LucideIcons.pencil,
+                                size: I.sm,
+                                color: C.white,
+                              ),
+                            ),
                           ),
-                          child: const Icon(
-                            LucideIcons.share2,
-                            size: I.sm,
-                            color: C.white,
+                          const SizedBox(width: S.x2),
+                          Pressable(
+                            onTap: widget.onShare,
+                            semanticLabel: 'Share',
+                            child: Container(
+                              width: S.x8 + S.x1,
+                              height: S.x8 + S.x1,
+                              decoration: BoxDecoration(
+                                color: C.char,
+                                borderRadius: R.rMd,
+                              ),
+                              child: const Icon(
+                                LucideIcons.share2,
+                                size: I.sm,
+                                color: C.white,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                     // Two small squares, each inside a full-size hit box.

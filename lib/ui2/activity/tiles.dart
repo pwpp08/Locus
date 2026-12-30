@@ -256,6 +256,16 @@ class RouteFrame {
     return Offset((p.x - left) * world, (p.y - top) * world);
   }
 
+  /// Inverse Web Mercator: converts a pixel offset in this frame to (lat, lng).
+  (double, double) unproject(Offset px) {
+    final x = (left + px.dx / world).clamp(0.0, 1.0);
+    final y = (top + px.dy / world).clamp(0.0, 1.0);
+    final lng = x * 360.0 - 180.0;
+    final n = math.pi - 2.0 * math.pi * y;
+    final lat = 180.0 / math.pi * math.atan(0.5 * (math.exp(n) - math.exp(-n)));
+    return (lat.clamp(-85.05112878, 85.05112878), lng.clamp(-180.0, 180.0));
+  }
+
   /// [r] of this picture, filling a picture of the same size.
   RouteFrame part(Rect r) => RouteFrame(
       left: left + r.left / world,
@@ -399,4 +409,18 @@ Future<RouteMosaic?> buildRouteMosaic(
     detail: (part) async =>
         mapTilesAllowed ? _draw(frame.part(part), bg, ink) : null,
   );
+}
+
+/// Renders the vector basemap for an arbitrary [RouteFrame]. Respects
+/// [mapTilesAllowed] and returns null when tiles cannot be fetched.
+Future<ui.Image?> fetchMapTilesForFrame(
+  RouteFrame frame, {
+  Color bg = C.startMap,
+  Color ink = C.mapInk,
+}) async {
+  if (!mapTilesAllowed) return null;
+  if (frame.width <= 0 || frame.height <= 0 || frame.tiles > _maxTiles) {
+    return null;
+  }
+  return _draw(frame, bg, ink);
 }

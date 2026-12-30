@@ -5225,6 +5225,7 @@ class LocalDb {
         trace_json TEXT,
         trace_samples INTEGER,
         rpe REAL,
+        distance_m REAL,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -5394,6 +5395,9 @@ class LocalDb {
     // A session nobody rated must read as UNRATED, not as a 7 somebody typed.
     // Skippable forever.
     await _addColumnIfMissing(db, 'sessions', 'rpe', 'REAL');
+    // Optional manually-entered or route-derived distance (metres). Nullable
+    // with no default so unrecorded sessions remain honest NULL.
+    await _addColumnIfMissing(db, 'sessions', 'distance_m', 'REAL');
     // Private session (v40): the user's "don't surface this one" flag. NOT NULL
     // DEFAULT 0 because every session that already exists was not marked
     // private — absence here is a real answer, not a missing measurement.
@@ -13265,6 +13269,68 @@ class LocalDb {
       );
     }
     await batch.commit(noResult: true);
+  }
+
+  /// Stores or clears a session's explicit distance in metres. Negative or
+  /// non-finite values are stored as null (never fabricated).
+  static Future<void> setSessionDistance(
+    String sessionId,
+    double? meters,
+  ) async {
+    final db = await instance;
+    final clean = (meters != null && meters.isFinite && meters > 0)
+        ? meters
+        : null;
+    await db.update(
+      'sessions',
+      {'distance_m': clean},
+      where: 'id = ?',
+      whereArgs: [sessionId],
+    );
+  }
+
+  /// Atomically replaces all `workout_route` points for [sessionId], clears
+  /// stale `workout_split` rows, and updates `sessions.distance_m` when
+  /// [distanceMeters] is provided.
+  static Future<void> replaceRoutePoints(
+    String sessionId,
+    List<Map<String, Object?>> rows, {
+    double? distanceMeters,
+    bool updateDistance = false,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'workout_route',
+        where: 'session_id = ?',
+        whereArgs: [sessionId],
+      );
+      await txn.delete(
+        'workout_split',
+        where: 'session_id = ?',
+        whereArgs: [sessionId],
+      );
+      for (final r in rows) {
+        await txn.insert(
+          'workout_route',
+          r,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      if (updateDistance) {
+        final clean = (distanceMeters != null &&
+                distanceMeters.isFinite &&
+                distanceMeters > 0)
+            ? distanceMeters
+            : null;
+        await txn.update(
+          'sessions',
+          {'distance_m': clean},
+          where: 'id = ?',
+          whereArgs: [sessionId],
+        );
+      }
+    });
   }
 
   /// All route rows for a session, ordered by seq.

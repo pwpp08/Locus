@@ -81,6 +81,7 @@ import 'alarm_schedule.dart';
 import 'alarm_manager.dart';
 import 'alarm_wake_answer.dart' show recordAlarmFired;
 import 'alarm_shake.dart';
+import 'alarm_wake_guard.dart';
 import 'clock_format.dart';
 import '../platform/phone_alarm.dart';
 import '../platform/device_actions.dart';
@@ -128,6 +129,7 @@ import '../health/phone_pedometer.dart';
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
+import '../mcp/mcp_server.dart' show McpServer;
 import '../data/models.dart';
 import '../notify/device_alerts.dart';
 import '../notify/notification_relay.dart';
@@ -1380,6 +1382,7 @@ class AppState extends ChangeNotifier {
       alarmManager.clearInMemory();
       _schedule = fillDefaultAlarmSchedule(const []);
       _alarmFiredAt = null;
+      _cancelAlarmRecheck();
 
       // 4 · the in-memory mirrors of what we just deleted. These are plain
       // fields, restored only by the profile load at launch, so leaving them
@@ -1860,6 +1863,7 @@ class AppState extends ChangeNotifier {
     _shakeWatchOpen?.cancel();
     _shakeWatchClose?.cancel();
     alarmManager.removeListener(_onAlarmManagerChanged);
+    _cancelAlarmRecheck();
     alarmManager.dispose();
     _breathingController.dispose();
     _workoutController.dispose();
@@ -3087,6 +3091,9 @@ class AppState extends ChangeNotifier {
     listenForAlarmActions();
     unawaited(_armAlarmHeadsUp());
     DeviceActions.ensureInitialized();
+    if (!_background) {
+      unawaited(McpServer.instance.initFromPrefs());
+    }
     DeviceActions.onPhoneShakeDismiss = () {
       _log('[alarm] phone shaken - dismissing alarm and stopping haptics');
       _endAlarmShakeWatch();
@@ -3104,7 +3111,10 @@ class AppState extends ChangeNotifier {
     };
     PhoneAlarm.listen(() async => onAlarmSoundStopped?.call());
     engine.onHapticsTerminated = (cause) {
-      if (cause == 'user_double_tap') unawaited(_phoneSoundAnswered());
+      if (cause == 'user_double_tap') {
+        unawaited(_phoneSoundAnswered());
+        _startAlarmRecheck();
+      }
       // The ring is over: the next alarm can go to the band now.
       if (_postRingRearm != null) _finishRing();
     };
@@ -3752,6 +3762,7 @@ class AppState extends ChangeNotifier {
     final mags = f.mags;
     if (mags.isEmpty) return;
     _feedAlarmShake(f, nowMs);
+    _feedAlarmRecheck(f);
     // `e` is this frame's 1 Hz-equivalent ENMO (mean |a| − 1 g), read below by
     // the stillness nudge and the posture check. Computed for EVERY frame:
     // those two are about wear and movement, not about steps, so neither gate
@@ -4945,6 +4956,7 @@ class AppState extends ChangeNotifier {
       _shakeRingsAtMs = ringsAt;
     }
     if (_shakeWatching) return;
+    _shakeDetector.setHardMode(alarmManager.hardDismiss);
     _shakeDetector.reset();
     _shakeWatching = true;
     _shakeInBuzz = false;
@@ -4971,7 +4983,9 @@ class AppState extends ChangeNotifier {
     _shakeWatching = false;
     _shakeRingsAtMs = null;
     _shakeInBuzz = false;
-    _liveStreamController.setAlarmShakeWindow(false);
+    if (!_recheckActive) {
+      _liveStreamController.setAlarmShakeWindow(false);
+    }
     final at = _shakeOpenedAt;
     if (at != null) {
       final rest = _shakeDetector.rest;
@@ -5003,6 +5017,7 @@ class AppState extends ChangeNotifier {
   /// then is turning over in bed, and acting on it silenced the alarm.
   void _feedAlarmShake(proto.ImuFrame f, int nowMs) {
     if (!_shakeWatching || _shakeStopping) return;
+    _shakeDetector.setHardMode(alarmManager.hardDismiss);
     _shakeFrames++;
     // Only past the first [kShakeBuzzGraceMs] of the buzz may a shake count:
     // the band's own vibration is strongest then (2026-12-06, 15:00: it read
@@ -5053,8 +5068,140 @@ class AppState extends ChangeNotifier {
       _log('[alarm] stopping the buzz failed: $e');
     } finally {
       _shakeStopping = false;
-      if (!_disposed) _endAlarmShakeWatch();
+      if (!_disposed) {
+        _startAlarmRecheck();
+        _endAlarmShakeWatch();
+      }
     }
+  }
+
+  // ── 5-minute post-alarm movement check ────────────────────────────────────
+  final AlarmMovementMonitor _movementMonitor = AlarmMovementMonitor();
+  Timer? _recheckTimer;
+  bool _recheckActive = false;
+  DateTime? _recheckDueAt;
+  int _recheckAttempt = 0;
+
+  bool get alarmRecheckActive => _recheckActive;
+  DateTime? get alarmRecheckDueAt => _recheckDueAt;
+  int get alarmRecheckAttempt => _recheckAttempt;
+  double get alarmRecheckProgress => _movementMonitor.progress;
+
+  void _startAlarmRecheck({bool resetAttempts = true}) {
+    if (_disposed || !alarmManager.recheckNoMovement) return;
+    if (_recheckActive && resetAttempts) return;
+    if (resetAttempts) _recheckAttempt = 0;
+    _recheckAttempt++;
+    if (_recheckAttempt > kAlarmMaxRechecks) {
+      _cancelAlarmRecheck();
+      return;
+    }
+    _recheckTimer?.cancel();
+    _recheckActive = true;
+    _recheckDueAt = DateTime.now().add(kAlarmRecheckDelay);
+    _movementMonitor.reset(initialSteps: phoneStepsEnabled ? phoneStepsToday : null);
+    _liveStreamController.setAlarmShakeWindow(true);
+    unawaited(engine.clearRadioFallbackAndReconcile().catchError((Object e) {
+      _log('[alarm] recheck radio clear failed: $e');
+    }));
+    _recheckTimer = Timer(kAlarmRecheckDelay, () {
+      unawaited(_evaluateAlarmRecheck());
+    });
+    _log('[alarm] wake movement check #$_recheckAttempt scheduled for $_recheckDueAt');
+    notifyListeners();
+  }
+
+  void _feedAlarmRecheck(proto.ImuFrame f) {
+    if (!_recheckActive) return;
+    _movementMonitor.addAccelMags(f.mags);
+    if (phoneStepsEnabled) {
+      _movementMonitor.updateSteps(phoneStepsToday);
+    }
+    if (_movementMonitor.hasProperMovement) {
+      final line = _movementMonitor.summary(revibrated: false);
+      _log('[alarm] proper wake movement confirmed — cancelling re-check ($line)');
+      unawaited(alarmManager.recordRecheckStatus(line));
+      _cancelAlarmRecheck();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _evaluateAlarmRecheck() async {
+    if (_disposed || !_recheckActive) return;
+    if (phoneStepsEnabled) {
+      _movementMonitor.updateSteps(phoneStepsToday);
+    }
+    if (_movementMonitor.hasProperMovement) {
+      final line = _movementMonitor.summary(revibrated: false);
+      unawaited(alarmManager.recordRecheckStatus(line));
+      _cancelAlarmRecheck();
+      notifyListeners();
+      return;
+    }
+    final line = _movementMonitor.summary(revibrated: true);
+    _log('[alarm] no proper movement after 5 min — re-vibrating ($line)');
+    unawaited(alarmManager.recordRecheckStatus(line));
+    unawaited(_revibrateForNoMovement());
+    if (_recheckAttempt < kAlarmMaxRechecks) {
+      _startAlarmRecheck(resetAttempts: false);
+    } else {
+      _cancelAlarmRecheck();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _revibrateForNoMovement() async {
+    if (isConnected) {
+      try {
+        await engine.runAlarm();
+      } catch (e) {
+        _log('[alarm] recheck runAlarm failed, falling back to buzzBeats: $e');
+        try {
+          await engine.buzzBeats(count: 6, long: true);
+        } catch (e2) {
+          _log('[alarm] recheck buzzBeats failed: $e2');
+        }
+      }
+    }
+    try {
+      await NotificationService.instance.showAlarmSoundNow(
+        title: 'Still no movement',
+        body: 'No wake-up movement detected in the last 5 minutes. Tap to open Locus and confirm you\'re awake.',
+        payload: 'alarm_dismiss',
+      );
+    } catch (e) {
+      _log('[alarm] recheck notification failed: $e');
+    }
+  }
+
+  void _cancelAlarmRecheck() {
+    _recheckTimer?.cancel();
+    _recheckTimer = null;
+    if (!_recheckActive) return;
+    _recheckActive = false;
+    _recheckDueAt = null;
+    _recheckAttempt = 0;
+    if (!_shakeWatching) {
+      _liveStreamController.setAlarmShakeWindow(false);
+    }
+  }
+
+  /// Called after the user completes the hard dismiss challenge (or taps "I'm
+  /// awake" when hard dismiss is off). Silences any buzzing and stops the
+  /// 5-minute movement re-check.
+  Future<void> confirmAwakeAfterChallenge() async {
+    _cancelAlarmRecheck();
+    _endAlarmShakeWatch();
+    unawaited(_phoneSoundAnswered());
+    await alarmManager.recordRecheckStatus('awake confirmed manually');
+    if (isConnected) {
+      try {
+        await engine.stopHaptics();
+      } catch (e) {
+        _log('[alarm] confirmAwake stopHaptics failed: $e');
+      }
+    }
+    notifyListeners();
   }
 
   /// The band buzzed early (Smart Wake, a goal mode) for an alarm with
@@ -5769,6 +5916,7 @@ class AppState extends ChangeNotifier {
         _log('[alarm] strap FIRED — EXECUTED (event $id) received.');
         // First, before the re-arm below plans tomorrow's watch.
         _onAlarmBuzzing();
+        _startAlarmRecheck();
         _alarmFiredAt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
         unawaited(recordAlarmFired(ts).catchError((Object _) {}));
         unawaited(SharedPreferences.getInstance()

@@ -4892,7 +4892,7 @@ class HI {
   static const labsArtH = 92.0;
   static const labsArtW = 70.4;
   static const labsArtSrcH = 83.0;
-  static const labsRadius = 20.0;
+  static const labsRadius = HT.radius;
   static const labsBodyInk = Color(0xFFBDC0C3);
   static const labsLink = DC.linkBlue;
   /// The card's ground: dark grey at the left going to slate, with a green

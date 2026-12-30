@@ -60,10 +60,16 @@ class AlarmManager extends ChangeNotifier {
 
   static const String _kShakeToStop = 'alarm_shake_to_stop';
   static const String _kShakeLast = 'alarm_shake_last';
+  static const String _kHardDismiss = 'alarm_hard_dismiss';
+  static const String _kRecheckNoMovement = 'alarm_recheck_no_movement';
+  static const String _kRecheckLast = 'alarm_recheck_last';
 
   List<AlarmItem> _alarms = [];
   bool _syncSystem = false;
   bool _shakeToStop = false;
+  bool _hardDismiss = true;
+  bool _recheckNoMovement = true;
+  String? _lastRecheckStatus;
   DateTime? _cachedSystemAlarmTime;
   bool _loaded = false;
   StreamSubscription<void>? _systemAlarmSub;
@@ -82,6 +88,17 @@ class AlarmManager extends ChangeNotifier {
   /// band's own double-tap dismiss works either way.
   bool get shakeToStop => _shakeToStop;
 
+  /// Require a harder shake (8 strong jolts) and the in-app math + hold
+  /// challenge to dismiss an alarm.
+  bool get hardDismiss => _hardDismiss;
+
+  /// Re-vibrate the band if no proper movement is seen within 5 minutes of
+  /// the alarm firing or being dismissed.
+  bool get recheckNoMovement => _recheckNoMovement;
+
+  /// Diagnostic line from the last 5-minute movement re-check.
+  String? get lastRecheckStatus => _lastRecheckStatus;
+
   /// Clears all in-memory alarms and preferences mirrors during a full data
   /// wipe without notifying listeners (which would re-arm deleted alarms onto
   /// the band).
@@ -89,7 +106,10 @@ class AlarmManager extends ChangeNotifier {
     _alarms = [];
     _syncSystem = false;
     _shakeToStop = false;
+    _hardDismiss = true;
+    _recheckNoMovement = true;
     _lastShakeWatch = null;
+    _lastRecheckStatus = null;
   }
 
   Future<void> setShakeToStop(bool v) async {
@@ -97,6 +117,27 @@ class AlarmManager extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kShakeToStop, v);
     notifyListeners();
+  }
+
+  Future<void> setHardDismiss(bool v) async {
+    _hardDismiss = v;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHardDismiss, v);
+    notifyListeners();
+  }
+
+  Future<void> setRecheckNoMovement(bool v) async {
+    _recheckNoMovement = v;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kRecheckNoMovement, v);
+    notifyListeners();
+  }
+
+  Future<void> recordRecheckStatus(String line) async {
+    _lastRecheckStatus = line;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kRecheckLast, line);
   }
 
   /// What the last shake watch saw, one line ("7:00 · 140 frames · peak
@@ -119,7 +160,10 @@ class AlarmManager extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _syncSystem = prefs.getBool(_kSyncSystem) ?? false;
     _shakeToStop = prefs.getBool(_kShakeToStop) ?? false;
+    _hardDismiss = prefs.getBool(_kHardDismiss) ?? true;
+    _recheckNoMovement = prefs.getBool(_kRecheckNoMovement) ?? true;
     _lastShakeWatch = prefs.getString(_kShakeLast);
+    _lastRecheckStatus = prefs.getString(_kRecheckLast);
     final jsonStr = prefs.getString(_kAlarmsList);
 
     if (jsonStr != null && jsonStr.isNotEmpty) {

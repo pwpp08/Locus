@@ -347,6 +347,12 @@ const _notComponents = {
   'StravaScreen',
   'StravaActivitiesScreen',
   'HealthStoreSettings',
+  // Full-screen routes with their own Scaffolds/lifecycles.
+  'RouteEditorScreen',
+  'McpScreen',
+  'AlarmDismissScreen',
+  // Low-level pointer wrapper primitive (like HoldDrag).
+  'PointerPad',
   // The Steps trend's band-motion button: reads the day from the repo
   'BandMotionSteps',
   // Hormonal Insights, the cycle, pregnancy and the lab pages: whole pages

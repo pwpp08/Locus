@@ -19,6 +19,7 @@ import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock;
 import '../screens/home_screen.dart' show go, weekdayShortName;
 import '../ui2.dart';
+import 'alarm_dismiss_screen.dart' show openAlarmDismissChallenge;
 import 'alarm_editor.dart' show nextAlarmText, openAlarmEditor;
 
 /// What we actually know about the armed alarm.
@@ -234,6 +235,10 @@ class AlarmScreen extends StatelessWidget {
       connected: app.isConnected,
       schedule: app.alarmSchedule,
       alarmManager: app.alarmManager,
+      recheckActive: app.alarmRecheckActive,
+      recheckDueAt: app.alarmRecheckDueAt,
+      recheckProgress: app.alarmRecheckProgress,
+      onConfirmAwake: app.confirmAwakeAfterChallenge,
       onToggleDay: (weekday, enabled) =>
           app.setScheduleDay(weekday: weekday, enabled: enabled),
       onSetDayTime: (weekday, hour, minute) =>
@@ -254,6 +259,10 @@ class AlarmScreenView extends StatefulWidget {
   final DateTime? now;
   final List<AlarmScheduleEntry> schedule;
   final AlarmManager? alarmManager;
+  final bool recheckActive;
+  final DateTime? recheckDueAt;
+  final double recheckProgress;
+  final Future<void> Function()? onConfirmAwake;
 
   final Future<void> Function(int weekday, bool enabled)? onToggleDay;
   final Future<void> Function(int weekday, int hour, int minute)? onSetDayTime;
@@ -269,6 +278,10 @@ class AlarmScreenView extends StatefulWidget {
     this.now,
     this.schedule = const [],
     this.alarmManager,
+    this.recheckActive = false,
+    this.recheckDueAt,
+    this.recheckProgress = 0,
+    this.onConfirmAwake,
     this.onToggleDay,
     this.onSetDayTime,
     this.onSetSmartWindow,
@@ -539,6 +552,45 @@ class _AlarmScreenViewState extends State<AlarmScreenView> {
                           style: F.cap.copyWith(color: p.ink3)),
                     ),
                   ],
+                  const SizedBox(height: S.x5),
+                  more(
+                    LucideIcons.shieldCheck,
+                    'Hard dismiss',
+                    'Requires 8 stronger wrist jolts to silence by shake, and '
+                        '3 math problems plus a 1.5s hold to dismiss in the app.',
+                    AppSwitch(mgr.hardDismiss, (v) => mgr.setHardDismiss(v),
+                        semanticLabel: 'Hard dismiss'),
+                  ),
+                  const SizedBox(height: S.x5),
+                  more(
+                    LucideIcons.activity,
+                    'Re-vibrate if no movement (5 min)',
+                    'Checks for sustained movement or steps after the alarm. '
+                        'If none is detected after 5 minutes, the band buzzes again.',
+                    AppSwitch(
+                        mgr.recheckNoMovement,
+                        (v) => mgr.setRecheckNoMovement(v),
+                        semanticLabel: 'Re-vibrate if no movement after 5 minutes'),
+                  ),
+                  if (mgr.recheckNoMovement && mgr.lastRecheckStatus != null) ...[
+                    const SizedBox(height: S.x1),
+                    Padding(
+                      padding: const EdgeInsets.only(left: I.lg + S.x4),
+                      child: Text('Last check: ${mgr.lastRecheckStatus}',
+                          style: F.cap.copyWith(color: p.ink3)),
+                    ),
+                  ],
+                  const SizedBox(height: S.x4),
+                  BigButton(
+                    'Test dismiss challenge',
+                    icon: LucideIcons.lock,
+                    color: C.dialStrain,
+                    soft: true,
+                    onTap: () {
+                      Navigator.of(c).pop();
+                      openAlarmDismissChallenge(context);
+                    },
+                  ),
                 ],
                 const SizedBox(height: S.x5),
                 if (!widget.connected)
@@ -659,6 +711,60 @@ class _AlarmScreenViewState extends State<AlarmScreenView> {
                             'Fired at ${AlarmScreenView._hhmm(fired)}',
                         C.optimal,
                         icon: LucideIcons.alarmClockCheck),
+                  ),
+                ],
+                if (widget.recheckActive) ...[
+                  const SizedBox(height: S.x4),
+                  Container(
+                    padding: const EdgeInsets.all(S.x4),
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: R.rLg,
+                      border: Border.all(
+                        color: C.dialStrain.withValues(alpha: .45),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(children: [
+                          const Icon(LucideIcons.activity,
+                              size: I.md, color: C.dialStrain),
+                          const SizedBox(width: S.x3),
+                          Expanded(
+                            child: Text(
+                              'Checking for movement (${(widget.recheckProgress * 100).round()}%)',
+                              style: F.body.copyWith(
+                                  color: p.ink, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ]),
+                        const SizedBox(height: S.x2),
+                        Text(
+                          widget.recheckDueAt != null
+                              ? 'Will re-vibrate at ${AlarmScreenView._hhmm(widget.recheckDueAt!)} if you stay still.'
+                              : 'Will re-vibrate after 5 minutes if you stay still.',
+                          style: F.cap.copyWith(color: p.ink2),
+                        ),
+                        const SizedBox(height: S.x3),
+                        BigButton(
+                          mgr?.hardDismiss == false
+                              ? "I'm awake"
+                              : 'Dismiss (challenge)',
+                          color: C.dialStrain,
+                          onTap: () async {
+                            if (mgr?.hardDismiss == false) {
+                              await widget.onConfirmAwake?.call();
+                            } else {
+                              await openAlarmDismissChallenge(
+                                c,
+                                onCompleted: widget.onConfirmAwake,
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 const SizedBox(height: S.x5),

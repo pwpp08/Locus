@@ -4709,3 +4709,43 @@ class _SwipeToDeleteState extends State<SwipeToDelete> {
     ]);
   }
 }
+
+/// Low-level pointer surface for interactive canvases (map route drawing) and
+/// press-and-hold confirmation buttons that cannot be expressed with [Pressable]
+/// or [Scrubber]. Keeps raw [Listener] confined to `grammar.dart`.
+class PointerPad extends StatelessWidget {
+  final Widget child;
+  final String? semanticLabel;
+  final bool button;
+  final ValueChanged<PointerDownEvent>? onDown;
+  final ValueChanged<PointerMoveEvent>? onMove;
+  final ValueChanged<PointerUpEvent>? onUp;
+  final ValueChanged<PointerCancelEvent>? onCancel;
+
+  const PointerPad({
+    super.key,
+    required this.child,
+    this.semanticLabel,
+    this.button = false,
+    this.onDown,
+    this.onMove,
+    this.onUp,
+    this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext c) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: onDown,
+        onPointerMove: onMove,
+        onPointerUp: onUp,
+        onPointerCancel: onCancel,
+        child: semanticLabel == null
+            ? child
+            : Semantics(
+                button: button,
+                label: semanticLabel,
+                child: child,
+              ),
+      );
+}

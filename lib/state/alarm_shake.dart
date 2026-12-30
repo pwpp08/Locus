@@ -73,6 +73,13 @@ const int kShakeGapResetMs = 2500;
 const int kShakeBuzzGraceMs = 10000;
 
 
+/// Harder shake thresholds when "Hard dismiss" is enabled.
+const double kHardShakeJoltG = 1.2;
+const double kHardShakeJoltLowG = 0.7;
+const double kHardShakeSwingG = 1.9;
+const int kHardShakeJolts = 8;
+const int kHardShakeWindowMs = 3500;
+
 /// The live stream's sample period (100 Hz).
 const int kShakeSamplePeriodMs = 10;
 
@@ -83,6 +90,33 @@ const Duration kAlarmShakeLead = Duration(seconds: 20);
 const Duration kAlarmShakeTail = Duration(seconds: 150);
 
 class AlarmShakeDetector {
+  double _joltG;
+  double _joltLowG;
+  double _swingG;
+  int _requiredJolts;
+  int _windowMs;
+
+  AlarmShakeDetector({
+    double joltG = kShakeJoltG,
+    double joltLowG = kShakeJoltLowG,
+    double swingG = kShakeSwingG,
+    int requiredJolts = kShakeJolts,
+    int windowMs = kShakeWindowMs,
+  })  : _joltG = joltG,
+        _joltLowG = joltLowG,
+        _swingG = swingG,
+        _requiredJolts = requiredJolts,
+        _windowMs = windowMs;
+
+  /// Switches between standard and harder wrist-shake dismissal thresholds.
+  void setHardMode(bool hard) {
+    _joltG = hard ? kHardShakeJoltG : kShakeJoltG;
+    _joltLowG = hard ? kHardShakeJoltLowG : kShakeJoltLowG;
+    _swingG = hard ? kHardShakeSwingG : kShakeSwingG;
+    _requiredJolts = hard ? kHardShakeJolts : kShakeJolts;
+    _windowMs = hard ? kHardShakeWindowMs : kShakeWindowMs;
+  }
+
   final List<int> _joltsMs = [];
 
   /// Which side of the 1 g band the last sample sat on: 1 above, -1 below,
@@ -184,7 +218,7 @@ class AlarmShakeDetector {
       _rest = rest + (mags[i] - rest) * kShakeRestAlpha;
       _seen++;
       final warm = _seen > kShakeWarmupSamples;
-      final side = d > kShakeJoltG ? 1 : (d < -kShakeJoltLowG ? -1 : 0);
+      final side = d > _joltG ? 1 : (d < -_joltLowG ? -1 : 0);
       if (warm && side != 0 && side != _side) {
         if (_joltsMs.isEmpty || t - _joltsMs.last >= kShakeMinGapMs) {
           _joltsMs.add(t);
@@ -203,7 +237,7 @@ class AlarmShakeDetector {
           final swing = math.sqrt(dx * dx + dy * dy + dz * dz) / rest;
           if (swing > peak) peak = swing;
           if (warm && swing > _joltPeak) _joltPeak = swing;
-          if (swing > kShakeSwingG && !_swinging) {
+          if (swing > _swingG && !_swinging) {
             _swinging = true;
             if (warm &&
                 (_joltsMs.isEmpty || t - _joltsMs.last >= kShakeMinGapMs)) {
@@ -215,10 +249,10 @@ class AlarmShakeDetector {
         }
         _recent.add(v);
       }
-      while (_joltsMs.isNotEmpty && t - _joltsMs.first > kShakeWindowMs) {
+      while (_joltsMs.isNotEmpty && t - _joltsMs.first > _windowMs) {
         _joltsMs.removeAt(0);
       }
-      if (_joltsMs.length >= kShakeJolts) {
+      if (_joltsMs.length >= _requiredJolts) {
         lastAccepted = '${_joltsMs.length} jolts in '
             '${t - _joltsMs.first} ms, strongest '
             '${_joltPeak.toStringAsFixed(2)}× rest '
