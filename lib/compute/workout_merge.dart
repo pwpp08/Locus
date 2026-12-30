@@ -12,11 +12,17 @@
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
 /// The longest break (seconds) inside one workout.
-const int kWorkoutMergeGapSec = 15 * 60;
+const int kWorkoutMergeGapSec = 8 * 60;
+
+/// Maximum difference in mean heart rate (bpm) between adjacent bouts to merge
+/// them as one workout. Prevents chaining a light walk/movement bout onto the
+/// front of a hard run.
+const int kWorkoutMergeMaxHrDeltaBpm = 25;
 
 List<ana.DetectedWorkout> mergeCloseBouts(
   List<ana.DetectedWorkout> bouts, {
   int gapSec = kWorkoutMergeGapSec,
+  int maxHrDeltaBpm = kWorkoutMergeMaxHrDeltaBpm,
   List<List<int>> keepApart = const [],
 }) {
   if (bouts.length < 2) return bouts;
@@ -34,7 +40,11 @@ List<ana.DetectedWorkout> mergeCloseBouts(
     final last = out.last;
     final gap = b.startSec - last.endSec;
     final len = b.endSec - b.startSec;
-    if (gap > gapSec || blocked(last.endSec, b.startSec)) {
+    final hrTooFar = (b.avgBpm - last.avgBpm).abs() > maxHrDeltaBpm;
+    final sportMismatch = last.sport.isNotEmpty &&
+        b.sport.isNotEmpty &&
+        last.sport != b.sport;
+    if (gap > gapSec || blocked(last.endSec, b.startSec) || hrTooFar || sportMismatch) {
       out.add(b);
       beats.add(b.avgBpm * len * 1.0);
       secs.add(len);

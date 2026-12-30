@@ -31,19 +31,49 @@ void main() {
     expect(m, hasLength(2));
   });
 
-  test('exactly fifteen minutes apart merges; sixteen does not', () {
-    expect(mergeCloseBouts([_b(0, 10, 100, 120), _b(25, 35, 100, 120)]), hasLength(1));
-    expect(mergeCloseBouts([_b(0, 10, 100, 120), _b(26, 36, 100, 120)]), hasLength(2));
+  test('exactly eight minutes apart merges; nine does not', () {
+    expect(mergeCloseBouts([_b(0, 10, 100, 120), _b(18, 28, 100, 120)]), hasLength(1));
+    expect(mergeCloseBouts([_b(0, 10, 100, 120), _b(19, 29, 100, 120)]), hasLength(2));
   });
 
   test('a logged session in the gap keeps them apart', () {
-    final m = mergeCloseBouts([_b(0, 10, 100, 120), _b(20, 30, 100, 120)],
-        keepApart: [[12 * 60, 18 * 60]]);
+    final m = mergeCloseBouts([_b(0, 10, 100, 120), _b(16, 26, 100, 120)],
+        keepApart: [[11 * 60, 15 * 60]]);
+    expect(m, hasLength(2));
+  });
+
+  test('light pre-run bout does not merge onto a hard run', () {
+    final m = mergeCloseBouts([
+      _b(0, 30, 98, 118),
+      _b(35, 64, 158, 178),
+    ]);
+    expect(m, hasLength(2));
+  });
+
+  test('distinct non-empty sports do not merge', () {
+    final m = mergeCloseBouts([
+      ana.DetectedWorkout(
+        startSec: 0,
+        endSec: 10 * 60,
+        avgBpm: 120,
+        peakBpm: 135,
+        durationMin: 10,
+        sport: 'walking',
+      ),
+      ana.DetectedWorkout(
+        startSec: 14 * 60,
+        endSec: 34 * 60,
+        avgBpm: 135,
+        peakBpm: 155,
+        durationMin: 20,
+        sport: 'running',
+      ),
+    ]);
     expect(m, hasLength(2));
   });
 
   test('order in does not matter', () {
-    final m = mergeCloseBouts([_b(20, 30, 100, 120), _b(0, 10, 100, 120)]);
+    final m = mergeCloseBouts([_b(16, 26, 100, 120), _b(0, 10, 100, 120)]);
     expect(m.single.startSec, 0);
   });
 }

@@ -1953,7 +1953,9 @@ import 'vendor_sleep.dart';
 // edge re-stages without `bandSleepState` and keeps the untrimmed window if it
 // recovers >= 60 min more sleep. Auto-detected nap proposals now require >= 20
 // min asleep to suppress brief quiet-sitting false positives (manual naps keep
-// the 5 min minimum). Edge-only.
+// the 5 min minimum). `mergeCloseBouts` tightens its merge gap from 15 to 8
+// min and refuses to merge bouts > 25 bpm apart in mean HR or with distinct
+// non-empty sports. Edge-only.
 const int kAlgoVersion = 128;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
