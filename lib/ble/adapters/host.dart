@@ -596,7 +596,17 @@ class BandHost {
       // Put the snapshot back so the next flush can retry it, same shape as
       // `DrainController.commit`'s own restore-on-failure.
       for (final (sec, slot) in batchRows) {
-        _pending[sec] = slot;
+        final existing = _pending[sec];
+        if (existing == null) {
+          _pending[sec] = slot;
+        } else {
+          existing.hr ??= slot.hr;
+          existing.skinTempC ??= slot.skinTempC;
+          existing.chainFrom ??= slot.chainFrom;
+          if (slot.rr.isNotEmpty) existing.rr.insertAll(0, slot.rr);
+          if (slot.beatTs.isNotEmpty) existing.beatTs.insertAll(0, slot.beatTs);
+          if (slot.gaps.isNotEmpty) existing.gaps.insertAll(0, slot.gaps);
+        }
       }
       _pendingArchive.insertAll(0, archive);
       onLog('[${adapter.id}] commit failed, ${batchRows.length} second(s) '

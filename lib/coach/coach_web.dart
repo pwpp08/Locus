@@ -11,6 +11,8 @@
 // person's name or their own numbers.
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -190,29 +192,62 @@ class CoachWeb {
   /// Read one web page as text: scripts, styles and tags stripped, cut at
   /// [kWebPageChars]. Only public http(s) addresses.
   static Future<String> readPage(String url, {http.Client? client}) async {
-    final u = Uri.tryParse(url.trim());
-    if (u == null || !(u.scheme == 'https' || u.scheme == 'http')) {
+    const maxRedirects = 5;
+    const maxBodyBytes = 2 * 1024 * 1024;
+    var current = Uri.tryParse(url.trim());
+    if (current == null ||
+        !(current.scheme == 'https' || current.scheme == 'http')) {
       return 'That is not a web address.';
     }
-    if (_privateHost(u.host)) return 'Only public web pages can be read.';
     final c = client ?? http.Client();
     try {
-      final resp = await c
-          .get(u, headers: {'user-agent': _agent, 'accept': 'text/html,*/*'})
-          .timeout(_timeout);
-      if (resp.statusCode != 200) {
-        return 'The page answered ${resp.statusCode}.';
+      for (var hop = 0; hop <= maxRedirects; hop++) {
+        if (await _isBlockedHost(current!.host)) {
+          return 'Only public web pages can be read.';
+        }
+        final req = http.Request('GET', current)
+          ..followRedirects = false
+          ..headers['user-agent'] = _agent
+          ..headers['accept'] = 'text/html,*/*';
+        final streamed = await c.send(req).timeout(_timeout);
+        if (streamed.statusCode >= 300 && streamed.statusCode < 400) {
+          final loc = streamed.headers['location'];
+          if (loc == null || loc.isEmpty || hop == maxRedirects) {
+            return 'The page redirected too many times.';
+          }
+          final next = current.resolve(loc);
+          if (!(next.scheme == 'https' || next.scheme == 'http')) {
+            return 'Only public web pages can be read.';
+          }
+          current = next;
+          continue;
+        }
+        if (streamed.statusCode != 200) {
+          return 'The page answered ${streamed.statusCode}.';
+        }
+        final buf = BytesBuilder(copy: false);
+        await for (final chunk in streamed.stream.timeout(_timeout)) {
+          final remaining = maxBodyBytes - buf.length;
+          if (remaining <= 0) break;
+          if (chunk.length <= remaining) {
+            buf.add(chunk);
+          } else {
+            buf.add(chunk.sublist(0, remaining));
+            break;
+          }
+        }
+        final type = streamed.headers['content-type'] ?? '';
+        final body = utf8.decode(buf.takeBytes(), allowMalformed: true);
+        final text = type.contains('html') || body.trimLeft().startsWith('<')
+            ? pageText(body)
+            : body.trim();
+        if (text.isEmpty) return 'The page has no readable text.';
+        return text.length <= kWebPageChars
+            ? 'PAGE $current:\n$text'
+            : 'PAGE $current (first $kWebPageChars characters):\n'
+                '${text.substring(0, kWebPageChars)}…';
       }
-      final type = resp.headers['content-type'] ?? '';
-      final body = utf8.decode(resp.bodyBytes, allowMalformed: true);
-      final text = type.contains('html') || body.trimLeft().startsWith('<')
-          ? pageText(body)
-          : body.trim();
-      if (text.isEmpty) return 'The page has no readable text.';
-      return text.length <= kWebPageChars
-          ? 'PAGE $url:\n$text'
-          : 'PAGE $url (first $kWebPageChars characters):\n'
-              '${text.substring(0, kWebPageChars)}…';
+      return 'The page redirected too many times.';
     } catch (e) {
       return 'The page could not be read ($e).';
     } finally {
@@ -254,23 +289,78 @@ class CoachWeb {
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&nbsp;', ' ')
-      .replaceAllMapped(RegExp(r'&#(\d+);'),
-          (m) => String.fromCharCode(int.parse(m.group(1)!)));
+      .replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+        final code = int.tryParse(m.group(1)!);
+        if (code == null || code < 0 || code > 0x10FFFF) return m.group(0)!;
+        return String.fromCharCode(code);
+      });
+
+  static Future<bool> _isBlockedHost(String host) async {
+    final h = host.toLowerCase();
+    if (h.isEmpty || _privateHost(h)) return true;
+    final clean = h.startsWith('[') && h.endsWith(']')
+        ? h.substring(1, h.length - 1)
+        : h;
+    final literal = InternetAddress.tryParse(clean);
+    if (literal != null) return _isPrivateAddress(literal);
+    try {
+      final addrs = await InternetAddress.lookup(clean).timeout(_timeout);
+      if (addrs.isEmpty) return true;
+      return addrs.any(_isPrivateAddress);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static bool _isPrivateAddress(InternetAddress addr) {
+    final b = addr.rawAddress;
+    if (addr.type == InternetAddressType.IPv4 && b.length == 4) {
+      return b[0] == 0 ||
+          b[0] == 10 ||
+          b[0] == 127 ||
+          (b[0] == 169 && b[1] == 254) ||
+          (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+          (b[0] == 192 && b[1] == 168) ||
+          (b[0] == 100 && b[1] >= 64 && b[1] <= 127) ||
+          b[0] >= 224;
+    }
+    if (addr.type == InternetAddressType.IPv6 && b.length == 16) {
+      // :: unspecified or ::1 loopback
+      final prefixZero = b.take(15).every((x) => x == 0);
+      if (prefixZero && (b[15] == 0 || b[15] == 1)) return true;
+      // ::ffff:0:0/96 IPv4-mapped
+      final isV4Mapped =
+          b.take(10).every((x) => x == 0) && b[10] == 0xff && b[11] == 0xff;
+      if (isV4Mapped) {
+        final v4 = InternetAddress.fromRawAddress(
+          Uint8List.fromList(b.sublist(12, 16)),
+          type: InternetAddressType.IPv4,
+        );
+        return _isPrivateAddress(v4);
+      }
+      // fc00::/7 unique local, fe80::/10 link-local, ff00::/8 multicast
+      if ((b[0] & 0xfe) == 0xfc) return true;
+      if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return true;
+      if (b[0] == 0xff) return true;
+      return false;
+    }
+    return true;
+  }
 
   static bool _privateHost(String host) {
     final h = host.toLowerCase();
     if (h == 'localhost' || h.endsWith('.local') || h.endsWith('.localhost')) {
       return true;
     }
-    final ip = RegExp(r'^(\d+)\.(\d+)\.\d+\.\d+$').firstMatch(h);
-    if (ip == null) return h == '::1' || h.startsWith('[');
-    final a = int.parse(ip.group(1)!), b = int.parse(ip.group(2)!);
-    return a == 10 ||
-        a == 127 ||
-        a == 0 ||
-        (a == 169 && b == 254) ||
-        (a == 172 && b >= 16 && b <= 31) ||
-        (a == 192 && b == 168) ||
-        (a == 100 && b >= 64 && b <= 127);
+    final clean = h.startsWith('[') && h.endsWith(']')
+        ? h.substring(1, h.length - 1)
+        : h;
+    final literal = InternetAddress.tryParse(clean);
+    if (literal != null) return _isPrivateAddress(literal);
+    // Catch alternate numeric IPv4 notations (decimal/hex/shortened like 127.1).
+    if (RegExp(r'^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+)){0,3}$').hasMatch(clean)) {
+      return true;
+    }
+    return false;
   }
 }

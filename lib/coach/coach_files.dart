@@ -10,9 +10,26 @@
 // either has text or says why it has none.
 
 import 'dart:convert';
+import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+
+const int _kMaxUncompressedBytes = 16 * 1024 * 1024;
+
+Uint8List _inflateBounded(Uint8List input) {
+  final out = BytesBuilder(copy: false);
+  final sink = ByteConversionSink.withCallback((bytes) {
+    out.add(bytes);
+    if (out.length > _kMaxUncompressedBytes) {
+      throw const FormatException('compressed stream too large');
+    }
+  });
+  final conv = ZLibCodec().decoder.startChunkedConversion(sink);
+  conv.add(input);
+  conv.close();
+  return out.takeBytes();
+}
 
 enum CoachFileKind { pdf, word, sheet, text }
 
@@ -201,7 +218,14 @@ String _unxml(String s) => s
 String? _member(Archive zip, String path) {
   final f = zip.findFile(path);
   if (f == null || !f.isFile) return null;
-  return utf8.decode(f.readBytes() ?? Uint8List(0), allowMalformed: true);
+  if (f.size > _kMaxUncompressedBytes) {
+    throw const FormatException('document member too large');
+  }
+  final data = f.readBytes() ?? Uint8List(0);
+  if (data.length > _kMaxUncompressedBytes) {
+    throw const FormatException('document member too large');
+  }
+  return utf8.decode(data, allowMalformed: true);
 }
 
 String _docxText(Uint8List bytes) {
@@ -466,7 +490,7 @@ String? _pdfText(Uint8List bytes) {
     if (dict.contains('/FlateDecode')) {
       try {
         raw = latin1.decode(
-            ZLibDecoder().decodeBytes(latin1.encode(raw)),
+            _inflateBounded(Uint8List.fromList(latin1.encode(raw))),
             allowInvalid: true);
       } catch (_) {
         continue;

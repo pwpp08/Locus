@@ -423,8 +423,20 @@ class EcgController extends ChangeNotifier {
     if (lease == null || _restartInFlight) return;
     _restartInFlight = true;
     _set(_state.copyWith(phase: EcgCapturePhase.restarting));
-    final res = await transport.restart(lease);
-    if (_stale(epoch) || !identical(_lease, lease)) return;
+    dynamic res;
+    try {
+      res = await transport.restart(lease);
+    } catch (e) {
+      log('[ECG] RESTART threw: $e');
+      if (_stale(epoch) || !identical(_lease, lease)) return;
+      _restartInFlight = false;
+      await _finish(epoch, EcgCapturePhase.failed, reason: 'restart');
+      return;
+    }
+    if (_stale(epoch) || !identical(_lease, lease)) {
+      _restartInFlight = false;
+      return;
+    }
     if (!res.allSucceeded) {
       log('[ECG] RESTART not accepted: $res');
       await _finish(epoch, EcgCapturePhase.failed, reason: 'restart');
@@ -523,27 +535,37 @@ class EcgController extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     var incomplete = false;
-    if (!_cleanupDone) {
-      _cleanupDone = true;
-      _set(_state.copyWith(phase: EcgCapturePhase.cleaningUp, reason: reason));
-      final res = await transport.cleanup(lease);
-      final serial = _serial;
-      if (res.allSucceeded && serial != null) {
-        if (!await guard.clear(serial)) {
-          log('[ECG] guard clear was not acknowledged — retained.');
+    try {
+      if (!_cleanupDone) {
+        _cleanupDone = true;
+        _set(_state.copyWith(phase: EcgCapturePhase.cleaningUp, reason: reason));
+        final res = await transport.cleanup(lease);
+        final serial = _serial;
+        if (res.allSucceeded && serial != null) {
+          if (!await guard.clear(serial)) {
+            log('[ECG] guard clear was not acknowledged — retained.');
+            incomplete = true;
+          }
+        } else {
+          log('[ECG] cleanup incomplete ($res) — guard retained.');
           incomplete = true;
         }
-      } else {
-        log('[ECG] cleanup incomplete ($res) — guard retained.');
-        incomplete = true;
       }
+    } catch (e) {
+      log('[ECG] cleanup threw ($e) — guard retained.');
+      incomplete = true;
+    } finally {
+      if (_screenHeld) {
+        _screenHeld = false;
+        try {
+          await releaseScreen(screenOwner);
+        } catch (e) {
+          log('[ECG] releaseScreen threw: $e');
+        }
+      }
+      transport.release(lease);
+      if (identical(_lease, lease)) _lease = null;
     }
-    if (_screenHeld) {
-      _screenHeld = false;
-      await releaseScreen(screenOwner);
-    }
-    transport.release(lease);
-    if (identical(_lease, lease)) _lease = null;
     _set(
       _state.copyWith(
         phase: phase,

@@ -4,7 +4,9 @@
 // sent only by an explicit [commit] call after the user confirms. Nothing here
 // retries a command: a repeated commit is not safe, and a dropped link means
 // start over from the top.
+import 'dart:convert' show ByteConversionSink;
 import 'dart:io' show gzip;
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
@@ -31,14 +33,32 @@ int _u32le(Uint8List d, int o) =>
 // stream (stock-50.41.1.0.zbin carries 2); dart:io's gzip, like the browser's
 // DecompressionStream, rejects any trailing bytes, so trim up to 16 trailing
 // zeros and retry. The gzip CRC32 + ISIZE still validate the result.
-Uint8List _gunzip(Uint8List u8) {
+// Output is capped at [maxBytes] to prevent zip-bomb OOMs.
+Uint8List _gunzipOnce(Uint8List data, int maxBytes) {
+  final out = BytesBuilder(copy: false);
+  final sink = ByteConversionSink.withCallback((bytes) {
+    out.add(bytes);
+    if (out.length > maxBytes) {
+      throw FirmwareImageError('That file is too large once decompressed.');
+    }
+  });
+  final conv = gzip.decoder.startChunkedConversion(sink);
+  conv.add(data);
+  conv.close();
+  return out.takeBytes();
+}
+
+Uint8List _gunzip(Uint8List u8, {int maxBytes = FirmwareFlashController.maxImageBytes}) {
   try {
-    return Uint8List.fromList(gzip.decode(u8));
+    return _gunzipOnce(u8, maxBytes);
+  } on FirmwareImageError {
+    rethrow;
   } catch (_) {
     for (var k = 1; k <= 16 && k < u8.length && u8[u8.length - k] == 0; k++) {
       try {
-        return Uint8List.fromList(
-            gzip.decode(Uint8List.sublistView(u8, 0, u8.length - k)));
+        return _gunzipOnce(Uint8List.sublistView(u8, 0, u8.length - k), maxBytes);
+      } on FirmwareImageError {
+        rethrow;
       } catch (_) {}
     }
     throw FirmwareImageError('That file could not be decompressed.');
@@ -83,9 +103,7 @@ Uint8List prepareFirmwareImage(Uint8List bytes) {
     if (comp + hsz != total || total != d.length) {
       throw FirmwareImageError('That file is damaged (size mismatch).');
     }
-    final inner = _gunzip(Uint8List.sublistView(d, _zbinHeaderSize));
-    _checkInnerHeader(inner);
-    d = inner;
+    d = _gunzip(Uint8List.sublistView(d, _zbinHeaderSize));
   }
   _checkInnerHeader(d);
   if (d.length % 4 != 0) {
@@ -287,35 +305,43 @@ class FirmwareFlashController extends ChangeNotifier {
     chunksDone = 0;
     _notify();
     final image = _image!;
-    final start = await _cmd(FwUpdate.startLoad, FwUpdate.rev1);
-    if (_disposed) return _release();
-    if (start != _Reply.ok) return _fail(FlashFailure.start);
-    for (var off = 0; off < image.length; off += FwUpdate.chunk) {
-      if (_cancel) return _fail(FlashFailure.cancelled);
-      final end = off + FwUpdate.chunk > image.length
-          ? image.length
-          : off + FwUpdate.chunk;
-      final r = await _cmd(FwUpdate.loadData,
-          FwUpdate.loadDataPayload(off, image.sublist(off, end)));
+    try {
+      final start = await _cmd(FwUpdate.startLoad, FwUpdate.rev1);
       if (_disposed) return _release();
-      if (r != _Reply.ok) {
-        failureOffset = off;
-        return _fail(FlashFailure.data);
+      if (start != _Reply.ok) return _fail(FlashFailure.start);
+      for (var off = 0; off < image.length; off += FwUpdate.chunk) {
+        if (_cancel) return _fail(FlashFailure.cancelled);
+        final end = off + FwUpdate.chunk > image.length
+            ? image.length
+            : off + FwUpdate.chunk;
+        final r = await _cmd(FwUpdate.loadData,
+            FwUpdate.loadDataPayload(off, image.sublist(off, end)));
+        if (_disposed) return _release();
+        if (r != _Reply.ok) {
+          failureOffset = off;
+          return _fail(FlashFailure.data);
+        }
+        chunksDone++;
+        _notify();
       }
-      chunksDone++;
+      // Stop pressed while the last chunk was in flight.
+      if (_cancel) return _fail(FlashFailure.cancelled);
+      final v = await _cmd(FwUpdate.verifyImage, FwUpdate.rev1);
+      if (_disposed) return _release();
+      if (v != _Reply.ok) return _fail(FlashFailure.verify);
+      if (_cancel) return _fail(FlashFailure.cancelled);
+      // The link stays claimed through the user's decision so no heartbeat or
+      // ACK lands between verify and commit. Released by commit, abandon,
+      // failure or dispose.
+      phase = FlashPhase.verified;
       _notify();
+    } catch (_) {
+      if (_disposed) {
+        _release();
+      } else {
+        _fail(chunksDone == 0 ? FlashFailure.start : FlashFailure.data);
+      }
     }
-    // Stop pressed while the last chunk was in flight.
-    if (_cancel) return _fail(FlashFailure.cancelled);
-    final v = await _cmd(FwUpdate.verifyImage, FwUpdate.rev1);
-    if (_disposed) return _release();
-    if (v != _Reply.ok) return _fail(FlashFailure.verify);
-    if (_cancel) return _fail(FlashFailure.cancelled);
-    // The link stays claimed through the user's decision so no heartbeat or
-    // ACK lands between verify and commit. Released by commit, abandon,
-    // failure or dispose.
-    phase = FlashPhase.verified;
-    _notify();
   }
 
   /// Send the commit. Call only after the user confirmed.
@@ -323,22 +349,39 @@ class FirmwareFlashController extends ChangeNotifier {
     if (phase != FlashPhase.verified || _disposed) return;
     phase = FlashPhase.committing;
     _notify();
-    final r = await _cmd(FwUpdate.processImage, FwUpdate.rev1);
-    // Sent, and no answer: not a rejection. Never offer a retry, even when
-    // the screen went away while we waited.
-    final sent = _link.lastCommandSent;
-    if (r == _Reply.none && sent) {
-      _link.markCommitUnresolved();
-    }
-    // The committed image only runs after a reboot. Some firmware reboots on
-    // PROCESS_FW itself (then r is `none` — the strap dropped the link), so
-    // this is sent only on a clean, answered commit and is best-effort: the
-    // strap restarts and may never reply, so its result is ignored. Mirrors
-    // straplab's REBOOT after PROCESS_FW.
-    // Sent even if the screen went away meanwhile: the strap has accepted the
-    // image and the link is still claimed.
-    if (r == _Reply.ok) {
-      await _cmd(Cmd.rebootStrap, const []);
+    final _Reply r;
+    final bool sent;
+    try {
+      r = await _cmd(FwUpdate.processImage, FwUpdate.rev1);
+      // Sent, and no answer: not a rejection. Never offer a retry, even when
+      // the screen went away while we waited.
+      sent = _link.lastCommandSent;
+      if (r == _Reply.none && sent) {
+        _link.markCommitUnresolved();
+      }
+      // The committed image only runs after a reboot. Some firmware reboots on
+      // PROCESS_FW itself (then r is `none` — the strap dropped the link), so
+      // this is sent only on a clean, answered commit and is best-effort: the
+      // strap restarts and may never reply, so its result is ignored. Mirrors
+      // straplab's REBOOT after PROCESS_FW.
+      // Sent even if the screen went away meanwhile: the strap has accepted the
+      // image and the link is still claimed.
+      if (r == _Reply.ok) {
+        await _cmd(Cmd.rebootStrap, const []);
+      }
+    } catch (_) {
+      final wasSent = _link.lastCommandSent;
+      if (wasSent) _link.markCommitUnresolved();
+      _release();
+      if (_disposed) return;
+      if (!wasSent) {
+        _fail(FlashFailure.commitRejected);
+        return;
+      }
+      failure = FlashFailure.commitUnknown;
+      phase = FlashPhase.commitUnknown;
+      _notify();
+      return;
     }
     _release();
     if (_disposed) return;

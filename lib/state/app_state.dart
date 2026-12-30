@@ -2131,6 +2131,7 @@ class AppState extends ChangeNotifier {
       final fired = await NotificationCenter.instance.emitOncePerDay(
         prefsKey: _kLastRecoveryNotifDay,
         dayId: dayId,
+        allowPermissionPrompt: false,
         e: NotificationEvent(
           dedupeKey: '$dayId:recovery_ready',
           category: NotifCategory.recovery,
@@ -5650,16 +5651,19 @@ class AppState extends ChangeNotifier {
           enabled: prefs.alarmLatchFailedEnabled)) {
         return;
       }
-      await NotificationCenter.instance.emit(NotificationEvent(
-        dedupeKey: 'alarm_latch_failed:$epoch',
-        category: NotifCategory.device,
-        priority: NotifPriority.critical,
-        title: 'Alarm unconfirmed',
-        body: 'Your band did not confirm this alarm. Check it before you sleep.',
-        date: todayLabel(),
-        route: kRouteAlarm,
-        osId: NotificationService.idAlarmLatchFailed,
-      ));
+      await NotificationCenter.instance.emit(
+        NotificationEvent(
+          dedupeKey: 'alarm_latch_failed:$epoch',
+          category: NotifCategory.device,
+          priority: NotifPriority.critical,
+          title: 'Alarm unconfirmed',
+          body: 'Your band did not confirm this alarm. Check it before you sleep.',
+          date: todayLabel(),
+          route: kRouteAlarm,
+          osId: NotificationService.idAlarmLatchFailed,
+        ),
+        allowPermissionPrompt: false,
+      );
     } catch (e) {
       _log('[alarm] latch-failure notification skipped: $e');
     }
@@ -5834,15 +5838,18 @@ class AppState extends ChangeNotifier {
 
   Future<void> _notifyAlarmFired() async {
     try {
-      await NotificationCenter.instance.emit(NotificationEvent(
-        dedupeKey: 'alarm_fired:${_alarm.firedAt ?? 0}',
-        category: NotifCategory.reminders,
-        priority: NotifPriority.critical,
-        title: 'Alarm fired',
-        body: 'Your band alarm has gone off.',
-        date: todayLabel(),
-        route: kRouteAlarm,
-      ));
+      await NotificationCenter.instance.emit(
+        NotificationEvent(
+          dedupeKey: 'alarm_fired:${_alarm.firedAt ?? 0}',
+          category: NotifCategory.reminders,
+          priority: NotifPriority.critical,
+          title: 'Alarm fired',
+          body: 'Your band alarm has gone off.',
+          date: todayLabel(),
+          route: kRouteAlarm,
+        ),
+        allowPermissionPrompt: false,
+      );
     } catch (e) {
       _log('[alarm] fired-notification skipped: $e');
     }

@@ -534,7 +534,16 @@ class CoachConfig extends ChangeNotifier {
     }
     if (baseUrl != null) {
       final previousOrigin = coachEndpointOrigin(_baseUrl);
-      _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
+      final candidate = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
+      final uri = Uri.tryParse(candidate);
+      if (uri != null &&
+          uri.scheme == 'http' &&
+          !isLocalCoachHost(candidate)) {
+        throw ArgumentError(
+          'Remote coach endpoints must use HTTPS (http:// is only allowed for local hosts).',
+        );
+      }
+      _baseUrl = candidate;
       if (api == null && coachEndpointOrigin(_baseUrl) != previousOrigin) {
         api = CoachApi.defaultFor(_baseUrl);
       }

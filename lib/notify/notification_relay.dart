@@ -199,12 +199,16 @@ class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
   // The OS can unbind the listener and kill our stream while we're backgrounded.
   // On every foreground return, re-check the grant and force the listener back.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_disposed) return;
     if (state == AppLifecycleState.resumed && supported) {
       refreshPermission().then((_) {
+        if (_disposed) return;
         _resync();
         _heal();
       });
@@ -214,12 +218,13 @@ class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
   /// Re-query the OS "Notification access" grant (it can change while we're
   /// backgrounded — user revokes it in Settings). Returns the current value.
   Future<bool> refreshPermission() async {
-    if (!supported) return false;
+    if (_disposed || !supported) return false;
     try {
       _granted = await NotificationListenerService.isPermissionGranted();
     } catch (_) {
       _granted = false;
     }
+    if (_disposed) return _granted;
     notifyListeners();
     return _granted;
   }
@@ -423,6 +428,7 @@ class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _healTimer?.cancel();
     _sub?.cancel();

@@ -14,6 +14,7 @@
 // wire bytes; an ACK `03 <code>` closes the exchange in every case.
 
 import 'dart:async';
+import 'dart:convert' show ByteConversionSink;
 import 'dart:io' show ZLibCodec;
 import 'dart:typed_data';
 
@@ -338,10 +339,27 @@ class GdspClient {
       }
     }
     final raw = wire.toBytes();
+    if (!complete.ok || complete.extra.length != 4) {
+      return GdspFetch.failed(kGdspOpFailed, 'transfer ended with ${complete.status}');
+    }
+    if (complete.crc32 != helioCrc32(raw)) {
+      return GdspFetch.failed(kGdspCrcMismatch, 'CRC mismatch');
+    }
     Uint8List payload = raw;
     if (start.compressed == true) {
       try {
-        payload = Uint8List.fromList(ZLibCodec().decode(raw));
+        const maxInflated = 16 * 1024 * 1024;
+        final out = BytesBuilder(copy: false);
+        final sink = ByteConversionSink.withCallback((bytes) {
+          out.add(bytes);
+          if (out.length > maxInflated) {
+            throw const FormatException('GDSP payload exceeds limit');
+          }
+        });
+        final conv = ZLibCodec().decoder.startChunkedConversion(sink);
+        conv.add(raw);
+        conv.close();
+        payload = out.takeBytes();
       } catch (e) {
         return GdspFetch.failed(kGdspDecompressFailed, 'inflate failed');
       }
@@ -349,12 +367,6 @@ class GdspClient {
     const unchecked = {60, 80, 84};
     if (payload.length < start.size && !unchecked.contains(type)) {
       return GdspFetch.failed(kGdspSizeMismatch, '${payload.length} bytes for ${start.size}');
-    }
-    if (!complete.ok || complete.extra.length != 4) {
-      return GdspFetch.failed(kGdspOpFailed, 'transfer ended with ${complete.status}');
-    }
-    if (complete.crc32 != helioCrc32(raw)) {
-      return GdspFetch.failed(kGdspCrcMismatch, 'CRC mismatch');
     }
     return GdspFetch.chunk(payload, header, start.size);
   }

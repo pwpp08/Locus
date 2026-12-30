@@ -357,9 +357,23 @@ class UpdateService extends ChangeNotifier {
   /// as an `error` [UpdateProgress]; the dialog offers the browser then.
   Stream<UpdateProgress> install(ReleaseInfo r) async* {
     final url = r.apkUrl;
-    if (!Platform.isAndroid || url == null) {
+    final sha = r.apkSha256?.trim().toLowerCase();
+    final validSha = sha != null && RegExp(r'^[0-9a-f]{64}$').hasMatch(sha);
+    final uri = url == null ? null : Uri.tryParse(url);
+    final validUrl = uri != null &&
+        uri.scheme == 'https' &&
+        (uri.host == 'github.com' ||
+            uri.host == 'objects.githubusercontent.com' ||
+            uri.host.endsWith('.githubusercontent.com'));
+    if (!Platform.isAndroid || url == null || !validUrl) {
       yield const UpdateProgress('error',
           message: 'This build cannot install updates itself.');
+      return;
+    }
+    if (!validSha) {
+      yield const UpdateProgress('error',
+          message: 'This release has no checksum to verify. '
+              'Download it from GitHub instead.');
       return;
     }
     if (_downloading) {
@@ -372,7 +386,7 @@ class UpdateService extends ChangeNotifier {
       await for (final e in OtaUpdate().execute(
         url,
         destinationFilename: 'locus-update.apk',
-        sha256checksum: r.apkSha256,
+        sha256checksum: sha,
       )) {
         switch (e.status) {
           case OtaStatus.DOWNLOADING:

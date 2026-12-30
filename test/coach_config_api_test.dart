@@ -30,7 +30,6 @@ void main() {
     'https://openrouter.ai/api/v1',
     'http://localhost:11434/v1',
     'https://api.openai.com.example.com/v1',
-    'http://api.openai.com/v1',
     'https://api.openai.com:8443/v1',
   ]) {
     test('$base defaults to Chat Completions independently of model', () async {
@@ -41,6 +40,16 @@ void main() {
       expect(cfg.api, CoachApi.chatCompletions);
     });
   }
+
+  test('http://api.openai.com/v1 defaults to Chat Completions and is rejected on save', () async {
+    expect(CoachApi.defaultFor('http://api.openai.com/v1'),
+        CoachApi.chatCompletions);
+    final cfg = config();
+    await expectLater(
+      cfg.save(baseUrl: 'http://api.openai.com/v1', model: 'gpt-6.1-sol'),
+      throwsArgumentError,
+    );
+  });
 
   group('settings migration', () {
     for (final entry in {

@@ -397,7 +397,7 @@ Map<String, dynamic> buildCrossDayBundle(
   final consistency = days.isNotEmpty &&
           days.last['is_today'] == true &&
           days.last['travel'] != true &&
-          days.last['onset_sec'] is num
+          windowOf(days.last) != null
       ? newestConsistency(windows)
       : null;
   final perfPct = whoopSleepPerformance(
@@ -435,10 +435,11 @@ Map<String, dynamic> buildCrossDayBundle(
     final seen = <({double onset, double wake})>[];
     for (var i = 0; i < n; i++) {
       final d = days[i];
-      if (windowOf(d) case final w?) seen.add(w);
+      final w = windowOf(d);
+      if (w != null) seen.add(w);
       final date = d['date'];
       if (date is! String) continue;
-      final c = d['onset_sec'] is num && d['travel'] != true
+      final c = w != null && d['travel'] != true
           ? newestConsistency(seen)
           : null;
       nightSeries[date] = {

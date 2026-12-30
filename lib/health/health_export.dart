@@ -837,11 +837,20 @@ class HealthExporter {
         cursor: cursor,
         getCursor: LocalDb.getCursor,
         setCursor: (name, value) => LocalDb.setCursor(name, value),
-        deleteSteps: (start, end) => _health.delete(
-          type: HealthDataType.STEPS,
-          startTime: start,
-          endTime: end,
-        ),
+        deleteSteps: (start, end) async {
+          try {
+            return await _health
+                .delete(
+                  type: HealthDataType.STEPS,
+                  startTime: start,
+                  endTime: end,
+                )
+                .timeout(_deleteTimeout);
+          } on TimeoutException {
+            _storeHung = true;
+            rethrow;
+          }
+        },
       );
       final retryState = await _loadRetryState();
       var retryStateDirty = false;
@@ -1270,12 +1279,14 @@ class HealthExporter {
     // row, that invariant breaks and this delete would need to become
     // per-session instead of day-wide.
     var workoutCleared = true;
+    final failedDeletes = <HealthDataType>{};
     for (final t in _rewriteTypes) {
       final from = t == HealthDataType.HEART_RATE ? hrFrom : dayStart;
       if (from == null) continue;
       if (await _deleteOwnSamples(t, from, dayEnd)) continue;
       debugPrint('[health] delete ${t.name} did not clear the day');
       success = false;
+      failedDeletes.add(t);
       if (t == HealthDataType.WORKOUT) workoutCleared = false;
     }
 
@@ -1298,6 +1309,7 @@ class HealthExporter {
       DateTime t,
     ) async {
       if (v == null || v <= 0) return; // absent input, not a failure
+      if (failedDeletes.contains(type)) return; // avoid duplicating survivor
       try {
         final wrote = await _health.writeHealthData(
           value: v.toDouble(),
@@ -1367,7 +1379,9 @@ class HealthExporter {
       success = false;
     }
 
-    if (cal > 0 && bucketCount > 0) {
+    if (cal > 0 &&
+        bucketCount > 0 &&
+        !failedDeletes.contains(HealthDataType.ACTIVE_ENERGY_BURNED)) {
       final calPerHour = cal / bucketCount;
       for (int i = 0; i < bucketCount; i++) {
         try {
@@ -1395,7 +1409,8 @@ class HealthExporter {
     if (calTotal != null &&
         rawCal != null &&
         calTotal > rawCal &&
-        bucketCount > 0) {
+        bucketCount > 0 &&
+        !failedDeletes.contains(HealthDataType.BASAL_ENERGY_BURNED)) {
       final basal = (calTotal - rawCal).toDouble();
       final basalPerHour = basal / bucketCount;
       for (int i = 0; i < bucketCount; i++) {
@@ -1569,6 +1584,7 @@ class HealthExporter {
     // exported workout, and deleting it here — only to have _writeOneWorkout
     // refuse to write the replacement — would erase it for nothing.
     if ((session['end_ts_fabricated'] as num?)?.toInt() == 1) return false;
+    if ((session['private'] as num?)?.toInt() == 1) return false;
     final st = (session['start_ts'] as num?)?.toInt();
     final en = (session['end_ts'] as num?)?.toInt();
     if (st == null || en == null || en <= st) return false;
