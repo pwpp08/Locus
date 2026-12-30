@@ -82,6 +82,16 @@ class AlarmManager extends ChangeNotifier {
   /// band's own double-tap dismiss works either way.
   bool get shakeToStop => _shakeToStop;
 
+  /// Clears all in-memory alarms and preferences mirrors during a full data
+  /// wipe without notifying listeners (which would re-arm deleted alarms onto
+  /// the band).
+  void clearInMemory() {
+    _alarms = [];
+    _syncSystem = false;
+    _shakeToStop = false;
+    _lastShakeWatch = null;
+  }
+
   Future<void> setShakeToStop(bool v) async {
     _shakeToStop = v;
     final prefs = await SharedPreferences.getInstance();

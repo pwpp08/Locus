@@ -8725,13 +8725,13 @@ class DerivationEngine {
     // (#127).
     final dayHrInt = [for (final h in dayHrValid) h.round()];
     final age = profile.ageYears?.round();
-    final hrStats = dayHrValid.isEmpty
+    final statMax = smoothedMaxHr(dayHrInt, age: age);
+    final statMin = smoothedMinHr(dayHrInt, age: age);
+    final hrStats = dayHrValid.isEmpty || (statMax == null && statMin == null)
         ? null
         : {
-            'max': smoothedMaxHr(dayHrInt, age: age) ??
-                dayHrValid.reduce(math.max).round(),
-            'min': smoothedMinHr(dayHrInt, age: age) ??
-                dayHrValid.reduce(math.min).round(),
+            'max': statMax,
+            'min': statMin,
             'avg': _meanWake(dayHrValid)?.round(),
           };
     return {

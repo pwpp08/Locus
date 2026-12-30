@@ -1656,13 +1656,13 @@ Map<String, dynamic> deriveDayBundle(Map<String, dynamic> inputJson) {
   // steps over a 1-2 s spike but keeps a genuine brief effort peak). Min is the
   // symmetric case: a 1 s dropout must not define the day's low either.
   final dayHrInt = [for (final h in dayHrValid) h.round()];
-  final hrStats = dayHrValid.isEmpty
+  final statMax = smoothedMaxHr(dayHrInt, age: age?.round());
+  final statMin = smoothedMinHr(dayHrInt, age: age?.round());
+  final hrStats = dayHrValid.isEmpty || (statMax == null && statMin == null)
       ? null
       : {
-          'max': smoothedMaxHr(dayHrInt, age: age?.round()) ??
-              dayHrValid.reduce(math.max).round(),
-          'min': smoothedMinHr(dayHrInt, age: age?.round()) ??
-              dayHrValid.reduce(math.min).round(),
+          'max': statMax,
+          'min': statMin,
           'avg': _mean(dayHrValid)!.round(),
         };
 

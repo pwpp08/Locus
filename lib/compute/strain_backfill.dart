@@ -217,7 +217,7 @@ Future<StrainBackfillResult> backfillStrainScale({
     final partial = (row['partial'] as num?)?.toInt() == 1;
     await LocalDb.putDayResult(
       dayId: day,
-      algoVersion: kAlgoVersion,
+      algoVersion: 63,
       payloadJson: jsonEncode(payload),
       windowJson: (row['window_json'] as String?) ?? '{}',
       finalized: (row['finalized'] as num?)?.toInt() == 1,

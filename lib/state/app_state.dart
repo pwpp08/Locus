@@ -1377,6 +1377,9 @@ class AppState extends ChangeNotifier {
       }
       appStatus = null;
       _savedAlarm = null;
+      alarmManager.clearInMemory();
+      _schedule = fillDefaultAlarmSchedule(const []);
+      _alarmFiredAt = null;
 
       // 4 · the in-memory mirrors of what we just deleted. These are plain
       // fields, restored only by the profile load at launch, so leaving them

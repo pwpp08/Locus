@@ -393,8 +393,7 @@ ManualSessionStats computeManualSessionStats({
   // window is pruned there is nothing left to correct it from. Smoothing here
   // means the stored value is the same quantity the re-score and the Heart page
   // report, rather than three producers agreeing by convention.
-  final peak = smoothedMaxHr(worn, age: age?.round()) ??
-      worn.reduce((a, b) => a > b ? a : b);
+  final peak = smoothedMaxHr(worn, age: age?.round());
   final weightKg = profile.weightKg;
   final sex = profile.sex?.toLowerCase();
 

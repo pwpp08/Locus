@@ -9978,6 +9978,12 @@ class LocalDb {
       deleted += await SubstrateArchive.deleteRanges(txn, [
         for (final dayId in sorted) _localDayWindow(dayId),
       ]);
+      final existingTables = {
+        for (final r in await txn.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type = 'table'",
+        ))
+          if (r['name'] is String) r['name'] as String,
+      };
       for (final dayId in sorted) {
         final (startSec, endSec) = _localDayWindow(dayId);
         deleted += await txn.delete(
@@ -10027,6 +10033,20 @@ class LocalDb {
             [startSec, endSec],
           );
         }
+        if (existingTables.contains('session_score_mask')) {
+          deleted += await txn.rawDelete(
+            'DELETE FROM session_score_mask WHERE session_id IN '
+            '(SELECT id FROM sessions WHERE start_ts >= ? AND start_ts < ?)',
+            [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('live_workout_tally')) {
+          deleted += await txn.rawDelete(
+            'DELETE FROM live_workout_tally WHERE workout_id IN '
+            '(SELECT id FROM sessions WHERE start_ts >= ? AND start_ts < ?)',
+            [startSec, endSec],
+          );
+        }
         deleted += await txn.delete(
           'sessions',
           where: 'start_ts >= ? AND start_ts < ?',
@@ -10037,6 +10057,68 @@ class LocalDb {
           where: 'end_ts > ? AND start_ts < ?',
           whereArgs: [startSec, endSec],
         );
+        if (existingTables.contains('device_coverage')) {
+          deleted += await txn.delete(
+            'device_coverage',
+            where: 'end_ts > ? AND start_ts < ?',
+            whereArgs: [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('vendor_sleep_epoch')) {
+          deleted += await txn.delete(
+            'vendor_sleep_epoch',
+            where: 'start_ts >= ? AND start_ts < ?',
+            whereArgs: [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('external_hr')) {
+          deleted += await txn.delete(
+            'external_hr',
+            where: 'ts >= ? AND ts < ?',
+            whereArgs: [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('breathing_session')) {
+          deleted += await txn.delete(
+            'breathing_session',
+            where: 'started_at >= ? AND started_at < ?',
+            whereArgs: [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('ecg_reading_packet')) {
+          deleted += await txn.rawDelete(
+            'DELETE FROM ecg_reading_packet WHERE reading_id IN '
+            '(SELECT id FROM ecg_reading WHERE start_ts >= ? AND start_ts < ?)',
+            [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('ecg_raw_packet')) {
+          deleted += await txn.rawDelete(
+            'DELETE FROM ecg_raw_packet WHERE reading_id IN '
+            '(SELECT id FROM ecg_reading WHERE start_ts >= ? AND start_ts < ?)',
+            [startSec, endSec],
+          );
+        }
+        if (existingTables.contains('ecg_reading')) {
+          deleted += await txn.delete(
+            'ecg_reading',
+            where: 'start_ts >= ? AND start_ts < ?',
+            whereArgs: [startSec, endSec],
+          );
+        }
+        for (final (tbl, col) in const [
+          ('imported_measurement', 'ts'),
+          ('imported_workout', 'start_ts'),
+          ('imported_sleep', 'start_ts'),
+        ]) {
+          if (existingTables.contains(tbl)) {
+            deleted += await txn.delete(
+              tbl,
+              where: '$col >= ? AND $col < ?',
+              whereArgs: [startSec, endSec],
+            );
+          }
+        }
       }
       await deleteByIn(txn, 'day_result', 'day_id', sorted);
       await deleteByIn(txn, 'metric_series', 'date', sorted);
@@ -10056,6 +10138,18 @@ class LocalDb {
       await deleteByIn(txn, 'sleep_nap', 'day_id', sorted);
       await deleteByIn(txn, 'activity_suggestions', 'day_id', sorted);
       await deleteByIn(txn, 'activity_review_days', 'day_id', sorted);
+      for (final (tbl, col) in const [
+        ('observation', 'date'),
+        ('lab_result', 'taken_on'),
+        ('lab_test', 'taken_on'),
+        ('imported_daily', 'day'),
+        ('food_entry', 'date'),
+        ('med_dose', 'date'),
+      ]) {
+        if (existingTables.contains(tbl)) {
+          await deleteByIn(txn, tbl, col, sorted);
+        }
+      }
       // The frozen readiness headline is a cursor, not a day row, so nothing
       // above reaches it. A pin that outlives its day is that day's readiness
       // still on disk, and it would come back on the chart, in the log and
@@ -10899,6 +10993,14 @@ class LocalDb {
               // beats, never the other band's for the same second.
               final highestBeat = <(Object?, Object?), int>{};
               for (final row in rows) {
+                if (t == 'decoded_onehz' && row['ts_ms'] != null) {
+                  batch.delete(
+                    'decoded_rr',
+                    where: 'device_id = ? AND ts_ms = ?',
+                    whereArgs: [row['device_id'] ?? '', row['ts_ms']],
+                  );
+                  if (++ops >= chunkOps) await flush();
+                }
                 batch.insert(
                   t,
                   row,
@@ -13500,8 +13602,19 @@ class LocalDb {
     final decodedWhere = policy.enabled ? 'rec_ts <= 0' : 'rec_ts < ?';
     final decodedArgs = policy.enabled ? const <Object?>[] : [cutoffSec];
     await db.transaction((txn) async {
+      var safeCutoffSec = cutoffSec;
+      if (policy.enabled) {
+        final oldestRows = await txn.rawQuery(
+          'SELECT MIN(rec_ts) AS m FROM decoded_onehz WHERE rec_ts > 0 AND rec_ts < ?',
+          [cutoffSec],
+        );
+        final oldest = (oldestRows.firstOrNull?['m'] as num?)?.toInt();
+        if (oldest != null && oldest < safeCutoffSec) {
+          safeCutoffSec = oldest;
+        }
+      }
       if (cursorName != null) {
-        await _raiseCursorVia(txn, cursorName, cutoffSec);
+        await _raiseCursorVia(txn, cursorName, safeCutoffSec);
       }
       // A beat lives on its parent's second (decoded_rr's key extends the
       // parent's `(device_id, ts_ms)`, and both carry the same `rec_ts`), so a
@@ -13520,12 +13633,12 @@ class LocalDb {
       deleted += await txn.delete(
         'samples',
         where: 'ts < ?',
-        whereArgs: [cutoffSec],
+        whereArgs: [safeCutoffSec],
       );
       deleted += await txn.delete(
         'events',
         where: 'ts < ?',
-        whereArgs: [cutoffSec],
+        whereArgs: [safeCutoffSec],
       );
       // band_events keeps its WEAR AND CHARGE TRANSITIONS forever; everything
       // else in it goes at the cutoff. `detectNaps` rejects bouts that overlap
@@ -13545,7 +13658,7 @@ class LocalDb {
         'band_events',
         where: 'ts < ? AND event_id NOT IN (?, ?, ?, ?)',
         whereArgs: [
-          cutoffSec,
+          safeCutoffSec,
           proto.EventId.chargingOn,
           proto.EventId.chargingOff,
           proto.EventId.wristOn,
@@ -13555,7 +13668,7 @@ class LocalDb {
       // THE UNDECODABLE ARCHIVE IS THINNED, NOT KEPT WHOLE. See
       // [thinRawArchiveBefore] — this is the only caller, so the archive is
       // capped by the same retention pass that caps the substrate.
-      deleted += await _thinRawArchiveVia(txn, cutoffSec * 1000);
+      deleted += await _thinRawArchiveVia(txn, safeCutoffSec * 1000);
       // band_battery is NOT pruned here. It was, at the substrate cutoff,
       // which structurally capped the battery-health series at
       // `rawRetentionDays` — while batteryHealth() reports `charge_cycles`

@@ -4226,13 +4226,7 @@ class BleEngine {
     }
     if (silence.inSeconds > kLivenessFuseSeconds) {
       _log('No data for >${kLivenessFuseSeconds}s — bouncing the link.');
-      unawaited(
-        _teardownSession(intentional: false).then((_) {
-          _setPhase(
-            BleConnState.idle,
-          ); // surfaces 'disconnected' → caller reconnects
-        }),
-      );
+      _bounceSession(session);
       return;
     }
     if (shouldPauseMaintenanceTraffic(
@@ -4863,6 +4857,20 @@ class BleEngine {
         // wedging every later background drain. The caller's reconnect loop
         // re-claims through connect(), where foreground still preempts.
         _releaseBand();
+      }),
+    );
+  }
+
+  /// Self-initiated link bounce (liveness fuse, unrecoverable commit failure,
+  /// repeated no-durable-progress refusals). Releases the band claim and
+  /// avoids clobbering a replacement session that started during teardown.
+  void _bounceSession(_Session session) {
+    if (_sessionIsStale(session)) return;
+    unawaited(
+      _teardownSession(intentional: false).then((_) {
+        if (_session != null && !identical(_session, session)) return;
+        _releaseBand();
+        _setPhase(BleConnState.idle);
       }),
     );
   }
@@ -7110,13 +7118,7 @@ class BleEngine {
     if (!durable) {
       _log('[SYNC] short-count burst ALSO failed to commit — bouncing the '
           'link so the next session retries from a clean batch.');
-      if (!_sessionIsStale(session)) {
-        unawaited(
-          _teardownSession(intentional: false).then((_) {
-            _setPhase(BleConnState.idle);
-          }),
-        );
-      }
+      _bounceSession(session);
       return;
     }
     if (_sessionIsStale(session)) return;
@@ -7310,13 +7312,7 @@ class BleEngine {
         // batch (the observed production OOM inside commitSyncBatch) only gets
         // bigger if we keep appending to the same buffer. A reconnect drops
         // the buffer, and the band re-delivers from its un-advanced cursor.
-        if (!_sessionIsStale(session)) {
-          unawaited(
-            _teardownSession(intentional: false).then((_) {
-              _setPhase(BleConnState.idle); // caller's reconnect loop takes over
-            }),
-          );
-        }
+        _bounceSession(session);
         return;
       case TrimAckVerdict.blockedNoDurableProgress:
         // Gate rejected every historical sample this burst and nothing was
@@ -7373,13 +7369,7 @@ class BleEngine {
           } catch (e) {
             _log('[SYNC] defensive SET_CLOCK after no-durable refuse failed: $e');
           }
-          if (!_sessionIsStale(session)) {
-            unawaited(
-              _teardownSession(intentional: false).then((_) {
-                _setPhase(BleConnState.idle);
-              }),
-            );
-          }
+          _bounceSession(session);
         }
         return;
     }
