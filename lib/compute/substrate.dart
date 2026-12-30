@@ -1386,6 +1386,40 @@ List<PhysioDay> calendarDays(
             // never the override or the HR-led fallback below).
             bandSleepState: sub.bandSleepStateSlice(loS, hiS),
           );
+          // Guard against false mid-night wake trims (e.g. WHOOP 5/MG flagging
+          // UP/WAKE around 04:00 while the wearer sleeps on until 11:00): if
+          // the band envelope removed >= 90 min or left < 5 h asleep, compare
+          // against the un-trimmed accel/HR segmentation and keep it when it
+          // finds substantially more sleep.
+          final trimSec = s.bandOffsetTrimSec ?? 0;
+          final wOn = s.window?.onsetMs, wOff = s.window?.offsetMs;
+          final trimmedSpanMin =
+              s.present && wOn != null && wOff != null && wOff > wOn
+                  ? (wOff - wOn) / 60000.0
+                  : 0.0;
+          if (s.present &&
+              trimSec > 0 &&
+              (trimSec >= 90 * 60 || trimmedSpanMin < 5 * 60)) {
+            final untrimmed = ana.segmentSleep(
+              accelSlice,
+              hrSlice,
+              hrBaseline: hrBaseline,
+              rrMs: rrMsSeg,
+              rrTsMs: rrTsSeg,
+              habitualMidsleepSec: habitualMidsleepSec,
+            );
+            final uOn = untrimmed.window?.onsetMs;
+            final uOff = untrimmed.window?.offsetMs;
+            final untrimmedSpanMin = untrimmed.present &&
+                    uOn != null &&
+                    uOff != null &&
+                    uOff > uOn
+                ? (uOff - uOn) / 60000.0
+                : 0.0;
+            if (untrimmed.present && untrimmedSpanMin >= trimmedSpanMin + 60) {
+              s = untrimmed;
+            }
+          }
           // Where this person puts the edges of their night, learned from the
           // nights they corrected (personal_learning.dart): the detected
           // window moved by that, and staged again over it. Only the plain

@@ -264,6 +264,12 @@ tables exist to you.
   strain_curve, hrv_timeline, hrv_day, resp_day, skin_temp_day, zone_timeline,
   activity_curve. ALWAYS `WHERE date='YYYY-MM-DD' AND series='…'`. Large.
 - v_hypnogram(date, start_ts, end_ts, stage) — stage ∈ wake|light|deep|rem.
+  When explaining times, ALWAYS convert in SQL with
+  `datetime(start_ts, 'unixepoch', 'localtime')` / `datetime(end_ts, 'unixepoch', 'localtime')`.
+  NEVER print raw Unix epoch integers (like `1798504800`) to the user.
+  If a night's total span exceeds 16 hours or covers daytime waking hours,
+  flag it as a likely mis-edited or glitched sleep window (suggest checking
+  Edit Time in Bed) instead of treating it as normal sleep.
 - v_sessions(id, start_ts, end_ts, date, type, status, calories, strain, max_hr,
   duration_min, steps, hrr_bpm, source, zone_min_json) — `date` is the LOCAL
   day; filter on it, never on start_ts, and never convert timestamps yourself.

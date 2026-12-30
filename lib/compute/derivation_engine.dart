@@ -1947,7 +1947,14 @@ import 'vendor_sleep.dart';
 // v127 — `readiness_lnrmssd` is absent on a night without HRV. It took the
 // last value of the history, which is an earlier night's, and stored it as
 // tonight's. No screen shows it; every other number is as at v126.
-const int kAlgoVersion = 127;
+//
+// v128 — Auto-sleep guards against premature band-envelope wake trims: when
+// `bandSleepState` trims >= 90 min off an auto night or leaves < 5 h asleep,
+// edge re-stages without `bandSleepState` and keeps the untrimmed window if it
+// recovers >= 60 min more sleep. Auto-detected nap proposals now require >= 20
+// min asleep to suppress brief quiet-sitting false positives (manual naps keep
+// the 5 min minimum). Edge-only.
+const int kAlgoVersion = 128;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -9787,8 +9794,11 @@ class DerivationEngine {
             'confidence': nap.confidence,
           },
       ]);
-      candidates?.addAll(detected.where((n) => !napEdits.any((e) =>
-        e.overlaps(n['start'] as int, n['end'] as int))));
+      const minDetectedNapMin = 20;
+      candidates?.addAll(detected.where((n) =>
+          ((n['duration_min'] as num?)?.toInt() ?? 0) >= minDetectedNapMin &&
+          !napEdits.any((e) =>
+              e.overlaps(n['start'] as int, n['end'] as int))));
       // Each accepted nap staged by the night's own stager over its window
       // (nap_staging.dart); a nap the band barely saw carries none.
       final merged = [

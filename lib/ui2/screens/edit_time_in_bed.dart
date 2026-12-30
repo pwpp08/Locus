@@ -61,7 +61,10 @@ class _EditTimeInBedSheetState extends State<EditTimeInBedSheet> {
   late DateTime _start = widget.start, _end = widget.end;
   late String _where = Prefs.getString(wearLocationKey(widget.day), '');
 
-  bool get _valid => _end.isAfter(_start);
+  static const Duration _maxSleepSpan = Duration(hours: 18);
+
+  bool get _tooLong => _end.difference(_start) > _maxSleepSpan;
+  bool get _valid => _end.isAfter(_start) && !_tooLong;
   bool get _changed => _start != widget.start || _end != widget.end;
 
   Future<void> _pickDate(bool bed) async {
@@ -76,14 +79,41 @@ class _EditTimeInBedSheetState extends State<EditTimeInBedSheet> {
     setState(() => bed ? _start = next : _end = next);
   }
 
+  DateTime _nearestInstant(DateTime ref, TimeOfDay t) {
+    if (ref.hour == t.hour && ref.minute == t.minute) return ref;
+    DateTime? best;
+    for (var k = -1; k <= 1; k++) {
+      final c = DateTime(ref.year, ref.month, ref.day + k, t.hour, t.minute);
+      if (best == null ||
+          c.difference(ref).abs() < best.difference(ref).abs()) {
+        best = c;
+      }
+    }
+    return best!;
+  }
+
   Future<void> _pickClock(bool bed) async {
     final at = bed ? _start : _end;
     final t = await pickTime(context,
         initial: TimeOfDay.fromDateTime(at),
         title: bed ? 'Bed Time' : 'Wake Time');
     if (t == null || !mounted) return;
-    final next = DateTime(at.year, at.month, at.day, t.hour, t.minute);
-    setState(() => bed ? _start = next : _end = next);
+    // Land on whichever calendar day puts the picked clock time nearest the
+    // existing instant, so editing 23:24 → 01:40 crosses midnight to the same
+    // night instead of jumping 22 hours backwards to the previous day.
+    final next = _nearestInstant(at, t);
+    setState(() {
+      if (bed) {
+        _start = next;
+      } else {
+        var wake = next;
+        for (var k = 0; !wake.isAfter(_start); k++) {
+          wake = DateTime(_start.year, _start.month, _start.day + k,
+              t.hour, t.minute);
+        }
+        _end = wake;
+      }
+    });
   }
 
   Future<void> _pickWhere() async {
@@ -188,6 +218,17 @@ class _EditTimeInBedSheetState extends State<EditTimeInBedSheet> {
                 child: Column(children: [
                   _row('Bed Time', _start, true, l),
                   _row('Wake Time', _end, false, l),
+                  if (_tooLong)
+                    Padding(
+                      padding: const EdgeInsets.only(top: S.x2),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Sleep cannot be longer than 18 hours. Check the dates.',
+                          style: F.dText.copyWith(color: C.foodRed),
+                        ),
+                      ),
+                    ),
                 ]),
               ),
               const SizedBox(height: S.x6 + S.x1),
