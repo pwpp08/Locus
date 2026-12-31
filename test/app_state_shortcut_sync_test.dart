@@ -132,12 +132,13 @@ void main() {
     final start = src.indexOf('Future<void> openSession(');
     expect(start, isNot(-1));
     final body = src.substring(start, src.indexOf('\n  }\n', start));
-    final fin = body.lastIndexOf('} finally {');
+    final fin = body.indexOf('} finally {');
     expect(fin, isNot(-1));
     const rearm =
         'if (_keepAlive && background && !engine.isConnected) {\n'
-        '        await _armRecovery();';
+        '          await _armRecovery();';
     expect(body.substring(fin).contains(rearm), isTrue);
+    expect(body.substring(fin).contains('_setBusy(false);'), isTrue);
   });
 
   // A background Shortcut connect holds `busy`; opening the app mid-connect

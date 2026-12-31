@@ -419,7 +419,6 @@ void main() {
       'https://api.openai.com.example.com/v1',
       'https://evil-api.openai.com/v1',
       'https://proxy.api.openai.com/v1',
-      'http://api.openai.com/v1',
       'https://api.openai.com:8443/v1',
     ]) {
       test('$base retains reasoning-model Chat Completions requests', () async {
@@ -432,6 +431,15 @@ void main() {
         }
       });
     }
+
+    test('http://api.openai.com/v1 is rejected by the HTTPS guard', () async {
+      final config = CoachConfig();
+      addTearDown(config.dispose);
+      await expectLater(
+        () => config.save(baseUrl: 'http://api.openai.com/v1'),
+        throwsArgumentError,
+      );
+    });
 
     for (final base in [
       'https://openrouter.ai/api/v1',

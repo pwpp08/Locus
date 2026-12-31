@@ -12,6 +12,12 @@ means a WHOOP number moved. Fix the change, not the golden.
 
 ## History
 
+- v128, 2026-12-30: regenerated to repair the red CI run after `49fb028` and
+  `871134a`. No physiological or derived value moved; across all six files
+  the only differences are `algo_version` 127 → 128 and the new nullable
+  `sessions.distance_m` column (`null`) added for the distance/route editor.
+  Generated locally under UTC, +05:30 and -04:00.
+
 - v127, 2026-12-24: regenerated with the owner's approval. `readiness_lnrmssd`
   is absent on a night without HRV; the synthetic nights have HRV, so the only
   difference in any of the six files is `algo_version` 126 → 127. Generated

@@ -1584,7 +1584,6 @@ class HealthExporter {
     // exported workout, and deleting it here — only to have _writeOneWorkout
     // refuse to write the replacement — would erase it for nothing.
     if ((session['end_ts_fabricated'] as num?)?.toInt() == 1) return false;
-    if ((session['private'] as num?)?.toInt() == 1) return false;
     final st = (session['start_ts'] as num?)?.toInt();
     final en = (session['end_ts'] as num?)?.toInt();
     if (st == null || en == null || en <= st) return false;

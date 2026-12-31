@@ -34,6 +34,15 @@ void main() {
       ('https://api.openai.com/v1', false),
       ('https://192.168.1.40.evil.com/v1', false),
     ]) {
+      if (!want && url.startsWith('http://')) {
+        expect(isLocalCoachHost(url), isFalse, reason: url);
+        await expectLater(
+          () => c.save(baseUrl: url, apiKey: null, model: 'm'),
+          throwsArgumentError,
+          reason: url,
+        );
+        continue;
+      }
       await c.save(baseUrl: url, apiKey: null, model: 'm');
       expect(c.isLocalEndpoint, want, reason: url);
       expect(c.configured, want, reason: '$url configured');

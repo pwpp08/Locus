@@ -285,7 +285,7 @@ void main() {
     await t.tap(find.byWidgetPredicate((w) =>
         w is Pressable && w.semanticLabel == 'Remove Oats with berries'));
     await _settle(t);
-    expect(find.text('Delete this entry?'), findsOneWidget);
+    expect(find.text('DELETE THIS ENTRY?'), findsOneWidget);
     await t.tap(find.byWidgetPredicate(
         (w) => w is Text && w.data?.toLowerCase() == 'cancel'));
     await _settle(t);

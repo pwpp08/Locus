@@ -224,7 +224,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('DELETE READING'));
     await t.pumpAndSettle();
-    expect(find.text('Delete this reading?'), findsOneWidget);
+    expect(find.text('DELETE THIS READING?'), findsOneWidget);
     await t.tap(find.text('DELETE'));
     await t.pumpAndSettle();
     expect(src.deleted, ['z']);

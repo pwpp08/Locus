@@ -403,11 +403,15 @@ void main() {
     // morning the band's FIRED event reached the phone only after the buzz,
     // so the buzz has to be known from the armed time, not from that event.
     Future<AppState> shakeApp() async {
-      SharedPreferences.setMockInitialValues({'alarm_shake_to_stop': true});
+      SharedPreferences.setMockInitialValues({
+        'alarm_shake_to_stop': true,
+        'alarm_hard_dismiss': false,
+      });
       await silenceOsPresent();
       final app = AppState.forTesting();
       addTearDown(app.dispose);
       await app.alarmManager.setShakeToStop(true);
+      await app.alarmManager.setHardDismiss(false);
       return app;
     }
 
